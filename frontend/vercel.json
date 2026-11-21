@@ -6,8 +6,17 @@
     {
       "source": "/_astro/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/google1e24adb1266cf4fc.html",
+      "destination": "/google1e24adb1266cf4fc.txt"
     }
   ]
 }

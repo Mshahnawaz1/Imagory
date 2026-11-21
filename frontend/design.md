@@ -300,6 +300,7 @@ site is plain static pages with clear text. What is in place, and where:
 | Home FAQ and its `FAQPage` schema come from one list; the docs FAQ schema is read from its Markdown headings | `src/faqs.ts`, `faqFromMarkdown()` |
 | Sitemap leaves out `noindex` pages and sets `lastmod` (the release date) only for `/` and `/changelog` | `astro.config.mjs` |
 | `robots.txt` allows search and AI crawlers explicitly. `llms.txt` is a plain summary and link list for AI assistants | `public/robots.txt`, `public/llms.txt` |
+| Search console verification: Bing `public/BingSiteAuth.xml`; Google file `public/google1e24adb1266cf4fc.txt`, served at the `.html` URL by a rewrite in `vercel.json`, because `cleanUrls` would 308-redirect a real `.html` file. Keep both files, or the site is un-verified | `public/`, `vercel.json` |
 | Icons: `favicon.svg`, `favicon-48.png`, `apple-touch-icon.png` (regenerate with `node scripts/make-icons.mjs`) | `public/` |
 | Text that answers "What is Imagory?", and a short comparison table that links to `/compare` (About is in the navbar and footer) | `components/home/About.astro`, `components/home/Compare.astro` |
 
