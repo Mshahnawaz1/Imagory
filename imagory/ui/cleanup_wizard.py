@@ -83,9 +83,11 @@ class CleanupWizard(QWidget):
         *,
         pick_folder: Callable[[QWidget, str], str] | None = None,
         confirm_cancel: Callable[[QWidget], bool] | None = None,
+        suggest_output: Callable[[Path], Path] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Clean up Takeout")
+        self._suggest_output = suggest_output
         self.setWindowFlag(Qt.WindowType.Window, True)
         self.resize(560, 420)
         self._check_input = check_input
@@ -95,6 +97,7 @@ class CleanupWizard(QWidget):
         self._input: Path | None = None
         self._output: Path | None = None
         self._output_ok = False
+        self._output_suggested = False
         self._failed = False
         self._done: DoneResult | None = None
 
@@ -177,6 +180,10 @@ class CleanupWizard(QWidget):
         ok, message = self._check_input(folder)
         self.input_message.setText(message if ok else f"Warning: {message}")
         self.input_next.setEnabled(True)
+        if self._suggest_output is not None and (self._output is None or self._output_suggested):
+            self._output = self._suggest_output(folder)
+            self._output_suggested = True
+            self.output_path_label.setText(str(self._output))
         self._refresh_output()
 
     def start_with_input(self, folder: Path) -> None:
@@ -189,7 +196,13 @@ class CleanupWizard(QWidget):
     # -- page 2: output --------------------------------------------------------------------
     def _build_output(self) -> None:
         box = self._add_page("2. Choose the output folder")
-        box.addWidget(_label("Cleaned copies go here. Use a folder outside the Takeout folder."))
+        box.addWidget(
+            _label(
+                "Cleaned copies go to the suggested folder inside your Imagory folder. "
+                "Browse to use another location, for example a drive with more space "
+                "(outside the Takeout folder)."
+            )
+        )
         self.output_path_label = _label("No folder chosen")
         self.output_browse = QPushButton("Browse…")
         self.output_browse.clicked.connect(self._browse_output)
@@ -212,6 +225,7 @@ class CleanupWizard(QWidget):
 
     def set_output(self, folder: Path) -> None:
         self._output = folder
+        self._output_suggested = False
         self.output_path_label.setText(str(folder))
         self._refresh_output()
 

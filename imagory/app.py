@@ -7,7 +7,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from imagory import __version__, db, paths, thumbs
+from imagory import __version__, data_folder, db, paths, thumbs
 from imagory.logs import setup_logging
 
 log = logging.getLogger(__name__)
@@ -26,6 +26,33 @@ def upgrade_thumbnail_cache(conn: sqlite3.Connection, thumbs_root: Path) -> None
         db.set_setting(conn, "thumbs_layout", thumbs.LAYOUT_VERSION)
 
 
+def ensure_data_folder() -> bool:
+    """Make sure a data folder is chosen and present, asking the user when it isn't.
+
+    First run: the choice dialog. Saved folder missing: retry, choose another, or quit; nothing
+    is ever created at a missing path. Returns False when the user quits.
+    """
+    from imagory.ui.data_folder_dialog import FirstRunDialog, MissingFolderDialog
+
+    heading = "Choose your Imagory folder"
+    while True:
+        state = data_folder.resolve_startup()
+        if state.state == "ready":
+            return True
+        if state.state == "missing":
+            missing = MissingFolderDialog(state.folder)
+            missing.exec()
+            if missing.choice == "quit":
+                return False
+            if missing.choice == "retry":
+                continue
+            heading = "Choose the folder that holds your Imagory library"
+        dialog = FirstRunDialog(heading=heading)
+        if not dialog.exec() or dialog.folder is None:
+            return False
+        data_folder.set_data_folder(dialog.folder)
+
+
 def run(argv: list[str] | None = None) -> int:
     from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -33,17 +60,19 @@ def run(argv: list[str] | None = None) -> int:
     from imagory.ui.main_window import MainWindow
     from imagory.ui.theme import apply_theme, load_mode, on_os_scheme_changed
 
-    library_root = paths.ensure_library_dir()
-    setup_logging(paths.logs_dir(library_root))
-    log.info("Imagory %s starting, library %s", __version__, library_root)
-    sys.excepthook = _log_unhandled
-
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName("Imagory")
     app.setApplicationVersion(__version__)
     app.setWindowIcon(app_icon())
     apply_theme(app)  # System until the saved choice is read below
     app.styleHints().colorSchemeChanged.connect(lambda _scheme: on_os_scheme_changed(app))
+
+    if not ensure_data_folder():
+        return 0
+    library_root = paths.ensure_library_dir()
+    setup_logging(paths.logs_dir(library_root))
+    log.info("Imagory %s starting, library %s", __version__, library_root)
+    sys.excepthook = _log_unhandled
 
     try:
         conn = db.open_database(paths.db_path(library_root))

@@ -92,6 +92,7 @@ class CleanupController:
                 self.window.sources, self.window.library_root, inp, out
             ),
             self.window,
+            suggest_output=lambda inp: cleanup_checks.suggest_output(self.window.library_root, inp),
         )
         wizard.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         wizard.destroyed.connect(self._on_wizard_destroyed)
@@ -246,7 +247,7 @@ class CleanupController:
         existing = sources.source_for_folder(self.window.conn, output)
         if (
             existing is None or existing.type != "cleaned"
-        ) and not self.window.source_actions.check_folder(output):
+        ) and not self.window.source_actions.check_folder(output, cleanup_output=True):
             self._refuse_add(None)  # the usual overlap warning was shown or declined
         else:
             pending = self._added_from_source(self._input)

@@ -154,6 +154,42 @@ def test_full_run_and_add_to_library(window, takeout, qtbot, tmp_path, dialogs):
     assert_unchanged(takeout, before)
 
 
+def test_default_output_is_inside_the_data_folder_and_can_be_added(
+    window, takeout, qtbot, tmp_path, dialogs
+):
+    """The wizard suggests <data folder>/takeout-cleanup/<name>; Add to library accepts it,
+    while the same folder added by hand through Add source is refused."""
+    win = window
+    before = snapshot(takeout)
+    win.cleanup.open_wizard()
+    wiz = win.cleanup.wizard
+    wiz.set_input(takeout)
+    expected = paths.cleanup_outputs_dir(win.library_root) / "Takeout"
+    assert wiz._output == expected and wiz.output_path_label.text() == str(expected)
+    assert wiz.output_next.isEnabled()
+    wiz.output_next.click()
+    qtbot.waitUntil(lambda: wiz.page == cw.PAGE_PREVIEW, timeout=WAIT)
+    wiz.preview_start.click()
+    qtbot.waitUntil(lambda: wiz.page == cw.PAGE_DONE or wiz._failed, timeout=WAIT)
+    qtbot.waitUntil(lambda: not win.cleaning, timeout=WAIT)
+    assert paths.cleanup_db_path(expected).is_file()
+    assert not win.source_actions.check_folder(expected)  # by hand: refused
+    assert dialogs[0]["warning"]
+    wiz.add_button.click()
+    wait_scan(win, qtbot)
+    assert [s.root_path for s in win.sources if s.type == "cleaned"] == [str(expected)]
+    assert_unchanged(takeout, before)
+
+
+def test_wizard_keeps_a_browsed_output_when_the_input_changes(window, takeout, tmp_path):
+    win = window
+    win.cleanup.open_wizard()
+    wiz = win.cleanup.wizard
+    wiz.set_output(tmp_path / "elsewhere")
+    wiz.set_input(takeout)
+    assert wiz._output == tmp_path / "elsewhere"
+
+
 def test_add_source_clean_up_first_adds_the_output(window, takeout, qtbot, tmp_path, dialogs):
     """Add source's "Clean up first": the wizard opens on the output page with the Takeout
     as input, and the finished output is added as a cleaned source with its albums."""

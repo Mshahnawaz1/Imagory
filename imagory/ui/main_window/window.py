@@ -704,7 +704,7 @@ class MainWindow(QMainWindow):
             "changes, moves, or deletes them. It makes no network connections.</p>"
             "<p>Released under the MIT licence. Bundled components keep their own licences "
             "(see THIRD_PARTY_LICENSES.txt).</p>"
-            f"<p>Library folder:<br>{self.library_root}</p>",
+            f"<p>Imagory folder:<br>{self.library_root}</p>",
         )
 
     # --- shutdown -----------------------------------------------------------------------

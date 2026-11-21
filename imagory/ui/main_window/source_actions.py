@@ -46,10 +46,12 @@ class SourceActions:
         chosen = QFileDialog.getExistingDirectory(self.window, title, start or str(Path.home()))
         return Path(chosen).resolve() if chosen else None
 
-    def check_folder(self, folder: Path, ignore_id: int | None = None) -> bool:
+    def check_folder(
+        self, folder: Path, ignore_id: int | None = None, cleanup_output: bool = False
+    ) -> bool:
         """Tell the user why ``folder`` cannot be used, or ask about a warning."""
         check = sources.check_folder(
-            folder, self.window.sources, self.window.library_root, ignore_id
+            folder, self.window.sources, self.window.library_root, ignore_id, cleanup_output
         )
         if check.error:
             QMessageBox.warning(self.window, "Imagory", f"{folder}\n\n{check.error}")
