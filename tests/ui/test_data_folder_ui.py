@@ -7,18 +7,12 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from imagory import app as app_module  # noqa: E402
 from imagory import data_folder, paths  # noqa: E402
 from imagory.ui import data_folder_dialog as dlg  # noqa: E402
 
-pytestmark = pytest.mark.usefixtures("qapp_instance")
-
-
-@pytest.fixture(scope="module")
-def qapp_instance():
-    return QApplication.instance() or QApplication([])
+pytestmark = pytest.mark.usefixtures("qapp")
 
 
 @pytest.fixture
@@ -29,8 +23,9 @@ def no_env(monkeypatch, tmp_path):
     return tmp_path
 
 
-def test_first_run_dialog_default_and_validation(tmp_path):
+def test_first_run_dialog_default_and_validation(qtbot, tmp_path):
     d = dlg.FirstRunDialog(suggestion=tmp_path / "Imagory")
+    qtbot.addWidget(d)
     assert d.folder == tmp_path / "Imagory" and d.continue_button.isEnabled()
     d.set_choice(Path(tmp_path.anchor))
     assert d.folder is None and not d.continue_button.isEnabled()
@@ -41,9 +36,10 @@ def test_first_run_dialog_default_and_validation(tmp_path):
     assert "subfolder" in d.message.text()
 
 
-def test_first_run_dialog_adopts_existing_library(tmp_path):
+def test_first_run_dialog_adopts_existing_library(qtbot, tmp_path):
     (tmp_path / "imagory.db").write_bytes(b"")
     d = dlg.FirstRunDialog(suggestion=tmp_path)
+    qtbot.addWidget(d)
     assert d.folder == tmp_path and "existing Imagory library" in d.message.text()
 
 

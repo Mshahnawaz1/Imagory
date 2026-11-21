@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
-    QLayout,
     QLineEdit,
     QPushButton,
     QVBoxLayout,
@@ -30,6 +29,12 @@ def _label(text: str = "") -> QLabel:
     label = QLabel(text)
     label.setWordWrap(True)
     return label
+
+
+def _fit_height(dialog: QDialog) -> None:
+    """Size the dialog so wrapped labels aren't clipped (their height depends on the width)."""
+    width = dialog.minimumWidth()
+    dialog.resize(width, dialog.layout().totalHeightForWidth(width))
 
 
 class FirstRunDialog(QDialog):
@@ -69,13 +74,13 @@ class FirstRunDialog(QDialog):
         buttons.addWidget(self.quit_button)
         buttons.addWidget(self.continue_button)
         layout = QVBoxLayout(self)
-        layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         for item in (title, _label(INTRO)):
             layout.addWidget(item)
         layout.addLayout(row)
         layout.addWidget(self.message)
         layout.addLayout(buttons)
         self.set_choice(suggestion or data_folder.default_suggestion())
+        _fit_height(self)
 
     def _browse(self) -> None:
         chosen = self._pick_folder(self, "Choose the Imagory folder")
@@ -111,7 +116,6 @@ class MissingFolderDialog(QDialog):
         self.setMinimumWidth(480)
         self.choice = "quit"
         layout = QVBoxLayout(self)
-        layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         layout.addWidget(_label("<h3>Can't find your Imagory folder</h3>"))
         layout.addWidget(
             _label(
@@ -133,6 +137,7 @@ class MissingFolderDialog(QDialog):
             if choice == "retry":
                 button.setDefault(True)
         layout.addLayout(buttons)
+        _fit_height(self)
 
     def _done(self, choice: str) -> None:
         self.choice = choice

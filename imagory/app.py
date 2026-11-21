@@ -42,15 +42,18 @@ def ensure_data_folder() -> bool:
         if state.state == "missing":
             missing = MissingFolderDialog(state.folder)
             missing.exec()
+            missing.deleteLater()
             if missing.choice == "quit":
                 return False
             if missing.choice == "retry":
                 continue
             heading = "Choose the folder that holds your Imagory library"
         dialog = FirstRunDialog(heading=heading)
-        if not dialog.exec() or dialog.folder is None:
+        accepted, folder = dialog.exec(), dialog.folder
+        dialog.deleteLater()
+        if not accepted or folder is None:
             return False
-        data_folder.set_data_folder(dialog.folder)
+        data_folder.set_data_folder(folder)
 
 
 def run(argv: list[str] | None = None) -> int:
