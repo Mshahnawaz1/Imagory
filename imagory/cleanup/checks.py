@@ -192,7 +192,9 @@ def check_folders_for(
         return FolderCheck("refused", "The output folder is inside the Takeout folder.")
     if path_contains(out, inp):
         return FolderCheck("refused", "The Takeout folder is inside the output folder.")
-    if path_contains(lib, inp) or path_contains(lib, out):
+    outputs = norm_path(paths.cleanup_outputs_dir(library_root))
+    out_ok = out != outputs and path_contains(outputs, out)  # <library>/takeout-cleanup/<name>
+    if path_contains(lib, inp) or (path_contains(lib, out) and not out_ok):
         return FolderCheck("refused", "A folder is inside Imagory's own library folder.")
     cleaned_note = ""
     for source in sources:
@@ -211,6 +213,21 @@ def check_folders_for(
     if state.mode == "refused":
         return state
     return FolderCheck(state.mode, state.message + cleaned_note + _storage_note(output_root))
+
+
+def suggest_output(library_root: Path, input_root: Path) -> Path:
+    """The default output for ``input_root``: ``<library>/takeout-cleanup/<input name>``.
+
+    An unfinished run of this input in that folder is resumed; any other existing folder is
+    left alone and the next free ``<name>-2``, ``-3``... is suggested. Nothing is created.
+    """
+    parent = paths.cleanup_outputs_dir(library_root)
+    base = Path(input_root).name or "takeout"
+    for n in range(1, 1000):
+        candidate = parent / (base if n == 1 else f"{base}-{n}")
+        if not candidate.exists() or _output_state(Path(input_root), candidate).mode == "resume":
+            return candidate
+    return parent / f"{base}-{n + 1}"
 
 
 def input_is_source(main_conn: sqlite3.Connection, input_root: Path) -> bool:

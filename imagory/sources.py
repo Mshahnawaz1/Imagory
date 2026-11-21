@@ -40,14 +40,22 @@ class FolderCheck:
 
 
 def check_folder(
-    folder: Path, sources: list[db.Source], library_root: Path, ignore_id: int | None = None
+    folder: Path,
+    sources: list[db.Source],
+    library_root: Path,
+    ignore_id: int | None = None,
+    cleanup_output: bool = False,
 ) -> FolderCheck:
     """Check a folder about to be added (or relocated to) against the existing sources.
 
     ``ignore_id`` is the source being relocated, which may keep or overlap its old folder.
+    ``cleanup_output`` is set when the app adds a Takeout cleanup output itself: such a folder
+    may sit under ``<library>/takeout-cleanup/``, and nowhere else inside the library folder.
     """
     target = _norm(folder)
-    if _contains(_norm(library_root), target):
+    outputs = _norm(paths.cleanup_outputs_dir(library_root))
+    exempt = cleanup_output and target != outputs and _contains(outputs, target)
+    if _contains(_norm(library_root), target) and not exempt:
         return FolderCheck(error="This folder is inside Imagory's own library folder.")
     for source in sources:
         if source.id == ignore_id:
