@@ -5,8 +5,12 @@ Imagory is an offline photo browser over folders the user already has, including
 ## Library and sources
 
 **Library**:
-Imagory's own data folder, holding the database, thumbnails and logs. It is never inside a photo folder.
+Everything Imagory knows about the user's photos: the database, thumbnails, logs and Takeout cleanup outputs, kept in the Data folder. It is never inside a photo folder.
 _Avoid_: Catalogue, app data
+
+**Data folder**:
+The one folder the user chooses on first run to hold the Library. App data keeps only a pointer to it (`config.json`).
+_Avoid_: Library folder, app data
 
 **Source**:
 A folder the user added to the Library. Each Source has a type: plain, takeout or cleaned.

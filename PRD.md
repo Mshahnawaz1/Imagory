@@ -102,9 +102,12 @@ The code is split into small modules with one job each. The UI never touches fil
 
 ### 6.4 Library folder
 
-- Default: `%LOCALAPPDATA%\Imagory\`, containing `imagory.db`, `thumbs\`, and `logs\`. On other platforms, which are used only for development, it is `$XDG_DATA_HOME/imagory` (default `~/.local/share/imagory`). An `IMAGORY_LIBRARY` environment variable overrides the location, for tests and development.
-- V1: the user can choose another library folder in settings. The choice is stored in `%LOCALAPPDATA%\Imagory\config.json`, which is always read first at startup.
-- Warn (but allow) if the chosen library folder is inside OneDrive, Dropbox, Google Drive, or a network share, because syncing can corrupt SQLite databases.
+- **Data folder (from 0.3):** on first run the user chooses one folder (the library folder) that holds everything Imagory stores: `imagory.db`, `thumbs\`, `logs\` and Takeout cleanup outputs (`takeout-cleanup\`). It is one place to back up, and later features (on-device face recognition) store their data there too. `thumbs\` can be left out of a backup because it regenerates.
+- **Pointer:** `config.json` in the platform app-data folder (`%LOCALAPPDATA%\Imagory\`, or `$XDG_DATA_HOME/imagory` on Linux, default `~/.local/share/imagory`) holds the chosen path and is the only file kept there. It is read first at every startup, so the user is asked once. An `IMAGORY_LIBRARY` environment variable overrides everything, skips the prompt and never touches `config.json`, for tests and development.
+- **First-run dialog:** shown before the main window, pre-filled with `Documents\Imagory` (`~/Imagory` on Linux). Cancel quits. A non-empty folder that is not an Imagory library gets an `Imagory` subfolder, so data never mixes with the user's files. A folder with an `imagory.db` is adopted as it is. Refused: a root or system folder, a folder that can't be written, and one inside or containing a photo source. Warn (but allow) a folder inside OneDrive, Dropbox, Google Drive, or on a network share, because syncing can corrupt SQLite databases.
+- **Missing folder:** if the saved folder isn't there at launch (an unplugged drive, a moved folder), the app offers Retry, Choose another folder and Quit, and never creates an empty library at the old path. Choosing the moved folder adopts it.
+- **Changing it later:** first run only, plus the missing-folder recovery. There is no settings screen and the app does not move data. To relocate, copy the folder and choose the copy when the app can't find the old one.
+- **No migration:** libraries created in the old app-data location by earlier development builds are not carried over.
 
 ### 6.5 Thumbnails
 
@@ -134,7 +137,7 @@ Goal: prove the core loop end to end with minimal features: pick a folder, scan 
 - **Later launches:** the grid is shown straight from the database. No scan starts automatically.
 - **Rescan** (toolbar button): runs the incremental scan from section 6.3. Unchanged files are skipped, changed files are reprocessed, and files that have disappeared are marked missing.
 - **Change folder:** after confirmation, deletes the current source's rows (files, photos, and scan_runs) and its thumbnails, then creates the new source and scans it. Files on disk are never touched.
-- The library folder is always the default location (section 6.4). There is no settings screen in V0.
+- V0 uses the app-data folder as the library folder. From 0.3 the user chooses the data folder on first run (section 6.4). There is no settings screen.
 
 ### 7.2 Scanning
 
@@ -271,7 +274,7 @@ Make a clean copy of an extracted Google Takeout folder: one file per unique pho
 
 - **Originals:** opened read-only, never modified, moved, renamed or deleted (principle 1). Tests assert the input is unchanged.
 - **Entry point:** a **Clean up Takeout…** toolbar button next to Add source and in the File menu, and **Clean up first** in the Add source dialog for a Takeout folder (section 8.1), which skips the input page and adds the output to the library when the run is done. It opens a non-modal six-page wizard: input, output, analyse, preview, copy, done. Disabled during scans; scans, Add source, source and album actions are disabled during a cleanup (browsing, the people filter and settings stay available, because a cleanup never writes the main library). Opening it again raises the open wizard. Each job (analysis, copy) runs on its own thread with its own pipeline, and its results go only to the wizard that started it.
-- **Input and output:** one extracted Takeout folder per run (zips stay V1.5). The output is an empty folder, or an existing cleanup output to merge a later run into (for example a second account); a cancelled run resumes when the same input is picked again. Output and input must not contain each other or sit in the library folder, and an output that is already a `plain` or `takeout` source is refused. A cloud or network folder gets a warning, because the output holds SQLite.
+- **Input and output:** one extracted Takeout folder per run (zips stay V1.5). The output is an empty folder, or an existing cleanup output to merge a later run into (for example a second account); a cancelled run resumes when the same input is picked again. Output and input must not contain each other. The input must not sit in the library folder, and the output may sit there only under `takeout-cleanup\` (the default, `<library>\takeout-cleanup\<input name>`, or the next free `-2`, `-3`; an unfinished run of the same input is resumed). The output page pre-fills that default and Browse picks another location, for example a drive with more space. An output that is already a `plain` or `takeout` source is refused. A cloud or network folder gets a warning, because the output holds SQLite.
 - **Duplicates:** one file per content hash (section 8.5). A file already in the output wins, then a year folder, then a non-album folder, then the shortest path, then path order. Every other file is recorded as an origin of the kept file.
 - **What is copied:** photos, videos, RAW and every other file except used sidecars and Trash. Images the scanner can't decode are copied as-is and listed. JSON files that aren't used sidecars go to `.imagory/takeout-json/<original path>`. A same-stem companion with no sidecar (live or motion photo pair) follows its photo's folder and name.
 - **Layout and names:** `<output>/YYYY/MM/<name>` by best date (section 8.4 cleanup rule), or `<output>/Unknown date/`. The name is the sidecar title (the original name before Takeout truncated it) with the file's real extension, `-edited` copies keep their suffix, and the on-disk name is used without a sidecar. Names are sanitized for Windows, clashes get ` (1)`, ` (2)` (compared with casefold), and paths over 250 characters have their stem shortened. Every rename is in the report.
@@ -447,7 +450,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Selection | Multi-select (Ctrl, Shift, Ctrl+A) |
 | Formats | JPEG, PNG, GIF, HEIC. No RAW, no video |
 | Search | Filename and path text; date, source, folder, album, duplicates, missing filters |
-| Library location | %LOCALAPPDATA%\Imagory, user can change; no portable mode in V1 |
+| Library location | User chooses the data folder on first run (0.3); `config.json` in app data points to it; no portable mode in V1 |
 | Privacy | Fully offline in V0 and V1 |
 | Platform | Windows 10 and 11, Python 3.12, PySide6 |
 | Output | Single .exe first, zipped folder build later |
@@ -465,7 +468,8 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Sources (V1) | Several sources in one library and one grid; one scan thread scans the chosen sources in turn, and a source whose folder is unavailable is reported while the others are still scanned |
 | Thumbnail layout (V1) | Thumbnails live at `thumbs/ab/cd/<content_hash>.jpg`, shared by all sources and keyed by content hash (section 6.5); a cache written with another layout is cleared once on startup (tracked by the `thumbs_layout` setting). Removing a source or missing items deletes only the thumbnails of photos that are deleted. (Replaced the interim `thumbs/source-<id>/` layout from section 8.1.) |
 | Takeout detection | Folder names only, no file opens: a "Google Photos" folder (or localized name) at or directly under the root, or sidecar names next to at least half of a sample of images |
-| Adding a source | Refused if the folder is already a source or is inside the library folder; an overlapping folder is allowed after a warning |
+| Adding a source | Refused if the folder is already a source or is inside the library folder (except a cleanup output under `takeout-cleanup\` that the cleanup adds itself); an overlapping folder is allowed after a warning |
+| Data folder (0.3) | Chosen on first run, saved in `config.json` in app data; `IMAGORY_LIBRARY` wins. Missing folder: retry, choose another or quit, never auto-created. No migration of old app-data libraries, no change-folder setting, no data move. `thumbs\` stays at the top level. Cleanup outputs default to `takeout-cleanup\<name>` inside it, with the folder picker kept; only that subfolder is exempt from the "not inside the library folder" rules (cleanup output check and Add source). See `docs/plans/data-folder.md` |
 | Relocate check | A sample of 50 known relative paths is checked under the new folder, and the user confirms if few are found |
 | Remove source | Thumbnails are deleted first (they regenerate if removal stops halfway), then the rows; photos left with no files go too, with their album memberships. Albums that had photos and are left with none are deleted in the same transaction and named in the confirmation (also the swap's), so a cleaned source removed and added again does not leave empty albums that push the re-import to `<name> (Takeout)`. Remove missing items does not delete albums |
 | Content hash | BLAKE2b, 16-byte digest (32 hex characters), computed in the worker from the single read of the file |

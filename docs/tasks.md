@@ -10,6 +10,16 @@ Waves 1 and 2 are merged. Remaining V1 work:
 - [ ] Rerun the 100k bench on Windows and judge scrolling by eye. Judged smooth by eye on Windows 11 (.exe, 100,000 plain photos, full scan about 10 minutes); `scripts/bench.py` numbers not yet taken on Windows
 - [ ] Retest "Show in Explorer" on Windows: the first Windows 11 test opened a default folder instead of the photo's (paths with spaces); fixed, untested on Windows
 
+## Data folder (0.3, plan: `docs/plans/data-folder.md`)
+
+Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end run with screenshots). Still to check on real Windows, not WSL:
+
+- [ ] First start of the `.exe` with no `config.json`: the dialog shows, the choice is kept, a second start doesn't ask
+- [ ] A data folder on a removable drive: unplug it, start, check Retry and Choose another; plug it back in
+- [ ] A data folder inside OneDrive shows the warning; `C:\` and `C:\Windows` are refused
+- [ ] Takeout cleanup default output (`takeout-cleanup\<name>`) on a long path, and a pick on another drive
+- [ ] Website docs (`frontend/`) updated after the version is complete, on request only
+
 ## Release 0.2.0
 
 Steps in order; notes to paste are in `docs/release-notes-0.2.0.md`.

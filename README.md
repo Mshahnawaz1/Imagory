@@ -30,9 +30,9 @@ with dates, places, albums, and people, all without an internet connection.
 > - **No network connections:** no telemetry, no accounts, no update checks.
 > - **Read-only:** it never changes, moves, renames, or deletes your photos in the original folder.
 >   into your photo folders.
-> - **Local data only:** the database, thumbnails, and logs stay on your computer in Imagory's
->   own library folder.
-> - **Clean up Takeout:** writes copies into an output folder you pick removing duplicates and creating cleaner alternative of google photos takeout. Original folders deletion is left to users preferences.
+> - **Local data only:** the database, thumbnails, and logs stay on your computer, in the one
+>   folder you choose the first time you start Imagory.
+> - **Clean up Takeout:** writes copies into a folder inside your Imagory folder (or one you pick), removing duplicates and creating cleaner alternative of google photos takeout. Original folders deletion is left to users preferences.
 
 Website and user guide: [imagory.mshahnawaz.me](https://imagory.mshahnawaz.me)
 
@@ -223,19 +223,25 @@ the website.
 
 ### Where Imagory keeps its data
 
-| Platform | Library folder |
-|---|---|
-| Windows | `%LOCALAPPDATA%\Imagory\` |
-| Linux | `~/.local/share/imagory/` (or `$XDG_DATA_HOME/imagory`) |
-
-It contains:
+The first time you start Imagory it asks you to choose one folder (it suggests
+`Documents\Imagory`). Everything Imagory stores lives there, so one folder is all you need to
+back up:
 
 - `imagory.db`: the database
-- `thumbs\`: a thumbnail cache you can delete at any time
+- `thumbs\`: a thumbnail cache you can delete or leave out of a backup at any time
 - `logs\`: open it with **Help > Open log folder**. Logs are never sent anywhere.
+- `takeout-cleanup\`: where Takeout cleanup puts its clean copies by default (you can pick
+  another folder, for example on a bigger drive)
 
-A library created by a development build older than 0.2.0 is not carried over. Imagory starts
-empty and you add your folders again. Your photos are not affected.
+If you choose a folder that already has other files in it, Imagory makes an `Imagory` folder inside it.
+Imagory remembers your choice in a small `config.json` in `%LOCALAPPDATA%\Imagory\`
+(`~/.local/share/imagory/` on Linux), which is the only thing kept there. If the folder can't
+be found at start (for example an unplugged drive), Imagory asks you to retry or choose it again;
+it never starts an empty library on its own. To move the folder, copy it, then choose the copy
+when Imagory can't find the old one.
+
+Libraries created by development builds older than 0.3 are not carried over. Imagory starts empty
+and you add your folders again. Your photos are not affected.
 
 ## Want to contribute?
 
