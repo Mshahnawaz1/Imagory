@@ -11,6 +11,7 @@ dist/
 .fake-library*/
 .bench-library/
 agents_docs/
+.agents/
 .claude/
 # Local skill installs (npx skills); not part of the project
 skills-lock.json
