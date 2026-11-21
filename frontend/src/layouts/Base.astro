@@ -3,17 +3,23 @@ import "../styles/global.css";
 import Analytics from "@vercel/analytics/astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import { cleanPath, canonicalUrl } from "../seo";
 
 interface Props {
   title: string; // page name; " · Imagory" is appended except on the home page
   description: string;
   image?: string; // Open Graph image path under public/
   noindex?: boolean;
+  jsonld?: object[]; // JSON-LD structured data, one <script> each
+  ogType?: "website" | "article";
 }
-const { title, description, image = "/og.png", noindex = false } = Astro.props;
-const fullTitle = Astro.url.pathname === "/" ? title : `${title} · Imagory`;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const { title, description, image = "/og.png", noindex = false, jsonld = [], ogType = "website" } = Astro.props;
+// The build emits "/docs/faq.html", but the live URL is "/docs/faq": normalise before using the path.
+const path = cleanPath(Astro.url.pathname);
+const fullTitle = path === "/" ? title : `${title} · Imagory`;
+const canonical = canonicalUrl(path);
 const ogImage = new URL(image, Astro.site);
+const ogImageAlt = "Imagory: your photo library, offline and organised.";
 ---
 <!doctype html>
 <html lang="en">
@@ -24,17 +30,28 @@ const ogImage = new URL(image, Astro.site);
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="theme-color" content="#fbfaf6" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0b1a15" media="(prefers-color-scheme: dark)" />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:locale" content="en_GB" />
     <meta property="og:site_name" content="Imagory" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
-    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
+    {noindex ? <meta name="robots" content="noindex" /> : <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />}
+    {jsonld.map((d) => <script type="application/ld+json" set:html={JSON.stringify(d)} />)}
     <slot name="head" />
     <script is:inline>
       // Resolve the theme before first paint: saved choice, else the system setting.

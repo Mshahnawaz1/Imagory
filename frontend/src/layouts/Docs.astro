@@ -3,19 +3,32 @@ import Base from "./Base.astro";
 import Sidebar from "../components/docs/Sidebar.astro";
 import { sortedDocs, type Doc } from "../components/docs/docs";
 import { links } from "../site";
+import { articleSchema, breadcrumbSchema, faqFromMarkdown, faqSchema } from "../seo";
 
 interface Props {
   doc: Doc;
+  body?: string;
   headings: { depth: number; slug: string; text: string }[];
 }
-const { doc, headings } = Astro.props;
+const { doc, headings, body = "" } = Astro.props;
+const path = `/docs/${doc.id}`;
+const faqs = doc.id === "faq" ? faqFromMarkdown(body) : [];
+const jsonld = [
+  breadcrumbSchema([
+    { name: "Home", path: "/" },
+    { name: "Docs", path: "/docs" },
+    { name: doc.data.title, path },
+  ]),
+  articleSchema({ title: doc.data.title, description: doc.data.description, path }),
+  ...(faqs.length ? [faqSchema(faqs)] : []),
+];
 const all = await sortedDocs();
 const i = all.findIndex((d) => d.id === doc.id);
 const prev = i > 0 ? all[i - 1] : undefined;
 const next = i < all.length - 1 ? all[i + 1] : undefined;
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 ---
-<Base title={doc.data.title} description={doc.data.description}>
+<Base title={doc.data.seoTitle ?? doc.data.title} description={doc.data.description} jsonld={jsonld} ogType="article">
   <div class="container docs">
     <details class="mobile-menu">
       <summary>Docs menu</summary>

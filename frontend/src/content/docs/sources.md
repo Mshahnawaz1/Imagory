@@ -1,5 +1,6 @@
 ---
 title: Sources
+seoTitle: "Add photo folders and Google Takeout as sources"
 description: Add photo folders and Google Takeout exports, and rename, rescan, relocate or remove them.
 group: Using Imagory
 order: 1

@@ -1,5 +1,6 @@
 ---
 title: Getting started
+seoTitle: "Getting started with Imagory: download, first run"
 description: Download Imagory, start it for the first time and add your first photo folder.
 group: Getting started
 order: 1

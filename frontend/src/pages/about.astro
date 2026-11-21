@@ -1,0 +1,57 @@
+---
+import Base from "../layouts/Base.astro";
+import { repo, links } from "../site";
+import { GITHUB_PROFILE, X_PROFILE, breadcrumbSchema, maintainerSchema, projectSchema, webPageSchema, websiteSchema } from "../seo";
+
+const description = "Imagory is a free, open source offline photo browser made by Mohammad Shahnawaz. What it is for, who maintains it and how to contribute.";
+---
+<Base
+  title="About Imagory and its maintainer"
+  description={description}
+  jsonld={[
+    websiteSchema,
+    projectSchema,
+    maintainerSchema,
+    webPageSchema({ type: "AboutPage", title: "About Imagory and its maintainer", description, path: "/about" }),
+    breadcrumbSchema([{ name: "Home", path: "/" }, { name: "About", path: "/about" }]),
+  ]}
+>
+  <section class="section container">
+    <div class="prose">
+      <h1>About Imagory</h1>
+      <p class="lead">Imagory is a free, open source photo browser that keeps your photos and everything it learns about them on your own computer.</p>
+
+      <h2>What it is for</h2>
+      <p>People who leave Google Photos end up with a Takeout export: thousands of photos, a JSON file next to each one, wrong dates and many duplicates. Imagory reads that export, shows it in a fast grid with the right dates, places, albums and people, and can make a smaller, tidy copy without the duplicates. It also browses ordinary photo folders. It runs offline, with no account, and it never changes your original photos.</p>
+
+      <h2>Maintainer</h2>
+      <p>Imagory is made and maintained by <strong>Mohammad Shahnawaz</strong> (<a href={GITHUB_PROFILE} rel="me noopener">@Mshahnawaz1 on GitHub</a>, <a href={X_PROFILE} rel="me noopener">@Mshahnawaz0 on X</a>).</p>
+
+      <h2>Open source</h2>
+      <p>The whole project is open source under the <a href={links.licence} rel="noopener">MIT licence</a>, including the app and this website. You can read the code, build it yourself, and check for yourself that the app makes no network connections.</p>
+      <ul>
+        <li><a href={repo} rel="noopener">Source code on GitHub</a></li>
+        <li><a href={links.newIssue} rel="noopener">Report a bug or ask for a feature</a></li>
+        <li><a href={links.releases} rel="noopener">All releases</a></li>
+      </ul>
+
+      <h2>Contact</h2>
+      <p>Bug reports and feature requests are best as a <a href={links.newIssue} rel="noopener">GitHub issue</a>, so others can see the answer. For anything else, email <span id="contact" data-user="mshahnawaz1.dev" data-host="gmail.com">mshahnawaz1[dot]dev[at]gmail[dot]com</span>.</p>
+
+      <h2>Your data</h2>
+      <p>Everything Imagory stores is in one local folder that you can back up. See <a href="/docs/backup-imagory-library">Back up your Imagory library</a> and the <a href="/privacy">privacy page</a>.</p>
+    </div>
+  </section>
+  <script is:inline>
+    // Builds the mailto link in the browser, so the address is not in the page source.
+    (function () {
+      var el = document.getElementById("contact");
+      if (!el) return;
+      var addr = el.dataset.user + "@" + el.dataset.host;
+      var a = document.createElement("a");
+      a.href = "mailto:" + addr;
+      a.textContent = addr;
+      el.replaceWith(a);
+    })();
+  </script>
+</Base>

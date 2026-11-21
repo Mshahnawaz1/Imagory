@@ -1,5 +1,6 @@
 ---
 title: Troubleshooting
+seoTitle: "Imagory troubleshooting: logs, library and fixes"
 description: Fixes for common problems, and where to find Imagory's logs and library.
 group: Help
 order: 1

@@ -1,4 +1,28 @@
+# Imagory is free and open source. Search engines and AI assistants are welcome to read and cite this site.
 User-agent: *
+Allow: /
+
+# AI search and answer crawlers: allowed
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+# AI training crawlers: allowed
+User-agent: GPTBot
+Allow: /
+
+User-agent: Google-Extended
 Allow: /
 
 Sitemap: https://imagory.mshahnawaz.me/sitemap-index.xml

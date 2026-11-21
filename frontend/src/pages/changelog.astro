@@ -9,7 +9,7 @@ const entries = (await getCollection("changelog")).sort(
 const rendered = await Promise.all(entries.map(async (e) => ({ e, Content: (await render(e)).Content })));
 const fmt = (d: Date) => d.toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 ---
-<Base title="Changelog" description="What changed in each Imagory release.">
+<Base title="Imagory changelog: what changed in each release" description="Release notes for every version of Imagory, the offline photo browser: new features, bug fixes and changes, newest first.">
   <div class="container wrap">
     <h1>Releases</h1>
     <p class="lead">What changed in each version of Imagory, newest first.</p>

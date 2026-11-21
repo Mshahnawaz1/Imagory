@@ -1,0 +1,48 @@
+---
+// A short comparison for the home page. The full one, with sources and caveats, is /compare.
+const cols = ["Imagory", "Immich and PhotoPrism", "Google Photos"];
+const rows: { what: string; cells: string[] }[] = [
+  { what: "Setup", cells: ["Download one file and run it", "Run a server, usually with Docker", "An account"] },
+  { what: "Where your photos live", cells: ["Your own folders, fully offline", "Your server", "Google's servers"] },
+  { what: "Google Takeout", cells: ["Built in, and several exports can be merged", "Immich uses a separate import tool. PhotoPrism reads the JSON but not albums", "The source of the export"] },
+  { what: "Face recognition", cells: ["Not yet, planned for a future version", "Yes", "Yes"] },
+];
+---
+<section class="section compare" aria-labelledby="compare-title">
+  <div class="container">
+    <div class="head">
+      <h2 id="compare-title">How Imagory compares</h2>
+      <p class="lead">
+        A simple desktop app for people who want their photos on their own computer, without
+        running a server. Other tools do more, such as face recognition today.
+      </p>
+    </div>
+    <div class="wrap">
+      <table>
+        <thead>
+          <tr><th scope="col"><span class="sr-only">Feature</span></th>{cols.map((c, i) => <th scope="col" class:list={{ us: i === 0 }}>{c}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr><th scope="row">{r.what}</th>{r.cells.map((c, i) => <td class:list={{ us: i === 0 }}>{c}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="more"><a href="/compare">Full comparison with digiKam and sources</a></p>
+  </div>
+</section>
+
+<style>
+  .head { max-width: 62ch; margin-bottom: 24px; }
+  .wrap { overflow-x: auto; border: 1px solid var(--line); background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; min-width: 640px; }
+  th, td { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); font-size: .92rem; }
+  tbody tr:last-child > * { border-bottom: 0; }
+  thead th { background: var(--surface-alt); font-weight: 600; }
+  tbody th { font-weight: 600; width: 16%; }
+  td { color: var(--muted); }
+  .us { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: var(--text); }
+  :global(:root[data-theme-resolved="dark"]) .us { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+  .more { margin-top: 16px; }
+</style>

@@ -1,5 +1,6 @@
 ---
 title: Takeout import
+seoTitle: "Use a Google Takeout export: dates, places, people"
 description: Use a Google Takeout export in Imagory and see which dates, places and people it reads.
 group: Using Imagory
 order: 2
@@ -26,7 +27,7 @@ Next to each photo, Google stores a small JSON file. Imagory reads these from it
 - the **people** you tagged in Google Photos;
 - when the photo was added to Google Photos.
 
-Imagory only copies names that are already in the export. It does **no face recognition**. You can search and filter by person, and the sidebar has a People section.
+Imagory only copies names that are already in the export. It does **no face recognition** yet (planned for a future version). You can search and filter by person, and the sidebar has a People section.
 
 ## What is skipped
 

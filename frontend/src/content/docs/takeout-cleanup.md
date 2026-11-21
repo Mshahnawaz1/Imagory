@@ -1,5 +1,6 @@
 ---
 title: Takeout cleanup
+seoTitle: "Clean up a Google Takeout export safely"
 description: Make a tidy, deduplicated copy of a Google Takeout export without touching the original.
 group: Using Imagory
 order: 3

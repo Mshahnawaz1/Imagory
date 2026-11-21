@@ -1,0 +1,67 @@
+---
+import Base from "../layouts/Base.astro";
+import { breadcrumbSchema, webPageSchema } from "../seo";
+
+const title = "Imagory vs Immich, PhotoPrism and digiKam";
+const description = "How Imagory compares with Google Photos, Immich, PhotoPrism and digiKam: setup, privacy, Google Takeout support and face recognition.";
+---
+<Base
+  title={title}
+  description={description}
+  jsonld={[webPageSchema({ title, description, path: "/compare" }), breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Compare", path: "/compare" }])]}
+>
+  <section class="section container">
+    <div class="prose">
+      <h1>Imagory compared with other photo tools</h1>
+      <p class="lead">Imagory is a simple, offline desktop app for browsing photos and Google Takeout exports. The tools below do more in some areas, notably face recognition. Here is where each one fits.</p>
+      <p class="muted">Checked November 2026. These projects change, so confirm details on their own sites.</p>
+
+      <table>
+        <thead>
+          <tr><th></th><th>Imagory</th><th>Google Photos</th><th>Immich</th><th>PhotoPrism</th><th>digiKam</th></tr>
+        </thead>
+        <tbody>
+          <tr><th>Kind</th><td>Desktop app</td><td>Cloud service and phone app</td><td>Self-hosted server</td><td>Self-hosted server</td><td>Desktop app</td></tr>
+          <tr><th>Setup</th><td>Download one file and run it. No install, no server</td><td>An account</td><td>Run a server, usually with Docker</td><td>Run a server, usually with Docker</td><td>Install the app</td></tr>
+          <tr><th>Where photos live</th><td>Your own folders. Imagory only reads them</td><td>Google's servers</td><td>Your server</td><td>Your server</td><td>Your own folders</td></tr>
+          <tr><th>Network use</th><td>None. No account, no telemetry</td><td>Online service</td><td>Server, usually reached over your network</td><td>Server, usually reached over your network</td><td>Desktop app</td></tr>
+          <tr><th>Cost and licence</th><td>Free, MIT</td><td>Free storage is shared across your Google account, then paid plans</td><td>Free, open source</td><td>Free open source edition, paid editions add features</td><td>Free, open source (GPL)</td></tr>
+          <tr><th>Google Takeout</th><td>Built in: reads the JSON for dates, places, captions, favourites and people, and makes a deduplicated copy</td><td>The source of the export</td><td>Through a separate import tool (immich-go)</td><td>Reads the JSON files for title, caption, location and dates. Albums are not imported automatically</td><td>Not confirmed to read Takeout JSON. Check before relying on it</td></tr>
+          <tr><th>Face recognition</th><td>Not yet. People comes from names tagged in Google Photos. Planned for a future version</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+          <tr><th>Back up</th><td>Copy one local folder</td><td>Google's job</td><td>Back up the server's database and photo storage</td><td>Back up the server's database and photo storage</td><td>Back up your photos and its database</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Choose Imagory when</h2>
+      <ul>
+        <li>You want to leave Google Photos and keep your dates, albums and people names.</li>
+        <li>You want something you download and run, without Docker, a server or an account.</li>
+        <li>You want your photos and data to stay on your own computer, in one folder you can back up.</li>
+        <li>You want a duplicate-free copy of a Takeout export to save disk space.</li>
+        <li>You have Takeout exports from several Google accounts and want them combined into one organised library.</li>
+      </ul>
+
+      <h2>Choose something else when</h2>
+      <ul>
+        <li>You need <strong>face recognition today</strong>, smart search, or access from your phone away from home. Immich, PhotoPrism and Google Photos do this.</li>
+        <li>You want a full photo management and editing workbench for a large archive. digiKam is built for that.</li>
+        <li>You want automatic phone backup. Imagory only browses what is already on your computer.</li>
+      </ul>
+
+      <h2>Tool websites</h2>
+      <ul>
+        <li><a href="https://immich.app" rel="noopener">Immich</a></li>
+        <li><a href="https://www.photoprism.app" rel="noopener">PhotoPrism</a></li>
+        <li><a href="https://www.digikam.org" rel="noopener">digiKam</a></li>
+        <li><a href="https://photos.google.com" rel="noopener">Google Photos</a></li>
+      </ul>
+
+      <p><a href="/#download">Download Imagory</a> · <a href="/docs/view-google-takeout-photos-offline">View a Takeout export offline</a></p>
+    </div>
+  </section>
+</Base>
+<style>
+  .prose { max-width: 1000px; }
+  td, th { font-size: .92rem; min-width: 140px; }
+  tbody th { min-width: 110px; }
+</style>

@@ -47,6 +47,8 @@ export const nav = [
   { label: "Features", href: "/#features" },
   { label: "Docs", href: "/docs" },
   { label: "Changelog", href: "/changelog" },
+  { label: "Compare", href: "/compare" },
+  { label: "About", href: "/about" },
   { label: "GitHub", href: repo },
 ];
 
@@ -57,6 +59,7 @@ export const footer = [
       { label: "Download", href: "/#download" },
       { label: "Features", href: "/#features" },
       { label: "Changelog", href: "/changelog" },
+      { label: "Compare with other tools", href: "/compare" },
     ],
   },
   {
@@ -74,6 +77,7 @@ export const footer = [
       { label: "GitHub", href: repo },
       { label: "Report a bug", href: links.newIssue },
       { label: "Licence (MIT)", href: links.licence },
+      { label: "About", href: "/about" },
       { label: "Privacy", href: "/privacy" },
     ],
   },

@@ -31,7 +31,7 @@ framework (no Starlight).
 | Content | Astro content collections (`glob` loader) for `docs` and `changelog`, written in Markdown |
 | Images | `astro:assets` (`<Image>`/`<Picture>`) for screenshots, served as AVIF/WebP with set sizes |
 | Fonts | Self-hosted through `@fontsource`, so the site makes no Google Fonts request |
-| SEO | `@astrojs/sitemap`, per-page `<title>` and description, Open Graph image, `robots.txt` |
+| SEO | `@astrojs/sitemap`, per-page `<title>` and description, canonical URLs, Open Graph and Twitter tags, JSON-LD, `robots.txt`, `llms.txt`. See section 12 |
 | Analytics | **Vercel Web Analytics** (`@vercel/analytics`), see section 7 |
 | Package manager | npm, with a committed `package-lock.json` |
 | Node | 22 LTS (`"engines"` in `package.json`, and the matching setting on Vercel) |
@@ -49,6 +49,9 @@ framework (no Starlight).
 | `/docs/windows-warnings` | SmartScreen and antivirus warnings on the unsigned `.exe`, and how to proceed |
 | `/docs/troubleshooting` | Common problems, including Linux `libxcb-cursor0`, where logs and the library live |
 | `/docs/faq` | Full FAQ (the home page shows a shorter version) |
+| `/docs/view-google-takeout-photos-offline`, `/docs/fix-wrong-dates-in-google-takeout`, `/docs/remove-duplicate-google-takeout-photos`, `/docs/backup-imagory-library`, `/docs/merge-multiple-google-takeouts` | "Guides" group: task pages written for search queries |
+| `/compare` | Imagory vs Google Photos, Immich, PhotoPrism and digiKam. Only claims we could check; unverified items say so |
+| `/about` | The maintainer (Mohammad Shahnawaz, GitHub Mshahnawaz1), open source, links |
 | `/changelog` | Releases, newest first, from the `changelog` collection |
 | `/privacy` | Two parts: the **app** is fully offline; the **website** uses cookieless analytics |
 | `/download/windows`, `/download/linux` | "Thanks for downloading" page that starts the download (section 6) |
@@ -59,6 +62,7 @@ page" list on wide screens. Each page has previous/next links and an "Edit on Gi
 
 - **Getting started:** Getting started, Windows warnings
 - **Using Imagory:** Sources, Takeout import, Takeout cleanup
+- **Guides:** View Takeout photos offline, Fix wrong dates, Remove duplicates, Back up your library, Merge several Takeouts
 - **Help:** Troubleshooting, FAQ, Privacy
 
 Docs are written for users and taken from `README.md` and `docs/takeout-cleanup.md`. They are
@@ -233,9 +237,11 @@ frontend/
   design.md                 this file
   README.md                 dev commands, deploy notes
   package.json, package-lock.json, astro.config.mjs, tsconfig.json
-  public/                   favicon.svg, og.png, robots.txt
+  public/                   favicon.svg, favicon-48.png, apple-touch-icon.png, og.png, robots.txt, llms.txt
   src/
     site.ts                 version, download URLs, nav and footer links
+    seo.ts                  URL normalising and every JSON-LD builder (section 12)
+    faqs.ts                 home FAQ data, used by the page and its FAQPage schema
     styles/tokens.css       colour, type and spacing tokens (section 4)
     styles/global.css
     layouts/Base.astro      head, header, footer, analytics, theme script
@@ -248,7 +254,7 @@ frontend/
     content/changelog/*.md  one file per release (0.2.0 from docs/release-notes-0.2.0.md)
     assets/screenshots/
     pages/index.astro, docs/index.astro, docs/[...slug].astro, changelog.astro,
-          privacy.astro, download/[os].astro, 404.astro
+          about.astro, compare.astro, privacy.astro, download/[os].astro, 404.astro
 ```
 
 ## 9. Deployment (Vercel)
@@ -281,7 +287,33 @@ frontend/
 Checks for every phase: `npm run build` and `npx astro check` pass with no errors, and the
 pages work in both themes and at 360 px wide.
 
-## 11. Open points
+## 11. SEO, AEO and GEO
+
+Search engines (SEO), answer boxes (AEO) and AI assistants (GEO) all read the same HTML, so the
+site is plain static pages with clear text. What is in place, and where:
+
+| What | Where |
+| --- | --- |
+| Canonical URL, `og:url` and the title suffix use a normalised path. The build emits `/docs/faq.html` but the live URL is `/docs/faq`, so `cleanPath()` strips `.html` and `/index` | `src/seo.ts`, `layouts/Base.astro` |
+| `<title>` 60 characters or fewer, unique description, Open Graph (with image size and alt), Twitter tags, `robots` meta (`noindex` for `/download/*` and `/404`) | `layouts/Base.astro`. Docs can set `seoTitle` in their frontmatter |
+| JSON-LD: `WebSite`, `Organization` (founder), `SoftwareApplication`, `FAQPage` on `/`; `Person` and `AboutPage` on `/about`; `BreadcrumbList` and `TechArticle` on docs; `FAQPage` on `/docs/faq` | `src/seo.ts`; each page passes `jsonld` to `Base` |
+| Home FAQ and its `FAQPage` schema come from one list; the docs FAQ schema is read from its Markdown headings | `src/faqs.ts`, `faqFromMarkdown()` |
+| Sitemap leaves out `noindex` pages and sets `lastmod` (the release date) only for `/` and `/changelog` | `astro.config.mjs` |
+| `robots.txt` allows search and AI crawlers explicitly. `llms.txt` is a plain summary and link list for AI assistants | `public/robots.txt`, `public/llms.txt` |
+| Icons: `favicon.svg`, `favicon-48.png`, `apple-touch-icon.png` (regenerate with `node scripts/make-icons.mjs`) | `public/` |
+| Text that answers "What is Imagory?", and a short comparison table that links to `/compare` (About is in the navbar and footer) | `components/home/About.astro`, `components/home/Compare.astro` |
+
+Rules when changing the site:
+
+- Never claim a feature the app lacks. Faces: the app uses names from Google Photos metadata
+  and says face recognition is planned, not present. The schema text in `seo.ts` is public, so
+  keep it in step with the PRD.
+- New page: pass a `description` of about 150 characters, add `jsonld`, and add the page to
+  `public/llms.txt`.
+- On a release, `release` in `site.ts` also feeds the schema (`softwareVersion`, `datePublished`).
+- `/compare` states what we checked and when. Update its date and rows when you re-check.
+
+## 12. Open points
 
 - Final fonts and hero layout: decided after the reference screenshots.
 - Tag naming (`v0.2.0` or `0.2.0`) to confirm when the first release is published.

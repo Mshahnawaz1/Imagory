@@ -1,6 +1,7 @@
 ---
 title: FAQ
-description: Short answers to common questions about Imagory.
+seoTitle: "Imagory FAQ: offline use, photo safety and Takeout"
+description: "Short answers about Imagory: is it offline, does it change your photos, where it keeps its data and which systems it runs on."
 group: Help
 order: 2
 ---
@@ -35,7 +36,7 @@ Not yet. Extract them first, then add the folder. See [Takeout import](/docs/tak
 
 ## Does it recognise faces?
 
-No. If you tagged people in Google Photos, Imagory copies those names from the Takeout files and lets you search by them. It does no face recognition.
+Not yet. If you tagged people in Google Photos, Imagory copies those names from the Takeout metadata and lets you search by them. It does no face recognition today. Face recognition is planned for a future version.
 
 ## What happens to duplicates?
 

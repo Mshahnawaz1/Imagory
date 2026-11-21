@@ -1,0 +1,35 @@
+---
+title: Back up your Imagory library
+seoTitle: "Back up your Imagory library: one local folder"
+description: Imagory keeps its database, thumbnails and logs in one local folder. How to find it, what to back up and what you can leave out.
+group: Guides
+order: 4
+---
+
+Imagory stores everything it knows about your photos in one library folder on your computer, and nothing in the cloud. Backing it up is copying a folder.
+
+## What is in the folder
+
+- `imagory.db`: the database. This is the important file. It holds your photo index, albums, people and sources.
+- `thumbs`: the thumbnail cache. It is **disposable**: Imagory makes the thumbnails again when it needs them, so you can leave it out of a backup to save space.
+- `logs`: Imagory's log files.
+- `takeout-cleanup`, if you used [Takeout cleanup](/docs/takeout-cleanup) with the default output folder: the tidy copies of your Takeout exports.
+
+Where is it? On Windows it is `%LOCALAPPDATA%\Imagory\`, and on Linux `~/.local/share/imagory/`. See [Getting started](/docs/getting-started).
+
+## How to back it up
+
+1. **Close Imagory**, so the database is not being written.
+2. Copy the library folder to your backup drive, or let your backup tool copy it.
+3. Optionally skip `thumbs`.
+
+To restore, close Imagory, put the folder back and start Imagory again.
+
+## What the backup does not contain
+
+Your original photos. Imagory only reads them and never copies them into the library folder (apart from Takeout cleanup copies you asked for), so back up your photo folders separately. If a photo folder is missing after a restore, point its source at the new place. See [Sources](/docs/sources).
+
+## Good to know
+
+- Do not keep the library folder in OneDrive, Dropbox or Google Drive while Imagory runs. Syncing a live database can damage it. Copy it when Imagory is closed instead.
+- Imagory never writes into your photo folders.

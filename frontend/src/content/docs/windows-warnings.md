@@ -1,5 +1,6 @@
 ---
 title: Windows warnings
+seoTitle: "Windows SmartScreen warning for Imagory.exe: why"
 description: Why Windows SmartScreen or your antivirus may complain about Imagory.exe, and how to continue safely.
 group: Getting started
 order: 2
