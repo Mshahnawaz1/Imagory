@@ -169,6 +169,9 @@ class CleanupWizard(QWidget):
         self.input_next.setEnabled(False)
         self.input_next.clicked.connect(lambda: self._stack.setCurrentIndex(PAGE_OUTPUT))
         box.addWidget(self.input_path_label)
+        self.input_chosen = _label("✓ Folder selected")
+        self.input_chosen.setObjectName("folder-chosen")
+        self.input_chosen.hide()
         box.addWidget(self.input_browse)
         box.addWidget(self.input_message)
         box.addStretch(1)
@@ -176,6 +179,7 @@ class CleanupWizard(QWidget):
 
     def _browse_input(self) -> None:
         chosen = self._pick_folder(self, "Choose the Takeout folder")
+        box.addWidget(self.input_chosen)
         if chosen:
             self.set_input(Path(chosen))
 
@@ -190,6 +194,8 @@ class CleanupWizard(QWidget):
             self._output_suggested = True
             self.output_path_label.setText(str(self._output))
         self._refresh_output()
+        self.input_chosen.show()
+        self.input_browse.setText("Change folder…")
 
     def start_with_input(self, folder: Path) -> None:
         """Take ``folder`` as the input and open the output page (Add source's "Clean up

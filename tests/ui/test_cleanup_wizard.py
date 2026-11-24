@@ -72,8 +72,10 @@ def to_analyse(wiz):
 
 def test_page_flow(wiz, qtbot):
     assert wiz.page == cw.PAGE_INPUT
-    assert not wiz.input_next.isEnabled()
+    assert not wiz.input_next.isEnabled() and not wiz.input_chosen.isVisible()
     wiz.set_input(IN)
+    assert wiz.input_chosen.isVisible() and wiz.input_browse.text() == "Change folder…"
+    assert wiz.page == cw.PAGE_INPUT
     wiz.input_next.click()
     assert wiz.page == cw.PAGE_OUTPUT
     wiz.set_output(OUT)
