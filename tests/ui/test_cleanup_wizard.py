@@ -157,6 +157,17 @@ def test_preview_disables_copy_on_low_space(wiz):
     assert wiz.preview_start.isEnabled()
 
 
+def test_preview_of_a_takeout_already_cleaned_offers_only_close(wiz):
+    wiz.show_preview(counts(photos=0, other_files=0, json_files=0, already_cleaned=True))
+    assert "Duplicates skipped: 4" in wiz.preview_text.text()
+    assert wiz.preview_reason.text() == cw.ALREADY_CLEANED_MESSAGE
+    assert wiz.preview_start.isHidden() and not wiz.preview_close.isHidden()
+    assert not wiz.working
+    wiz.show_preview(counts())  # a later, normal preview
+    assert not wiz.preview_start.isHidden() and wiz.preview_close.isHidden()
+    assert wiz.preview_reason.text() == ""
+
+
 def test_format_bytes():
     assert cw.format_bytes(5) == "5 B"
     assert cw.format_bytes(2048) == "2.0 KB"

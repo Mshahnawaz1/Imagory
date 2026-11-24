@@ -81,31 +81,26 @@ def test_check_warns_for_cloud_folder(tmp_path):
 
 def test_source_check_exempts_only_cleanup_outputs(tmp_path):
     lib = tmp_path / "lib"
-    out = paths.cleanup_outputs_dir(lib) / "takeout"
+    out = paths.cleanup_outputs_dir(lib)
     assert sources.check_folder(out, [], lib).error
     assert sources.check_folder(out, [], lib, cleanup_output=True).error is None
-    assert sources.check_folder(paths.cleanup_outputs_dir(lib), [], lib, cleanup_output=True).error
+    assert sources.check_folder(out / "takeout", [], lib, cleanup_output=True).error
     assert sources.check_folder(lib / "thumbs", [], lib, cleanup_output=True).error
 
 
 def test_cleanup_folder_check_allows_output_under_data_folder(tmp_path):
     lib, inp = tmp_path / "lib", tmp_path / "Takeout"
     inp.mkdir()
-    ok = checks.check_folders_for([], lib, inp, paths.cleanup_outputs_dir(lib) / "t")
+    ok = checks.check_folders_for([], lib, inp, paths.cleanup_outputs_dir(lib))
     assert ok.mode == "new"
-    for bad in (lib, lib / "thumbs", paths.cleanup_outputs_dir(lib)):
+    for bad in (lib, lib / "thumbs", paths.cleanup_outputs_dir(lib) / "t"):
         assert checks.check_folders_for([], lib, inp, bad).mode == "refused"
     inside = lib / "Takeout"
     inside.mkdir(parents=True)
     assert checks.check_folders_for([], lib, inside, tmp_path / "o").mode == "refused"
 
 
-def test_suggest_output_names(tmp_path):
-    lib, inp = tmp_path / "lib", tmp_path / "Takeout"
-    inp.mkdir()
-    first = checks.suggest_output(lib, inp)
-    assert first == paths.cleanup_outputs_dir(lib) / "Takeout"
-    first.mkdir(parents=True)
-    (first / "other.txt").write_text("x")
-    assert checks.suggest_output(lib, inp) == paths.cleanup_outputs_dir(lib) / "Takeout-2"
-    assert not (paths.cleanup_outputs_dir(lib) / "Takeout-2").exists()
+def test_default_output_is_one_shared_folder(tmp_path):
+    lib = tmp_path / "lib"
+    assert checks.default_output(lib) == paths.cleanup_outputs_dir(lib)
+    assert not paths.cleanup_outputs_dir(lib).exists()

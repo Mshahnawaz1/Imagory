@@ -377,19 +377,73 @@ def test_preview_counts(run):
     assert preview.free_bytes > 0
 
 
-def test_a_done_run_is_not_resumed(run):
-    """Picking the same input again starts a new run that copies nothing new."""
+def _reports(out: Path) -> list[str]:
+    folder = paths.cleanup_reports_dir(out)
+    return sorted(os.listdir(folder)) if folder.is_dir() else []
+
+
+def test_a_takeout_already_in_the_output_is_not_run_again(run):
+    """Picking the same input again analyses it, finds nothing new, says so and leaves
+    the output as it was: no run, origins, temporary rows or report."""
     out = run["output"]
     before_out = output_files(out)
-    with pipeline(run["input"], out) as p:
-        preview = p.run_analysis()
-        assert p.run_id == 2
-    assert preview.photos == preview.other_files == preview.json_files == 0
-    with pipeline(run["input"], out) as p:
-        done = p.run_copy()
-    assert done.copied == 0 and done.safe_to_delete
+    reports = _reports(out)
+    meta = paths.metadata_json_path(out).read_bytes()
+    conn = db.connect(paths.cleanup_db_path(out))
+    try:
+        origins = len(db.list_origins(conn))
+        sources = db.list_sources(conn)
+    finally:
+        conn.close()
+    for _ in range(2):  # and again: still nothing
+        with pipeline(run["input"], out) as p:
+            preview = p.run_analysis()
+            assert p.run_id is None
+        assert preview.already_cleaned
+        assert preview.photos == preview.other_files == preview.json_files == 0
+        assert preview.duplicates == run["preview"].photos + run["preview"].other_files + (
+            run["preview"].duplicates
+        )
+        assert preview.albums == run["preview"].albums > 0
+    conn = db.connect(paths.cleanup_db_path(out))
+    try:
+        assert [r.status for r in db.list_runs(conn)] == ["done"]
+        assert db.list_sources(conn) == sources
+        assert len(db.list_origins(conn)) == origins
+        assert db.get_setting(conn, "cleanup_renames:2") is None
+    finally:
+        conn.close()
+    assert _reports(out) == reports
+    assert paths.metadata_json_path(out).read_bytes() == meta
     assert output_files(out) == before_out
     assert_unchanged(run["input"], run["before"])
+
+
+def test_a_new_album_of_known_photos_is_still_added(run, tmp_path):
+    """Nothing to copy but a new album: the run is kept so finishing it adds the album."""
+    out = tmp_path / "output"
+    shutil.copytree(run["output"], out)
+    inp = tmp_path / "again" / "Takeout"
+    shutil.copytree(run["input"], inp)
+    photo = next(
+        p
+        for p in sorted(inp.rglob("*.jpg"))
+        if "/Photos from " in p.as_posix() and hash_bytes(p.read_bytes()) in run["by_hash"]
+    )
+    album = photo.parent.parent / "Brand New Album"
+    album.mkdir()
+    shutil.copy2(photo, album / photo.name)
+    with pipeline(inp, out) as p:
+        preview = p.run_analysis()
+        assert p.run_id is not None
+    assert not preview.already_cleaned and preview.photos == 0
+    with pipeline(inp, out) as p:
+        assert p.run_copy().copied == 0
+    conn = db.connect(paths.cleanup_db_path(out))
+    try:
+        assert "Brand New Album" in {a.name for a in db.list_albums(conn)}
+    finally:
+        conn.close()
 
 
 # --- cancel and resume -------------------------------------------------------------------------
@@ -620,6 +674,19 @@ def test_second_run_merges_into_the_output(tmp_path):
         assert [s.type for s in db.list_sources(conn)] == ["cleaned"]
     finally:
         conn.close()
+    # Both exports again: nothing new, not even the JSON renamed for a clash
+    # (metadata (1).json), so neither run is kept.
+    for inp in (inp2, inp1):
+        with pipeline(inp, out) as p:
+            preview = p.run_analysis()
+        assert preview.already_cleaned, inp
+        assert preview.photos == preview.other_files == preview.json_files == 0
+    conn = db.connect(paths.cleanup_db_path(out))
+    try:
+        assert [r.status for r in db.list_runs(conn)] == ["done", "done"]
+    finally:
+        conn.close()
+    assert output_files(out) == files
     assert_unchanged(inp1, before1)
     assert_unchanged(inp2, before2)
 
@@ -693,6 +760,9 @@ def test_check_folders_modes(tmp_path, main_conn, library):
     result = check_folders(main_conn, library, other, out)
     copies = len(output_files(out)) - 1  # not desktop.ini
     assert result.mode == "add" and f"{copies} files" in result.message
+    assert "already cleaned up" not in result.message
+    result = check_folders(main_conn, library, inp, out)
+    assert result.mode == "add" and "already cleaned up here" in result.message
     db.create_source(main_conn, str(out), "Cleaned", "cleaned")
     result = check_folders(main_conn, library, other, out)
     assert result.mode == "add" and "rescanned" in result.message

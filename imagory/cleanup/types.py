@@ -133,6 +133,7 @@ class PreviewCounts:
     albums: int
     bytes_to_copy: int
     free_bytes: int
+    already_cleaned: bool = False  # nothing new: the run was discarded, nothing to copy
 
 
 @dataclass(frozen=True)

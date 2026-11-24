@@ -230,8 +230,9 @@ back up:
 - `imagory.db`: the database
 - `thumbs\`: a thumbnail cache you can delete or leave out of a backup at any time
 - `logs\`: open it with **Help > Open log folder**. Logs are never sent anywhere.
-- `takeout-cleanup\`: where Takeout cleanup puts its clean copies by default (you can pick
-  another folder, for example on a bigger drive)
+- `takeout-cleanup\`: where Takeout cleanup puts its clean copies by default. Every export
+  is merged into this one folder, with each photo kept once (you can pick another folder, for
+  example on a bigger drive)
 
 If you choose a folder that already has other files in it, Imagory makes an `Imagory` folder inside it.
 Imagory remembers your choice in a small `config.json` in `%LOCALAPPDATA%\Imagory\`

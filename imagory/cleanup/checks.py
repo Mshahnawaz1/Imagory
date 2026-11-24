@@ -143,8 +143,22 @@ def _existing_output_state(conn: sqlite3.Connection, input_root: Path) -> Folder
             f"({others[-1].input_path}). Choose that folder as the input to finish it first.",
         )
     files = sum(1 for _ in cleaned_paths(conn))
-    message = f"Existing cleanup: {files} files. The new files will be added to it."
+    if finished_run(runs, input_root) is not None:
+        message = (
+            f"This Takeout folder is already cleaned up here ({files} files). "
+            "Analyse to check it for new files; nothing is copied if there are none."
+        )
+    else:
+        message = f"Existing cleanup: {files} files. The new files will be added to it."
     return FolderCheck("add", message)
+
+
+def finished_run(runs: Iterable[db.CleanupRun], input_root: Path | str) -> db.CleanupRun | None:
+    """The latest finished run of ``input_root`` among ``runs`` (paths as in
+    :func:`unfinished_run`)."""
+    target = norm_path(input_root)
+    mine = [r for r in runs if r.status == "done" and norm_path(r.input_path) == target]
+    return max(mine, key=lambda r: r.id, default=None)
 
 
 def cleaned_paths(conn: sqlite3.Connection) -> Iterable[str]:
@@ -192,8 +206,7 @@ def check_folders_for(
         return FolderCheck("refused", "The output folder is inside the Takeout folder.")
     if path_contains(out, inp):
         return FolderCheck("refused", "The Takeout folder is inside the output folder.")
-    outputs = norm_path(paths.cleanup_outputs_dir(library_root))
-    out_ok = out != outputs and path_contains(outputs, out)  # <library>/takeout-cleanup/<name>
+    out_ok = out == norm_path(paths.cleanup_outputs_dir(library_root))  # the shared default
     if path_contains(lib, inp) or (path_contains(lib, out) and not out_ok):
         return FolderCheck("refused", "A folder is inside Imagory's own library folder.")
     cleaned_note = ""
@@ -215,19 +228,11 @@ def check_folders_for(
     return FolderCheck(state.mode, state.message + cleaned_note + _storage_note(output_root))
 
 
-def suggest_output(library_root: Path, input_root: Path) -> Path:
-    """The default output for ``input_root``: ``<library>/takeout-cleanup/<input name>``.
-
-    An unfinished run of this input in that folder is resumed; any other existing folder is
-    left alone and the next free ``<name>-2``, ``-3``... is suggested. Nothing is created.
-    """
-    parent = paths.cleanup_outputs_dir(library_root)
-    base = Path(input_root).name or "takeout"
-    for n in range(1, 1000):
-        candidate = parent / (base if n == 1 else f"{base}-{n}")
-        if not candidate.exists() or _output_state(Path(input_root), candidate).mode == "resume":
-            return candidate
-    return parent / f"{base}-{n + 1}"
+def default_output(library_root: Path) -> Path:
+    """The default output, shared by every Takeout: ``<library>/takeout-cleanup``. Each run
+    merges into it, so exports of several accounts (or the same export twice) end up as one
+    deduplicated copy. Nothing is created."""
+    return paths.cleanup_outputs_dir(library_root)
 
 
 def input_is_source(main_conn: sqlite3.Connection, input_root: Path) -> bool:

@@ -31,6 +31,11 @@ PAGE_INPUT, PAGE_OUTPUT, PAGE_ANALYSE, PAGE_PREVIEW, PAGE_COPY, PAGE_DONE = rang
 
 MAX_LISTED = 50  # failures and unaccounted files shown on the done page
 
+ALREADY_CLEANED_MESSAGE = (
+    "This Takeout is already cleaned up in the output folder: every file and album in it is "
+    "already there, so there is nothing to copy. Nothing was changed and no report was written."
+)
+
 
 def format_bytes(n: int) -> str:
     """Bytes as B, KB, MB or GB (1024-based, one decimal above bytes)."""
@@ -198,9 +203,9 @@ class CleanupWizard(QWidget):
         box = self._add_page("2. Choose the output folder")
         box.addWidget(
             _label(
-                "Cleaned copies go to the suggested folder inside your Imagory folder. "
-                "Browse to use another location, for example a drive with more space "
-                "(outside the Takeout folder)."
+                "Every Takeout is cleaned into the same folder inside your Imagory folder, so "
+                "a photo found in several exports is kept once. Browse to use another "
+                "location, for example a drive with more space (outside the Takeout folder)."
             )
         )
         self.output_path_label = _label("No folder chosen")
@@ -323,12 +328,15 @@ class CleanupWizard(QWidget):
         self.preview_reason = _label()
         self.preview_start = self._primary("Start copying")
         self.preview_start.clicked.connect(self._start_copy)
+        self.preview_close = self._primary("Close")
+        self.preview_close.clicked.connect(self.close)
+        self.preview_close.hide()
         back = QPushButton("Back")
         back.clicked.connect(lambda: self._stack.setCurrentIndex(PAGE_OUTPUT))
         box.addWidget(self.preview_text)
         box.addWidget(self.preview_reason)
         box.addStretch(1)
-        box.addLayout(self._buttons(back, self.preview_start))
+        box.addLayout(self._buttons(back, self.preview_start, self.preview_close))
 
     @Slot(object)
     def show_preview(self, counts: PreviewCounts) -> None:
@@ -345,6 +353,12 @@ class CleanupWizard(QWidget):
             f"Free space: {format_bytes(c.free_bytes)}",
         ]
         self.preview_text.setText("\n".join(lines))
+        self.preview_start.setVisible(not c.already_cleaned)
+        self.preview_close.setVisible(c.already_cleaned)
+        if c.already_cleaned:
+            self.preview_reason.setText(ALREADY_CLEANED_MESSAGE)
+            self._stack.setCurrentIndex(PAGE_PREVIEW)
+            return
         enough = c.bytes_to_copy <= c.free_bytes
         self.preview_start.setEnabled(enough)
         self.preview_reason.setText(

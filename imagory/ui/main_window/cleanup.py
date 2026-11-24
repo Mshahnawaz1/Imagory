@@ -92,7 +92,7 @@ class CleanupController:
                 self.window.sources, self.window.library_root, inp, out
             ),
             self.window,
-            suggest_output=lambda inp: cleanup_checks.suggest_output(self.window.library_root, inp),
+            suggest_output=lambda _inp: cleanup_checks.default_output(self.window.library_root),
         )
         wizard.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         wizard.destroyed.connect(self._on_wizard_destroyed)

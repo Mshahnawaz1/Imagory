@@ -600,12 +600,25 @@ class CleanupPipeline:
             )
             info[row.id] = ("photo", row, row.sidecar_relative_path, album)
 
-        # A JSON file already copied by an earlier run to the same place is not copied again.
-        done_json = {
-            (e.relative_path.casefold(), e.content_hash): e
+        # A JSON file an earlier run already copied (same input path and content) is not
+        # copied again: found at its own place, or through the earlier origin when a clash
+        # renamed the copy (``metadata (1).json``).
+        output_json = {
+            e.id: e
             for e in db.list_extra_files(self.conn, cleaned.id)
             if e.relative_path.startswith(_JSON_PREFIX)
         }
+        done_json = {(e.relative_path.casefold(), e.content_hash): e for e in output_json.values()}
+        for o in db.list_origins(self.conn):
+            earlier_copy = output_json.get(o.extra_file_id) if o.run_id != self._run() else None
+            if earlier_copy is not None:
+                done_json.setdefault(
+                    (
+                        f"{_JSON_PREFIX}{o.original_relative_path}".casefold(),
+                        earlier_copy.content_hash,
+                    ),
+                    earlier_copy,
+                )
         for e in db.list_extra_files(self.conn, temp.id):
             if not e.content_hash:
                 log.warning("Not copying %s: it could not be read", e.relative_path)
@@ -1127,15 +1140,41 @@ class CleanupPipeline:
 
     # -- whole runs ----------------------------------------------------------------------------
 
+    def adds_nothing(self) -> bool:
+        """Whether the planned run would change nothing in the output: no file to copy, and
+        every input file, sidecar and album folder is already recorded by a finished run
+        (:func:`db.count_new_origins`). That is a Takeout already cleaned up into this
+        output. A sidecar whose text changed at the same path is not noticed."""
+        run_id = self._run()
+        if sum(db.copy_status_counts(self.conn, run_id).values()):
+            return False
+        return db.count_new_origins(self.conn, run_id) == 0
+
+    def discard(self) -> None:
+        """Drop this unfinished run and its temporary source (:func:`db.discard_run`), so a
+        Takeout already in the output leaves no run, origins or report behind."""
+        run_id = self._run()
+        db.discard_run(self.conn, run_id, self.temp_source().id)
+        with db.transaction(self.conn):
+            db.delete_setting(self.conn, _renames_key(run_id))
+        log.info("Cleanup run %d of %s discarded: already in the output", run_id, self.input)
+        self.run_id = None
+        self.close()
+
     def run_analysis(self) -> PreviewCounts | None:
         """Stages 1 to 5. Returns the preview, or None when cancelled. A run that is
-        already planned goes straight to the preview."""
+        already planned goes straight to the preview. A run that would add nothing (the
+        Takeout is already in the output) is discarded and its preview says so."""
         self.open()
         if not self.has_plan() and not (
             self.analyse_photos() and self.analyse_other_files() and self.plan()
         ):
             return None
-        return self.preview()
+        preview = self.preview()
+        if self.adds_nothing():
+            self.discard()
+            return replace(preview, already_cleaned=True)
+        return preview
 
     def run_copy(self, input_is_source: bool = False) -> DoneResult | None:
         """Stages 1, 6 and 7. Returns the result, or None when cancelled."""

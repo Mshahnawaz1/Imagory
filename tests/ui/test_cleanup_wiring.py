@@ -157,14 +157,14 @@ def test_full_run_and_add_to_library(window, takeout, qtbot, tmp_path, dialogs):
 def test_default_output_is_inside_the_data_folder_and_can_be_added(
     window, takeout, qtbot, tmp_path, dialogs
 ):
-    """The wizard suggests <data folder>/takeout-cleanup/<name>; Add to library accepts it,
+    """The wizard suggests <data folder>/takeout-cleanup; Add to library accepts it,
     while the same folder added by hand through Add source is refused."""
     win = window
     before = snapshot(takeout)
     win.cleanup.open_wizard()
     wiz = win.cleanup.wizard
     wiz.set_input(takeout)
-    expected = paths.cleanup_outputs_dir(win.library_root) / "Takeout"
+    expected = paths.cleanup_outputs_dir(win.library_root)
     assert wiz._output == expected and wiz.output_path_label.text() == str(expected)
     assert wiz.output_next.isEnabled()
     wiz.output_next.click()

@@ -11,8 +11,8 @@ If you have more than one Google account, or you exported your photos more than 
 ## Option 1: one tidy merged folder
 
 1. Extract each Takeout export into its own folder.
-2. Choose **Clean up Takeout…** and pick the first export (the input) and an empty output folder. Imagory shows what it would copy, then copies it.
-3. Run **Clean up Takeout…** again with the second export as the input, and pick **the same output folder**. Imagory merges the new photos into it, and duplicates are matched against what is already there, so a photo that is in both exports is stored once.
+2. Choose **Clean up Takeout…** and pick the first export (the input). Keep the suggested output folder (`takeout-cleanup` in your Imagory folder), or browse to an empty folder of your own. Imagory shows what it would copy, then copies it.
+3. Run **Clean up Takeout…** again with the second export as the input, and keep **the same output folder** (the suggested one already is). Imagory merges the new photos into it, and duplicates are matched against what is already there, so a photo that is in both exports is stored once.
 4. Repeat for further exports.
 5. On the last page, choose **Add to library**. Your photos appear in one grid, in `YYYY/MM` folders, with their dates, places, people and albums.
 

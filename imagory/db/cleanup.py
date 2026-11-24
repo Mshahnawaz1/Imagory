@@ -588,6 +588,47 @@ def _merge_extra_duplicates(
     )
 
 
+def count_new_origins(conn: sqlite3.Connection, run_id: int) -> int:
+    """How many origins of a run no finished run already recorded with the same input path
+    (exact), sidecar, album folder and kept row. 0 means the run tells the output nothing
+    new about the files it already holds: no new date or people source, no new album."""
+
+    def key(o: FileOrigin) -> tuple:
+        return (
+            o.original_relative_path,
+            o.sidecar_relative_path,
+            o.album_folder,
+            o.file_id,
+            o.extra_file_id,
+        )
+
+    done = {r.id for r in list_runs(conn) if r.status == "done" and r.id != run_id}
+    known = {key(o) for o in list_origins(conn) if o.run_id in done}
+    return sum(1 for o in list_origins(conn, run_id) if key(o) not in known)
+
+
+def discard_run(conn: sqlite3.Connection, run_id: int, temp_source_id: int) -> None:
+    """Drop an unfinished run that adds nothing to the output (a Takeout already cleaned up
+    here), in one transaction: its origins and copies, every row of its temporary source
+    (as :func:`finalise_run` does) and the run itself. Rows of the cleaned source and
+    files on disk are not touched."""
+    run = get_run(conn, run_id)
+    if run is None:
+        raise ValueError(f"No cleanup run {run_id}")
+    if run.status == "done":
+        raise ValueError(f"Cleanup run {run_id} is already finalised")
+    with transaction(conn):
+        photo_ids = _photo_ids_of(conn, "source_id = ?", (temp_source_id,))
+        conn.execute("DELETE FROM file_origins WHERE run_id = ?", (run_id,))
+        conn.execute("DELETE FROM cleanup_copies WHERE run_id = ?", (run_id,))
+        conn.execute("DELETE FROM files WHERE source_id = ?", (temp_source_id,))
+        conn.execute("DELETE FROM extra_files WHERE source_id = ?", (temp_source_id,))
+        conn.execute("DELETE FROM scan_runs WHERE source_id = ?", (temp_source_id,))
+        conn.execute("DELETE FROM sources WHERE id = ?", (temp_source_id,))
+        refresh_photos(conn, photo_ids)
+        conn.execute("DELETE FROM cleanup_runs WHERE id = ?", (run_id,))
+
+
 def _create_run_albums(conn: sqlite3.Connection, run_id: int, cleaned_source_id: int) -> int:
     """Albums for a run's origins, holding the photos whose kept file is in the cleaned
     source. Returns how many album rows are new."""

@@ -13,7 +13,7 @@ Imagory stores everything it knows about your photos in one library folder on yo
 - `imagory.db`: the database. This is the important file. It holds your photo index, albums, people and sources.
 - `thumbs`: the thumbnail cache. It is **disposable**: Imagory makes the thumbnails again when it needs them, so you can leave it out of a backup to save space.
 - `logs`: Imagory's log files.
-- `takeout-cleanup`, if you used [Takeout cleanup](/docs/takeout-cleanup) with the default output folder: the tidy copies of your Takeout exports.
+- `takeout-cleanup`, if you used [Takeout cleanup](/docs/takeout-cleanup) with the default output folder: one tidy, merged copy of all your Takeout exports.
 
 Where is it? On Windows it is `%LOCALAPPDATA%\Imagory\`, and on Linux `~/.local/share/imagory/`. See [Getting started](/docs/getting-started).
 

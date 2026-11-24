@@ -47,9 +47,11 @@ from imagory.db.cleanup import (
     copy_jobs,
     copy_status_counts,
     copy_targets,
+    count_new_origins,
     count_origins,
     create_run,
     delete_extra_files,
+    discard_run,
     export_albums,
     export_files,
     export_runs,
@@ -114,7 +116,7 @@ from imagory.db.schema import (
     open_database,
     schema_version,
 )
-from imagory.db.settings import get_setting, set_setting
+from imagory.db.settings import delete_setting, get_setting, set_setting
 from imagory.db.sources import (
     ALL_SOURCE_TYPES,
     SOURCE_TYPES,
@@ -245,6 +247,8 @@ __all__ = [
     "copy_jobs",
     "copy_status_counts",
     "count_origins",
+    "count_new_origins",
+    "discard_run",
     "run_duplicates",
     "OUTPUT_MIN_VERSION",
     "UNTITLED_ALBUM",
@@ -261,5 +265,6 @@ __all__ = [
     "LastScan",
     "last_scan",
     "get_setting",
+    "delete_setting",
     "set_setting",
 ]

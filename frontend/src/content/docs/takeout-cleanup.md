@@ -23,13 +23,15 @@ Videos and other files are copied too. The Trash folder is not copied, but it is
 ## Steps
 
 1. Extract your Takeout zip files into one folder first.
-2. Choose **Clean up Takeout…**, then pick the extracted export (the input) and an empty output folder. Or choose **Add source…**, pick the export and keep **Clean up first**: Imagory skips straight to the output folder and adds the copy to your library when it is done.
+2. Choose **Clean up Takeout…**, then pick the extracted export (the input). The output folder is filled in for you: `takeout-cleanup` in your Imagory folder, shared by all your exports. Use **Browse** to pick another empty folder instead. Or choose **Add source…**, pick the export and keep **Clean up first**: Imagory skips straight to the output folder and adds the copy to your library when it is done.
 3. Imagory analyses the export and shows what it would copy: how many unique photos, how many duplicates, and how much disk space it needs (about the size of the photos plus 5%). Nothing has been copied yet.
 4. Click **Start copying**. Every copy is checked against the original before it counts as done.
 
 You can cancel at any time. Pick the same folders again and Imagory carries on where it stopped.
 
-A second export, for example from another Google account, can be added to the same output folder. Duplicates are matched against what is already there.
+If you pick an export that is already cleaned up into the output folder, Imagory still analyses it and shows the counts, then tells you it is already there. Nothing is copied and no new report is written.
+
+A second export, for example from another Google account, goes into the same output folder by default. Duplicates are matched against what is already there, so a photo in both exports is stored once.
 
 ## When is it safe to delete the original?
 
