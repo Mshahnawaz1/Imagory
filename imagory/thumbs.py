@@ -161,6 +161,8 @@ class FileResult:
     taken_at_utc: str | None = None
     exif_taken_at: str | None = None
     exif_offset: str | None = None
+    latitude: float | None = None  # EXIF GPS location
+    longitude: float | None = None
 
 
 def process_file(
@@ -210,6 +212,8 @@ def process_file(
         taken_at_utc=date.taken_at_utc,
         exif_taken_at=exif.taken,
         exif_offset=exif.offset,
+        latitude=exif.latitude,
+        longitude=exif.longitude,
     )
 
 

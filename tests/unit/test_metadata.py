@@ -17,6 +17,36 @@ def test_parse_exif_datetime():
     assert metadata.parse_exif_datetime(None) is None
 
 
+def _exif_of(path):
+    with Image.open(path) as img:
+        return metadata.read_exif(img)
+
+
+def test_read_exif_gps_location(tmp_path):
+    south_east = _exif_of(make_image(tmp_path / "a.jpg", gps=(-33.8568, 151.2153)))
+    assert round(south_east.latitude, 4) == -33.8568
+    assert round(south_east.longitude, 4) == 151.2153
+    north_west = _exif_of(make_image(tmp_path / "b.heic", gps=(48.5, -2.25)))
+    assert (north_west.latitude, north_west.longitude) == (48.5, -2.25)
+
+
+def test_read_exif_without_usable_gps(tmp_path):
+    assert _exif_of(make_image(tmp_path / "none.jpg")).latitude is None
+    assert _exif_of(make_image(tmp_path / "zero.jpg", gps=(0.0, 0.0))).latitude is None
+    path = tmp_path / "bad.jpg"
+    exif = Image.Exif()
+    exif.get_ifd(metadata.GPS_IFD)[metadata.TAG_GPS_LATITUDE] = (1.0, 2.0)  # not D, M, S
+    Image.new("RGB", (8, 8)).save(path, exif=exif.tobytes())
+    assert _exif_of(path).latitude is None
+
+
+def test_valid_location():
+    assert metadata.valid_location(48.5, 2.25) == (48.5, 2.25)
+    assert metadata.valid_location(0, 0) == (None, None)
+    assert metadata.valid_location(91, 0) == (None, None)
+    assert metadata.valid_location(10, None) == (None, None)
+
+
 def _job(path, root):
     st = path.stat()
     rel = path.relative_to(root).as_posix()

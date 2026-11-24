@@ -217,6 +217,20 @@ def set_photo_location(
     )
 
 
+def fill_photo_location(
+    conn: sqlite3.Connection, file_id: int, latitude: float | None, longitude: float | None
+) -> None:
+    """Store an EXIF location on the photo of a file only if it has none yet, so a
+    Takeout location (what Google Photos shows) is never replaced by the file's own."""
+    if latitude is None or longitude is None:
+        return
+    conn.execute(
+        "UPDATE photos SET latitude = ?, longitude = ? "
+        "WHERE id = (SELECT photo_id FROM files WHERE id = ?) AND latitude IS NULL",
+        (latitude, longitude, file_id),
+    )
+
+
 class DateInputs(NamedTuple):
     """What a file's date is computed from (PRD §8.4), as stored."""
 

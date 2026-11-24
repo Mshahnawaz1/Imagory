@@ -15,18 +15,24 @@ def make_image(
     taken: str | None = None,
     orientation: int | None = None,
     fmt: str | None = None,
+    gps: tuple[float, float] | None = None,
 ) -> Path:
-    """Write an image; ``taken`` is an EXIF ``YYYY:MM:DD HH:MM:SS`` DateTimeOriginal."""
+    """Write an image; ``taken`` is an EXIF ``YYYY:MM:DD HH:MM:SS`` DateTimeOriginal and
+    ``gps`` a (latitude, longitude) in decimal degrees."""
     path.parent.mkdir(parents=True, exist_ok=True)
     img = Image.new("RGB", size, color)
     fmt = fmt or {".png": "PNG", ".gif": "GIF", ".heic": "HEIF"}.get(path.suffix.lower(), "JPEG")
     kwargs = {}
-    if taken or orientation:
+    if taken or orientation or gps:
         exif = Image.Exif()
         if orientation:
             exif[0x0112] = orientation
         if taken:
             exif.get_ifd(0x8769)[0x9003] = taken
+        if gps:
+            ifd = exif.get_ifd(0x8825)
+            ifd[1], ifd[2] = ("N" if gps[0] >= 0 else "S"), _dms(gps[0])
+            ifd[3], ifd[4] = ("E" if gps[1] >= 0 else "W"), _dms(gps[1])
         kwargs["exif"] = exif.tobytes()
     if fmt == "HEIF":
         # pillow-heif (dev-only) can encode; the app itself decodes with pi-heif.
@@ -35,3 +41,10 @@ def make_image(
         register_heif_opener()
     img.save(path, fmt, **kwargs)
     return path
+
+
+def _dms(degrees: float) -> tuple[float, float, float]:
+    """Decimal degrees as EXIF degrees, minutes and seconds (sign dropped)."""
+    degrees = abs(degrees)
+    whole, minutes = int(degrees), (degrees - int(degrees)) * 60
+    return (whole, int(minutes), round((minutes - int(minutes)) * 60, 4))

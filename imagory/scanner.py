@@ -598,6 +598,10 @@ class Scanner:
                 meta.favorite,
                 meta.uploaded_at_utc,
             )
+        elif self.source.type != "takeout":
+            # A Takeout source uses only its sidecars' geoData (PRD §16), so a location
+            # removed in Google Photos does not come back from the file's EXIF.
+            db.fill_photo_location(self.conn, stored, res.latitude, res.longitude)
         return outcome, stored
 
     def _batches(self, files: list[WalkedFile]) -> Iterator[list[FileJob]]:

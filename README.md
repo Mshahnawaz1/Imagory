@@ -46,6 +46,7 @@ each photo was actually taken.
 
 - **Real dates:** from the photo's EXIF data, then the file name (such as
   `IMG_20190131_235959`), then the file's modified time.
+- **Locations** from the photo's GPS data, shown in the photo's info panel.
 - **Duplicates shown once:** the same photo in three backup folders appears a single time.
 - **Search and filter:** by file name, folder, person, or caption, and by date, source,
   folder, or person.

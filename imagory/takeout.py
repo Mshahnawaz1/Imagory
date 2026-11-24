@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from imagory.dates import to_utc_iso
+from imagory.metadata import valid_location
 from imagory.scanner import SUPPORTED_EXTENSIONS, extension_of, is_skipped_dir
 
 log = logging.getLogger(__name__)
@@ -379,12 +380,7 @@ def _location(data: dict) -> tuple[float | None, float | None]:
     geo = data.get("geoData")
     if not isinstance(geo, dict):
         return None, None
-    lat, lon = _number(geo.get("latitude")), _number(geo.get("longitude"))
-    if lat is None or lon is None or (lat == 0 and lon == 0):
-        return None, None
-    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-        return None, None
-    return lat, lon
+    return valid_location(_number(geo.get("latitude")), _number(geo.get("longitude")))
 
 
 MAX_PEOPLE = 100

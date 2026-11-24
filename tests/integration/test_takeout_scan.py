@@ -27,11 +27,12 @@ def write_sidecar(path, when=TS, title=None, lat=0.0, lon=0.0):
 @pytest.fixture
 def takeout_dir(tmp_path):
     year = tmp_path / "Takeout" / YEAR
-    make_image(year / "IMG_1.jpg", color=(1, 2, 3))
+    make_image(year / "IMG_1.jpg", color=(1, 2, 3), gps=(10.0, 20.0))  # Takeout wins
     write_sidecar(year / "IMG_1.jpg.supplemental-metadata.json", lat=48.5, lon=2.25)
     make_image(year / "IMG_1-edited.jpg", color=(9, 9, 9))  # no sidecar of its own
-    make_image(year / "IMG_2.jpg", color=(4, 5, 6), taken="2018:06:15 14:30:00")
-    write_sidecar(year / "IMG_2.jpg.json")  # JSON 12:00Z, EXIF 14:30: a zone offset
+    make_image(year / "IMG_2.jpg", color=(4, 5, 6), taken="2018:06:15 14:30:00", gps=(5.0, 6.0))
+    # JSON 12:00Z, EXIF 14:30: a zone offset. geoData 0/0: location removed in Google Photos
+    write_sidecar(year / "IMG_2.jpg.json")
     make_image(year / "IMG_3.jpg", color=(7, 8, 9))  # no sidecar: mtime
     write_sidecar(year / "orphan.jpg.json")
     trash = tmp_path / "Takeout" / "Google Photos" / "Trash"
@@ -94,8 +95,9 @@ def test_takeout_scan_dates_location_trash(takeout_dir, lib, caplog):
     assert (lat, lon) == (48.5, 2.25)
 
     # JSON and EXIF within 24 h: EXIF wall clock kept, JSON UTC kept
-    local, utc, how, *_ = file_row(conn, source, f"{YEAR}/IMG_2.jpg")
+    local, utc, how, _, lat, lon = file_row(conn, source, f"{YEAR}/IMG_2.jpg")
     assert (local, utc, how) == ("2018-06-15T14:30:00", "2018-06-15T12:00:00Z", "takeout_json")
+    assert (lat, lon) == (None, None)  # EXIF GPS does not bring back a removed location
 
     row = file_row(conn, source, f"{YEAR}/IMG_3.jpg")
     assert row[2] == "mtime" and row[3] is None
@@ -114,7 +116,8 @@ def test_plain_source_ignores_sidecars(takeout_dir, lib):
     root, conn = lib
     source = run_scan(conn, root, takeout_dir, type="plain")
     row = file_row(conn, source, f"{YEAR}/IMG_1.jpg")
-    assert row[2] == "mtime" and row[3] is None and row[4] is None
+    assert row[2] == "mtime" and row[3] is None
+    assert row[4:] == (10.0, 20.0)  # the file's own EXIF location
     # plain sources do not skip Trash
     assert count(conn, "SELECT COUNT(*) FROM files WHERE relative_path LIKE '%Trash%'") == 1
 
@@ -126,3 +129,15 @@ def test_rescan_unchanged_keeps_sidecar_data(takeout_dir, lib):
     summary = Scanner(conn, source, paths.thumbs_dir(root), root, workers=2).run()
     assert summary.counts.unchanged == 4 and summary.counts.added == 0
     assert [tuple(r) for r in conn.execute(STABLE_COLUMNS)] == [tuple(r) for r in before]
+
+
+def test_takeout_location_wins_over_a_plain_copys_exif(takeout_dir, lib):
+    root, conn = lib
+    plain = run_scan(conn, root, takeout_dir, type="plain")
+    assert file_row(conn, plain, f"{YEAR}/IMG_1.jpg")[4:] == (10.0, 20.0)
+    takeout = run_scan(conn, root, takeout_dir)
+    assert file_row(conn, takeout, f"{YEAR}/IMG_1.jpg")[4:] == (48.5, 2.25)
+    # a later scan of the plain copy does not replace the Takeout location
+    make_image(takeout_dir / YEAR / "IMG_1.jpg", color=(1, 2, 3), gps=(11.0, 21.0))
+    Scanner(conn, plain, paths.thumbs_dir(root), root, workers=2).run()
+    assert file_row(conn, takeout, f"{YEAR}/IMG_1.jpg")[4:] == (48.5, 2.25)
