@@ -58,6 +58,7 @@ class ScanController:
         self.window = window
         self.thread: ScanThread | None = None
         self._prefix = ""  # names the source being scanned when there are several
+        self._quiet = False  # someone else reports the result (the cleanup wizard)
 
     def stop(self) -> None:
         """Cancel a running scan and wait for it (the window is closing)."""
@@ -73,8 +74,11 @@ class ScanController:
         if to_scan and not self.window.busy:
             self.start(to_scan)
 
-    def start(self, to_scan: list[db.Source]) -> None:
+    def start(self, to_scan: list[db.Source], *, quiet: bool = False) -> None:
+        """Scan ``to_scan`` on a thread. ``quiet`` skips the summary box when the scan
+        succeeds or is cancelled; problems are still shown."""
         assert to_scan and self.thread is None
+        self._quiet = quiet
         thread = ScanThread(
             self.window.db_file,
             to_scan,
@@ -137,6 +141,8 @@ class ScanController:
                 "Scan finished with problems",
                 text + "\n\nDetails are in the log (Help > Open log folder).",
             )
+            return
+        if self._quiet:
             return
         cancelled = self.thread is not None and self.thread.cancel_requested
         cancelled = cancelled or any(r.summary.status == "cancelled" for r in results)

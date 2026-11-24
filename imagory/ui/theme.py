@@ -122,6 +122,12 @@ def make_palette(c: Colours) -> QPalette:
     return p
 
 
+def _translucent(hex_colour: str, alpha: float = 0.35) -> str:
+    """``#RRGGBB`` as a translucent ``rgba()``, so text in either theme colour reads on it."""
+    r, g, b = (int(hex_colour[i : i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({r}, {g}, {b}, {alpha})"
+
+
 def stylesheet(c: Colours) -> str:
     return f"""
 QMainWindow, QDialog {{ background: {c.paper}; }}
@@ -145,7 +151,8 @@ QPushButton {{ background: {c.surface}; border: 1px solid {c.line}; border-radiu
 QPushButton:hover {{ background: {c.surface_alt}; }}
 QPushButton:default, QPushButton#primary {{ background: {c.forest}; color: {c.cream};
     border-color: {c.forest}; padding: 5px 14px; }}
-QPushButton:disabled {{ color: {c.muted}; }}
+QPushButton:disabled, QPushButton#primary:disabled {{ background: {c.surface};
+    border-color: {c.line}; color: {c.muted}; }}
 QLineEdit, QComboBox, QDateEdit {{ background: {c.surface}; border: 1px solid {c.line};
     border-radius: 6px; padding: 4px 8px; selection-background-color: {c.selection}; }}
 QLineEdit:focus, QComboBox:focus, QDateEdit:focus {{ border-color: {c.selection}; }}
@@ -160,6 +167,8 @@ QStatusBar::item {{ border: 0; }}
 QProgressBar {{ border: 1px solid {c.line}; border-radius: 4px; background: {c.surface_alt};
     text-align: center; height: 14px; }}
 QProgressBar::chunk {{ background: {c.selection}; border-radius: 3px; }}
+QProgressBar#labelled {{ height: 24px; color: {c.text}; }}
+QProgressBar#labelled::chunk {{ background: {_translucent(c.selection)}; }}
 QToolTip {{ background: {c.forest}; color: {c.cream}; border: 0; padding: 4px 8px; }}
 QScrollBar:vertical {{ background: transparent; width: 12px; margin: 0; }}
 QScrollBar::handle:vertical {{ background: {c.line}; border-radius: 4px; min-height: 36px;
@@ -183,8 +192,8 @@ QLabel#sidebar-heading {{ color: {c.muted}; font-size: 8pt; font-weight: 600;
 QPushButton#chip {{ background: {c.surface_alt}; border: 1px solid {c.line};
     border-radius: 11px; padding: 2px 10px; font-weight: 400; color: {c.text}; }}
 QPushButton#chip:hover {{ border-color: {c.selection}; }}
-QWidget#filter-bar {{ background: {c.surface}; border-bottom: 1px solid {c.line}; }}
 QLabel#folder-chosen {{ color: {c.selection}; font-weight: 600; }}
+QWidget#filter-bar {{ background: {c.surface}; border-bottom: 1px solid {c.line}; }}
 """
 
 

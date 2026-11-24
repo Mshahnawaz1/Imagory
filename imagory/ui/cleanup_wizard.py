@@ -54,6 +54,14 @@ def safe_to_delete_message(copied: int) -> str:
     )
 
 
+def added_message(photos: int, albums: int) -> str:
+    """What Add to library shows once it has finished."""
+    text = f"Added {photos:,} image{'' if photos == 1 else 's'}"
+    if albums:
+        text += f" and {albums:,} album{'' if albums == 1 else 's'}"
+    return text
+
+
 def _label(text: str = "", *, wrap: bool = True) -> QLabel:
     label = QLabel(text)
     label.setTextFormat(Qt.TextFormat.PlainText)
@@ -94,7 +102,7 @@ class CleanupWizard(QWidget):
         self.setWindowTitle("Clean up Takeout")
         self._suggest_output = suggest_output
         self.setWindowFlag(Qt.WindowType.Window, True)
-        self.resize(560, 420)
+        self.resize(680, 420)
         self._check_input = check_input
         self._check_output = check_output
         self._pick_folder = pick_folder or self._default_pick
@@ -161,6 +169,9 @@ class CleanupWizard(QWidget):
     def _build_input(self) -> None:
         box = self._add_page("1. Choose the Takeout folder")
         box.addWidget(_label("Pick the folder you unzipped from Google Takeout. It is only read."))
+        self.input_chosen = _label("✓ Folder selected")
+        self.input_chosen.setObjectName("folder-chosen")
+        self.input_chosen.hide()
         self.input_path_label = _label("No folder chosen")
         self.input_browse = QPushButton("Browse…")
         self.input_browse.clicked.connect(self._browse_input)
@@ -168,10 +179,8 @@ class CleanupWizard(QWidget):
         self.input_next = self._primary("Next")
         self.input_next.setEnabled(False)
         self.input_next.clicked.connect(lambda: self._stack.setCurrentIndex(PAGE_OUTPUT))
+        box.addWidget(self.input_chosen)
         box.addWidget(self.input_path_label)
-        self.input_chosen = _label("✓ Folder selected")
-        self.input_chosen.setObjectName("folder-chosen")
-        self.input_chosen.hide()
         box.addWidget(self.input_browse)
         box.addWidget(self.input_message)
         box.addStretch(1)
@@ -179,13 +188,14 @@ class CleanupWizard(QWidget):
 
     def _browse_input(self) -> None:
         chosen = self._pick_folder(self, "Choose the Takeout folder")
-        box.addWidget(self.input_chosen)
         if chosen:
             self.set_input(Path(chosen))
 
     def set_input(self, folder: Path) -> None:
         self._input = folder
         self.input_path_label.setText(str(folder))
+        self.input_chosen.show()
+        self.input_browse.setText("Change folder…")
         ok, message = self._check_input(folder)
         self.input_message.setText(message if ok else f"Warning: {message}")
         self.input_next.setEnabled(True)
@@ -194,8 +204,6 @@ class CleanupWizard(QWidget):
             self._output_suggested = True
             self.output_path_label.setText(str(self._output))
         self._refresh_output()
-        self.input_chosen.show()
-        self.input_browse.setText("Change folder…")
 
     def start_with_input(self, folder: Path) -> None:
         """Take ``folder`` as the input and open the output page (Add source's "Clean up
@@ -402,14 +410,21 @@ class CleanupWizard(QWidget):
         self.open_report_button.clicked.connect(self._open_report)
         self.add_button = self._primary("Add to library")
         self.add_button.clicked.connect(self.add_to_library)
+        # Add to library's progress and result, as text inside a bar beside the buttons.
+        self.add_bar = QProgressBar()
+        self.add_bar.setObjectName("labelled")  # theme: room and contrast for its text
+        self.add_bar.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        longest = added_message(99_999, 999)
+        self.add_bar.setMinimumWidth(self.add_bar.fontMetrics().horizontalAdvance(longest) + 24)
+        self.add_bar.hide()
         box.addWidget(self.done_summary)
         box.addWidget(self.done_details)
         box.addWidget(self.swap_label)
         box.addWidget(self.swap_button)
         box.addStretch(1)
-        box.addLayout(
-            self._buttons(self.open_folder_button, self.open_report_button, self.add_button)
-        )
+        buttons = self._buttons(self.open_folder_button, self.open_report_button, self.add_button)
+        buttons.insertWidget(0, self.add_bar, 2)
+        box.addLayout(buttons)
 
     @Slot(object)
     def show_done(self, result: DoneResult) -> None:
@@ -433,6 +448,7 @@ class CleanupWizard(QWidget):
                     details.append(f"{title} ({len(items)}):\n{shown}{extra}")
         self.done_details.setText("\n\n".join(details))
         self.add_button.setEnabled(True)
+        self.add_bar.hide()
         self.swap_label.hide()
         self.swap_button.hide()
         self._stack.setCurrentIndex(PAGE_DONE)
@@ -449,10 +465,34 @@ class CleanupWizard(QWidget):
         """Add to library, as its button does (called directly when the cleanup was started
         from Add source)."""
         self.add_button.setEnabled(False)
+        self.show_adding(0, 0)
         self.add_to_library_requested.emit()
         if self._done and self._done.input_is_source:
             self.swap_label.show()
             self.swap_button.show()
+
+    @Slot(int, int)
+    def show_adding(self, done: int, total: int) -> None:
+        """Add to library is scanning the output; ``total`` 0 means not known yet (the bar
+        then shows a busy animation)."""
+        self._set_add_bar(min(done, total), total, f"Adding {done:,} of {total:,} images")
+
+    def show_added(self, message: str) -> None:
+        self._set_add_bar(1, 1, message)
+
+    def show_add_failed(self, message: str) -> None:
+        """Add to library stopped; the button can be clicked again. An empty ``message``
+        hides the bar."""
+        self._set_add_bar(0, 1, message)
+        self.add_bar.setVisible(bool(message))
+        self.add_button.setEnabled(True)
+
+    def _set_add_bar(self, value: int, maximum: int, text: str) -> None:
+        self.add_bar.setRange(0, maximum)
+        self.add_bar.setValue(value)
+        self.add_bar.setFormat(text)
+        self.add_bar.setToolTip(text)
+        self.add_bar.show()
 
     # -- closing ---------------------------------------------------------------------------
     def closeEvent(self, event: QCloseEvent) -> None:

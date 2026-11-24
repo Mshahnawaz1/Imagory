@@ -170,6 +170,27 @@ def test_preview_of_a_takeout_already_cleaned_offers_only_close(wiz):
     assert wiz.preview_reason.text() == ""
 
 
+def test_add_to_library_shows_progress_then_the_result_in_its_bar(wiz):
+    wiz.show_done(done())
+    assert wiz.add_bar.isHidden()
+    wiz.add_to_library()
+    assert not wiz.add_bar.isHidden() and not wiz.add_button.isEnabled()
+    wiz.show_adding(5, 20)
+    assert wiz.add_bar.value() == 5 and wiz.add_bar.format() == "Adding 5 of 20 images"
+    wiz.show_add_failed("Not finished")
+    assert wiz.add_bar.format() == "Not finished" and wiz.add_button.isEnabled()
+    wiz.add_to_library()
+    wiz.show_added("Added 3 images")
+    assert wiz.add_bar.format() == "Added 3 images" and wiz.add_bar.value() == 1
+    wiz.show_add_failed("")  # refused before it started
+    assert wiz.add_bar.isHidden()
+
+
+def test_added_message():
+    assert cw.added_message(1, 0) == "Added 1 image"
+    assert cw.added_message(2822, 5) == "Added 2,822 images and 5 albums"
+
+
 def test_format_bytes():
     assert cw.format_bytes(5) == "5 B"
     assert cw.format_bytes(2048) == "2.0 KB"

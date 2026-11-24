@@ -39,7 +39,7 @@ When the wizard says so. It says this only when every file in the export (except
 
 ## Add to library
 
-On the last page, **Add to library** adds the output folder as a source of type *cleaned* and creates its albums. If an album name is already taken, the new one gets "(Takeout)" added. Photos keep their dates and people, and files with no real date stay undated instead of getting the unzip time.
+On the last page, **Add to library** adds the output folder as a source of type *cleaned* and creates its albums. A progress bar shows how many photos have been added so far, and a message confirms when they are all in your library. If an album name is already taken, the new one gets "(Takeout)" added. Photos keep their dates and people, and files with no real date stay undated instead of getting the unzip time.
 
 If the original export was already a source, Imagory offers to remove it, after you confirm. Your photos keep their albums and people.
 

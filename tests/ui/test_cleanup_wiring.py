@@ -176,9 +176,34 @@ def test_default_output_is_inside_the_data_folder_and_can_be_added(
     assert not win.source_actions.check_folder(expected)  # by hand: refused
     assert dialogs[0]["warning"]
     wiz.add_button.click()
+    assert not wiz.add_bar.isHidden() and wiz.add_bar.format().startswith("Adding")
     wait_scan(win, qtbot)
     assert [s.root_path for s in win.sources if s.type == "cleaned"] == [str(expected)]
+    # The wizard reports the result itself, instead of the scan summary box.
+    photos = db.source_stats(win.conn)[win.sources[0].id].photos
+    albums = len(db.list_albums(win.conn))
+    assert albums and wiz.add_bar.format() == cw.added_message(photos, albums)
+    assert not wiz.add_bar.isHidden() and not wiz.add_button.isEnabled()
+    assert not [t for t, _ in dialogs[0]["information"] if t.startswith("Scan")]
     assert_unchanged(takeout, before)
+
+
+def test_add_result_is_a_message_box_when_the_wizard_was_closed(window, takeout, qtbot, dialogs):
+    win = window
+    win.cleanup.open_wizard()
+    wiz = win.cleanup.wizard
+    wiz.set_input(takeout)
+    wiz.output_next.click()
+    qtbot.waitUntil(lambda: wiz.page == cw.PAGE_PREVIEW, timeout=WAIT)
+    wiz.preview_start.click()
+    qtbot.waitUntil(lambda: wiz.page == cw.PAGE_DONE, timeout=WAIT)
+    qtbot.waitUntil(lambda: not win.cleaning, timeout=WAIT)
+    wiz.add_button.click()
+    wiz.close()
+    qtbot.waitUntil(lambda: win.cleanup.wizard is None, timeout=WAIT)
+    wait_scan(win, qtbot)
+    added = [text for title, text in dialogs[0]["information"] if title == "Add to library"]
+    assert len(added) == 1 and added[0].startswith("Added ")
 
 
 def test_wizard_keeps_a_browsed_output_when_the_input_changes(window, takeout, tmp_path):

@@ -16,7 +16,7 @@ from imagory import db, paths, sources
 from imagory.cleanup import checks as cleanup_checks
 from imagory.cleanup.types import DoneResult
 from imagory.ui.cleanup_thread import CleanupThread
-from imagory.ui.cleanup_wizard import CleanupWizard
+from imagory.ui.cleanup_wizard import CleanupWizard, added_message
 from imagory.ui.info_panel import show_in_explorer
 from imagory.ui.main_window.source_actions import emptied_albums_note
 
@@ -262,7 +262,7 @@ class CleanupController:
         self._swap_context = None
         wizard = self.wizard
         if wizard is not None:
-            wizard.add_button.setEnabled(True)
+            wizard.show_add_failed("")
             wizard.swap_button.hide()
             wizard.swap_label.hide()
 
@@ -286,22 +286,53 @@ class CleanupController:
         self._pending_add = add
         if run_id is not None and input_root is not None:
             self._swap_context = add
-        self.window.scan.start([self.window.sources_by_id[source.id]])
+        # An add from the wizard (it has a run) shows its progress and result there
+        # (_report_add) instead of the scan summary box.
+        from_wizard = run_id is not None
+        self.window.scan.start([self.window.sources_by_id[source.id]], quiet=from_wizard)
+        wizard = self.wizard
+        if from_wizard and wizard is not None:
+            self.window.scan.thread.progressed.connect(
+                lambda p: self._to_wizard(
+                    wizard,
+                    "show_adding",
+                    p.processed,
+                    p.to_process if p.phase == "processing" else 0,
+                )
+            )
         return source
+
+    def _report_add(self, add: CleanedAdd, message: str, *, failed: bool = False) -> None:
+        """Tell the user how an Add to library from the wizard (it has a run) ended: on the
+        wizard's done page, or in a message box if the wizard was closed meanwhile."""
+        if add.run_id is None:
+            return  # a plain Add source: the scan summary already said it
+        if self.wizard is None:
+            QMessageBox.information(self.window, "Add to library", message)
+        elif failed:
+            self.wizard.show_add_failed(message)
+        else:
+            self.wizard.show_added(message)
 
     def _after_cleaned_scan(self, add: CleanedAdd) -> None:
         last = db.last_scan(self.window.conn, add.source_id)
         if last is None or last.status != "completed":
-            return  # the scan said why
+            self._report_add(add, "Not finished: click Add to library again", failed=True)
+            return
         output_db = paths.cleanup_db_path(add.output)
+        albums = []
         try:
-            sources.import_run_albums(self.window.conn, output_db, add.run_id, add.source_id)
+            albums = sources.import_run_albums(
+                self.window.conn, output_db, add.run_id, add.source_id
+            )
         except (ValueError, db.OutputDatabaseError) as exc:
             log.warning("Album import for %s failed: %s", add.output, exc)
             QMessageBox.warning(self.window, "Albums", f"The albums could not be created:\n{exc}")
         self.window.refresh_sidebar()
         self.window.fill_albums_menu()
         self.window.reload_grid()
+        stats = db.source_stats(self.window.conn).get(add.source_id)
+        self._report_add(add, added_message(stats.photos if stats else 0, len(albums)))
         if add.run_id is not None and add.input is not None:
             self._offer_swap(add, quiet=True)
 

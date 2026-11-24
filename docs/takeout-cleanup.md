@@ -172,7 +172,10 @@ the window while work is running asks whether to cancel.
 5. **Copy:** progress (files and bytes) and Cancel.
 6. **Done:** a summary, a verification result ("All N files copied and verified. You can delete the
    original Takeout folder if you want; Imagory never does."), or the list of failures. Buttons:
-   Open folder, Open report, **Add to library** (then the swap offer when it applies).
+   Open folder, Open report, **Add to library** (then the swap offer when it applies). While
+   Add to library scans the output, a progress bar beside the buttons reads "Adding N of M
+   images", then "Added N images and K albums" in place of the usual scan summary box (a message
+   box if the wizard was closed meanwhile).
 
 All text shown from sidecars is escaped, as in the info panel.
 
