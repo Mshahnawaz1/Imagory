@@ -80,6 +80,14 @@ Create new modules as the work needs them.
 - Keep commits focused, and only commit when asked.
 - PRs should include a short summary, test results, and any PRD impact.
 
+## Parallel agents
+A branch alone does not isolate agents: one folder shares its files, checked-out branch and staging area with every agent working in it.
+- **Alone:** an agent works in the main checkout (`/home/frontier/projects/imagory`) as usual.
+- **Check first:** before editing, check whether another agent is already working here: another Claude session open in this project, the checkout not on the branch you expect, or uncommitted changes you didn't make (`git status`). If any of these is true, don't edit, switch branches or commit in the main checkout.
+- **Busy:** work in your own git worktree instead, on your own branch from the local `main`: `git worktree add ../imagory-<task> -b <type>/<task> main`, then `uv sync` there and use an `IMAGORY_LIBRARY` of its own. Tell the user you did.
+- **During work:** commit only your own changes. If files you didn't touch change under you, stop and tell the user.
+- **Done:** commit on your branch and stop. The user merges one branch at a time (`git merge <branch>`, then the tests) and removes the worktree (`git worktree remove`, `git branch -d`).
+
 ## Keeping docs in sync
 - If a change alters scope, architecture, the schema, or a decision, update `PRD.md` (including the decisions log in §16) in the same change, or flag the mismatch.
 - Update `README.md` when user-facing behaviour, setup, or build steps change. The README must state the offline/privacy promise prominently (PRD §11).
