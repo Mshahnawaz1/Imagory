@@ -5,9 +5,10 @@ commits, are in `docs/changelog/v<version>.md`.
 
 How to keep it up to date:
 - Each user-visible change, and each schema migration, gets a bullet in the version file
-  of the release in progress, in the same commit as the change. Add the commit hash in
-  brackets afterwards: the next commit that touches the file fills in the hashes still
-  missing, and all are checked at release with `git log`.
+  of the release in progress, in the same commit as the change. It ends with the date and
+  commit hash in brackets, for example (2026-11-26, `abc1234`). The hash can't be known
+  in its own commit, so the next commit that touches the file fills in missing hashes;
+  all are checked at release with `git log`.
 - Version file sections: Added, Changed, Fixed, Library and upgrade notes, Website.
 - Write for users: what changed and why it matters, not which module.
 - Here, keep one short bullet per main change, without hashes.
