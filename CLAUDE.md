@@ -34,7 +34,7 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 | `takeout.py` | Takeout detection, sidecar matching and reading (PRD §8.3) |
 | `dates.py` | Date rules (PRD §8.4), pure functions |
 | `cleanup/` | Takeout cleanup (PRD §8.10): `types`, `checks`, `inventory`, `planning` (pure rules), `hashing`, `copying`, `export` and `pipeline` (the stages, run by `ui/cleanup_thread.py`). Its `__init__.py` imports nothing, so `db` can import `cleanup.types` without a cycle |
-| `ui/` | Main window, grid, viewer, dialogs. `ui/main_window/` holds `MainWindow` (layout, menus, grid, viewer, sidebar, albums) and the three controllers it owns: `window.source_actions`, `window.scan` and `window.cleanup` |
+| `ui/` | Main window, grid, viewer, dialogs. `ui/main_window/` holds `MainWindow` (layout, menus, grid, viewer, sidebar, albums) and the four controllers it owns: `window.source_actions`, `window.scan`, `window.cleanup` and `window.people` |
 
 Outside the package:
 - `tests/`: pytest, in `unit/` (pure logic, no database or Qt), `integration/` (database, scans and cleanup runs, no Qt) and `ui/` (Qt widgets and window wiring). Shared helpers (`conftest.py`, `db_helpers.py`, `fs_snapshot.py`, `imaging.py`) stay in `tests/`.

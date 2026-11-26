@@ -65,7 +65,8 @@ Imagory reads them, so a Takeout export opens the way it looked in Google Photos
 - **Albums**, rebuilt in the sidebar from the album folders in the export.
 - **People's faces from Google Photos:** the face groups you named in Google Photos come
   across as people you can browse and filter by. Imagory uses Google's people data as it is
-  in the export; it doesn't run face recognition itself.
+  in the export; it doesn't run face recognition itself. You can rename, merge, hide and
+  delete people, add or remove their photos, and reset them to what Takeout said.
 - **Captions and favourites.**
 
 ### 3. Cleaning up a Google Takeout export
@@ -189,7 +190,8 @@ tar -xzf Imagory-0.2.1-linux-x86_64.tar.gz
 2. **Browse:** photos appear in the grid, newest first with month headers, while the scan runs
    in the background. You can cancel at any time.
 3. **Find photos:** use the search box and filters, or pick an album or a person in the
-   sidebar.
+   sidebar. Right-click a person to rename, merge, hide or delete them; **Add to person…**
+   tags the selected photos.
 4. **View:** double-click a thumbnail or press Enter. **Left** and **Right** move between
    photos. Esc returns to the grid. The info panel shows the date, place, camera and exposure,
    people, and file details.

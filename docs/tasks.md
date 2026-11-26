@@ -83,6 +83,7 @@ The feature is merged (see Completed). Still to check on real Windows, not WSL:
   - §8.8 Albums menu, "Add to album" (toolbar and right-click), album view, "Remove from album", disabled during scans
   - §8.6 viewer zoom/pan, info panel, Show in Explorer, "Open in viewer" in the right-click menu
 - [x] People from Takeout: people, caption, favourite, upload time read from sidecars; People sidebar section, person filter and search, info panel rows (`docs/archive/people-tasks.md`, PRD §8.9). Theme check by eye still open
+- [x] Editable people (PRD §8.9, `docs/face-recognition.md` phase 1): baseline schema 7 with older databases kept aside; rename, merge, hide, delete, add to and remove from person; Reset people (per source) and Reset all people to Takeout; People menu, sidebar person menu and Hidden list. Theme check by eye and the Windows run still open
 - [x] Takeout cleanup (PRD §8.10, `docs/takeout-cleanup.md`, four agent waves): migration 5 and `cleaned` sources, planning, verified copy, `metadata.json` and report, fake Takeout cases, wizard, pipeline, main window wiring, benchmark (50,000 photos on WSL in about 6 minutes)
 
 ### Releases
