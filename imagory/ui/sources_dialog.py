@@ -179,6 +179,8 @@ class SourcesDialog(QDialog):
         self.type_button = QPushButton("Change type…", self)
         self.relocate_button = QPushButton("Relocate…", self)
         self.remove_missing_button = QPushButton("Remove missing…", self)
+        self.reset_people_button = QPushButton("Reset people…", self)
+        self.reset_people_button.setToolTip("Put back the people Takeout named on these photos")
         self.remove_button = QPushButton("Remove…", self)
         close_button = QPushButton("Close", self)
         self.add_button.clicked.connect(window.source_actions.add_source_interactive)
@@ -187,6 +189,7 @@ class SourcesDialog(QDialog):
         self.type_button.clicked.connect(self._change_type)
         self.relocate_button.clicked.connect(self._relocate)
         self.remove_missing_button.clicked.connect(self._remove_missing)
+        self.reset_people_button.clicked.connect(self._reset_people)
         self.remove_button.clicked.connect(self._remove)
         close_button.clicked.connect(self.accept)
 
@@ -198,6 +201,7 @@ class SourcesDialog(QDialog):
             self.type_button,
             self.relocate_button,
             self.remove_missing_button,
+            self.reset_people_button,
             self.remove_button,
         ):
             buttons.addWidget(button)
@@ -258,6 +262,7 @@ class SourcesDialog(QDialog):
             self.rename_button,
             self.type_button,
             self.relocate_button,
+            self.reset_people_button,
             self.remove_button,
         ):
             button.setEnabled(has and idle)
@@ -265,6 +270,8 @@ class SourcesDialog(QDialog):
         # A cleaned source's type is fixed (PRD §8.10), so "Change type…" isn't offered.
         source = self.selected_source()
         self.type_button.setVisible(source is None or source.type in db.SOURCE_TYPES)
+        # Only Takeout and cleaned sources bring people.
+        self.reset_people_button.setVisible(source is not None and source.type != "plain")
 
     def _selected_missing(self) -> int:
         source = self.selected_source()
@@ -285,6 +292,10 @@ class SourcesDialog(QDialog):
     def _relocate(self) -> None:
         if (source := self.selected_source()) is not None:
             self.window_.source_actions.relocate_source_interactive(source)
+
+    def _reset_people(self) -> None:
+        if (source := self.selected_source()) is not None:
+            self.window_.people.reset_source_interactive(source)
 
     def _remove(self) -> None:
         if (source := self.selected_source()) is not None:

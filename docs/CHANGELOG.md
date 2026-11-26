@@ -22,6 +22,7 @@ How to keep it up to date:
 - Choose where Imagory keeps its data on first run.
 - Location from EXIF GPS for photos in plain folders.
 - Camera, lens and exposure in the info panel.
+- Edit people (rename, merge, hide, delete, add and remove photos) and reset them to Takeout.
 - Time zones worked out from the GPS time; burst photos in shooting order.
 - Clean up Takeout: one shared output folder, re-runs on a cleaned export are skipped,
   and Add to library shows its progress.

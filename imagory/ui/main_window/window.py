@@ -1,8 +1,8 @@
 """The main window: layout, menus, the grid and viewer, the sidebar, albums, and Help.
 
-Sources, scanning and Takeout cleanup are run by the controllers in this package
-(:mod:`.source_actions`, :mod:`.scan`, :mod:`.cleanup`), reached as ``window.source_actions``,
-``window.scan`` and ``window.cleanup``.
+Sources, scanning, Takeout cleanup and people editing are run by the controllers in this
+package (:mod:`.source_actions`, :mod:`.scan`, :mod:`.cleanup`, :mod:`.people`), reached as
+``window.source_actions``, ``window.scan``, ``window.cleanup`` and ``window.people``.
 """
 
 from __future__ import annotations
@@ -44,6 +44,7 @@ from imagory.ui.filter_bar import FilterBar
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
 from imagory.ui.icons import app_icon
 from imagory.ui.main_window.cleanup import CleanupController
+from imagory.ui.main_window.people import PeopleController
 from imagory.ui.main_window.scan import ScanController
 from imagory.ui.main_window.source_actions import SourceActions
 from imagory.ui.photo_grid import PhotoGrid
@@ -121,6 +122,7 @@ class MainWindow(QMainWindow):
         self.source_actions = SourceActions(self)
         self.scan = ScanController(self)
         self.cleanup = CleanupController(self)
+        self.people = PeopleController(self)
         self._anchor_id: int | None = None  # photo to keep in view across a grid reload
         self.closing = False
         self.album: db.Album | None = None  # the album being shown, if any
@@ -164,7 +166,7 @@ class MainWindow(QMainWindow):
             self,
             sources=lambda: [(s.id, s.label) for s in self.sources],
             folders=lambda source_id: db.folder_paths(self.conn, source_id),
-            people=self._people_rows,
+            people=lambda: [(p.id, p.name, p.photo_count) for p in db.list_people(self.conn)],
         )
         self.filter_bar.filterChanged.connect(self._on_filter_changed)
         self.album_bar = self._build_album_bar()
@@ -172,7 +174,8 @@ class MainWindow(QMainWindow):
         self.sidebar.allPhotosRequested.connect(self._sidebar_all_photos)
         self.sidebar.duplicatesRequested.connect(self._sidebar_duplicates)
         self.sidebar.albumRequested.connect(self._sidebar_album)
-        self.sidebar.personRequested.connect(self._sidebar_person)
+        self.sidebar.personRequested.connect(self.show_person)
+        self.sidebar.personMenuRequested.connect(self._show_person_menu)
         self.sidebar.sourceRequested.connect(self._sidebar_source)
         self.sidebar.manageAlbumsRequested.connect(self.show_albums)
         self.sidebar.manageSourcesRequested.connect(self.show_sources)
@@ -240,6 +243,7 @@ class MainWindow(QMainWindow):
         toolbar.addAction(self.sources_action)
         toolbar.addSeparator()
         toolbar.addAction(self.add_to_album_action)
+        toolbar.addAction(self.people.add_action)
         self.addToolBar(toolbar)
         self.toolbar = toolbar
 
@@ -277,6 +281,10 @@ class MainWindow(QMainWindow):
         self.albums_menu = self.menuBar().addMenu("&Albums")
         self.albums_menu.aboutToShow.connect(self.fill_albums_menu)
         self.fill_albums_menu()
+
+        self.people_menu = self.menuBar().addMenu("&People")
+        self.people_menu.aboutToShow.connect(lambda: self.people.fill_menu(self.people_menu))
+        self.people.fill_menu(self.people_menu)
 
         help_menu = self.menuBar().addMenu("&Help")
         help_menu.addAction("Open log folder", self.open_log_folder)
@@ -492,14 +500,15 @@ class MainWindow(QMainWindow):
             db.set_setting(self.conn, SIDEBAR_SETTING, value)
             self.conn.commit()
 
-    def _people_rows(self) -> list[tuple[int, str, int]]:
-        return [(p.id, p.name, p.photo_count) for p in db.list_people(self.conn)]
-
     def refresh_sidebar(self) -> None:
-        people = self._people_rows()
-        self.sidebar.set_people(people)
+        people = db.list_people(self.conn)
+        rows = [(p.id, p.name, p.photo_count) for p in people]
+        self.sidebar.set_people(
+            [r for r, p in zip(rows, people, strict=True) if not p.hidden],
+            [r for r, p in zip(rows, people, strict=True) if p.hidden],
+        )
         self.sidebar.set_people_enabled(not self.scanning)
-        self.filter_bar.set_people(people)
+        self.filter_bar.set_people(rows)
         self.sidebar.set_albums((a.id, a.name, a.photo_count) for a in db.list_albums(self.conn))
         self.sidebar.set_sources((s.id, s.label) for s in self.sources)
         self._sync_sidebar_selection()
@@ -530,12 +539,17 @@ class MainWindow(QMainWindow):
         album = next((a for a in db.list_albums(self.conn) if a.id == album_id), None)
         self.show_album(album)
 
-    def _sidebar_person(self, person_id: int) -> None:
+    def show_person(self, person_id: int) -> None:
         """Show one person's photos. Like an album, it combines with the other filters."""
         if self.scanning:
             return
         self.filter_bar.set_filter(replace(self.filter_bar.filter(), person_id=person_id))
         self._sync_sidebar_selection()
+
+    def _show_person_menu(self, person_id: int, pos) -> None:
+        menu = self.people.person_menu(person_id)
+        menu.exec(pos)
+        menu.deleteLater()
 
     def _sidebar_source(self, source_id: int) -> None:
         self.album = None
@@ -598,6 +612,7 @@ class MainWindow(QMainWindow):
         self.add_to_album_action.setEnabled(has_selection)
         self.remove_from_album_action.setEnabled(has_selection and self.album is not None)
         self.manage_albums_action.setEnabled(idle)
+        self.people.update_actions()
 
     def build_grid_menu(self, index: int | None = None) -> QMenu:
         """The right-click menu of the grid for the current selection."""
@@ -608,6 +623,9 @@ class MainWindow(QMainWindow):
         menu.addAction(self.add_to_album_action)
         if self.album is not None:
             menu.addAction(self.remove_from_album_action)
+        menu.addAction(self.people.add_action)
+        if self.people.shown_person() is not None:
+            menu.addAction(self.people.remove_action)
         return menu
 
     def _show_grid_menu(self, pos) -> None:

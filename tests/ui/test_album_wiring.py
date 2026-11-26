@@ -88,11 +88,11 @@ def test_album_view_combines_with_the_filter(window, qtbot):
 def test_context_menu_and_albums_menu(window):
     window.grid.click(1, Qt.KeyboardModifier.NoModifier)
     menu = window.build_grid_menu()
-    assert [a.text() for a in menu.actions()] == ["Add to album…"]
+    assert [a.text() for a in menu.actions()] == ["Add to album…", "Add to person…"]
     album_id = db.create_album(window.conn, "Trip")
     window.show_album(next(a for a in db.list_albums(window.conn) if a.id == album_id))
     texts = [a.text() for a in window.build_grid_menu().actions()]
-    assert texts == ["Add to album…", "Remove from album"]
+    assert texts == ["Add to album…", "Remove from album", "Add to person…"]
     window.fill_albums_menu()
     assert any(a.text().startswith("Trip") and a.isChecked() for a in window.albums_menu.actions())
 
