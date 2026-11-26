@@ -116,6 +116,35 @@ def test_rescan_never_removes_people(takeout_dir, lib):
     assert db.people_for_photo(conn, original) == ["Anna", "Ben", "Chloé", "Dev"]
 
 
+def test_people_edits_survive_a_rescan(takeout_dir, lib):
+    root, conn = lib
+    source = db.create_source(conn, str(takeout_dir), "T", "takeout")
+    scan(conn, root, source)
+    by_name = {p.name: p.id for p in db.list_people(conn)}
+    original = photo_id(conn, source, f"{A}/IMG_1.jpg")
+    edited = photo_id(conn, source, f"{A}/IMG_1-edited.jpg")
+    db.rename_person(conn, by_name["Anna"], "Anna Smith")
+    db.delete_person(conn, by_name["Chloé"])
+    db.remove_photos_from_person(conn, by_name["Ben"], [edited])
+
+    image = takeout_dir / A / "IMG_1-edited.jpg"
+    os.utime(image, (image.stat().st_atime, image.stat().st_mtime + 100))  # force a re-read
+    make_image(takeout_dir / A / "IMG_3.jpg", color=(7, 8, 9))
+    write_sidecar(takeout_dir / A / "IMG_3.jpg.json", people=names("Anna", "Chloé"))
+    before = snapshot(takeout_dir)
+    scan(conn, root, source)
+    assert snapshot(takeout_dir) == before
+
+    new = photo_id(conn, source, f"{A}/IMG_3.jpg")
+    assert db.people_for_photo(conn, new) == ["Anna Smith"]
+    assert db.people_for_photo(conn, edited) == ["Anna Smith"]
+    assert db.people_for_photo(conn, original) == ["Anna Smith", "Ben"]
+
+    db.reset_all_people(conn)
+    assert db.people_for_photo(conn, new) == ["Anna", "Chloé"]
+    assert db.people_for_photo(conn, edited) == ["Anna", "Ben"]
+
+
 def test_plain_source_reads_no_people(takeout_dir, lib):
     root, conn = lib
     source = db.create_source(conn, str(takeout_dir), "P", "plain")

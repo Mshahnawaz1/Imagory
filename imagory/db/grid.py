@@ -178,7 +178,7 @@ def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
         file_conds.append(
             "(c.relative_path LIKE ? ESCAPE '\\' "
             "OR EXISTS (SELECT 1 FROM photo_people tp JOIN people tn ON tn.id = tp.person_id "
-            "WHERE tp.photo_id = c.photo_id AND tn.name LIKE ? ESCAPE '\\') "
+            "WHERE tp.photo_id = c.photo_id AND tn.hidden = 0 AND tn.name LIKE ? ESCAPE '\\') "
             "OR EXISTS (SELECT 1 FROM photos td WHERE td.id = c.photo_id "
             "AND td.description LIKE ? ESCAPE '\\'))"
         )

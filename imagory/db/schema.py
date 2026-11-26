@@ -29,8 +29,6 @@ def _execute_script(conn: sqlite3.Connection, script: str) -> None:
         raise ValueError(f"Incomplete SQL statement: {buffer.strip()[:80]}")
 
 
-# Column order matches the databases built during development, so every database at the
-# baseline has the same layout.
 _SCHEMA = """
 CREATE TABLE sources (
     id              INTEGER PRIMARY KEY,
@@ -57,7 +55,16 @@ CREATE TABLE photos (
     longitude       REAL,
     description     TEXT,
     favorite        INTEGER NOT NULL DEFAULT 0,
-    uploaded_at_utc TEXT
+    uploaded_at_utc TEXT,
+    -- EXIF camera details (PRD §8.6)
+    camera_make       TEXT,
+    camera_model      TEXT,
+    lens_model        TEXT,
+    f_number          REAL,
+    exposure_time     REAL,
+    iso               INTEGER,
+    focal_length      REAL,
+    focal_length_35mm INTEGER
 );
 
 -- exif_taken_at and exif_offset keep the EXIF date inputs, so dates can be recomputed
@@ -118,12 +125,39 @@ CREATE TABLE album_photos (
     PRIMARY KEY (album_id, photo_id)
 );
 
+-- People (PRD §8.9). takeout_names keeps the names read from Takeout exactly as read; the
+-- user's edits (renames, merges, removals, deletions) live in people, photo_people,
+-- person_aliases and photo_people_removed, so the Takeout state can always be re-derived.
 CREATE TABLE people (
-    id   INTEGER PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE COLLATE NOCASE
+    id     INTEGER PRIMARY KEY,
+    name   TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    hidden INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE photo_people (
+    photo_id  INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+    person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    origin    TEXT NOT NULL CHECK (origin IN ('takeout', 'manual')),
+    PRIMARY KEY (photo_id, person_id, origin)
+);
+
+CREATE TABLE takeout_names (
+    photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+    name     TEXT NOT NULL COLLATE NOCASE,
+    PRIMARY KEY (photo_id, name)
+);
+
+-- A name that no longer is a person's name, so a Takeout name finds the person it now
+-- belongs to: 'renamed' and 'merged' point at it, 'deleted' (person_id NULL) keeps a scan
+-- from recreating it.
+CREATE TABLE person_aliases (
+    name      TEXT PRIMARY KEY COLLATE NOCASE,
+    person_id INTEGER REFERENCES people(id) ON DELETE SET NULL,
+    kind      TEXT NOT NULL CHECK (kind IN ('renamed', 'merged', 'deleted'))
+);
+
+-- The user removed this photo from this person: scans never link them again.
+CREATE TABLE photo_people_removed (
     photo_id  INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
     person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
     PRIMARY KEY (photo_id, person_id)
@@ -209,26 +243,11 @@ CREATE INDEX idx_cleanup_copies_run_status ON cleanup_copies(run_id, status);
 """
 
 
-def _add_camera_columns(conn: sqlite3.Connection) -> None:
-    """Version 6: EXIF camera, lens and exposure on photos (PRD §8.6)."""
-    for column, kind in (
-        ("camera_make", "TEXT"),
-        ("camera_model", "TEXT"),
-        ("lens_model", "TEXT"),
-        ("f_number", "REAL"),
-        ("exposure_time", "REAL"),
-        ("iso", "INTEGER"),
-        ("focal_length", "REAL"),
-        ("focal_length_35mm", "INTEGER"),
-    ):
-        conn.execute(f"ALTER TABLE photos ADD COLUMN {column} {kind}")
-
-
-# The version _SCHEMA creates. Databases below it come from development builds and are
-# replaced by :func:`open_database` instead of being migrated.
-BASELINE_VERSION = 5
+# The version _SCHEMA creates. Older databases (0.2.x and development builds) are set aside
+# by :func:`open_database` instead of being migrated.
+BASELINE_VERSION = 7
 # MIGRATIONS[i] moves the schema from BASELINE_VERSION + i to BASELINE_VERSION + i + 1.
-MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [_add_camera_columns]
+MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = []
 SCHEMA_VERSION = BASELINE_VERSION + len(MIGRATIONS)
 
 
@@ -274,18 +293,41 @@ def migrate(conn: sqlite3.Connection, db_file: Path | None = None) -> int:
     return SCHEMA_VERSION
 
 
+def set_aside_old_database(db_file: Path) -> Path | None:
+    """Rename a database older than :data:`BASELINE_VERSION` (with its ``-wal`` and ``-shm``)
+    to ``<name>.old-v<version>`` so a fresh one can be created. Nothing is deleted.
+
+    Returns the new path, or None if the database is missing or not old.
+    """
+    if not db_file.is_file():
+        return None
+    conn = connect(db_file)
+    try:
+        version = schema_version(conn)
+    finally:
+        conn.close()
+    if not 0 < version < BASELINE_VERSION:
+        return None
+    base = f"{db_file}.old-v{version}"
+    target, n = Path(base), 1
+    while target.exists():
+        n += 1
+        target = Path(f"{base}-{n}")
+    for suffix in ("-wal", "-shm", ""):  # the main file last: it is what marks the library
+        part = Path(f"{db_file}{suffix}")
+        if part.exists():
+            part.rename(f"{target}{suffix}")
+    log.warning("Set aside the old database %s (schema version %d) as %s", db_file, version, target)
+    return target
+
+
 def open_database(db_file: Path) -> sqlite3.Connection:
     """Connect to the library database, creating or migrating it as needed.
 
-    A database older than :data:`BASELINE_VERSION` comes from a development build and is
-    replaced by a fresh one instead of being migrated.
+    A database older than :data:`BASELINE_VERSION` is set aside first
+    (:func:`set_aside_old_database`) and a fresh one is created.
     """
+    set_aside_old_database(db_file)
     conn = connect(db_file)
-    if 0 < schema_version(conn) < BASELINE_VERSION:
-        log.warning("Replacing the development database %s with a new one", db_file)
-        conn.close()
-        for suffix in ("", "-wal", "-shm"):
-            Path(str(db_file) + suffix).unlink(missing_ok=True)
-        conn = connect(db_file)
     migrate(conn, db_file)
     return conn

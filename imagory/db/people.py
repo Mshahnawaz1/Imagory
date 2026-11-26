@@ -1,10 +1,75 @@
-"""People read from Takeout sidecars and their links to photos (PRD §8.9)."""
+"""People and their links to photos (PRD §8.9): names read from Takeout, and the user's edits.
+
+Takeout names are stored as read (``takeout_names``) and never edited. A name reaches a
+person through :func:`_resolve`: the person with that name, else the alias left by a rename,
+merge or deletion. Edits live only in this database, so both resets can re-derive the
+Takeout state from ``takeout_names`` without a rescan.
+"""
 
 from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
+
+from imagory.db.connection import transaction
+
+
+class PersonNameError(ValueError):
+    """The person name is empty."""
+
+
+class PersonExistsError(ValueError):
+    """Another person already has this name (names are unique, case-insensitively)."""
+
+    def __init__(self, person_id: int, name: str) -> None:
+        super().__init__(f"A person named '{name}' already exists.")
+        self.person_id = person_id
+
+
+@dataclass(frozen=True)
+class Person:
+    id: int
+    name: str
+    photo_count: int  # photos with at least one file that is ok
+    hidden: bool = False
+
+
+def _clean_name(name: str) -> str:
+    name = name.strip()
+    if not name:
+        raise PersonNameError("The name cannot be empty.")
+    return name
+
+
+def _person_named(conn: sqlite3.Connection, name: str) -> int | None:
+    row = conn.execute("SELECT id FROM people WHERE name = ?", (name,)).fetchone()
+    return row[0] if row else None
+
+
+def _resolve(conn: sqlite3.Connection, name: str) -> int | None:
+    """The person a Takeout name belongs to, created if the name is new. None if deleted."""
+    person_id = _person_named(conn, name)
+    if person_id is not None:
+        return person_id
+    alias = conn.execute("SELECT person_id FROM person_aliases WHERE name = ?", (name,)).fetchone()
+    if alias is not None:
+        return alias[0]
+    cur = conn.execute("INSERT INTO people (name) VALUES (?)", (name,))
+    return cur.lastrowid
+
+
+def _link_takeout_name(conn: sqlite3.Connection, photo_id: int, name: str) -> None:
+    """Link a photo to the person of a Takeout name, unless the user removed that link."""
+    person_id = _resolve(conn, name)
+    if person_id is None:
+        return
+    conn.execute(
+        "INSERT OR IGNORE INTO photo_people (photo_id, person_id, origin) "
+        "SELECT ?1, ?2, 'takeout' WHERE NOT EXISTS (SELECT 1 FROM photo_people_removed "
+        "WHERE photo_id = ?1 AND person_id = ?2)",
+        (photo_id, person_id),
+    )
 
 
 def set_photo_takeout_metadata(
@@ -17,7 +82,7 @@ def set_photo_takeout_metadata(
 ) -> None:
     """Store Takeout people and metadata on the photo of a file, merging with what is there.
 
-    People are only ever added (a photo found in several places has the union of the names).
+    Names are only ever added (a photo found in several places has the union of the names).
     The first non-empty caption and upload time are kept; a photo is a favourite if any of
     its files is.
     """
@@ -26,12 +91,10 @@ def set_photo_takeout_metadata(
         return
     photo_id = row[0]
     for name in people:
-        conn.execute("INSERT OR IGNORE INTO people (name) VALUES (?)", (name,))
         conn.execute(
-            "INSERT OR IGNORE INTO photo_people (photo_id, person_id) "
-            "SELECT ?, id FROM people WHERE name = ?",
-            (photo_id, name),
+            "INSERT OR IGNORE INTO takeout_names (photo_id, name) VALUES (?, ?)", (photo_id, name)
         )
+        _link_takeout_name(conn, photo_id, name)
     conn.execute(
         "UPDATE photos SET description = COALESCE(NULLIF(description, ''), ?), "
         "favorite = MAX(favorite, ?), uploaded_at_utc = COALESCE(uploaded_at_utc, ?) "
@@ -40,28 +103,218 @@ def set_photo_takeout_metadata(
     )
 
 
-@dataclass(frozen=True)
-class Person:
-    id: int
-    name: str
-    photo_count: int  # photos with at least one file that is ok
+# --- reading ------------------------------------------------------------------------------
 
 
 def list_people(conn: sqlite3.Connection) -> list[Person]:
-    """People with at least one visible photo, most photos first, then by name."""
+    """People with at least one visible photo, hidden ones included, most photos first."""
     rows = conn.execute(
-        "SELECT pe.id, pe.name, COUNT(*) AS n FROM people pe "
+        "SELECT pe.id, pe.name, COUNT(DISTINCT pp.photo_id) AS n, pe.hidden FROM people pe "
         "JOIN photo_people pp ON pp.person_id = pe.id "
         "WHERE EXISTS (SELECT 1 FROM files k WHERE k.photo_id = pp.photo_id AND k.status = 'ok') "
         "GROUP BY pe.id ORDER BY n DESC, pe.name COLLATE NOCASE"
     )
-    return [Person(r[0], r[1], r[2]) for r in rows]
+    return [Person(r[0], r[1], r[2], bool(r[3])) for r in rows]
 
 
 def people_for_photo(conn: sqlite3.Connection, photo_id: int) -> list[str]:
+    """Names of the photo's people that are not hidden."""
     rows = conn.execute(
-        "SELECT pe.name FROM people pe JOIN photo_people pp ON pp.person_id = pe.id "
-        "WHERE pp.photo_id = ? ORDER BY pe.name COLLATE NOCASE",
+        "SELECT DISTINCT pe.name FROM people pe JOIN photo_people pp ON pp.person_id = pe.id "
+        "WHERE pp.photo_id = ? AND pe.hidden = 0 ORDER BY pe.name COLLATE NOCASE",
         (photo_id,),
     )
     return [r[0] for r in rows]
+
+
+# --- editing ------------------------------------------------------------------------------
+
+
+def find_or_create_person(conn: sqlite3.Connection, name: str) -> int:
+    """The person with this name, or a new one. A name the user types is theirs again, so a
+    deleted or old name stops being an alias."""
+    name = _clean_name(name)
+    with transaction(conn):
+        person_id = _person_named(conn, name)
+        if person_id is not None:
+            return person_id
+        conn.execute("DELETE FROM person_aliases WHERE name = ?", (name,))
+        cur = conn.execute("INSERT INTO people (name) VALUES (?)", (name,))
+    assert cur.lastrowid is not None
+    return cur.lastrowid
+
+
+def rename_person(conn: sqlite3.Connection, person_id: int, name: str) -> None:
+    """Rename a person; the old name becomes an alias so Takeout keeps finding them.
+
+    Raises :class:`PersonExistsError` if another person has the name (the caller may merge).
+    """
+    name = _clean_name(name)
+    other = _person_named(conn, name)
+    if other is not None and other != person_id:
+        raise PersonExistsError(other, name)
+    old = conn.execute("SELECT name FROM people WHERE id = ?", (person_id,)).fetchone()[0]
+    if old == name:
+        return
+    with transaction(conn):
+        conn.execute("DELETE FROM person_aliases WHERE name = ?", (name,))
+        if old.casefold() != name.casefold():
+            conn.execute(
+                "INSERT OR REPLACE INTO person_aliases (name, person_id, kind) "
+                "VALUES (?, ?, 'renamed')",
+                (old, person_id),
+            )
+        conn.execute("UPDATE people SET name = ? WHERE id = ?", (name, person_id))
+
+
+def merge_people(conn: sqlite3.Connection, source_id: int, target_id: int) -> None:
+    """Move every photo and name of ``source_id`` to ``target_id`` and remove the source."""
+    if source_id == target_id:
+        return
+    with transaction(conn):
+        name = conn.execute("SELECT name FROM people WHERE id = ?", (source_id,)).fetchone()[0]
+        params = {"src": source_id, "dst": target_id}
+        # A photo the source has is the target's now, even if it was removed from the target.
+        conn.execute(
+            "DELETE FROM photo_people_removed WHERE person_id = :dst AND photo_id IN "
+            "(SELECT photo_id FROM photo_people WHERE person_id = :src)",
+            params,
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO photo_people (photo_id, person_id, origin) "
+            "SELECT photo_id, :dst, origin FROM photo_people WHERE person_id = :src",
+            params,
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO photo_people_removed (photo_id, person_id) "
+            "SELECT r.photo_id, :dst FROM photo_people_removed r WHERE r.person_id = :src "
+            "AND NOT EXISTS (SELECT 1 FROM photo_people pp "
+            "WHERE pp.person_id = :dst AND pp.photo_id = r.photo_id)",
+            params,
+        )
+        conn.execute(
+            "UPDATE person_aliases SET person_id = :dst, kind = 'merged' WHERE person_id = :src",
+            params,
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO person_aliases (name, person_id, kind) VALUES (?, ?, 'merged')",
+            (name, target_id),
+        )
+        conn.execute("DELETE FROM people WHERE id = ?", (source_id,))
+
+
+def set_person_hidden(conn: sqlite3.Connection, person_id: int, hidden: bool) -> None:
+    with transaction(conn):
+        conn.execute("UPDATE people SET hidden = ? WHERE id = ?", (int(hidden), person_id))
+
+
+def delete_person(conn: sqlite3.Connection, person_id: int) -> None:
+    """Delete a person and their links. Their names are kept as deleted, so no scan brings
+    them back. Photos are not affected."""
+    with transaction(conn):
+        name = conn.execute("SELECT name FROM people WHERE id = ?", (person_id,)).fetchone()[0]
+        conn.execute(
+            "UPDATE person_aliases SET person_id = NULL, kind = 'deleted' WHERE person_id = ?",
+            (person_id,),
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO person_aliases (name, person_id, kind) "
+            "VALUES (?, NULL, 'deleted')",
+            (name,),
+        )
+        conn.execute("DELETE FROM people WHERE id = ?", (person_id,))
+
+
+def add_photos_to_person(conn: sqlite3.Connection, person_id: int, photo_ids: Iterable[int]) -> int:
+    """Link photos to a person by hand. Returns how many were not linked before."""
+    ids = list(dict.fromkeys(photo_ids))
+    with transaction(conn):
+        linked = _linked(conn, person_id, ids)
+        rows = [(pid, person_id) for pid in ids]
+        conn.executemany(
+            "DELETE FROM photo_people_removed WHERE photo_id = ? AND person_id = ?", rows
+        )
+        conn.executemany(
+            "INSERT OR IGNORE INTO photo_people (photo_id, person_id, origin) "
+            "VALUES (?, ?, 'manual')",
+            rows,
+        )
+    return len(ids) - linked
+
+
+def remove_photos_from_person(
+    conn: sqlite3.Connection, person_id: int, photo_ids: Iterable[int]
+) -> int:
+    """Unlink photos from a person, whatever linked them, so no scan links them again.
+    Returns how many were linked."""
+    ids = list(dict.fromkeys(photo_ids))
+    with transaction(conn):
+        linked = _linked(conn, person_id, ids)
+        rows = [(pid, person_id) for pid in ids]
+        conn.executemany("DELETE FROM photo_people WHERE photo_id = ? AND person_id = ?", rows)
+        conn.executemany(
+            "INSERT OR IGNORE INTO photo_people_removed (photo_id, person_id) VALUES (?, ?)", rows
+        )
+    return linked
+
+
+def _linked(conn: sqlite3.Connection, person_id: int, photo_ids: list[int]) -> int:
+    return sum(
+        conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM photo_people WHERE person_id = ? AND photo_id = ?)",
+            (person_id, pid),
+        ).fetchone()[0]
+        for pid in photo_ids
+    )
+
+
+# --- resets -------------------------------------------------------------------------------
+
+
+def reset_source_people(conn: sqlite3.Connection, source_id: int) -> None:
+    """Restore the Takeout links of one source's photos that the user removed. Renames,
+    merges, hides and deletions act on whole people, so they stay (see
+    :func:`reset_all_people`)."""
+    with transaction(conn):
+        rows = conn.execute(
+            "SELECT t.photo_id, t.name FROM takeout_names t WHERE t.photo_id IN "
+            "(SELECT photo_id FROM files WHERE source_id = ? AND photo_id IS NOT NULL)",
+            (source_id,),
+        ).fetchall()
+        for photo_id, name in rows:
+            person_id = _resolve(conn, name)
+            conn.execute(
+                "DELETE FROM photo_people_removed WHERE photo_id = ? AND person_id = ?",
+                (photo_id, person_id),
+            )
+            _link_takeout_name(conn, photo_id, name)
+
+
+def reset_all_people(conn: sqlite3.Connection) -> None:
+    """Undo every edit of the people Takeout named: renames, merges, hides, deletions and
+    removed links. People and links added by hand stay."""
+    with transaction(conn):
+        takeout = {r[0].casefold() for r in conn.execute("SELECT DISTINCT name FROM takeout_names")}
+        renamed = conn.execute(
+            "SELECT name, person_id FROM person_aliases WHERE kind = 'renamed' "
+            "ORDER BY name COLLATE NOCASE"
+        ).fetchall()
+        restored: set[int] = set()
+        for name, person_id in renamed:
+            # A person renamed away from a Takeout name gets it back, if no one has it now.
+            if (
+                name.casefold() in takeout
+                and person_id not in restored
+                and _person_named(conn, name) is None
+            ):
+                conn.execute("UPDATE people SET name = ? WHERE id = ?", (name, person_id))
+                restored.add(person_id)
+        conn.execute("DELETE FROM person_aliases")
+        conn.execute("DELETE FROM photo_people_removed")
+        conn.execute("DELETE FROM photo_people WHERE origin = 'takeout'")
+        for photo_id, name in conn.execute("SELECT photo_id, name FROM takeout_names").fetchall():
+            _link_takeout_name(conn, photo_id, name)
+        conn.execute(
+            "UPDATE people SET hidden = 0 WHERE id IN "
+            "(SELECT person_id FROM photo_people WHERE origin = 'takeout')"
+        )

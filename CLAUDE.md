@@ -52,7 +52,7 @@ Outside the package:
 ## Data conventions (PRD §9)
 - **Paths** are relative to the source root, use `/` separators, keep on-disk case and use `COLLATE NOCASE`.
 - **Times:** `modified_time` is integer nanoseconds (`st_mtime_ns`). `taken_at_local` is ISO 8601 with no offset (`2019-01-31T23:59:59`), plus milliseconds (`.120`) only from EXIF `SubSecTimeOriginal`. UTC timestamps are ISO 8601 ending in `Z`.
-- **Schema:** the version lives in `PRAGMA user_version`. A new database is created from one baseline schema (version 5). Each later change is a numbered migration that runs in a transaction, after `imagory.db` is copied to `imagory.db.bak`. Never edit a released migration; add a new one.
+- **Schema:** the version lives in `PRAGMA user_version`. A new database is created from one baseline schema (version 7); an older one is renamed to `imagory.db.old-v<N>`, never deleted. Each later change is a numbered migration that runs in a transaction, after `imagory.db` is copied to `imagory.db.bak`. Never edit a released migration; add a new one.
 - **Thumbnails:** `thumbs/ab/cd/<content_hash>.jpg` (BLAKE2b, 16 bytes, shared across sources), 320 px longest edge, JPEG quality 85, EXIF orientation applied, Pillow draft mode for JPEGs.
 
 ## Data folder (PRD §6.4)

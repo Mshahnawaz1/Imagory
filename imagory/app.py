@@ -78,6 +78,15 @@ def run(argv: list[str] | None = None) -> int:
     sys.excepthook = _log_unhandled
 
     try:
+        old = db.set_aside_old_database(paths.db_path(library_root))
+        if old is not None:
+            QMessageBox.information(
+                None,
+                "Imagory",
+                "This library was made by an older version of Imagory and can't be opened. "
+                f"It was kept as {old.name} and a new library was started. "
+                "Add your sources again.",
+            )
         conn = db.open_database(paths.db_path(library_root))
         upgrade_thumbnail_cache(conn, paths.thumbs_dir(library_root))
         apply_theme(app, load_mode(conn))

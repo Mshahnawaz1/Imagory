@@ -772,6 +772,18 @@ def test_check_folders_modes(tmp_path, main_conn, library):
     assert_unchanged(inp, before)
 
 
+def test_check_folders_refuses_an_older_output(tmp_path, main_conn, library):
+    inp = tmp_path / "takeout"
+    inp.mkdir()
+    out = tmp_path / "output"
+    paths.cleanup_db_path(out).parent.mkdir(parents=True)
+    conn = db.open_database(paths.cleanup_db_path(out))
+    conn.execute(f"PRAGMA user_version = {db.SCHEMA_VERSION - 1}")
+    conn.close()
+    result = check_folders(main_conn, library, inp, out)
+    assert result.mode == "refused" and "older version" in result.message
+
+
 def test_check_folders_warns_about_cloud_folders(tmp_path, main_conn, library):
     inp = tmp_path / "takeout"
     inp.mkdir()

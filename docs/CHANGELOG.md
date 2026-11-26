@@ -25,7 +25,7 @@ How to keep it up to date:
 - Time zones worked out from the GPS time; burst photos in shooting order.
 - Clean up Takeout: one shared output folder, re-runs on a cleaned export are skipped,
   and Add to library shows its progress.
-- Schema version 6. A 0.2.x library is not carried over.
+- Schema version 7, no upgrade: an older library is kept aside and a new one started.
 
 ## 0.2.1 (2026-11-13)
 
