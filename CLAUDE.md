@@ -13,6 +13,7 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 ## Current focus: V1
 - V0 (PRD §7) is implemented. Its Windows `.exe` checks in §7.5 are still pending.
 - V1 is PRD §8, broken into tasks in `docs/tasks.md`. Work section by section, and tick a box only once the item is implemented, tested and committed.
+- **Release branch: `release/v0.3.0`.** Until 0.3.0 is released, all work branches from and merges into it, not `main`. At release it merges into `main` and is tagged `v0.3.0`.
 - Out of scope (PRD §3, §14): faces, Takeout zips (V1.5), portable mode, a settings screen.
 
 ## Project structure
@@ -112,12 +113,13 @@ The codebase must stay small enough for one person to maintain. Every change sho
 A branch alone does not isolate agents: one folder shares its files, checked-out branch and staging area with every agent working in it.
 - **Alone:** an agent works in the main checkout (`/home/frontier/projects/imagory`) as usual.
 - **Check first:** before editing, check whether another agent is already working here: another Claude session open in this project, the checkout not on the branch you expect, or uncommitted changes you didn't make (`git status`). If any of these is true, don't edit, switch branches or commit in the main checkout.
-- **Busy:** work in your own git worktree instead, on your own branch from the local `main`: `git worktree add ../imagory-<task> -b <type>/<task> main`, then `uv sync` there and use an `IMAGORY_LIBRARY` of its own. Tell the user you did.
+- **Busy:** work in your own git worktree instead, on your own branch from the local release branch (see Current focus): `git worktree add ../imagory-<task> -b <type>/<task> release/v0.3.0`, then `uv sync` there and use an `IMAGORY_LIBRARY` of its own. Tell the user you did.
 - **During work:** commit only your own changes. If files you didn't touch change under you, stop and tell the user.
 - **Done:** commit on your branch and stop. The user merges one branch at a time (`git merge <branch>`, then the tests) and removes the worktree (`git worktree remove`, `git branch -d`).
 
 ## Keeping docs in sync
-- **Live docs:** `PRD.md`, `GLOSSARY.md`, `README.md`, `docs/` (`tasks.md`, `setup.md`, `takeout-cleanup.md`, `architecture.md`) and `frontend/design.md`. Finished plans, agent notes and work logs go to `docs/archive/` and are not kept up to date.
+- **Live docs:** `PRD.md`, `GLOSSARY.md`, `README.md`, `docs/` (`CHANGELOG.md`, `changelog/`, `tasks.md`, `setup.md`, `takeout-cleanup.md`, `architecture.md`) and `frontend/design.md`. Finished plans, agent notes and work logs go to `docs/archive/` and are not kept up to date.
+- **Changelog:** every user-visible change, and every schema migration, adds a bullet to the release in progress, `docs/changelog/v0.3.0.md`, in the same commit, written for users; its commit hash is added in brackets by the next commit that touches the file. `docs/CHANGELOG.md` keeps one short bullet per main change of each version. Rules are at the top of `docs/CHANGELOG.md`.
 - **PRD:** if a change alters scope, architecture, the schema or a decision, update `PRD.md` (including the §16 decisions log) in the same change, or flag the mismatch.
 - **README and site:** when user-facing behaviour, setup or build steps change, update `README.md` and the site docs in `frontend/src/content/docs/`. The README must state the offline and privacy promise prominently (PRD §11).
 - **Glossary:** use its terms (File, Photo, Primary file, Copy, …). When a new domain term settles, add it there. It holds definitions only, no implementation details.
