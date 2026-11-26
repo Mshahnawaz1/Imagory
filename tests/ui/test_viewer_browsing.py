@@ -1,6 +1,7 @@
 """Viewer zoom and pan, the info panel, Show in Explorer, and "Open in viewer"."""
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from PySide6.QtCore import QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QImage  # noqa: E402
 
 from imagory import db  # noqa: E402
+from imagory.metadata import CameraInfo  # noqa: E402
 from imagory.ui import info_panel  # noqa: E402
 from imagory.ui.viewer import MAX_ZOOM, ImageCanvas, PhotoViewer  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
@@ -106,6 +108,35 @@ def test_describe_unknowns_and_escaping():
     text = info_panel.describe(db.PhotoInfo(1, None, None, None, None, 1, 1, None, loc, (loc,)))
     assert "&lt;b&gt;x&lt;/b&gt;" in text and "a&amp;b.jpg" in text
     assert "(missing)" in text and "missing from its source" in text
+
+
+def test_format_camera_rows():
+    full = CameraInfo("Canon", "Canon EOS 80D", "EF 50mm", 1.8, 0.008, 50, 26.0, 28)
+    assert info_panel.format_camera_rows(full) == [
+        ("Camera", "Canon EOS 80D"),
+        ("Lens", "EF 50mm"),
+        ("Exposure", "f/1.8 \u00b7 1/125 s \u00b7 ISO 50 \u00b7 26 mm (35 mm: 28 mm)"),
+    ]
+    assert info_panel.format_camera_rows(CameraInfo("Apple", "iPhone 12", exposure_time=2.5)) == [
+        ("Camera", "Apple iPhone 12"),
+        ("Exposure", "2.5 s"),
+    ]
+    assert info_panel.format_camera_rows(CameraInfo("NIKON CORPORATION", "NIKON D90"))[0] == (
+        "Camera",
+        "NIKON D90",
+    )
+    assert info_panel.format_camera_rows(CameraInfo(focal_length_35mm=28)) == [
+        ("Exposure", "35 mm: 28 mm")
+    ]
+    assert info_panel.format_camera_rows(CameraInfo()) == []
+
+
+def test_describe_shows_camera_rows_only_when_known():
+    info = db.PhotoInfo(1, None, None, None, None, 1, 1, None, None, ())
+    assert "Camera" not in info_panel.describe(info)
+    text = info_panel.describe(replace(info, camera=CameraInfo("Sony", "A7 &", iso=100)))
+    assert "<b>Camera</b><br>Sony A7 &amp;" in text and "ISO 100" in text
+    assert "Lens" not in text
 
 
 def test_format_size():

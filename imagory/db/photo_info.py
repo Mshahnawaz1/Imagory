@@ -5,7 +5,9 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 
+from imagory.db.files import CAMERA_COLUMNS
 from imagory.db.people import people_for_photo
+from imagory.metadata import CameraInfo
 
 # Read-only queries behind the viewer's info panel (PRD §8.6).
 
@@ -38,6 +40,7 @@ class PhotoInfo:
     description: str | None = None
     favorite: bool = False
     uploaded_at_utc: str | None = None
+    camera: CameraInfo = CameraInfo()
 
 
 def photo_info(conn: sqlite3.Connection, photo_id: int) -> PhotoInfo | None:
@@ -47,7 +50,8 @@ def photo_info(conn: sqlite3.Connection, photo_id: int) -> PhotoInfo | None:
     """
     row = conn.execute(
         "SELECT taken_at_local, date_source, latitude, longitude, width, height, format, "
-        "primary_file_id, description, favorite, uploaded_at_utc FROM photos WHERE id = ?",
+        "primary_file_id, description, favorite, uploaded_at_utc, "
+        f"{', '.join(CAMERA_COLUMNS)} FROM photos WHERE id = ?",
         (photo_id,),
     ).fetchone()
     if row is None:
@@ -81,4 +85,5 @@ def photo_info(conn: sqlite3.Connection, photo_id: int) -> PhotoInfo | None:
         row["description"],
         bool(row["favorite"]),
         row["uploaded_at_utc"],
+        CameraInfo(*(row[c] for c in CAMERA_COLUMNS)),
     )

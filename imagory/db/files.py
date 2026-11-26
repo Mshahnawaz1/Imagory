@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass, fields
 from typing import NamedTuple
 
 from imagory.db.connection import transaction, utc_now
@@ -16,6 +16,7 @@ from imagory.db.photos import (
     _refresh_primaries,
     refresh_photos,
 )
+from imagory.metadata import CameraInfo
 
 
 @dataclass(frozen=True)
@@ -228,6 +229,19 @@ def fill_photo_location(
         "UPDATE photos SET latitude = ?, longitude = ? "
         "WHERE id = (SELECT photo_id FROM files WHERE id = ?) AND latitude IS NULL",
         (latitude, longitude, file_id),
+    )
+
+
+CAMERA_COLUMNS = tuple(f.name for f in fields(CameraInfo))
+
+
+def fill_photo_camera(conn: sqlite3.Connection, file_id: int, camera: CameraInfo) -> None:
+    """Store EXIF camera details on the photo of a file, filling only the columns that
+    are still empty. Files with the same contents share a photo and the same EXIF."""
+    assignments = ", ".join(f"{c} = COALESCE({c}, ?)" for c in CAMERA_COLUMNS)
+    conn.execute(
+        f"UPDATE photos SET {assignments} WHERE id = (SELECT photo_id FROM files WHERE id = ?)",
+        (*astuple(camera), file_id),
     )
 
 

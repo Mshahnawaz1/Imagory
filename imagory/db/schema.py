@@ -208,11 +208,27 @@ CREATE INDEX idx_extra_files_content_hash ON extra_files(content_hash);
 CREATE INDEX idx_cleanup_copies_run_status ON cleanup_copies(run_id, status);
 """
 
+
+def _add_camera_columns(conn: sqlite3.Connection) -> None:
+    """Version 6: EXIF camera, lens and exposure on photos (PRD §8.6)."""
+    for column, kind in (
+        ("camera_make", "TEXT"),
+        ("camera_model", "TEXT"),
+        ("lens_model", "TEXT"),
+        ("f_number", "REAL"),
+        ("exposure_time", "REAL"),
+        ("iso", "INTEGER"),
+        ("focal_length", "REAL"),
+        ("focal_length_35mm", "INTEGER"),
+    ):
+        conn.execute(f"ALTER TABLE photos ADD COLUMN {column} {kind}")
+
+
 # The version _SCHEMA creates. Databases below it come from development builds and are
 # replaced by :func:`open_database` instead of being migrated.
 BASELINE_VERSION = 5
 # MIGRATIONS[i] moves the schema from BASELINE_VERSION + i to BASELINE_VERSION + i + 1.
-MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = []
+MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [_add_camera_columns]
 SCHEMA_VERSION = BASELINE_VERSION + len(MIGRATIONS)
 
 

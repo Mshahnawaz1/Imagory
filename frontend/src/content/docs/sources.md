@@ -23,7 +23,7 @@ For a Takeout export, Imagory offers two choices:
 
 Imagory shows what it thinks the folder is, and you can change it.
 
-- **Plain folder:** any folder of photos. Dates come from the photo itself (EXIF) or the file name, and the location from the photo's GPS data.
+- **Plain folder:** any folder of photos. Dates come from the photo itself (EXIF) or the file name, and the location from the photo's GPS data. The viewer's info panel also shows the camera, lens and exposure settings saved in the photo, when there are any. Photos scanned before this was added show them after you remove the folder and add it again.
 - **Takeout:** a Google Takeout export. Dates, places, captions and people also come from the JSON files Google puts next to your photos.
 - **Cleaned:** a folder made by [Clean up Takeout](/docs/takeout-cleanup). Imagory detects it by itself, and its type cannot be changed.
 

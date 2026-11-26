@@ -18,6 +18,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from imagory.db import PhotoInfo, PhotoLocation
+from imagory.metadata import CameraInfo
 from imagory.ui.grid import format_date
 
 log = logging.getLogger(__name__)
@@ -54,6 +55,34 @@ def format_utc(value: str | None) -> str:
     if not value:
         return ""
     return value.replace("T", " ").removesuffix("Z") + " UTC"
+
+
+def format_camera_rows(camera: CameraInfo) -> list[tuple[str, str]]:
+    """The "Camera", "Lens" and "Exposure" rows that have data, in display order."""
+    make, model = camera.camera_make, camera.camera_model
+    # "Canon" + "Canon EOS 80D" and "NIKON CORPORATION" + "NIKON D90" name the make once.
+    if make and model and model.lower().startswith(make.split()[0].lower()):
+        make = None
+    exposure: list[str] = []
+    if camera.f_number:
+        exposure.append(f"f/{round(camera.f_number, 1):g}")
+    if camera.exposure_time:
+        t = camera.exposure_time
+        exposure.append(f"1/{round(1 / t)} s" if t < 0.4 else f"{round(t, 1):g} s")
+    if camera.iso:
+        exposure.append(f"ISO {camera.iso}")
+    focal = f"{round(camera.focal_length, 1):g} mm" if camera.focal_length else ""
+    if camera.focal_length_35mm:
+        equivalent = f"35 mm: {camera.focal_length_35mm} mm"
+        focal = f"{focal} ({equivalent})" if focal else equivalent
+    if focal:
+        exposure.append(focal)
+    rows = [
+        ("Camera", " ".join(part for part in (make, model) if part)),
+        ("Lens", camera.lens_model or ""),
+        ("Exposure", " \u00b7 ".join(exposure)),
+    ]
+    return [(name, value) for name, value in rows if value]
 
 
 def format_people(names: tuple[str, ...] | list[str]) -> str:
@@ -153,6 +182,7 @@ def describe(info: PhotoInfo | None) -> str:
     if info.format:
         dims += f" ({info.format})"
     parts.append(row("Dimensions", dims))
+    parts.extend(row(name, value) for name, value in format_camera_rows(info.camera))
     if info.others:
         lines = "".join(
             f"<br>{escape(o.source_label)}: {escape(o.relative_path)}"

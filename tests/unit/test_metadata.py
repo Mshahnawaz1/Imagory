@@ -5,6 +5,7 @@ import textwrap
 from datetime import datetime
 
 from PIL import Image
+from PIL.TiffImagePlugin import IFDRational
 
 from imagory import metadata, thumbs
 from tests.imaging import make_image
@@ -39,6 +40,34 @@ def test_read_exif_without_usable_gps(tmp_path):
     exif.get_ifd(metadata.GPS_IFD)[metadata.TAG_GPS_LATITUDE] = (1.0, 2.0)  # not D, M, S
     Image.new("RGB", (8, 8)).save(path, exif=exif.tobytes())
     assert _exif_of(path).latitude is None
+
+
+CAMERA = metadata.CameraInfo("Canon", "Canon EOS 80D", "EF 50mm f/1.8", 1.8, 0.008, 400, 50.0, 80)
+
+
+def test_read_exif_camera(tmp_path):
+    assert _exif_of(make_image(tmp_path / "a.jpg", camera=CAMERA)).camera == CAMERA
+    assert _exif_of(make_image(tmp_path / "b.heic", camera=CAMERA)).camera == CAMERA
+    assert _exif_of(make_image(tmp_path / "none.jpg", taken="2020:01:01 10:00:00")).camera == (
+        metadata.CameraInfo()
+    )
+
+
+def test_read_exif_camera_ignores_bad_values(tmp_path):
+    path = tmp_path / "bad.jpg"
+    exif = Image.Exif()
+    exif[metadata.TAG_MAKE] = "  Sony\x00 \x00"
+    exif[metadata.TAG_MODEL] = "\x00"
+    ifd = exif.get_ifd(metadata.EXIF_IFD)
+    ifd[metadata.TAG_F_NUMBER] = IFDRational(0, 0)  # NaN
+    ifd[metadata.TAG_EXPOSURE_TIME] = IFDRational(0, 1)
+    ifd[metadata.TAG_FOCAL_LENGTH] = "wide"
+    ifd[metadata.TAG_ISO] = (200, 400)
+    ifd[metadata.TAG_FOCAL_LENGTH_35MM] = 0  # "unknown"
+    Image.new("RGB", (8, 8)).save(path, exif=exif.tobytes())
+    assert _exif_of(path) == metadata.ExifInfo(
+        None, None, 1, camera=metadata.CameraInfo(camera_make="Sony", iso=200)
+    )
 
 
 def test_valid_location():

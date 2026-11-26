@@ -163,6 +163,7 @@ class FileResult:
     exif_offset: str | None = None
     latitude: float | None = None  # EXIF GPS location
     longitude: float | None = None
+    camera: metadata.CameraInfo = metadata.CameraInfo()  # EXIF camera, lens and exposure
 
 
 def process_file(
@@ -215,6 +216,7 @@ def process_file(
         exif_offset=offset,
         latitude=exif.latitude,
         longitude=exif.longitude,
+        camera=exif.camera,
     )
 
 

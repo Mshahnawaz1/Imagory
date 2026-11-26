@@ -3,6 +3,8 @@ import sqlite3
 import pytest
 
 from imagory import db
+from imagory.db import schema
+from imagory.db.connection import connect, transaction
 
 
 @pytest.fixture
@@ -204,3 +206,24 @@ def test_grid_spans_sources_with_path_then_source_ties(conn):
         ("x.jpg", a.id),
         ("x.jpg", b.id),
     ]
+
+
+def test_v5_database_migrates_to_camera_columns_with_backup(tmp_path):
+    path = tmp_path / "imagory.db"
+    conn = connect(path)
+    with transaction(conn):
+        schema._execute_script(conn, schema._SCHEMA)
+        conn.execute("INSERT INTO photos (id, content_hash, width) VALUES (1, 'h', 64)")
+        conn.execute(f"PRAGMA user_version = {db.BASELINE_VERSION}")
+    conn.close()
+
+    conn = db.open_database(path)
+    assert db.schema_version(conn) == db.SCHEMA_VERSION == db.BASELINE_VERSION + 1
+    row = conn.execute("SELECT width, camera_make, f_number, iso FROM photos").fetchone()
+    assert tuple(row) == (64, None, None, None)
+    conn.close()
+
+    backup = sqlite3.connect(tmp_path / "imagory.db.bak")
+    assert backup.execute("PRAGMA user_version").fetchone()[0] == db.BASELINE_VERSION
+    assert "camera_make" not in [r[1] for r in backup.execute("PRAGMA table_info(photos)")]
+    backup.close()

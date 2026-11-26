@@ -46,7 +46,8 @@ each photo was actually taken.
 
 - **Real dates:** from the photo's EXIF data, then the file name (such as
   `IMG_20190131_235959`), then the file's modified time.
-- **Locations** from the photo's GPS data, shown in the photo's info panel.
+- **Locations** from the photo's GPS data, shown in the photo's info panel, along with the
+  camera, lens and exposure settings when the photo has them.
 - **Duplicates shown once:** the same photo in three backup folders appears a single time.
 - **Search and filter:** by file name, folder, person, or caption, and by date, source,
   folder, or person.
@@ -190,8 +191,8 @@ tar -xzf Imagory-0.2.1-linux-x86_64.tar.gz
 3. **Find photos:** use the search box and filters, or pick an album or a person in the
    sidebar.
 4. **View:** double-click a thumbnail or press Enter. **Left** and **Right** move between
-   photos. Esc returns to the grid. The info panel shows the date, place, people, and file
-   details.
+   photos. Esc returns to the grid. The info panel shows the date, place, camera and exposure,
+   people, and file details.
 5. **Rescan all:** finds new, changed, and missing photos in every source, and carries on
    where a cancelled scan stopped.
 

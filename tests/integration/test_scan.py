@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from imagory import db, paths, sources, thumbs
+from imagory.metadata import CameraInfo
 from imagory.scanner import Scanner
 from tests.imaging import make_image
 
@@ -314,3 +315,32 @@ def test_burst_order_and_offset_from_gps_time(tmp_path, lib):
     ).fetchone()
     assert tuple(row) == ("2020-06-01T12:00:00", "2020-06-01T10:00:00Z", "+02:00")
     assert snapshot(src) == before
+
+
+def test_scan_stores_exif_camera_info_for_plain_and_takeout_sources(tmp_path, lib):
+    root, conn = lib
+    camera = CameraInfo("Canon", "Canon EOS 80D", "EF 50mm", 1.8, 0.008, 400, 50.0, 80)
+    src = tmp_path / "photos"
+    make_image(src / "a.jpg", camera=camera)
+    make_image(src / "plain.jpg", color=(5, 5, 5))
+    before = snapshot(src)
+    for kind in ("plain", "takeout"):
+        source = db.create_source(conn, str(src), kind, kind)
+        scan(conn, source, root)
+    assert snapshot(src) == before
+
+    def camera_of(rel):
+        row = conn.execute(
+            "SELECT p.camera_make, p.camera_model, p.lens_model, p.f_number, p.exposure_time, "
+            "p.iso, p.focal_length, p.focal_length_35mm FROM files f "
+            "JOIN photos p ON p.id = f.photo_id WHERE f.relative_path = ?",
+            (rel,),
+        ).fetchone()
+        return CameraInfo(*row)
+
+    assert camera_of("a.jpg") == camera
+    assert camera_of("plain.jpg") == CameraInfo()
+    photo_id = conn.execute("SELECT photo_id FROM files WHERE relative_path = 'a.jpg'").fetchone()[
+        0
+    ]
+    assert db.photo_info(conn, photo_id).camera == camera

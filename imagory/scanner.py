@@ -578,6 +578,7 @@ class Scanner:
                 outcome, stored = "moved", moved
             else:
                 outcome, stored = "added", db.insert_file(self.conn, self.source.id, record, now)
+        db.fill_photo_camera(self.conn, stored, res.camera)  # EXIF, for every source type
         if sidecar is not None:
             db.set_photo_location(self.conn, stored, sidecar.latitude, sidecar.longitude)
             db.set_photo_takeout_metadata(

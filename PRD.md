@@ -75,7 +75,7 @@ The code is split into small modules with one job each. The UI never touches fil
 | --- | --- |
 | `db` | A package holding connection setup (WAL, foreign keys), the schema and migrations, and all SQL queries, one module per area; `imagory.db` re-exports every public name |
 | `scanner` | Walks a source, compares it to the database, queues work, applies results |
-| `metadata` | Reads dimensions, format, EXIF date, GPS, orientation; parses dates from filenames |
+| `metadata` | Reads dimensions, format, EXIF date, GPS, camera and exposure, orientation; parses dates from filenames |
 | `takeout` | Detects Takeout sources, finds and parses JSON sidecars |
 | `thumbs` | Generates and locates cached thumbnails |
 | `cleanup` | Takeout cleanup (section 8.10), a package: folder checks, inventory, pure planning, hashing, verified copy, export, and the pipeline that runs the stages |
@@ -239,7 +239,7 @@ Each file gets one best date and a `date_source` recording where it came from (`
 - **Grid:** sorted newest first by `taken_at_local`, with month section headers ("October 2026"). Photos with no date at all sort into an "Unknown date" section at the end.
 - The grid is a custom virtualized view (based on QAbstractScrollArea). It computes row positions from per-month photo counts and only paints and loads the visible rows. This keeps scrolling smooth at 100,000 photos with headers, which a standard QListView does not handle well. Prototype this early in V1 (risk in section 17).
 - **Selection:** click, Ctrl-click, Shift-click, and Ctrl+A. The right-click menu and toolbar offer "Add to album" and "Open in viewer".
-- **Viewer:** fit-to-window view, zoom and pan, next and previous (arrow keys), and an info panel with date and its source, location coordinates if known, source label, full path, size, dimensions, duplicate locations, and, for Takeout photos, the people, caption, favourite flag, and Google Photos upload date. "Show in Explorer" opens the folder containing the file (read-only, allowed by principle 1).
+- **Viewer:** fit-to-window view, zoom and pan, next and previous (arrow keys), and an info panel with date and its source, location coordinates if known, camera, lens and exposure (from EXIF) when present, source label, full path, size, dimensions, duplicate locations, and, for Takeout photos, the people, caption, favourite flag, and Google Photos upload date. "Show in Explorer" opens the folder containing the file (read-only, allowed by principle 1).
 
 ### 8.7 Search and filters
 
@@ -299,7 +299,9 @@ photos       id, content_hash UNIQUE (NULL in V0), primary_file_id,
              width, height, format,
              taken_at_local, taken_at_utc, date_source,
              latitude, longitude,
-             description, favorite (0 | 1), uploaded_at_utc     -- Takeout only
+             description, favorite (0 | 1), uploaded_at_utc,    -- Takeout only
+             camera_make, camera_model, lens_model,             -- EXIF, from schema version 6
+             f_number, exposure_time (seconds), iso, focal_length, focal_length_35mm
 
 files        id, source_id, photo_id, relative_path, size, modified_time,
              content_hash, status ('ok' | 'missing'),
@@ -486,6 +488,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | EXIF sub-seconds (2026-11-26) | `SubSecTimeOriginal` is kept as milliseconds in `exif_taken_at` and `taken_at_local` (`…T23:59:59.120`) only when present, so burst shots sort in shooting order with no new column or sort key; month grouping, date filters and cleanup folders read only the date prefix, the UI shows the time to the second, `taken_at_utc` stays to the second, and cleanup copies' mtime gets the milliseconds. No backfill, as for the GPS offset |
 | Takeout location | `geoData` only (ignored when both coordinates are 0); no fallback to `geoDataExif`, so a location removed in Google Photos does not return |
 | EXIF location | Added 2026-11-25. Plain and cleaned sources (files not in the output database) read the EXIF GPS position; 0/0 and out-of-range values are ignored, as for `geoData`. It fills a photo's location only when it has none, so a Takeout location always wins whatever the scan order. Takeout sources never use EXIF GPS (see Takeout location). No backfill: unchanged files are not re-read, so an existing source gets EXIF locations only after it is removed and added again |
+| EXIF camera info | Added 2026-11-26, the first numbered migration (schema version 6, with the `.bak` backup). Make, model, lens, f-number, exposure time, ISO and focal length (also the 35 mm equivalent) are read from EXIF with Pillow, for every source type (Takeout has no equivalent, unlike GPS). Plain typed columns on `photos` rather than on `files` or a JSON blob: identical contents share one photo and one EXIF, nothing recomputes from them, and the info panel then reads one row. Each column is filled only while empty, so a rescan or a second copy never changes it. Zero, NaN and non-numeric values are dropped. The info panel shows Camera, Lens and Exposure rows, each hidden when empty. No backfill: unchanged files are not re-read, so an existing source gets camera info only after it is removed and added again |
 | Takeout Trash | Skipped only directly under the root or a "Google Photos" folder; deeper folders named Trash are imported. Localized names unconfirmed |
 | Albums during a scan | Album actions (create, rename, delete, add, remove) are disabled while a scan runs, so the scan thread stays the only database writer |
 | Albums | Names unique, case-insensitive, trimmed. `ON DELETE CASCADE` on both album_photos keys covers album, photo, and source deletion. Album counts exclude missing photos; memberships of missing photos are kept |
