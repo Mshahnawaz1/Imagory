@@ -10,24 +10,27 @@ Waves 1 and 2 are merged. Remaining V1 work:
 - [ ] Rerun the 100k bench on Windows and judge scrolling by eye. Judged smooth by eye on Windows 11 (.exe, 100,000 plain photos, full scan about 10 minutes); `scripts/bench.py` numbers not yet taken on Windows
 - [ ] Retest "Show in Explorer" on Windows: the first Windows 11 test opened a default folder instead of the photo's (paths with spaces); fixed, untested on Windows
 
-## Data folder (0.3, plan: `docs/plans/data-folder.md`)
+## Data folder (0.3, plan: `docs/archive/data-folder.md`)
 
 Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end run with screenshots). Still to check on real Windows, not WSL:
 
 - [ ] First start of the `.exe` with no `config.json`: the dialog shows, the choice is kept, a second start doesn't ask
 - [ ] A data folder on a removable drive: unplug it, start, check Retry and Choose another; plug it back in
 - [ ] A data folder inside OneDrive shows the warning; `C:\` and `C:\Windows` are refused
-- [ ] Takeout cleanup default output (`takeout-cleanup\<name>`) on a long path, and a pick on another drive
+- [ ] Takeout cleanup default output (`takeout-cleanup\`) on a long path, and a pick on another drive
 - [ ] Website docs (`frontend/`) updated after the version is complete, on request only
 
-## Release 0.2.0
+## Release 0.3.0
 
-Steps in order; notes to paste are in `docs/release-notes-0.2.0.md`.
+Steps in order, on `release/v0.3.0`. Notes: `docs/changelog/v0.3.0.md`.
 
-- [ ] Decide the HEIC licence question for a public release (PRD §18 question 2): pre-release with the note, or resolve first
-- [ ] Push `main`, then run **Windows build** and **Linux build** in Actions (tests ticked); download both artifacts
-- [ ] Smoke test `Imagory.exe` on Windows (add a folder, a small Clean up Takeout run) and the Linux binary on Ubuntu 22.04 or newer
-- [ ] Tag `v0.2.0` on the release commit, push the tag, and publish the GitHub release with both files
+- [ ] All Windows checks above done, or listed as known limits in the notes
+- [ ] Bump the version to 0.3.0 in `pyproject.toml` and `imagory/__init__.py`
+- [ ] Check every bullet in `docs/changelog/v0.3.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
+- [ ] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.3.0.md` entry (the notes without hashes), and the site docs
+- [ ] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both
+- [ ] Merge into `main`, tag `v0.3.0`, push, publish the GitHub release with both files
+- [ ] Start the next release branch and point CLAUDE.md at it
 
 ## Takeout cleanup: Windows checks
 
@@ -81,6 +84,9 @@ The feature is merged (see Completed). Still to check on real Windows, not WSL:
   - §8.6 viewer zoom/pan, info panel, Show in Explorer, "Open in viewer" in the right-click menu
 - [x] People from Takeout: people, caption, favourite, upload time read from sidecars; People sidebar section, person filter and search, info panel rows (`docs/archive/people-tasks.md`, PRD §8.9). Theme check by eye still open
 - [x] Takeout cleanup (PRD §8.10, `docs/takeout-cleanup.md`, four agent waves): migration 5 and `cleaned` sources, planning, verified copy, `metadata.json` and report, fake Takeout cases, wizard, pipeline, main window wiring, benchmark (50,000 photos on WSL in about 6 minutes)
+
+### Releases
+- [x] 0.2.0 (2026-11-12) and 0.2.1 (2026-11-13) published on GitHub
 
 ### Maintenance
 - [x] Refactor (2026-11-09): one baseline schema instead of development migrations, dead code removed, `db/`, `cleanup/` and `ui/main_window/` packages, `GLOSSARY.md`, docs reorganised (`docs/setup.md`, `docs/takeout-cleanup.md`, `docs/archive/`)
