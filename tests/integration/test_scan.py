@@ -288,3 +288,29 @@ def test_on_added_reports_each_committed_photo(source_dir, lib):
     batches.clear()
     scan(conn, source, root, on_added=batches.append)
     assert batches == []
+
+
+def test_burst_order_and_offset_from_gps_time(tmp_path, lib):
+    root, conn = lib
+    src = tmp_path / "photos"
+    for name, subsec in (("1.jpg", "1"), ("2.jpg", "25"), ("3.jpg", "9")):
+        make_image(
+            src / name, color=(int(name[0]), 0, 0), taken="2019:01:31 23:59:59", subsec=subsec
+        )
+    make_image(src / "gps.jpg", taken="2020:06:01 12:00:00", gps_utc="2020:06:01 10:03:00")
+    before = snapshot(src)
+    source = db.create_source(conn, str(src), src.name)
+    scan(conn, source, root)
+
+    # Grid order is newest first, so the burst's last shot comes first.
+    assert [p.relative_path for p in db.grid_photos(conn)] == ["gps.jpg", "3.jpg", "2.jpg", "1.jpg"]
+    row = conn.execute(
+        "SELECT taken_at_local, exif_taken_at FROM files WHERE relative_path = '2.jpg'"
+    ).fetchone()
+    assert tuple(row) == ("2019-01-31T23:59:59.250", "2019-01-31T23:59:59.250")
+    row = conn.execute(
+        "SELECT taken_at_local, taken_at_utc, exif_offset FROM files "
+        "WHERE relative_path = 'gps.jpg'"
+    ).fetchone()
+    assert tuple(row) == ("2020-06-01T12:00:00", "2020-06-01T10:00:00Z", "+02:00")
+    assert snapshot(src) == before

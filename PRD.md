@@ -218,7 +218,8 @@ Each file gets one best date and a `date_source` recording where it came from (`
 **Time zones.** Takeout JSON gives an exact UTC moment, while EXIF gives local wall-clock time with no offset. Sorting mixed sources needs one consistent value, so:
 
 - `taken_at_local` (wall-clock time as the photographer saw it) is used for sorting, grouping, and display.
-- `taken_at_utc` is stored when known (from the JSON, or EXIF with `OffsetTimeOriginal`).
+- `taken_at_utc` is stored when known (from the JSON, or EXIF with `OffsetTimeOriginal`). When `OffsetTimeOriginal` is missing or unusable, the offset is derived from the EXIF GPS date and time (UTC): the wall-clock time minus the GPS time, rounded to the nearest 15 minutes because a GPS fix can lag the shot, and used only within ±14:00.
+- EXIF `SubSecTimeOriginal` adds milliseconds to the EXIF time, so burst shots taken in the same second sort in shooting order. They are shown to the second.
 - For Takeout files with both values: if the EXIF time and the JSON time differ by less than 24 hours, the difference is assumed to be a time zone offset, and the EXIF wall-clock time is used as `taken_at_local` with the JSON UTC time kept. Otherwise the JSON time wins, converted with the computer's time zone.
 
 **Filename patterns** recognized in V1: `IMG_20190131_235959`, `VID_20190131_235959` (Android video), `PXL_20190131_235959123`, `IMG-20190131-WA0001` (WhatsApp, date only), `Screenshot_20190131-235959`, and `2019-01-31 23.59.59`. Dates before 1990 or in the future are rejected.
@@ -302,7 +303,7 @@ photos       id, content_hash UNIQUE (NULL in V0), primary_file_id,
 
 files        id, source_id, photo_id, relative_path, size, modified_time,
              content_hash, status ('ok' | 'missing'),
-             exif_taken_at, exif_offset,                   -- raw EXIF inputs, for recomputing dates
+             exif_taken_at, exif_offset,                   -- EXIF inputs, for recomputing dates
              taken_at_local, taken_at_utc, date_source,    -- this file's best date
              sidecar_relative_path,                        -- Takeout only
              first_seen_at, last_seen_at
@@ -343,7 +344,7 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 - Per-file dates are stored, and each photo's date is derived from its files' dates by the priority rules. Changing a rule only requires recomputing, not rescanning.
 - Paths are stored relative to the source root, with `/` as the separator and the case as found on disk. `relative_path` uses `COLLATE NOCASE` because Windows paths are case-insensitive. NOCASE only folds ASCII letters, which is an accepted limitation.
 - `modified_time` is stored as integer nanoseconds (`st_mtime_ns`), so the scan diff compares exact values.
-- `taken_at_local` is stored as ISO 8601 text with no offset (`2019-01-31T23:59:59`). `taken_at_utc` and the other timestamps (`added_at`, `first_seen_at`, and so on) are stored as UTC ISO 8601 text ending in `Z`. Both sort correctly as text.
+- `taken_at_local` is stored as ISO 8601 text with no offset (`2019-01-31T23:59:59`), with milliseconds (`2019-01-31T23:59:59.120`) only when EXIF `SubSecTimeOriginal` gives them; the shorter form sorts first, so text order stays time order. `files.exif_offset` holds `OffsetTimeOriginal`, or the offset derived from the GPS time when that is missing (section 8.4). `taken_at_utc` and the other timestamps (`added_at`, `first_seen_at`, and so on) are stored as UTC ISO 8601 text ending in `Z`. Both sort correctly as text.
 - `photos.primary_file_id` is nullable and is set after the file row is inserted, which breaks the circular reference with `files.photo_id`.
 - **One baseline schema.** No version has been released yet, so the schema is created directly at version 5 (the baseline) instead of by replaying development migrations. A database below the baseline comes from a development build and is deleted and recreated empty when Imagory starts; the user adds their folders again.
 - Connection settings: `journal_mode=WAL`, `foreign_keys=ON`, `synchronous=NORMAL`.
@@ -481,6 +482,8 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Schema baseline | No version has been released publicly, so the development migrations 1–5 were folded into one baseline schema at version 5 (same tables, columns and column order). Databases below 5 are replaced, not migrated, and no backup is kept for them. Later changes are numbered migrations from 6 on, with the pre-migration backup |
 | Takeout sidecar matching | Case-insensitive; image name plus an optional prefix of `.supplemental-metadata`, then an optional `(n)`; a numbered image `X(n).ext` takes `X.ext(n).json` first; the counter must match; long names match by prefix of at least 30 characters. Ties: title match, exact before truncated, original before edited, then name; greedy, so the result does not depend on order |
 | Edited files | Use their own sidecar if any, otherwise share the original's. `-edited` is confirmed; localized suffixes are unconfirmed guesses |
+| EXIF GPS offset (2026-11-26) | With no usable `OffsetTimeOriginal`, the offset is the EXIF wall-clock time minus GPSDateStamp/GPSTimeStamp (UTC), rounded to 15 minutes and accepted only within ±14:00; it is stored in `files.exif_offset`, so recomputing dates needs no re-read and no schema change. A real `OffsetTimeOriginal` always wins, and with Takeout JSON the JSON UTC still wins. No backfill: unchanged files are not re-read, so an existing source gets these offsets only after it is removed and added again |
+| EXIF sub-seconds (2026-11-26) | `SubSecTimeOriginal` is kept as milliseconds in `exif_taken_at` and `taken_at_local` (`…T23:59:59.120`) only when present, so burst shots sort in shooting order with no new column or sort key; month grouping, date filters and cleanup folders read only the date prefix, the UI shows the time to the second, `taken_at_utc` stays to the second, and cleanup copies' mtime gets the milliseconds. No backfill, as for the GPS offset |
 | Takeout location | `geoData` only (ignored when both coordinates are 0); no fallback to `geoDataExif`, so a location removed in Google Photos does not return |
 | EXIF location | Added 2026-11-25. Plain and cleaned sources (files not in the output database) read the EXIF GPS position; 0/0 and out-of-range values are ignored, as for `geoData`. It fills a photo's location only when it has none, so a Takeout location always wins whatever the scan order. Takeout sources never use EXIF GPS (see Takeout location). No backfill: unchanged files are not re-read, so an existing source gets EXIF locations only after it is removed and added again |
 | Takeout Trash | Skipped only directly under the root or a "Google Photos" folder; deeper folders named Trash are imported. Localized names unconfirmed |

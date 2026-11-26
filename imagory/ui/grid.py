@@ -88,7 +88,8 @@ def display_name(photo: GridPhoto) -> str:
 
 
 def format_date(taken_at_local: str | None) -> str:
-    return taken_at_local.replace("T", " ") if taken_at_local else "Unknown date"
+    """Date and time to the second; the milliseconds kept for sorting are not shown."""
+    return taken_at_local[:19].replace("T", " ") if taken_at_local else "Unknown date"
 
 
 def sorts_before(a: GridPhoto, b: GridPhoto) -> bool:

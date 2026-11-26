@@ -307,3 +307,52 @@ def test_best_photo_date_skips_missing():
     assert best_photo_date([None, only, None]) == only
     assert best_photo_date([]) is None
     assert best_photo_date([None]) is None
+
+
+# --- offset from the GPS time ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("gps_utc", "expected"),
+    [
+        (datetime(2019, 1, 31, 23, 59, 59), "+01:00"),
+        (datetime(2019, 2, 1, 0, 2, 10), "+01:00"),  # fix a few minutes late: rounded
+        (datetime(2019, 2, 1, 5, 59, 59), "-05:00"),  # crosses midnight
+        (datetime(2019, 1, 31, 19, 14, 59), "+05:45"),  # Nepal
+        (datetime(2019, 1, 31, 10, 59, 59), "+14:00"),
+    ],
+)
+def test_offset_from_gps_time(gps_utc, expected):
+    assert dates.choose_exif_offset(None, "2019-02-01T00:59:59", gps_utc) == expected
+
+
+def test_offset_from_gps_time_out_of_range_or_missing():
+    local = "2019-02-01T00:59:59"
+    assert dates.choose_exif_offset(None, local, datetime(2019, 1, 31, 9, 29, 59)) is None  # +15:30
+    assert dates.choose_exif_offset(None, local, datetime(2019, 1, 25)) is None  # days apart
+    assert dates.choose_exif_offset(None, local, None) is None
+    assert dates.choose_exif_offset(None, None, datetime(2019, 1, 31, 23)) is None
+    assert dates.choose_exif_offset("   :  ", local, None) == "   :  "  # raw value kept
+
+
+def test_offset_time_original_wins_over_gps_time():
+    local, gps_utc = "2019-02-01T00:59:59", datetime(2019, 1, 31, 23, 59, 59)
+    assert dates.choose_exif_offset("+03:00", local, gps_utc) == "+03:00"
+    assert dates.choose_exif_offset("+99:00", local, gps_utc) == "+01:00"  # unusable original
+    utc = resolve_date(
+        "plain",
+        mtime_ns=0,
+        exif_datetime=local,
+        exif_offset=dates.choose_exif_offset(None, local, gps_utc),
+    ).taken_at_utc
+    assert utc == "2019-01-31T23:59:59Z"
+
+
+def test_exif_fraction_is_kept_and_only_seconds_reach_utc():
+    result = resolve_date(
+        "plain", mtime_ns=0, exif_datetime="2019-01-31T23:59:59.120", exif_offset="+01:00"
+    )
+    assert (result.taken_at_local, result.taken_at_utc) == (
+        "2019-01-31T23:59:59.120",
+        "2019-01-31T22:59:59Z",
+    )

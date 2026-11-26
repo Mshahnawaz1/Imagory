@@ -18,6 +18,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from imagory.db import PhotoInfo, PhotoLocation
+from imagory.ui.grid import format_date
 
 log = logging.getLogger(__name__)
 
@@ -129,7 +130,7 @@ def describe(info: PhotoInfo | None) -> str:
 
     if info.taken_at_local:
         origin = DATE_SOURCE_LABELS.get(info.date_source or "", info.date_source or "unknown")
-        date = f"{info.taken_at_local.replace('T', ' ')} (from {origin})"
+        date = f"{format_date(info.taken_at_local)} (from {origin})"
     else:
         date = "Unknown date"
     parts = [row("Date", date), row("Location", format_coordinates(info.latitude, info.longitude))]

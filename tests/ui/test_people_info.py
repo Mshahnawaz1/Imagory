@@ -22,6 +22,12 @@ def test_format_helpers():
     assert info_panel.format_people([]) == ""
 
 
+def test_date_shown_to_the_second():
+    loc = db.PhotoLocation(1, "Phone", "/x", "a.jpg", 10, "ok")
+    burst = db.PhotoInfo(1, "2019-01-31T23:59:59.250", "exif", None, None, 1, 1, "JPEG", loc, ())
+    assert "2019-01-31 23:59:59 (from EXIF capture date)" in info_panel.describe(burst)
+
+
 def test_rows_shown_when_present():
     text = info_panel.describe(
         info(

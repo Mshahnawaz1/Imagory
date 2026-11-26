@@ -127,7 +127,7 @@ Indexes: `file_origins(file_id)`, `file_origins(extra_file_id)`, `extra_files(co
 }
 ```
 
-`kind` is `photo` or `other`. Fields that don't apply to a kind are omitted. Names come from
+`taken_at_local` has milliseconds (`2019-07-04T12:00:00.120`) when the photo's EXIF gives them (PRD §9). `kind` is `photo` or `other`. Fields that don't apply to a kind are omitted. Names come from
 sidecars and are untrusted text, so the JSON is written with escaping, never built by hand.
 
 ## Modules

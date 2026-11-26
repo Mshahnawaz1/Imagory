@@ -86,7 +86,7 @@ class FileRecord:
     date_source: str
     content_hash: str | None = None
     taken_at_utc: str | None = None
-    exif_taken_at: str | None = None  # raw date inputs, kept so dates can be recomputed
+    exif_taken_at: str | None = None  # EXIF date inputs, kept so dates can be recomputed
     exif_offset: str | None = None
     sidecar_relative_path: str | None = None  # Takeout only (wave 2)
 

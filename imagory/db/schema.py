@@ -60,8 +60,9 @@ CREATE TABLE photos (
     uploaded_at_utc TEXT
 );
 
--- exif_taken_at and exif_offset keep the raw date inputs, so dates can be recomputed
--- (e.g. on a source type change) without rescanning.
+-- exif_taken_at and exif_offset keep the EXIF date inputs, so dates can be recomputed
+-- (e.g. on a source type change) without rescanning. exif_offset is OffsetTimeOriginal,
+-- or the offset derived from the GPS UTC time when that is missing (dates.choose_exif_offset).
 CREATE TABLE files (
     id                    INTEGER PRIMARY KEY,
     source_id             INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
