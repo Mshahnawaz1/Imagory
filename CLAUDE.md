@@ -119,7 +119,7 @@ A branch alone does not isolate agents: one folder shares its files, checked-out
 - **Done:** commit on your branch and stop. The user merges one branch at a time into the release branch (`git merge <branch>`, then the tests) and removes the worktree (`git worktree remove`, `git branch -d`).
 
 ## Keeping docs in sync
-- **Live docs:** `PRD.md`, `GLOSSARY.md`, `README.md`, `docs/` (`CHANGELOG.md`, `changelog/`, `tasks.md`, `setup.md`, `takeout-cleanup.md`, `architecture.md`) and `frontend/design.md`. Finished plans, agent notes and work logs go to `docs/archive/` and are not kept up to date.
+- **Live docs:** `PRD.md`, `GLOSSARY.md`, `README.md`, `docs/` (`CHANGELOG.md`, `changelog/`, `tasks.md`, `setup.md`, `takeout-cleanup.md`, `face-recognition.md`, `architecture.md`) and `frontend/design.md`. Finished plans, agent notes and work logs go to `docs/archive/` and are not kept up to date.
 - **Changelog:** every user-visible change, and every schema migration, adds a bullet, written for users, to the release in progress (`docs/changelog/v<version>.md`) in the same commit. Rules, including commit hashes, are at the top of `docs/CHANGELOG.md`.
 - **PRD:** if a change alters scope, architecture, the schema or a decision, update `PRD.md` (including the §16 decisions log) in the same change, or flag the mismatch.
 - **README and site:** when user-facing behaviour, setup or build steps change, update `README.md` and the site docs in `frontend/src/content/docs/`. The README must state the offline and privacy promise prominently (PRD §11).

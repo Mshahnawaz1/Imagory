@@ -1,6 +1,6 @@
 # Plan: face recognition as an extension (V2)
 
-Status: planning only, no code yet. Decisions marked **(agreed)** were made with the author on 2026-11-24. Decisions marked **(proposed)** are recommendations the plan rests on and still need a yes. The PRD changes this plan needs are listed in [PRD and docs impact](#prd-and-docs-impact); nothing here changes the PRD until they are applied.
+Status: planning only, no code yet. Decisions marked **(agreed)** were made with the author on 2026-11-24 and 2026-11-26. Decisions marked **(proposed)** are recommendations the plan rests on and still need a yes (most are settled by the phase 0 spikes). The PRD changes this plan needs are listed in [PRD and docs impact](#prd-and-docs-impact); nothing here changes the PRD until they are applied.
 
 ## Goal
 
@@ -12,7 +12,15 @@ The results join the existing **People** section (PRD §8.9). They add to the pe
 
 | Topic | Decision |
 | --- | --- |
-| Roadmap | **(agreed)** Stays V2. The open V1 and Windows checks come first. Phase 1 (editable people) needs no extension and can ship earlier as V1.x |
+| Roadmap | **(agreed)** Faces stay V2. Phase 1 (editable people) needs no extension and ships **in 0.3.0**, built before the phase 0 spikes (which can run in parallel later) |
+| Schema for 0.3.0 | **(agreed)** No users depend on earlier schemas, so 0.3.0 drops its unreleased migration 6 and ships one **baseline 7** (camera columns + editable people) with no migrations. An older database (0.2.x at 5, a dev build at 6) is renamed to `imagory.db.old-v<N>`, never deleted, and a fresh one is created, with a log line and a one-line notice. Face tables come later as migration 8 |
+| Takeout originals and reset | **(agreed)** The sidecars, and for cleaned sources the cleanup output database, stay the untouched originals for Takeout names. All people edits happen in `imagory.db` only. **Reset to Takeout people** per source restores that source's Takeout links; **Reset all people to Takeout** undoes name-level edits library-wide (see [Reset to Takeout](#reset-to-takeout)) |
+| Locking during a face run | **(agreed)** Album edits stay allowed. People edits are blocked only while clustering results are applied. **Scan** pauses the face run, which resumes after the scan. Cleanup needs the run paused (see [Process and threads](#process-and-threads)) |
+| Remove from person | **(agreed)** Also rejects that person's faces on the photo, and the tombstone blocks `auto` assignment there |
+| Delete person | **(agreed)** Keeps the name as a deleted alias, so scans never recreate it. Typing the name again by hand clears the alias and creates the person afresh. Groups that re-form are shown unnamed, never suggested as the deleted name |
+| Auto-joined faces | **(agreed)** Faces joined by the model (`auto`, at or above the join threshold) count in the person's grid, filter and search without confirmation |
+| Undo | **(agreed)** None in the first version: confirm dialogs for merge, delete and reset; merges kept in `person_aliases` so names are never lost |
+| Cleanup output | **(agreed)** Takeout cleanup output databases never carry face data |
 | Getting the extension | **(agreed)** Manual install from a file. The user downloads a zip from GitHub releases or the website, then uses **Install extension from file…**. An **Open download page** button opens the system browser. The app itself never makes a network call (principle 2 holds) |
 | Model licences | **(agreed)** Only models we may redistribute alongside an MIT app. First model: **YuNet** (detection, MIT) + **SFace** (recognition, Apache-2.0). Non-commercial models (InsightFace `buffalo_*`, `antelopev2`, most ArcFace weights) are out |
 | Number of models | **(agreed)** One model in the first version. The design supports several, chosen by the user per device |
@@ -54,13 +62,13 @@ The results join the existing **People** section (PRD §8.9). They add to the pe
 - **Offline:** neither the app nor the helper uses the network. The helper's build must not include packages that phone home. CI checks the frozen helper for socket use (see [Testing](#testing)). "Open download page" hands a URL to the system browser and is the only link out, triggered by a click.
 - **Disposable cache:** face crop images live under `thumbs/faces/` and regenerate from the original plus the stored box. Embeddings are **not** disposable cache, because recomputing them takes hours, so they live in the database.
 - **Hide, never destroy:** face runs never delete people, names or links. Removing a wrong face from a person records a rejection, and nothing else is deleted. Deleting a person, deleting face data and uninstalling all need an explicit, confirmed action.
-- **Single writer:** during a face run, the face thread is the only database writer, like the scan coordinator. Scans, cleanup, album and people edits are disabled while it runs, and the other way round.
+- **Single writer:** during a face run, the face thread is the only writer of face and people data, like the scan coordinator for scan data. Album edits are small separate transactions that touch neither, so they stay allowed; scans, cleanup and (while results are applied) people edits are not. See [Process and threads](#process-and-threads).
 
 ## User experience
 
 ### Without the extension
 
-Phase 1 adds editing to the existing People section (see [Phase 1](#phase-1-editable-people)). The Help menu gets **Face recognition…**, which explains what the extension is, how big it is, and that it runs on this computer only. It offers **Open download page** and **Install extension from file…**.
+Phase 1 adds editing to the existing People section (see [Phase 1](#phase-1-editable-people-in-030)). The Help menu gets **Face recognition…**, which explains what the extension is, how big it is, and that it runs on this computer only. It offers **Open download page** and **Install extension from file…**.
 
 ### Installing
 
@@ -144,7 +152,12 @@ ui/people_view.py    unnamed groups, person faces
 
 ### Process and threads
 
-- **FaceThread** (one `QThread`, like the scan coordinator) starts the helper with `subprocess.Popen` (no console window on Windows: `CREATE_NO_WINDOW`), feeds it batches, reads results, and commits about 200 photos per transaction. It is the **only database writer** during a face run.
+- **FaceThread** (one `QThread`, like the scan coordinator) starts the helper with `subprocess.Popen` (no console window on Windows: `CREATE_NO_WINDOW`), feeds it batches, reads results, and commits about 200 photos per transaction. It is the **only writer of face and people data** during a face run.
+- **What stays usable during a face run (agreed):**
+  - Album edits: allowed. They are tiny transactions on `album_photos` and `albums`; SQLite serialises them against the face thread's batch commits.
+  - People edits: allowed during detection, which writes only `faces` and `face_scans`. Blocked only during the short apply step after clustering, when assignments and `photo_people` face links are written.
+  - **Scan:** clicking it pauses the face run (the current batch finishes and commits), runs the scan, and then resumes the face run by itself, now including the new photos. The user never has to press Pause first.
+  - Cleanup: needs the face run paused, and a face run can't start during cleanup.
 - **Helper:** one process. Inside, a small decode thread pool (Pillow decoding releases the GIL) feeds the model; ONNX Runtime uses its own intra-op threads. Default thread count is CPU count minus one, or half with **Low impact** chosen in the dialog. The helper sets its own priority to below normal.
 - The helper **never opens the database.** It receives absolute file paths and, for clustering, embeddings over the pipe, and returns plain results.
 - Main thread: UI only. Face crops for the UI load through the existing `QThreadPool` thumbnail loader with its memory cache.
@@ -216,15 +229,23 @@ Pure function in `faces/suggest.py`, tested without Qt or a database:
 - Never suggest a person the group was already rejected for, or a hidden person.
 - Accepting confirms every face in the group for N (`confirmed`) and joins the group to the existing person. The person keeps its Takeout links.
 
+## Reset to Takeout
+
+The originals for Takeout names are never edited: the sidecars of a Takeout source, and the cleanup output database (`extra_files.people` and its `photo_people`) of a cleaned source. Every rename, merge, hide, removal and deletion lives only in `imagory.db`, so it can be undone from the originals.
+
+- **Reset to Takeout people** (right-click a Takeout or cleaned source, confirmed): for that source's photos, clears `photo_people_removed` tombstones for Takeout links and re-adds the original names as `takeout` links, **through the current aliases**. Name-level edits are global, so a photo of "Ana" rejoins "Ana Smith" if Ana was renamed. Manual links and faces are untouched.
+- **Reset all people to Takeout** (People section menu, confirmed): library-wide. It undoes renames, merges, hides and deletes of people that have Takeout links, by dropping their aliases and tombstones and re-deriving names and links from every Takeout and cleaned source. People made only by hand or only through faces, manual links and face assignments stay. When a merged person splits back, its confirmed faces stay with the person that keeps the id and become suggestions for the other.
+- Both are pure re-derivations from data already read, so they need no rescan. Rules for routing names through aliases live in one pure function, tested on its own.
+
 ## Data model
 
-Two numbered migrations after the baseline (numbers assigned when they are written; today they would be 6 and 7). Each runs in a transaction after the `imagory.db.bak` backup (PRD §9).
+Phase 1 is part of 0.3.0. 0.3.0 drops its unreleased migration 6 and creates every new database from **baseline 7**: today's baseline, the camera columns and the people changes below. There are no migrations. A database below 7 (0.2.x at 5, a dev build at 6) is renamed to `imagory.db.old-v<N>` (never deleted) and a fresh one is created, with a log line and a one-line notice. This replaces today's silent delete of databases below the baseline. The face tables come later as **migration 8**, which runs in a transaction after the `imagory.db.bak` backup (PRD §9).
 
-### Migration A: editable people (phase 1)
+### Baseline 7: editable people (phase 1)
 
 ```
 people            + hidden INTEGER NOT NULL DEFAULT 0,
-                  + created_at TEXT, + cover_face_id INTEGER NULL   -- set by migration B
+                  + created_at TEXT                                 -- cover_face_id: migration 8
 
 photo_people      + origin TEXT NOT NULL DEFAULT 'takeout'          -- 'takeout' | 'manual' | 'face'
                   PRIMARY KEY becomes (photo_id, person_id, origin)
@@ -238,10 +259,13 @@ person_aliases    name TEXT PRIMARY KEY COLLATE NOCASE,              -- old or m
 ```
 
 - A scan that reads a Takeout name looks it up in `person_aliases` first, so a merged or renamed name lands on the right person and a deleted one is not recreated.
-- A link listed in `photo_people_removed` is not re-added by a scan or by faces. Adding the photo to the person by hand clears the tombstone.
+- A link listed in `photo_people_removed` is not re-added by a scan or by faces. Adding the photo to the person by hand clears the tombstone. Once faces exist, **Remove from person** also writes `face_rejections` for that person's faces on the photo, so clustering can't re-assign them.
+- **Delete person** removes the person and its links and keeps its names in `person_aliases` with `person_id NULL`. Creating a person with that name by hand (new person, rename, or a group's name box) deletes the alias first. Takeout suggestions never offer a deleted name.
 - Queries that list or filter people use `DISTINCT` on (photo, person) across origins and exclude hidden people. The grid and search keep working through `photo_people`.
 
-### Migration B: faces
+### Migration 8: faces (phase 3)
+
+Also adds `people.cover_face_id INTEGER NULL REFERENCES faces ON DELETE SET NULL`.
 
 ```
 faces          id, photo_id REFERENCES photos ON DELETE CASCADE, model_id TEXT,
@@ -273,7 +297,7 @@ face_runs      id, model_id, started_at, finished_at, status,
 ```
 
 - **Indexes:** `faces(photo_id)`, `faces(person_id)`, `faces(model_id, group_id)`, `face_rejections(person_id)`.
-- **Link to People:** whenever a face gets a person (auto or confirmed), the photo gets a `photo_people` row with origin `face`, unless a tombstone says otherwise. It goes away when no face of that person remains on the photo. This one rule keeps every existing grid, filter and search query unchanged.
+- **Link to People:** whenever a face gets a person (auto or confirmed), the photo gets a `photo_people` row with origin `face`, unless a tombstone says otherwise. `auto` links count like confirmed ones in the grid, filter and search (agreed). It goes away when no face of that person remains on the photo. This one rule keeps every existing grid, filter and search query unchanged.
 - **Resume needs no saved state:** the work list is "photos with an ok file and no `face_scans` row for the active model". A cancelled run simply runs again.
 - **Photo identity is the content hash,** so a face row survives moves, renames and rescans. A photo deleted by Remove source or Remove missing loses its faces by cascade; people stay.
 - **Size:** about 600 bytes per face with indexes. 200,000 faces is about 120 MB in `imagory.db`, which is acceptable; float16 would halve it if needed (decide after measuring).
@@ -281,7 +305,7 @@ face_runs      id, model_id, started_at, finished_at, status,
 
 ## Phases
 
-Each phase ends implemented, tested and committed, with docs in sync, before the next starts. Items go into `docs/tasks.md` when the phase starts.
+Each phase ends implemented, tested and committed, with docs in sync, before the next starts. Items go into `docs/tasks.md` when the phase starts. Phase 1 comes first and ships in 0.3.0; phase 0 can run in parallel in its own worktree whenever Windows time is free.
 
 ### Phase 0: spikes (throwaway code, findings written up in `docs/archive/`)
 
@@ -294,14 +318,18 @@ Each phase ends implemented, tested and committed, with docs in sync, before the
 
 Exit: the proposed decisions above are confirmed or changed, with numbers.
 
-### Phase 1: editable people (no extension, can ship as V1.x)
+### Phase 1: editable people (in 0.3.0)
 
-- Migration A, `db/people.py` editing queries, scanner use of aliases and tombstones.
-- Rename (renaming to an existing name asks to merge), Merge with…, Add to person… (toolbar and right-click, like Add to album), Remove from person, Hide and Unhide, Delete person (confirm, links only).
+Branch `feat/editable-people` from `release/v0.3.0`, after this plan is merged there.
+
+- Baseline 7 (drop migration 6, fold its camera columns in) and the rename-aside of older databases with its notice. Update the 0.3.0 changelog ("schema version 7") and CLAUDE.md's "baseline schema (version 5)".
+- `db/people.py` editing queries, scanner use of aliases and tombstones, cleanup **Add to library** use of them too.
+- Rename (renaming to an existing name asks to merge), Merge with…, Add to person… (toolbar and right-click, like Add to album), Remove from person, Hide and Unhide, Delete person (confirm, links only), all in full.
+- Reset to Takeout people (per source) and Reset all people to Takeout (library-wide), both confirmed.
 - Person view actions in the sidebar menu and the grid header.
 - Disabled during scans and cleanup, like albums.
-- Tests: unit (alias resolution, tombstones), integration (rescan after rename, merge, remove and delete restores nothing it shouldn't; source folder unchanged), UI.
-- Docs: PRD §8.9 and §14, glossary (Person), README, site docs.
+- Tests: unit (alias resolution, tombstones, reset re-derivation), integration (rescan after rename, merge, remove and delete restores nothing it shouldn't; both resets restore exactly the Takeout state; an old database is renamed, not deleted; source folder unchanged), UI.
+- Docs: PRD §5, §8.9, §9, §14, §16, glossary (Person), `docs/tasks.md`, changelog, README, site docs.
 
 ### Phase 2: extension format and install
 
@@ -312,8 +340,8 @@ Exit: the proposed decisions above are confirmed or changed, with numbers.
 
 ### Phase 3: detection runs
 
-- Migration B, `db/faces.py`, `faces/pipeline.py`, `ui/faces_thread.py`, the real helper's `detect`.
-- Find faces, progress, Pause, resume, Retry failed, Low impact, the automatic run after a completed scan, mutual exclusion with scans and cleanup, closing during a run.
+- Migration 8, `db/faces.py`, `faces/pipeline.py`, `ui/faces_thread.py`, the real helper's `detect`.
+- Find faces, progress, Pause, resume, Retry failed, Low impact, the automatic run after a completed scan, Scan pausing and resuming the run, exclusion with cleanup and with people edits during apply, closing during a run.
 - Face crops written by the helper and regenerated on demand by the app.
 - Tests with the fake helper: batching, commit per batch, cancel and resume, one bad image, helper crash mid-batch, duplicates processed once, moved files keep faces, source unchanged. Real-model tests are opt-in (see [Testing](#testing)).
 
@@ -370,7 +398,7 @@ Exit: the proposed decisions above are confirmed or changed, with numbers.
 | Long first run on slow PCs | Pause and resume with no saved state, Low impact mode, estimate shown first |
 | Database growth | Measure; float16 embeddings as a fallback |
 | Helper and app versions drifting | Protocol range in the manifest and the `hello` handshake, clear "download version X" message |
-| Single-writer rule broken | Face runs are mutually exclusive with scans, cleanup and edits; the helper never opens the database |
+| Single-writer rule broken | The face thread is the only writer of face and people data; scans pause the run, cleanup and people edits during apply are blocked, album edits are small separate transactions; the helper never opens the database |
 | Scope creep (pets, objects, GPU) | Listed as out of scope; the model format leaves room for them later |
 
 ## PRD and docs impact
@@ -378,9 +406,10 @@ Exit: the proposed decisions above are confirmed or changed, with numbers.
 When phase 1 starts, the PRD changes in the same change (CLAUDE.md "Keeping docs in sync"):
 
 - **§3:** non-goals line on faces now points to this plan for V2; principle 1 note that the helper only reads photos.
-- **§5:** V1.x editable people marked planned (phase 1); V2 row filled in from this plan.
-- **§8.9 / §14:** editable people moves out of "needs planning" into requirements; the V2 sketch is replaced by a pointer to this plan.
-- **§9:** the people changes (migration A) and the faces tables (migration B). The existing note "V2 adds a face-to-person link" stays true.
+- **§5:** editable people in 0.3.0 (phase 1); V2 row filled in from this plan.
+- **§6.2 (with phase 3):** the face thread is the only writer of face and people data; album edits stay allowed during a face run and Scan pauses it.
+- **§8.9 / §14:** editable people and the two resets move out of "needs planning" into requirements; the V2 sketch is replaced by a pointer to this plan.
+- **§9:** baseline 7 with the people changes, the rename-aside of older databases, and the faces tables (migration 8, phase 3). The existing note "V2 adds a face-to-person link" stays true.
 - **§11:** face data is biometric, local only.
 - **§13:** the extension's build, release assets and licences.
 - **§16:** decisions log entries for every **(agreed)** row, and for **(proposed)** rows once confirmed.
@@ -393,8 +422,7 @@ When phase 1 starts, the PRD changes in the same change (CLAUDE.md "Keeping docs
 
 1. **Runtime:** ONNX Runtime + NumPy or OpenCV (phase 0, spike 1).
 2. **Detection size and thresholds:** set from the spikes on the author's photos.
-3. **Undo:** is a confirm dialog enough for merge and delete, or is an undo for the last people edit needed? PRD §14 asks this too. Proposed: confirm dialogs only in the first version, and merges recorded in `person_aliases` so names are never lost.
-4. **Unnamed groups placement:** a sidebar entry as planned, or a tab inside the People section?
-5. **Faces in the Takeout cleanup output:** should a cleaned output's database ever carry face data? Proposed: no (it would duplicate the library's).
-6. **Higher-accuracy model:** which one, and its licence and training-data terms, once the first version is out.
-7. **Embeddings precision:** float32 or float16, after measuring database size.
+3. **Higher-accuracy model:** which one, and its licence and training-data terms, once the first version is out.
+4. **Embeddings precision:** float32 or float16, after measuring database size.
+
+Settled on 2026-11-26: undo (none; confirm dialogs, merges kept as aliases), unnamed groups placement (an entry inside the People section, as described above), and faces in the cleanup output (never).
