@@ -13,7 +13,7 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 ## Current focus: V1
 - V0 (PRD §7) is implemented. Its Windows `.exe` checks in §7.5 are still pending.
 - V1 is PRD §8, broken into tasks in `docs/tasks.md`. Work section by section, and tick a box only once the item is implemented, tested and committed.
-- **Release branch: `release/v0.3.0`.** Until 0.3.0 is released, all work branches from and merges into it, not `main`. At release it merges into `main` and is tagged `v0.3.0`.
+- **Release branch: `release/v0.3.0`** (the only place this name is set). Until 0.3.0 is released, all work branches from and merges into it, not `main`. At release it merges into `main` and is tagged; `docs/tasks.md` has the release checklist.
 - Out of scope (PRD §3, §14): faces, Takeout zips (V1.5), portable mode, a settings screen.
 
 ## Project structure
@@ -23,12 +23,12 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 |---|---|
 | `__main__.py` | Entry point. Calls `multiprocessing.freeze_support()` first |
 | `app.py` | Application start-up: data folder, logging, database, main window |
-| `paths.py` | Library folder resolution and the bundled-resource helper (`sys._MEIPASS`) |
+| `paths.py` | Data folder resolution (`config.json`, `IMAGORY_LIBRARY`) and the bundled-resource helper (`sys._MEIPASS`) |
 | `data_folder.py` | The user-chosen data folder: first-run choice, validation, start-up state |
 | `logs.py` | Rotating log file in `logs/` |
 | `db/` | **All SQL**, one module per area (`connection`, `schema`, `sources`, `files`, `photos`, `grid`, `albums`, `people`, `photo_info`, `cleanup`, `cleaned`, `settings`). `db/__init__.py` re-exports every public name, so callers write `from imagory import db` and `db.<name>` |
 | `scanner.py` | Walk, diff, queue work, apply results |
-| `metadata.py` | Dimensions, format, EXIF date and orientation |
+| `metadata.py` | Dimensions, format, and EXIF date, orientation, GPS and camera details |
 | `thumbs.py` | Generating and locating cached thumbnails |
 | `sources.py` | Source checks, relocation, removal |
 | `takeout.py` | Takeout detection, sidecar matching and reading (PRD §8.3) |
@@ -46,7 +46,7 @@ Outside the package:
 - **Threads (PRD §6.2):** the main thread runs the Qt UI only. One scan coordinator `QThread` is the **only database writer** during a scan, committing about 200 files per transaction. Worker processes (`ProcessPoolExecutor`, CPU count minus one) read metadata and make thumbnails in one pass, return plain picklable results, and **never touch the database**. Grid thumbnails load through a `QThreadPool` with a size-limited memory cache.
 - **Layers:** SQL lives only in `db/`. The UI never touches files or the database directly during a scan.
 - **Scan pipeline (PRD §6.3):** walk (`os.scandir`, no file opens), diff against `files`, process new and changed files, apply, mark missing, record `scan_runs`. Cancel and resume need no saved state; keep it that way.
-- **Walk rules (PRD §7.2):** don't follow symlinks or junctions. Skip folders starting with `.` or `$`, `System Volume Information`, and the library folder if it sits inside the source. Match extensions case-insensitively: `.jpg .jpeg .png .gif .heic .heif`.
+- **Walk rules (PRD §7.2):** don't follow symlinks or junctions. Skip folders starting with `.` or `$`, `System Volume Information`, and the data folder if it sits inside the source. Match extensions case-insensitively: `.jpg .jpeg .png .gif .heic .heif`.
 - **Errors:** one bad image must never stop a scan. Log it, count it as an error and move on.
 
 ## Data conventions (PRD §9)
@@ -55,9 +55,10 @@ Outside the package:
 - **Schema:** the version lives in `PRAGMA user_version`. A new database is created from one baseline schema (version 5). Each later change is a numbered migration that runs in a transaction, after `imagory.db` is copied to `imagory.db.bak`. Never edit a released migration; add a new one.
 - **Thumbnails:** `thumbs/ab/cd/<content_hash>.jpg` (BLAKE2b, 16 bytes, shared across sources), 320 px longest edge, JPEG quality 85, EXIF orientation applied, Pillow draft mode for JPEGs.
 
-## Library folder
-- Windows uses `%LOCALAPPDATA%\Imagory\`; other platforms use `$XDG_DATA_HOME/imagory` (default `~/.local/share/imagory`).
-- `IMAGORY_LIBRARY` overrides it. **Always set it in tests and dev runs** so the real library is never touched.
+## Data folder (PRD §6.4)
+- The user picks it on first run. It holds `imagory.db`, `thumbs/`, `logs/` and `takeout-cleanup/`.
+- Only `config.json`, which points to it, lives in app data: `%LOCALAPPDATA%\Imagory\` on Windows, `$XDG_DATA_HOME/imagory` (default `~/.local/share/imagory`) elsewhere.
+- `IMAGORY_LIBRARY` overrides it and skips `config.json`. **Always set it in tests and dev runs** so the real library is never touched.
 - Never write data next to the executable.
 
 ## Development environment
@@ -106,20 +107,20 @@ The codebase must stay small enough for one person to maintain. Every change sho
 
 ## Commits and pull requests
 - Conventional Commits: `type(scope): summary`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `chore`. Scopes are module or area names (`db`, `scanner`, `metadata`, `thumbs`, `takeout`, `dates`, `paths`, `sources`, `cleanup`, `ui`, `scripts`, `site`) or `prd`. Example: `feat(scanner): add incremental scan diff`.
-- Keep commits focused, and only commit when asked.
+- One task, one commit when it's small; a long task gets several commits, one per step, made as you go. For short changes made back and forth with the user, ask when the task is done, then commit once. Don't amend or squash pushed commits.
 - A PR includes a short summary, test results and any PRD impact.
 
 ## Parallel agents
 A branch alone does not isolate agents: one folder shares its files, checked-out branch and staging area with every agent working in it.
 - **Alone:** an agent works in the main checkout (`/home/frontier/projects/imagory`) as usual.
 - **Check first:** before editing, check whether another agent is already working here: another Claude session open in this project, the checkout not on the branch you expect, or uncommitted changes you didn't make (`git status`). If any of these is true, don't edit, switch branches or commit in the main checkout.
-- **Busy:** work in your own git worktree instead, on your own branch from the local release branch (see Current focus): `git worktree add ../imagory-<task> -b <type>/<task> release/v0.3.0`, then `uv sync` there and use an `IMAGORY_LIBRARY` of its own. Tell the user you did.
+- **Busy:** work in your own git worktree instead, on your own branch from the local release branch (see Current focus): `git worktree add ../imagory-<task> -b <type>/<task> <release branch>`, then `uv sync` there and use an `IMAGORY_LIBRARY` of its own. Tell the user you did.
 - **During work:** commit only your own changes. If files you didn't touch change under you, stop and tell the user.
-- **Done:** commit on your branch and stop. The user merges one branch at a time (`git merge <branch>`, then the tests) and removes the worktree (`git worktree remove`, `git branch -d`).
+- **Done:** commit on your branch and stop. The user merges one branch at a time into the release branch (`git merge <branch>`, then the tests) and removes the worktree (`git worktree remove`, `git branch -d`).
 
 ## Keeping docs in sync
 - **Live docs:** `PRD.md`, `GLOSSARY.md`, `README.md`, `docs/` (`CHANGELOG.md`, `changelog/`, `tasks.md`, `setup.md`, `takeout-cleanup.md`, `architecture.md`) and `frontend/design.md`. Finished plans, agent notes and work logs go to `docs/archive/` and are not kept up to date.
-- **Changelog:** every user-visible change, and every schema migration, adds a bullet to the release in progress, `docs/changelog/v0.3.0.md`, in the same commit, written for users; its commit hash is added in brackets by the next commit that touches the file. `docs/CHANGELOG.md` keeps one short bullet per main change of each version. Rules are at the top of `docs/CHANGELOG.md`.
+- **Changelog:** every user-visible change, and every schema migration, adds a bullet, written for users, to the release in progress (`docs/changelog/v<version>.md`) in the same commit. Rules, including commit hashes, are at the top of `docs/CHANGELOG.md`.
 - **PRD:** if a change alters scope, architecture, the schema or a decision, update `PRD.md` (including the §16 decisions log) in the same change, or flag the mismatch.
 - **README and site:** when user-facing behaviour, setup or build steps change, update `README.md` and the site docs in `frontend/src/content/docs/`. The README must state the offline and privacy promise prominently (PRD §11).
 - **Glossary:** use its terms (File, Photo, Primary file, Copy, …). When a new domain term settles, add it there. It holds definitions only, no implementation details.
