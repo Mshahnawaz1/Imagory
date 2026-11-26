@@ -38,7 +38,7 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 
 Outside the package:
 - `tests/`: pytest, in `unit/` (pure logic, no database or Qt), `integration/` (database, scans and cleanup runs, no Qt) and `ui/` (Qt widgets and window wiring). Shared helpers (`conftest.py`, `db_helpers.py`, `fs_snapshot.py`, `imaging.py`) stay in `tests/`.
-- `scripts/`: dev tools, such as the fake library generator `make_fake_library.py` (PRD §10) and `test.sh`.
+- `scripts/`: dev tools, such as the fake library generator `make_fake_library.py` (PRD §10), `test.sh`, and `drive_app.py` (the real-app check, see the `run-app` skill).
 - `frontend/`: the project website (static Astro, deployed on Vercel to `imagory.mshahnawaz.me`). Separate from the app, with its own `package.json` and no Python. Plan and design in `frontend/design.md`.
 - `pyproject.toml`, the committed `uv.lock`, and `LICENSE` (MIT).
 
@@ -104,6 +104,7 @@ The codebase must stay small enough for one person to maintain. Every change sho
 - Every scan integration test also asserts that the **source folder is unchanged**: same files, sizes and mtimes, and no new files.
 - Generate test images and folders in code. Never commit real photos or image files.
 - After a change, run the relevant tests and ruff. Report failures with their output instead of glossing over them.
+- For a UI change, also run the real-app check before reporting it done: the `run-app` skill (`scripts/drive_app.py`, offscreen, fake Takeout, screenshots in both themes). Open and look at the screenshots.
 
 ## Commits and pull requests
 - Conventional Commits: `type(scope): summary`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `chore`. Scopes are module or area names (`db`, `scanner`, `metadata`, `thumbs`, `takeout`, `dates`, `paths`, `sources`, `cleanup`, `ui`, `scripts`, `site`) or `prd`. Example: `feat(scanner): add incremental scan diff`.
