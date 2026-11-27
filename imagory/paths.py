@@ -89,6 +89,11 @@ def logs_dir(root: Path) -> Path:
     return root / "logs"
 
 
+def extensions_dir(root: Path) -> Path:
+    """The folder that holds installed extensions, such as face recognition."""
+    return root / "extensions"
+
+
 def cleanup_outputs_dir(root: Path) -> Path:
     """The default parent of Takeout cleanup outputs inside the data folder."""
     return root / CLEANUP_OUTPUTS_NAME
