@@ -80,11 +80,12 @@ The feature is merged (see Completed). Still to check on real Windows, not WSL:
   - §8.3/§8.4 Takeout in the scan: sidecars matched per folder, Trash skipped, takeout timestamp and photo location stored, edited copies inherit date and location, matching report logged
   - §8.1/§8.4 `sources.change_source_type` recomputes dates; "Change type…" in the Sources dialog uses it (atomic, warns if a Takeout folder is unavailable)
   - §8.7 filter bar wired into the main window; filtered count in the status bar
-  - §8.8 Albums menu, "Add to album" (toolbar and right-click), album view, "Remove from album", disabled during scans
+  - §8.8 Albums menu, "Add to album" (right-click; it left the toolbar in 0.3.0), album view, "Remove from album", disabled during scans
   - §8.6 viewer zoom/pan, info panel, Show in Explorer, "Open in viewer" in the right-click menu
 - [x] People from Takeout: people, caption, favourite, upload time read from sidecars; People sidebar section, person filter and search, info panel rows (`docs/archive/people-tasks.md`, PRD §8.9). Theme check by eye still open
 - [x] Editable people (PRD §8.9, `docs/face-recognition.md` phase 1): baseline schema 7 with older databases kept aside; rename, merge, hide, delete, add to and remove from person; Reset people (per source) and Reset all people to Takeout; People menu, sidebar person menu and Hidden list. Theme check by eye and the Windows run still open
 - [x] People page (PRD §8.9): person tiles with the newest photo as cover, Hidden people list, ⋮ and right-click edit menu, person bar above a person's photos. Windows run still open
+- [x] Toolbar filters (PRD §8.7 Layout): search and the source, folder, person and date filters in the toolbar row, wrapping to a row above the photos in narrow windows; Only photos with duplicates and Only missing photos in View. Windows run still open
 - [x] Takeout cleanup (PRD §8.10, `docs/takeout-cleanup.md`, four agent waves): migration 5 and `cleaned` sources, planning, verified copy, `metadata.json` and report, fake Takeout cases, wizard, pipeline, main window wiring, benchmark (50,000 photos on WSL in about 6 minutes)
 
 ### Releases
