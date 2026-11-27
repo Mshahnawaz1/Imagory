@@ -85,6 +85,11 @@ def thumbs_dir(root: Path) -> Path:
     return root / "thumbs"
 
 
+def face_crops_dir(root: Path) -> Path:
+    """The face crops, ``thumbs/faces``: disposable, like the photo thumbnails."""
+    return thumbs_dir(root) / "faces"
+
+
 def logs_dir(root: Path) -> Path:
     return root / "logs"
 
