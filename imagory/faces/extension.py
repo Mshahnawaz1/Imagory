@@ -42,6 +42,12 @@ _VERSION = re.compile(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 # Characters Windows refuses in names; the backslash and colon would also change a path's meaning.
 _BAD_NAME_CHARS = frozenset('\\:*?"<>|')
+# Windows reserves these device names, with or without an extension, so "nul.onnx" is refused too.
+_RESERVED_NAMES = frozenset(
+    {"CON", "PRN", "AUX", "NUL"}
+    | {f"COM{n}" for n in range(1, 10)}
+    | {f"LPT{n}" for n in range(1, 10)}
+)
 _MANIFEST_MAX = 1 << 20
 _CHUNK = 1 << 20
 # Staging folders start with a dot, so they never look like a version folder.
@@ -162,9 +168,14 @@ def install(archive: Path, root: Path) -> Installed:
             if sys.platform != "win32":
                 _local(staging, manifest.entry).chmod(0o755)
             try:
-                client.hello(helper_command(trial))
+                reply = client.hello(helper_command(trial))
             except client.HelperError as exc:
                 raise ExtensionError(f"{exc} The extension was not installed.") from exc
+            if reply.helper_version != manifest.version:
+                raise ExtensionError(
+                    f"The face recognition program reports version {reply.helper_version} but "
+                    f"the extension file says {manifest.version}. The extension was not installed."
+                )
             folder = base / manifest.version
             _swap_in(staging, folder)
         finally:
@@ -191,6 +202,9 @@ def installed(root: Path) -> Installed | None:
             manifest = parse_manifest((child / MANIFEST_NAME).read_text(encoding="utf-8"))
         except (OSError, ValueError, ExtensionError) as exc:
             log.warning("Ignoring %s: %s", child, exc)
+            continue
+        if manifest.platform != current_platform():
+            log.warning("Ignoring %s: it is for %s", child, manifest.platform)
             continue
         if manifest.version == child.name:
             found.append(Installed(manifest, child))
@@ -296,6 +310,7 @@ def _check_path(name: str) -> None:
             part in ("", ".", "..")
             or part[-1] in ". "
             or _BAD_NAME_CHARS.intersection(part)
+            or part.partition(".")[0].upper() in _RESERVED_NAMES
             or any(ord(char) < 32 for char in part)
         ):
             raise _invalid(f"it contains an unsafe path ({name})")

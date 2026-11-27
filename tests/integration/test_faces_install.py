@@ -11,7 +11,7 @@ import pytest
 from imagory import paths
 from imagory.faces import client, extension
 from imagory.faces.extension import ExtensionError
-from tests.fake_faces_helper import command
+from tests.fake_faces_helper import FAKE_VERSION, command
 from tests.fs_snapshot import assert_unchanged, snapshot
 
 # The test entry is a shell script that starts the fake helper.
@@ -23,8 +23,9 @@ ENTRY = "imagory-faces/imagory-faces"
 LICENCE = "LICENSES/fake.txt"
 
 
-def helper_files(mode: str = "ok") -> dict[str, bytes]:
-    script = "#!/bin/sh\nexec " + shlex.join(command(mode)) + "\n"
+def helper_files(mode: str = "ok", version: str = FAKE_VERSION) -> dict[str, bytes]:
+    """The entry script runs the fake helper, which reports ``version``."""
+    script = f"#!/bin/sh\nFAKE_FACES_VERSION={version} exec " + shlex.join(command(mode)) + "\n"
     return {ENTRY: script.encode(), LICENCE: b"MIT licence\n"}
 
 
@@ -32,13 +33,16 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def make_archive(folder, files=None, *, kind="zip", listed=None, extra=(), **changes):
+def make_archive(
+    folder, files=None, *, kind="zip", listed=None, extra=(), version=FAKE_VERSION, **changes
+):
     """Write an extension archive into ``folder``. ``listed`` is what extension.json lists
-    (default: ``files``); ``extra`` adds raw zip or tar members such as links."""
-    files = helper_files() if files is None else files
+    (default: ``files``); ``extra`` adds raw zip or tar members such as links. The default
+    helper reports ``version``, so the archive installs."""
+    files = helper_files(version=version) if files is None else files
     manifest = {
         "id": "imagory-faces",
-        "version": "0.1.0",
+        "version": version,
         "protocol": {"min": 1, "max": 1},
         "platform": "linux-x86_64",
         "entry": ENTRY,
@@ -47,7 +51,7 @@ def make_archive(folder, files=None, *, kind="zip", listed=None, extra=(), **cha
     } | changes
     members = {"extension.json": json.dumps(manifest).encode(), **files}
     folder.mkdir(exist_ok=True)
-    path = folder / f"Imagory-Faces-{manifest['version']}.{'zip' if kind == 'zip' else 'tar.gz'}"
+    path = folder / f"Imagory-Faces-{version}.{'zip' if kind == 'zip' else 'tar.gz'}"
     if kind == "zip":
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
             for name, data in members.items():
@@ -79,7 +83,7 @@ def test_inspect_archive_reports_and_writes_nothing(downloads, library, kind):
     archive = make_archive(downloads, kind=kind)
     before = snapshot(downloads)
     info = extension.inspect_archive(archive)
-    assert info.manifest.version == "0.1.0"
+    assert info.manifest.version == FAKE_VERSION
     assert info.archive_sha256 == sha256(archive.read_bytes())
     assert not library.exists()
     assert_unchanged(downloads, before)
@@ -92,13 +96,13 @@ def test_install_unpacks_and_starts_the_helper(downloads, library, kind):
     archive = make_archive(downloads, kind=kind)
     before = snapshot(downloads)
     inst = extension.install(archive, library)
-    assert inst.folder == library / "extensions" / "faces" / "0.1.0"
+    assert inst.folder == library / "extensions" / "faces" / FAKE_VERSION
     assert extension.installed(library) == inst
     assert extension.entry_exists(inst)
     assert extension.verify(inst) == []
     assert (inst.folder / ENTRY).stat().st_mode & stat.S_IXUSR
-    assert client.hello(extension.helper_command(inst)).helper_version == "0.0.0-fake"
-    assert faces_children(library) == ["0.1.0"]
+    assert client.hello(extension.helper_command(inst)).helper_version == FAKE_VERSION
+    assert faces_children(library) == [FAKE_VERSION]
     assert sorted(p.name for p in library.iterdir()) == ["extensions"]
     assert_unchanged(downloads, before)
 
@@ -119,7 +123,35 @@ def test_reinstalling_the_same_version_repairs_it(downloads, library):
     (inst.folder / LICENCE).write_text("changed")
     extension.install(make_archive(downloads), library)
     assert extension.verify(inst) == []
-    assert faces_children(library) == ["0.1.0"]
+    assert faces_children(library) == [FAKE_VERSION]
+
+
+def test_install_refuses_a_helper_of_another_version(downloads, library):
+    old = extension.install(make_archive(downloads), library)
+    before = snapshot(old.folder)
+    # The archive says 0.2.0, but its helper reports FAKE_VERSION.
+    mismatched = make_archive(downloads, helper_files(), version="0.2.0")
+    with pytest.raises(ExtensionError, match="reports version 0.0.0-fake but the extension file"):
+        extension.install(mismatched, library)
+    assert extension.installed(library) == old
+    assert faces_children(library) == [FAKE_VERSION]
+    assert_unchanged(old.folder, before)
+
+
+def test_installed_skips_an_install_for_another_platform(library):
+    folder = paths.extensions_dir(library) / "faces" / FAKE_VERSION
+    folder.mkdir(parents=True)
+    other = {
+        "id": "imagory-faces",
+        "version": FAKE_VERSION,
+        "protocol": {"min": 1, "max": 1},
+        "platform": "windows-x64",
+        "entry": ENTRY + ".exe",
+        "models": [],
+        "files": {ENTRY + ".exe": sha256(b"x")},
+    }
+    (folder / extension.MANIFEST_NAME).write_text(json.dumps(other))
+    assert extension.installed(library) is None
 
 
 def test_failed_hello_keeps_the_old_version(downloads, library):
@@ -129,7 +161,7 @@ def test_failed_hello_keeps_the_old_version(downloads, library):
     with pytest.raises(ExtensionError, match="was not installed"):
         extension.install(broken, library)
     assert extension.installed(library) == old
-    assert faces_children(library) == ["0.1.0"]
+    assert faces_children(library) == [FAKE_VERSION]
     assert_unchanged(old.folder, before)
 
 

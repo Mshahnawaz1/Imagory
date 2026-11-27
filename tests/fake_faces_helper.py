@@ -3,15 +3,20 @@
 Run as ``python fake_faces_helper.py [mode]``. Modes: ``ok`` (default), ``old`` (answers with a
 protocol range the app doesn't speak), ``silent`` (exits without answering), ``garbage``
 (answers with a line that isn't JSON).
+
+The helper reports ``FAKE_VERSION``, or the ``FAKE_FACES_VERSION`` environment variable when it
+is set, so a test can build an archive whose helper reports another version.
 """
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 from imagory.faces import protocol
 
+FAKE_VERSION = "0.0.0-fake"
 FAKE_MODEL = protocol.ModelInfo(id="fake-model", embedding_size=128, licence="MIT")
 
 
@@ -31,7 +36,8 @@ def main(mode: str) -> int:
             sys.stdout.write("not json\n")
         else:
             low, high = (99, 99) if mode == "old" else (1, protocol.PROTOCOL_VERSION)
-            reply = protocol.HelloReply("0.0.0-fake", low, high, (FAKE_MODEL,), threads=1)
+            version = os.environ.get("FAKE_FACES_VERSION", FAKE_VERSION)
+            reply = protocol.HelloReply(version, low, high, (FAKE_MODEL,), threads=1)
             sys.stdout.write(protocol.encode(reply))
         sys.stdout.flush()
     return 0
