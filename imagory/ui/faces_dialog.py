@@ -79,6 +79,8 @@ class FacesDialog(QDialog):
         self.status = self._label("")  # progress, and the result of the last action
         self.error = self._label("")
         self.error.setObjectName("error")
+        self.status.hide()
+        self.error.hide()
 
         self.download_button = QPushButton("Open download page", self)
         self.install_button = QPushButton("Install extension from file…", self)
@@ -108,6 +110,14 @@ class FacesDialog(QDialog):
         layout.addLayout(row)
         self.setMinimumWidth(540)
         self.refresh()
+
+    def _show_status(self, text: str) -> None:
+        self.status.setText(text)
+        self.status.setVisible(bool(text))
+
+    def _show_error(self, text: str) -> None:
+        self.error.setText(text)
+        self.error.setVisible(bool(text))
 
     def _label(self, text: str) -> QLabel:
         label = QLabel(text, self)
@@ -154,8 +164,8 @@ class FacesDialog(QDialog):
             self.install_button.setEnabled(False)
 
     def _start(self, work: Callable[[], object], message: str, on_done: Callable) -> None:
-        self.error.setText("")
-        self.status.setText(message)
+        self._show_error("")
+        self._show_status(message)
         job = self._job = _Job(work, on_done, self)
         job.finished.connect(self._finished)
         self._set_busy_state()
@@ -167,8 +177,8 @@ class FacesDialog(QDialog):
         job.deleteLater()
         self.refresh()
         if job.error is not None:
-            self.status.setText("")
-            self.error.setText(job.error)
+            self._show_status("")
+            self._show_error(job.error)
         else:
             job.on_done(job.result)
 
@@ -193,7 +203,7 @@ class FacesDialog(QDialog):
         )
 
     def _confirm_install(self, archive: Path, info: extension.ArchiveInfo) -> None:
-        self.status.setText("")
+        self._show_status("")
         text = (
             f"Install Imagory face recognition {info.manifest.version}?\n\n"
             f"{describe_models(info.manifest)}\n\n"
@@ -206,7 +216,7 @@ class FacesDialog(QDialog):
         self._start(
             lambda: extension.install(archive, self.library_root),
             "Installing…",
-            lambda inst: self.status.setText(f"Installed version {inst.manifest.version}."),
+            lambda inst: self._show_status(f"Installed version {inst.manifest.version}."),
         )
 
     def start_verify(self) -> None:
@@ -216,10 +226,10 @@ class FacesDialog(QDialog):
 
     def _verified(self, changed: list[str]) -> None:
         if not changed:
-            self.status.setText("Verified: every file is as it was installed.")
+            self._show_status("Verified: every file is as it was installed.")
             return
-        self.status.setText("")
-        self.error.setText(
+        self._show_status("")
+        self._show_error(
             "These files are missing or changed:\n"
             + "\n".join(changed)
             + "\n\nUninstall, then install the extension again."
@@ -231,7 +241,7 @@ class FacesDialog(QDialog):
         self._start(
             lambda: extension.uninstall(self.library_root),
             "Uninstalling…",
-            lambda _result: self.status.setText("The extension was uninstalled."),
+            lambda _result: self._show_status("The extension was uninstalled."),
         )
 
     def confirm(self, title: str, text: str) -> bool:
