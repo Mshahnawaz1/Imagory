@@ -1,7 +1,8 @@
 """Generate a fake photo library for performance and import testing (PRD §10).
 
-Images are simple landscapes (mountains, sea, city or forest at a time of day from dawn to
-night) with a label in the corner, so they look like photos and are easy to tell apart.
+Images are simple landscapes (mountains, snowy peaks, sea, city, forest or desert, from dawn
+to night, some with clouds) with a label in the corner, so they look like photos and are
+easy to tell apart.
 
 Plain mode (the default) writes small JPEGs with varied EXIF dates into year/month folders,
 a share of exact duplicate copies, some PNGs without EXIF, a few corrupt files, and
@@ -78,7 +79,9 @@ SKIES: dict[str, tuple[Colour, Colour, Colour, Colour]] = {
     "night": ((5, 10, 30), (40, 60, 110), (235, 235, 220), (5, 8, 20)),
     "ink": ((225, 220, 205), (240, 236, 222), (190, 60, 50), (30, 30, 30)),
     "autumn": ((120, 160, 200), (240, 215, 170), (255, 245, 210), (90, 40, 20)),
+    "winter": ((150, 170, 195), (228, 234, 242), (250, 250, 245), (60, 70, 90)),
 }
+CLOUDY = ("day", "autumn", "winter", "dawn")
 
 
 def _mix(a: Colour, b: Colour, t: float) -> Colour:
@@ -125,7 +128,26 @@ def _sky(rng: random.Random, size: tuple[int, int], sky: str, horizon: float) ->
 
     _soft(img, light, glow, r * 1.5)
     draw.ellipse((x - r, y - r, x + r, y + r), fill=light)
+    if sky in CLOUDY and rng.random() < 0.6:
+        _clouds(rng, img, horizon)
     return img
+
+
+def _clouds(rng: random.Random, img: Image.Image, horizon: float) -> None:
+    """A few soft clouds, each a cluster of blurred puffs."""
+    w, h = img.size
+    puffs = []
+    for _ in range(rng.randint(2, 5)):
+        cx, cy, cw = rng.uniform(0, w), rng.uniform(0.08, 0.6) * horizon, rng.uniform(0.1, 0.25) * w
+        for _ in range(6):
+            px, pr = cx + rng.uniform(-cw / 2, cw / 2), rng.uniform(0.15, 0.3) * cw
+            puffs.append((px - pr, cy - pr * 0.6, px + pr, cy + pr * 0.6))
+
+    def mask(d: ImageDraw.ImageDraw, s: float) -> None:
+        for x0, y0, x1, y1 in puffs:
+            d.ellipse((x0 * s, y0 * s, x1 * s, y1 * s), fill=200)
+
+    _soft(img, (250, 250, 252), mask, h * 0.012)
 
 
 def _mountains(rng: random.Random, size: tuple[int, int], sky: str) -> Image.Image:
@@ -243,11 +265,84 @@ def _ripples(rng: random.Random, img: Image.Image, top: int, colour: Colour) -> 
         draw.line((x, y, x + rng.uniform(0.02, 0.1) * w, y), fill=colour)
 
 
-SCENES = [_mountains, _sea, _city, _forest]
+def _desert(rng: random.Random, size: tuple[int, int], sky: str) -> Image.Image:
+    w, h = size
+    _, low, _, dark = SKIES[sky]
+    horizon = h * rng.uniform(0.55, 0.7)
+    img = _sky(rng, size, sky, horizon)
+    draw = ImageDraw.Draw(img)
+    sand = _mix((225, 170, 110), dark, 0.55 if sky in ("night", "sunset") else 0.1)
+    for i in range(4):  # dunes from far to near, the far ones hazy
+        t = (i + 1) / 4
+        dune = _ridge(rng, w, horizon + h * 0.1 * i, h * 0.05)
+        colour = _mix(_mix(low, sand, 0.4 + 0.6 * t), dark, 0.12 * (i % 2))
+        draw.polygon(dune + [(w, h), (0, h)], fill=colour)
+        draw.line(dune, fill=_mix(colour, (255, 255, 255), 0.25), width=max(1, h // 200))
+    for _ in range(rng.choice([0, 1, 2])):  # a cactus
+        x, y, ch = (
+            rng.uniform(0.1, 0.9) * w,
+            h * rng.uniform(0.85, 0.95),
+            h * rng.uniform(0.1, 0.18),
+        )
+        cw, green = ch * 0.12, _mix((60, 110, 60), dark, 0.5)
+        draw.rounded_rectangle((x - cw, y - ch, x + cw, y), cw, fill=green)
+        arm = ch * rng.uniform(0.3, 0.5)
+        draw.rounded_rectangle(
+            (x - 3 * cw, y - ch * 0.7, x - cw, y - ch * 0.55), cw / 2, fill=green
+        )
+        draw.rounded_rectangle(
+            (x - 3 * cw, y - ch * 0.7 - arm, x - 2 * cw, y - ch * 0.55), cw / 2, fill=green
+        )
+    return img
+
+
+def _peaks(rng: random.Random, size: tuple[int, int], sky: str) -> Image.Image:
+    """Sharp mountains with snow on the summits above a snow line."""
+    w, h = size
+    _, low, _, dark = SKIES[sky]
+    horizon = h * rng.uniform(0.65, 0.75)
+    img = _sky(rng, size, sky, horizon)
+    snow = _mix((245, 248, 252), low, 0.25)
+    for i in range(3):  # far to near
+        t = (i + 1) / 3
+        base = horizon + h * 0.06 * i
+        line = _jagged(rng, _summits(rng, w, base, h * (0.4 - 0.1 * i)), h * 0.012)
+        shape = Image.new("L", size, 0)
+        ImageDraw.Draw(shape).polygon(line + [(w, h), (0, h)], fill=255)
+        img.paste(_mix(low, dark, 0.35 + 0.6 * t), mask=shape)
+        top = min(y for _, y in line)
+        ImageDraw.Draw(shape).rectangle((0, top + (base - top) * 0.35, w, h), fill=0)
+        img.paste(_mix(snow, dark, 0.12 * i), mask=shape)
+    return img
+
+
+def _summits(rng: random.Random, w: int, base: float, height: float) -> list[tuple[float, float]]:
+    """Alternating summits and valleys across the width."""
+    count = rng.randint(2, 4)
+    points = [(0.0, base - height * rng.uniform(0.1, 0.4))]
+    for k in range(count):
+        x = (k + rng.uniform(0.3, 0.7)) * w / count
+        points.append((x, base - height * rng.uniform(0.6, 1.0)))
+        if k < count - 1:
+            points.append(((k + 1) * w / count, base - height * rng.uniform(0.1, 0.35)))
+    return points + [(float(w), base - height * rng.uniform(0.1, 0.4))]
+
+
+def _jagged(rng: random.Random, points: list, noise: float) -> list[tuple[float, float]]:
+    """Split each segment into short steps with a little noise, for a rocky edge."""
+    out = []
+    for (x0, y0), (x1, y1) in itertools.pairwise(points):
+        for k in range(8):
+            f = k / 8
+            out.append((x0 + (x1 - x0) * f, y0 + (y1 - y0) * f + rng.uniform(-noise, noise)))
+    return out + [points[-1]]
+
+
+SCENES = [_mountains, _sea, _city, _forest, _desert, _peaks]
 
 
 def _scene(rng: random.Random, w: int, h: int) -> Image.Image:
-    """A random landscape (mountains, sea, city or forest) at a random time of day."""
+    """A random landscape from ``SCENES`` under a random sky from ``SKIES``."""
     return rng.choice(SCENES)(rng, (w, h), rng.choice(list(SKIES)))
 
 
