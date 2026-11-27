@@ -32,8 +32,8 @@ edits this file and ticks the **Merged** column.
 
 ## Rules for every agent
 
-1. **Setup:** you start in your own worktree. First `git branch -m <branch from the table>`, check
-   `git log -1 feat/faces` is an ancestor of `HEAD`, then `uv sync`. Use a scratch
+1. **Setup:** you start in your own worktree. First `git branch -m <branch from the table>`; if
+   `feat/faces` is not an ancestor of `HEAD`, `git merge --ff-only feat/faces`; then `uv sync`. Use a scratch
    `IMAGORY_LIBRARY` of your own for any manual run.
 2. **Stay in your files** (the task's "Owns" line). If you need a change elsewhere, including the
    contracts in `imagory/faces/protocol.py` and `client.py`, ask in your final report instead.
@@ -63,7 +63,7 @@ edits this file and ticks the **Merged** column.
 | 0 | L1 contracts: `faces/protocol.py`, `faces/client.py` (hello), fake helper | Lead | `feat/faces` | — | [x] |
 | 1 | S1 spike: runtime, speed, frozen size (plan spikes 1, 4, 6) | Sonnet | `spike/faces-runtime` | wave 0 | [ ] |
 | 1 | S2 spike: clustering and storage at scale (spike 4, open question 4) | Sonnet | `spike/faces-clustering` | wave 0 | [ ] |
-| 1 | S3 spike: licences (spike 5) | Sonnet | `spike/faces-licences` | wave 0 | [ ] |
+| 1 | S3 spike: licences (spike 5) | Sonnet | `spike/faces-licences` | wave 0 | [x] |
 | 1 | A extension format and install | **Opus** | `feat/faces-extension` | wave 0 | [ ] |
 | 1 | B helper skeleton and packaging | Sonnet | `feat/faces-helper` | wave 0 | [ ] |
 | 1 | C Face recognition dialog | Sonnet | `feat/faces-dialog` | wave 0 (codes against the A contract) | [ ] |
@@ -209,15 +209,15 @@ Plan spike 4 (clustering) and open question 4. Owns `spikes/faces/clustering/` a
 ### S3 spike: licences (Sonnet, `spike/faces-licences`)
 Plan spike 5. Owns `docs/archive/face-spike-licences.md` only. Web research; cite a URL for every
 claim.
-- [ ] YuNet and SFace: licence of the weights and code in the OpenCV model zoo, the training data
+- [x] YuNet and SFace: licence of the weights and code in the OpenCV model zoo, the training data
   each was trained on, and that data's terms (for example WIDER FACE, CASIA-WebFace, MS-Celeb-1M).
   Say plainly whether training-data terms limit redistribution in an MIT app
-- [ ] ONNX Runtime, NumPy (and its bundled OpenBLAS and gfortran runtime), opencv-python-headless
+- [x] ONNX Runtime, NumPy (and its bundled OpenBLAS and gfortran runtime), opencv-python-headless
   (and what its wheel bundles, such as FFmpeg), Pillow, pi-heif (libheif, libde265), and the
   PyInstaller bootloader: licence, bundled third-party binaries, notice files the archive must
   carry
-- [ ] AuraFace (the possible later model): licence and training-data terms, briefly
-- [ ] A verdict table (OK / OK with notices / not OK) and the list of files `LICENSES/` must hold
+- [x] AuraFace (the possible later model): licence and training-data terms, briefly
+- [x] A verdict table (OK / OK with notices / not OK) and the list of files `LICENSES/` must hold
 
 ### A extension format and install (Opus, `feat/faces-extension`)
 Owns `imagory/faces/extension.py`, `imagory/paths.py` (add `extensions_dir(root)` only),
@@ -341,4 +341,5 @@ monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`)
 | 2026-11-28 | Phases 0 and 2 run now, phases 3 and 4 after; the lead merges agent branches after review (author) |
 | 2026-11-28 | Dev-time downloads allowed into git-ignored `.face-models/`; threshold and detection-size spikes wait for the author's labelled photos (author) |
 | 2026-11-28 | Installed extension state is read from `extensions/faces/<version>/`, not `settings` (lead; confirm at L2) |
+| 2026-11-28 | S3: no licence blocker for YuNet + SFace; SFace's training data is undocumented (medium risk, ask upstream before release); prefer onnxruntime + NumPy + Pillow over OpenCV if S1 agrees (drops FFmpeg/LGPL and about 80 MB) |
 | 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |
