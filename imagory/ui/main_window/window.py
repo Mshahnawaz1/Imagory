@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 
 from imagory import __version__, db, paths, thumbs
 from imagory.ui.albums import AddToAlbumDialog, AlbumsDialog
+from imagory.ui.faces_dialog import FacesDialog
 from imagory.ui.filter_bar import FilterBar
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
 from imagory.ui.icons import app_icon
@@ -307,6 +308,7 @@ class MainWindow(QMainWindow):
         self.people.fill_menu(self.people_menu)
 
         help_menu = self.menuBar().addMenu("&Help")
+        self.faces_action = help_menu.addAction("Face recognition…", self.show_faces)
         help_menu.addAction("Open log folder", self.open_log_folder)
         help_menu.addAction("About Imagory", self.show_about)
 
@@ -768,6 +770,11 @@ class MainWindow(QMainWindow):
         folder = paths.logs_dir(self.library_root)
         folder.mkdir(parents=True, exist_ok=True)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
+    def show_faces(self) -> None:
+        dialog = FacesDialog(self.library_root, self)
+        dialog.exec()
+        dialog.deleteLater()
 
     def show_about(self) -> None:
         QMessageBox.about(
