@@ -96,6 +96,18 @@ def test_parse_manifest_refuses_an_unsafe_path(path):
         parse_manifest(json.dumps(manifest(files={ENTRY: HASH, MODEL_FILE: HASH, path: HASH})))
 
 
+@pytest.mark.parametrize("path", ["nul", "CON.txt", "models/com1.onnx", "lpt9"])
+def test_parse_manifest_refuses_a_windows_device_name(path):
+    with pytest.raises(ExtensionError, match="unsafe path"):
+        parse_manifest(json.dumps(manifest(files={ENTRY: HASH, MODEL_FILE: HASH, path: HASH})))
+
+
+@pytest.mark.parametrize("path", ["console.txt", "connect/x"])
+def test_parse_manifest_allows_names_that_only_start_like_a_device(path):
+    parsed = parse_manifest(json.dumps(manifest(files={ENTRY: HASH, MODEL_FILE: HASH, path: HASH})))
+    assert path in parsed.files
+
+
 @pytest.mark.parametrize("text", ["not json", "[1, 2]", ""])
 def test_parse_manifest_refuses_unreadable_text(text):
     with pytest.raises(ExtensionError, match="can't be read"):
