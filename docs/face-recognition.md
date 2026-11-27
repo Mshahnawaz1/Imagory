@@ -82,7 +82,7 @@ Phase 1 adds editing to the existing People section (see [Phase 1](#phase-1-edit
 ### First run
 
 - **Find faces** starts a background face run. The status bar shows progress ("Finding faces: 3,214 of 12,000 photos") with **Pause**.
-- Pause cancels the run cleanly; **Find faces** later resumes where it stopped, because each finished photo is committed.
+- Pause stops the run after the batch in progress; **Find faces** later resumes where it stopped, because each finished photo is committed.
 - When detection is done, clustering runs (seconds to a couple of minutes), then the People section shows **Unnamed groups**.
 - Closing the app during a run waits for the current batch and stops the helper.
 
@@ -172,16 +172,17 @@ Each message is one line of UTF-8 JSON. Large vectors are base64 of little-endia
 | --- | --- | --- |
 | app → helper | `hello` | protocol version the app speaks |
 | helper → app | `hello` | helper version, protocol versions supported, models available (id, embedding size, licence), threads |
-| app → helper | `detect` | batch id, model id, options (max decode edge, min face size, thumbs dir), items: `{photo_id, path, content_hash}` |
-| helper → app | `detected` | per item: faces `[{box, landmarks, score, quality, embedding}]`, or `{error}` |
+| app → helper | `detect` | batch id, model id, max decode edge, face crops folder, items: `{photo_id, path, content_hash}` |
+| helper → app | `detected` | per item, in order: faces `[{box, landmarks, score, quality, embedding}]` (embedding float16, base64), or `{error}` |
 | app → helper | `cluster` | model id, thresholds, faces `{face_id, embedding, person_id or null, rejected person ids}` streamed in chunks, then `end` |
 | helper → app | `clustered` | `{face_id → group key}`, plus suggested person per group with its similarity |
 | app → helper | `similar` | one person's embeddings and candidate face ids; returns ranked candidates (for Review suggestions) |
-| either | `cancel`, `bye` | stop after the current item; exit |
-| helper → app | `progress`, `log` | optional |
+| app → helper | `bye` | exit |
 
 - Versioned: the app refuses a helper whose protocol range doesn't include its own, and says which version to download.
 - Batches of 32 photos. The app always has one batch queued ahead so the helper never idles.
+- **No cancel message (2026-11-28):** Pause stops sending batches; what is in flight finishes and is committed. Closing the app kills the helper, and the next run redoes the uncommitted batch. `progress` and `log` messages were dropped too: the app counts finished batches, and the helper logs to stderr.
+- Message types live in `imagory/faces/protocol.py`, the shared crop rule in `imagory/faces/crops.py`; the helper bundles both (one copy each).
 - One bad image returns an error for that item, is logged and counted, and never stops the run (CLAUDE.md rule). Its photo is recorded as `error` so it is not retried on every run; **Retry failed** in the dialog clears those.
 - If the helper exits unexpectedly, the in-flight batch is not committed, the run ends with an error message, and the next run redoes that batch.
 

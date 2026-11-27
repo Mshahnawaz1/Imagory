@@ -421,6 +421,26 @@ Owns `imagory/thumbs.py` (one function), `imagory/paths.py` (`face_crops_dir(roo
 5. Network grep on app and helper code: `socket|urllib|http|requests`. Only `DOWNLOAD_PAGE` handed to `QDesktopServices` may appear.
 6. Merge with `--no-ff`, rerun the tests on `feat/faces`, tick **Merged**.
 
+## Progress log (lead)
+
+Important steps, newest last, with the commit on `feat/faces` where it landed. Decisions and their
+reasons are in the next section; the plan (`docs/face-recognition.md`) and PRD §16 hold the
+settled ones.
+
+| Date | Step | Commit |
+| --- | --- | --- |
+| 2026-11-28 | Wave 0: `feat/faces` from `release/v0.3.0`; protocol, hello client, fake helper; this file | `e03ec0a` |
+| 2026-11-28 | Wave 1 started: S1, S2, S3, A, B, C (six agents in worktrees) | — |
+| 2026-11-28 | S3 licences findings copied in | `9110ae8` |
+| 2026-11-28 | B helper skeleton merged; helper tests join the main suite | `b19dcf8`, `d269a6a` |
+| 2026-11-28 | A extension install merged, then C dialog (A's `extension.py` kept over C's stub) | `d636443`, `903d634` |
+| 2026-11-28 | G end-to-end install merged; S4 eval started | `aa772d9` |
+| 2026-11-28 | S1 runtime and S2 clustering findings copied in | `d088a50`, `11980e6` |
+| 2026-11-28 | L2: author chose runtime, process model, float16, install defaults; plan and PRD updated; S4 findings copied in | `62b7fef` |
+| 2026-11-28 | D2 phase 3 contracts (detect messages, `client.Helper`, `faces/crops.py`); phase 3 split into tasks | `8296c4d` |
+| 2026-11-28 | Wave 3a started: A2 (Haiku), D1 (Opus), D3 (Sonnet), D7 (Haiku); D4 waits for A2 | — |
+| 2026-11-28 | Plan protocol table updated: no `cancel`, `progress` or `log` messages | (next commit) |
+
 ## Decisions log (lead)
 
 | Date | Decision |
