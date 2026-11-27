@@ -20,27 +20,27 @@ These choices are settled. Don't re-decide them:
 - **The real entry point.** The script swaps `imagory.app.ensure_data_folder` for one that schedules the scenario and then calls the original, so start-up (data folder, old-database check, logging, theme) is the real one.
 - **Main guard.** Scan workers re-import `__main__`. Without `if __name__ == "__main__":` and `multiprocessing.freeze_support()`, each worker starts another app (duplicate sources, `BrokenProcessPool`).
 - **Real dialogs, answered by timer.** `on_modal(handler)` is scheduled just before the call that opens a dialog. It polls `QApplication.activeModalWidget()` and fills it in or clicks a button while `exec()` blocks. Nothing is monkeypatched.
-- **Scratch library only.** The script refuses to run without `IMAGORY_LIBRARY`. Use `.test_data/test_imagory_dir`; screenshots go in the session scratchpad.
+- **Scratch library only.** The script refuses to run without `IMAGORY_LIBRARY`. Use `test_data/test_imagory_dir`; screenshots go in the session scratchpad.
 - **Worktree when busy.** If another agent is working in the main checkout, run it from your own worktree (CLAUDE.md, Parallel agents).
 
 ## Recipe
 
-Use the shared test data in `.test_data/` (gitignored, made once). Don't regenerate it.
+Use the shared test data in `test_data/` (gitignored, made once). Don't regenerate it.
 
 | Path | Holds |
 |---|---|
-| `.test_data/test_google_takeout/Takeout` | Fake Takeout, 300 images, cleanup cases; ground truth in `../manifest.json` |
-| `.test_data/test_plain` | Plain camera folders with full EXIF (date, sub-seconds, offset, orientation, camera, lens, GPS), PNG screenshots, a GIF, HEICs, copies, broken files, skipped `.hidden`/`$RECYCLE.BIN`; ground truth in `.test_data/test_plain_manifest.json` |
-| `.test_data/test_imagory_dir` | The `IMAGORY_LIBRARY` for live runs. Empty it first for a fresh library |
+| `test_data/test_google_takeout/Takeout` | Fake Takeout, about 2000 images, cleanup cases; ground truth in `../manifest.json` |
+| `test_data/test_plain` | About 500 images in plain camera folders with full EXIF (date, sub-seconds, offset, orientation, camera, lens, GPS), PNG screenshots, a GIF, HEICs, copies, broken files, skipped `.hidden`/`$RECYCLE.BIN`; ground truth in `test_data/test_plain_manifest.json` |
+| `test_data/test_imagory_dir` | The `IMAGORY_LIBRARY` for live runs. Empty it first for a fresh library |
 
-Rebuild only if it's missing or broken: `uv run python .test_data/make_test_data.py`.
+Rebuild only if it's missing or broken: `uv run python test_data/make_test_data.py`.
 
 ```bash
 S=<scratchpad>/app-check
 for theme in light dark; do
-  rm -rf .test_data/test_imagory_dir/*
-  IMAGORY_LIBRARY=$PWD/.test_data/test_imagory_dir uv run python scripts/drive_app.py people \
-      .test_data/test_google_takeout/Takeout --shots $S/shots-$theme --theme $theme
+  rm -rf test_data/test_imagory_dir/*
+  IMAGORY_LIBRARY=$PWD/test_data/test_imagory_dir uv run python scripts/drive_app.py people \
+      test_data/test_google_takeout/Takeout --shots $S/shots-$theme --theme $theme
 done
 ```
 
