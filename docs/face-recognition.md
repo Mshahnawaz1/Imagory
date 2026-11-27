@@ -249,10 +249,10 @@ Phase 1 is part of 0.3.0. 0.3.0 drops its unreleased migration 6 and creates eve
 ### Baseline 7: editable people (phase 1)
 
 ```
-people            + hidden INTEGER NOT NULL DEFAULT 0,
-                  + created_at TEXT                                 -- cover_face_id: migration 8
+people            + hidden INTEGER NOT NULL DEFAULT 0              -- cover_face_id: migration 8
 
-photo_people      + origin TEXT NOT NULL DEFAULT 'takeout'          -- 'takeout' | 'manual' | 'face'
+photo_people      + origin TEXT NOT NULL                            -- 'takeout' | 'manual' (CHECK);
+                                                                    -- 'face' added by migration 8
                   PRIMARY KEY becomes (photo_id, person_id, origin)
 
 photo_people_removed  photo_id, person_id, removed_at               -- user removed this link;
@@ -270,7 +270,7 @@ person_aliases    name TEXT PRIMARY KEY COLLATE NOCASE,              -- old or m
 
 ### Migration 8: faces (phase 3)
 
-Also adds `people.cover_face_id INTEGER NULL REFERENCES faces ON DELETE SET NULL`.
+Also adds `people.cover_face_id INTEGER NULL REFERENCES faces ON DELETE SET NULL`, and rebuilds `photo_people` so its origin CHECK allows `'face'` (SQLite can't change a CHECK in place; rows and the `person_id` index are kept). Built on 2026-11-28 (`imagory/db/schema.py`, SQL in `imagory/db/faces.py`).
 
 ```
 faces          id, photo_id REFERENCES photos ON DELETE CASCADE, model_id TEXT,
@@ -290,7 +290,9 @@ face_rejections  face_id REFERENCES faces ON DELETE CASCADE,
                  person_id REFERENCES people ON DELETE CASCADE,
                  created_at,  PRIMARY KEY (face_id, person_id)
 
-group_rejections group_id, person_id, PRIMARY KEY (group_id, person_id)   -- "Is this Ana? No"
+group_rejections group_id REFERENCES face_groups ON DELETE CASCADE,       -- "Is this Ana? No"
+                 person_id REFERENCES people ON DELETE CASCADE,
+                 PRIMARY KEY (group_id, person_id)
 
 face_scans     photo_id REFERENCES photos ON DELETE CASCADE, model_id TEXT,
                status TEXT,                               -- 'ok' | 'error'
@@ -303,10 +305,11 @@ face_runs      id, model_id, started_at, finished_at, status,
 
 - **Indexes:** `faces(photo_id)`, `faces(person_id)`, `faces(model_id, group_id)`, `face_rejections(person_id)`.
 - **Link to People:** whenever a face gets a person (auto or confirmed), the photo gets a `photo_people` row with origin `face`, unless a tombstone says otherwise. `auto` links count like confirmed ones in the grid, filter and search (agreed). It goes away when no face of that person remains on the photo. This one rule keeps every existing grid, filter and search query unchanged.
-- **Resume needs no saved state:** the work list is "photos with an ok file and no `face_scans` row for the active model". A cancelled run simply runs again.
+- **Resume needs no saved state:** the work list is "photos with an ok primary file on a reachable source and no `face_scans` row for the active model", read in photo-id order with an `after_id` cursor so the next batch can be queued before the last one is saved. A stopped run simply runs again. A photo that fails is recorded as `error` and replaces any earlier faces of that model on it.
 - **Photo identity is the content hash,** so a face row survives moves, renames and rescans. A photo deleted by Remove source or Remove missing loses its faces by cascade; people stay.
 - **Size (measured):** about 573 bytes per face with indexes in float16 (881 in float32). 200,000 faces is about 115 MB in `imagory.db`.
-- **Delete all face data** (confirmed) deletes `faces`, `face_groups`, rejections, `face_scans`, `face_runs` and `photo_people` rows with origin `face`, plus `thumbs/faces/`. People created only through faces and left with no photos are deleted in the same transaction and named in the confirmation. Takeout and manual links are untouched.
+- **Delete all face data** (confirmed) deletes `faces`, `face_groups`, rejections, `face_scans`, `face_runs` and `photo_people` rows with origin `face`, plus `thumbs/faces/`. People created only through faces and left with no photos are deleted in the same transaction and named in the confirmation. Takeout and manual links are untouched. Nothing records how a person was created, so "only through faces" means: the person had a face or a face link, and has no other link, no removed link (`photo_people_removed`) and no Takeout name (their own or an alias's). When in doubt the person is kept (decided 2026-11-28).
+- When a face loses its person (person deleted, face rejected), its `assignment` is cleared too, by the phase 4 assignment code; the schema only nulls `person_id`.
 
 ## Phases
 

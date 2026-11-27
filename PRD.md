@@ -323,7 +323,7 @@ files        id, source_id, photo_id, relative_path, size, modified_time,
              UNIQUE (source_id, relative_path)
 
 people       id, name UNIQUE COLLATE NOCASE, hidden
-photo_people photo_id, person_id, origin ('takeout' | 'manual')
+photo_people photo_id, person_id, origin ('takeout' | 'manual' | 'face')
              PRIMARY KEY (photo_id, person_id, origin)
 takeout_names        photo_id, name COLLATE NOCASE   PRIMARY KEY (photo_id, name)  -- as read
 person_aliases       name PRIMARY KEY COLLATE NOCASE, person_id NULL,
@@ -369,7 +369,7 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 - Schema version lives in `PRAGMA user_version`. Every change after the baseline is a numbered migration (6, 7, …) that runs inside a transaction, and the database file is copied to `imagory.db.bak` before migrating.
 - `file_origins` rows always point at the kept file or extra-file row (the one that survives in the `cleaned` source); each input file's own path is in `original_relative_path`, so removing the temporary input source never loses provenance.
 - People (section 8.9): `takeout_names` keeps every Takeout name as read and is never edited. A name reaches its person by name, else through `person_aliases` (left by a rename or merge; `deleted` with no person keeps a scan from recreating it). `photo_people_removed` records links the user removed, so no scan adds them again.
-- Face data (V2) will be added by migration 8 (`docs/face-recognition.md`): a `faces` table with photo_id, bounding box, embedding BLOB and model id. The `people` table is reused: V2 adds a face-to-person link (origin `face`) rather than a second table.
+- Face data (V2, branch `feat/faces`, not in 0.3.0) is added by **migration 8**, the first migration after the baseline: `faces` (photo, model, box and landmarks as fractions of the oriented photo, score, quality, float16 embedding BLOB, person, assignment, group, hidden), `face_groups`, `face_rejections`, `group_rejections`, `face_scans` (one row per photo and model: the work list for resuming), `face_runs`, and `people.cover_face_id`. It rebuilds `photo_people` so the origin may be `face`. The `people` table is reused: faces link to people through `photo_people` rather than a second table. Details: `docs/face-recognition.md`, "Migration 8".
 
 ## 10. Performance targets
 

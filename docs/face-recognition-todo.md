@@ -72,10 +72,10 @@ edits this file and ticks the **Merged** column.
 | 2 | A2 install checks: other-OS install, Windows reserved names, hello version = manifest | Haiku | `feat/faces-install-checks` | L2 | [[x] |
 | 2 | G end-to-end install of a packaged helper, real-app check | Sonnet | `feat/faces-install-e2e` | A, B, C | [[x] |
 | 3 | D2 phase 3 contracts (`protocol.py` detect, `client.Helper`, `faces/crops.py`) | Lead | `feat/faces` | L2 | [x] |
-| 3a | D1 migration 8 and `db/faces.py` | **Opus** | `feat/faces-db` | L2 | [ ] |
+| 3a | D1 migration 8 and `db/faces.py` | **Opus** | `feat/faces-db` | L2 | [x] |
 | 3a | D3 real helper `detect` | Sonnet | `feat/faces-helper-detect` | L2 | [ ] |
 | 3a | D4 fake helper `detect` | Haiku | `feat/faces-fake-detect` | L2, A2 (same file) | [ ] |
-| 3a | D7 crop regeneration in the app | Haiku | `feat/faces-crops` | L2 | [ ] |
+| 3a | D7 crop regeneration in the app | Haiku | `feat/faces-crops` | L2 | [x] |
 | 3b | D5 `faces/pipeline.py` | **Opus** | `feat/faces-pipeline` | D1, D4 | [ ] |
 | 3c | D6 face thread and wiring | **Opus** | `feat/faces-run` | D5 | [ ] |
 | 4 | Phase 4: groups, naming and suggestions (split at the end of wave 3) | mixed | — | wave 3 | [ ] |
@@ -330,9 +330,10 @@ class FaceWork:
 class FaceCounts:
     photos: int; done: int; errors: int; faces: int   # photos = all photos with an ok file
 
-def face_work(conn, model_id: str, limit: int) -> list[FaceWork]
+def face_work(conn, model_id: str, limit: int, after_id: int = 0) -> list[FaceWork]
     # photos with an ok primary file on an online source and no face_scans row for model_id,
-    # by photo id; resume needs no saved state
+    # by photo id after after_id (pass the last id handed out to queue the next batch
+    # before saving; start each run from 0); resume needs no saved state
 def save_detected(conn, model_id: str, items: Sequence[protocol.DetectedItem]) -> None
     # per item: replace that photo's faces and face_scans row for the model ('ok' + face_count,
     # or 'error' + message). Caller commits (one transaction per batch)
@@ -366,9 +367,9 @@ def run_detection(conn, helper: client.Helper, model_id: str, crops_dir: Path, m
 ### D1 migration 8 and `db/faces.py` (**Opus**, `feat/faces-db`)
 Owns `imagory/db/schema.py` (migration 8 only), `imagory/db/faces.py`, `imagory/db/__init__.py`
 (re-exports), `tests/integration/test_faces_db.py`, `tests/unit/` migration tests if any.
-- [ ] Migration 8 exactly as the plan's "Migration 8" (float16 embeddings, `people.cover_face_id`, indexes), run in a transaction after the `.bak` copy like any migration. Tests: a baseline-7 library with data migrates, data kept; a new library gets 8
-- [ ] The contract functions above, all SQL in `db/faces.py`. `delete_all_face_data` never touches Takeout or manual links, or people that have them
-- [ ] Tests: work list skips scanned, missing, offline-source photos and resumes; duplicates (same hash, two files) processed once; a moved file keeps its faces; `save_detected` twice replaces; errors and Retry failed; counts; delete-all keeps Takeout/manual people and names face-only ones
+- [x] Migration 8 exactly as the plan's "Migration 8" (float16 embeddings, `people.cover_face_id`, indexes), run in a transaction after the `.bak` copy like any migration. Tests: a baseline-7 library with data migrates, data kept; a new library gets 8
+- [x] The contract functions above, all SQL in `db/faces.py`. `delete_all_face_data` never touches Takeout or manual links, or people that have them
+- [x] Tests: work list skips scanned, missing, offline-source photos and resumes; duplicates (same hash, two files) processed once; a moved file keeps its faces; `save_detected` twice replaces; errors and Retry failed; counts; delete-all keeps Takeout/manual people and names face-only ones
 
 ### D3 real helper `detect` (Sonnet, `feat/faces-helper-detect`)
 Owns `extensions/faces/` (and its `pyproject.toml`/`uv.lock` changes through `uv` only), and a
@@ -391,8 +392,8 @@ Owns `tests/fake_faces_helper.py` and `tests/integration/test_faces_client.py`.
 ### D7 crop regeneration in the app (Haiku, `feat/faces-crops`)
 Owns `imagory/thumbs.py` (one function), `imagory/paths.py` (`face_crops_dir(root)` =
 `thumbs/faces`), `tests/unit/` or `tests/integration/test_face_crops.py`.
-- [ ] `thumbs.ensure_face_crop(root, model_id, content_hash, index, primary_path, box) -> Path | None`: returns the crop path, regenerating it if missing from the original with Pillow (orientation applied, `crop_rect`, resized to `CROP_SIZE`, JPEG `CROP_QUALITY`), reading the photo read-only; None if the photo can't be read (logged). Never writes outside `thumbs/faces/`
-- [ ] Tests: regenerated crop has the right size and the region expected on a generated image with a coloured square at the box; rotated EXIF; existing crop is reused; source folder unchanged
+- [x] `thumbs.ensure_face_crop(root, model_id, content_hash, index, primary_path, box) -> Path | None`: returns the crop path, regenerating it if missing from the original with Pillow (orientation applied, `crop_rect`, resized to `CROP_SIZE`, JPEG `CROP_QUALITY`), reading the photo read-only; None if the photo can't be read (logged). Never writes outside `thumbs/faces/`
+- [x] Tests: regenerated crop has the right size and the region expected on a generated image with a coloured square at the box; rotated EXIF; existing crop is reused; source folder unchanged
 
 ### D5 `faces/pipeline.py` (**Opus**, `feat/faces-pipeline`, after D1 and D4)
 - [ ] The contract above. Tests with the fake helper on a generated library: batching and one ahead, commit per batch, stop and resume, one bad image, helper crash mid-batch (that batch is redone next run), duplicates once, source unchanged
@@ -407,7 +408,7 @@ Owns `imagory/thumbs.py` (one function), `imagory/paths.py` (`face_crops_dir(roo
 | --- | --- |
 | E1 helper `cluster` and `similar` (from S2) | Sonnet |
 | E2 `faces/suggest.py` Takeout name suggestions (pure) | Sonnet |
-| E3 assignment rules, `photo_people` face links, rejections | **Opus** |
+| E3 assignment rules, `photo_people` face links, rejections; clear `assignment` whenever a face's person is cleared | **Opus** |
 | E4 Unnamed groups page | Sonnet |
 | E5 person Faces strip, Review suggestions, cover face | Sonnet |
 | E6 wiring: Re-group, suggestion flows, people-edit lock during apply | Sonnet |
@@ -442,6 +443,8 @@ settled ones.
 | 2026-11-28 | Plan protocol table updated: no `cancel`, `progress` or `log` messages | `8a5602f` |
 | 2026-11-28 | A2 install checks merged (other-OS installs ignored, Windows reserved names refused, hello version must match); full suite 834 passed | `b4e7452` |
 | 2026-11-28 | D4 fake helper detect started (Haiku), now that A2 changed the same file | — |
+| 2026-11-28 | D7 face crop regeneration merged (`thumbs.ensure_face_crop`, shared atomic JPEG write); suite 838 passed | `dc2ca6d` |
+| 2026-11-28 | D1 migration 8 and `db/faces.py` merged; plan, PRD §9 and this file's contract updated (`after_id`) | `d758226` |
 
 ## Decisions log (lead)
 
@@ -461,4 +464,5 @@ settled ones.
 | 2026-11-28 | S2: 200k faces grouped in about 95 s, 429 MB peak (exact kNN, k=10, 1024 blocks, damped Chinese Whispers). Synthetic data suggests group 0.42–0.45, join 0.45 on top-3 mean. float16 embeddings: identical groups, 573 B/face vs 881 B. Stable keys by majority overlap: 0 changes at 0.40. Thresholds still to be set on real photos (S4) |
 | 2026-11-28 | S4: `spikes/faces/eval/faces_eval.py` on `spike/faces-eval` (detect → label CSV → report); self-test only so far. **Author action:** run it on a few hundred of your own faces (commands in `docs/archive/face-spike-eval.md`) to set detection size and thresholds |
 | 2026-11-28 | L2 (author): ONNX Runtime + NumPy; one helper process with decode threads; float16 embeddings; installed state on disk; other-OS installs ignored; Windows reserved names refused; hello version must equal the manifest's; join = top-3 mean over at most 50 confirmed faces; group threshold starts at 0.42. Plan and PRD §5, §13, §16, §17, §18 updated |
+| 2026-11-28 | D1 (lead): migration 8 rebuilds `photo_people` for the `face` origin instead of changing baseline 7 on the 0.3.0 branch, so any version-7 library (including dev ones) upgrades the same way. `face_work` gains `after_id` so a batch can be queued ahead (5 ms against 700 ms at 100k photos). "Created only through faces" is inferred (no other link, no removed link, no Takeout name), keeping people when in doubt; no origin column on `people`. A failed photo replaces earlier faces of that model. Phase 4 clears `assignment` with `person_id`. `face_counts` costs about 330 ms at 100k photos: don't call it per batch |
 | 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |
