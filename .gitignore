@@ -13,5 +13,8 @@ dist/
 agents_docs/
 .agents/
 .claude/
+test_data/
+
 # Local skill installs (npx skills); not part of the project
 skills-lock.json
+
