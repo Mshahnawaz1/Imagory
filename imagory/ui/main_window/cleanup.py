@@ -83,7 +83,7 @@ class CleanupController:
             self.wizard.raise_()
             self.wizard.activateWindow()
             return
-        if self.window.scanning:
+        if self.window.scanning or self.window.faces.running:
             return
         wizard = CleanupWizard(
             cleanup_checks.check_input,
@@ -110,6 +110,13 @@ class CleanupController:
         """Add source's "Clean up first" for a Takeout folder: open the wizard with ``folder``
         as input, on the output page. When the run is done, the output is added to the
         library as a ``cleaned`` source called ``label``, so its albums come in."""
+        if self.window.faces.running:
+            QMessageBox.information(
+                self.window,
+                "Clean up Takeout",
+                "Pause finding faces (Help > Face recognition), then add this folder again.",
+            )
+            return
         if self.wizard is not None and (self.window.cleaning or self.wizard.working):
             QMessageBox.information(
                 self.window,
@@ -119,7 +126,7 @@ class CleanupController:
             self.open_wizard()
             return
         self.open_wizard()
-        if self.wizard is None:  # a scan is running
+        if self.wizard is None:  # a scan or a face run is going
             return
         self._from_add_source = (folder, label)
         self.wizard.start_with_input(folder)
@@ -147,9 +154,13 @@ class CleanupController:
         ):  # the previous job is just ending (its result is out, the thread isn't)
             self._queued = (job, input_root, output_root, wizard)
             return
-        if self.window.scanning:
+        if self.window.scanning or self.window.faces.running:
             if wizard is not None and shiboken6.isValid(wizard):
-                wizard.show_error("Wait for the scan to finish, then try again.")
+                wizard.show_error(
+                    "Wait for the scan to finish, then try again."
+                    if self.window.scanning
+                    else "Pause finding faces (Help > Face recognition), then try again."
+                )
             return
         if wizard is None or not shiboken6.isValid(wizard):
             return  # its wizard was closed; nobody is waiting for this job

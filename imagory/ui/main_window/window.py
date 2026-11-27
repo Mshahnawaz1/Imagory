@@ -1,8 +1,9 @@
 """The main window: layout, menus, the grid and viewer, the sidebar, albums, and Help.
 
-Sources, scanning, Takeout cleanup and people editing are run by the controllers in this
-package (:mod:`.source_actions`, :mod:`.scan`, :mod:`.cleanup`, :mod:`.people`), reached as
-``window.source_actions``, ``window.scan``, ``window.cleanup`` and ``window.people``.
+Sources, scanning, Takeout cleanup, people editing and face runs are run by the controllers
+in this package (:mod:`.source_actions`, :mod:`.scan`, :mod:`.cleanup`, :mod:`.people`,
+:mod:`.faces`), reached as ``window.source_actions``, ``window.scan``, ``window.cleanup``,
+``window.people`` and ``window.faces``.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ from imagory.ui.filter_bar import FilterBar
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
 from imagory.ui.icons import app_icon
 from imagory.ui.main_window.cleanup import CleanupController
+from imagory.ui.main_window.faces import FacesController
 from imagory.ui.main_window.people import PeopleController
 from imagory.ui.main_window.scan import ScanController
 from imagory.ui.main_window.source_actions import SourceActions
@@ -120,11 +122,13 @@ class MainWindow(QMainWindow):
         # Shared with the grid loader and the viewer, so it is only ever updated in place.
         self.sources_by_id: dict[int, db.Source] = {}
         self._load_sources()
-        # The work the window starts: managing sources, scanning, and Takeout cleanup.
+        # The work the window starts: managing sources, scanning, Takeout cleanup, people
+        # edits and face runs.
         self.source_actions = SourceActions(self)
         self.scan = ScanController(self)
         self.cleanup = CleanupController(self)
         self.people = PeopleController(self)
+        self.faces = FacesController(self)
         self._anchor_id: int | None = None  # photo to keep in view across a grid reload
         self.closing = False
         self.album: db.Album | None = None  # the album being shown, if any
@@ -369,6 +373,12 @@ class MainWindow(QMainWindow):
         bar.addPermanentWidget(self.size_slider)
         bar.addPermanentWidget(self.progress)
         bar.addPermanentWidget(self.cancel_button)
+        self.faces_label = QLabel(self)  # a face run's progress, beside the grid's status
+        self.faces_pause_button = QPushButton("Pause", self)
+        self.faces_pause_button.clicked.connect(self.faces.pause)
+        for widget in (self.faces_label, self.faces_pause_button):
+            widget.setVisible(False)
+            bar.addPermanentWidget(widget)
 
     # --- grid ---------------------------------------------------------------------------
 
@@ -741,7 +751,8 @@ class MainWindow(QMainWindow):
 
     @property
     def scanning(self) -> bool:
-        return self.scan.thread is not None
+        """A scan is running, or waiting for a face run to pause."""
+        return self.scan.thread is not None or self.scan.waiting
 
     @property
     def cleaning(self) -> bool:
@@ -755,7 +766,7 @@ class MainWindow(QMainWindow):
     def update_actions(self) -> None:
         idle = not self.busy
         self.add_action.setEnabled(idle)
-        self.cleanup_action.setEnabled(not self.scanning)
+        self.cleanup_action.setEnabled(not self.scanning and not self.faces.running)
         self.rescan_action.setEnabled(bool(self.sources) and idle)
         self.sources_action.setEnabled(bool(self.sources))
         self.empty.button.setEnabled(idle)
@@ -772,7 +783,7 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
     def show_faces(self) -> None:
-        dialog = FacesDialog(self.library_root, self)
+        dialog = FacesDialog(self.library_root, self.faces, self)
         dialog.exec()
         dialog.deleteLater()
 
@@ -794,6 +805,7 @@ class MainWindow(QMainWindow):
         self.closing = True
         self.cleanup.stop()
         self.scan.stop()
+        self.faces.stop()
         self.grid_source.wait()
         for provider in (self.thumbnails, self.people_thumbnails):
             provider.reset()

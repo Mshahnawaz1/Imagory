@@ -74,8 +74,19 @@ def fake(monkeypatch, tmp_path):
 
 
 @pytest.fixture
-def dialog(qtbot, tmp_path, fake):
-    d = faces_dialog.FacesDialog(tmp_path)
+def window(qtbot):
+    root = paths.ensure_library_dir()
+    conn = db.open_database(paths.db_path(root))
+    win = mw.MainWindow(root, conn)
+    qtbot.addWidget(win)
+    yield win
+    win.close()
+    conn.close()
+
+
+@pytest.fixture
+def dialog(qtbot, window, fake):
+    d = faces_dialog.FacesDialog(window.library_root, window.faces)
     qtbot.addWidget(d)
     d.show()
     return d
@@ -188,11 +199,9 @@ def test_declined_uninstall_changes_nothing(dialog, fake):
     assert fake.calls == [] and not dialog.busy
 
 
-def test_help_menu_opens_the_dialog(qtbot, fake, monkeypatch):
+def test_help_menu_opens_the_dialog(window, fake, monkeypatch):
     opened = []
     monkeypatch.setattr(faces_dialog.FacesDialog, "exec", lambda self: opened.append(self))
-    root = paths.ensure_library_dir()
-    window = mw.MainWindow(root, db.open_database(paths.db_path(root)))
-    qtbot.addWidget(window)
     window.faces_action.trigger()
-    assert len(opened) == 1 and opened[0].library_root == root
+    assert len(opened) == 1 and opened[0].library_root == window.library_root
+    assert opened[0].faces is window.faces

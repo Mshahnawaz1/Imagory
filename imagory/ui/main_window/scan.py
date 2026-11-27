@@ -1,4 +1,7 @@
-"""Scanning from the main window: starting, progress, cancelling, and the summary."""
+"""Scanning from the main window: starting, progress, cancelling, and the summary.
+
+A face run never runs beside a scan: a scan pauses it, waits for it to stop, and hands it
+back afterwards to resume."""
 
 from __future__ import annotations
 
@@ -59,6 +62,8 @@ class ScanController:
         self.thread: ScanThread | None = None
         self._prefix = ""  # names the source being scanned when there are several
         self._quiet = False  # someone else reports the result (the cleanup wizard)
+        self.waiting = False  # for the face run to pause before starting
+        self._completed = False  # every source was scanned to the end
 
     def stop(self) -> None:
         """Cancel a running scan and wait for it (the window is closing)."""
@@ -78,7 +83,19 @@ class ScanController:
         """Scan ``to_scan`` on a thread. ``quiet`` skips the summary box when the scan
         succeeds or is cancelled; problems are still shown."""
         assert to_scan and self.thread is None
+        if self.window.faces.running:
+            self.waiting = True
+            self.window.faces.pause_for_scan(lambda: self._start_now(to_scan, quiet))
+            self.window.status_label.setText("Waiting for face finding to pause…")
+            self.window.update_actions()
+            self.window.scan_state_changed.emit()
+            return
+        self._start_now(to_scan, quiet)
+
+    def _start_now(self, to_scan: list[db.Source], quiet: bool) -> None:
+        self.waiting = False
         self._quiet = quiet
+        self._completed = False
         thread = ScanThread(
             self.window.db_file,
             to_scan,
@@ -131,6 +148,9 @@ class ScanController:
             return
         self.window.sources_updated()  # last scan times
         self.window.reload_grid()
+        self._completed = bool(results) and all(
+            r.summary is not None and r.summary.status != "cancelled" for r in results
+        )
         if not results:  # cancelled before the first source started
             QMessageBox.information(self.window, "Scan cancelled", "Nothing was scanned.")
             return
@@ -163,3 +183,4 @@ class ScanController:
         self.window.show_photo_count()
         self.window.refresh_sidebar()
         self.window.cleanup.after_scan(scanned)
+        self.window.faces.after_scan(self._completed)
