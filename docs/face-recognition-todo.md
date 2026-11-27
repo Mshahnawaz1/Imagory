@@ -439,7 +439,7 @@ settled ones.
 | 2026-11-28 | L2: author chose runtime, process model, float16, install defaults; plan and PRD updated; S4 findings copied in | `62b7fef` |
 | 2026-11-28 | D2 phase 3 contracts (detect messages, `client.Helper`, `faces/crops.py`); phase 3 split into tasks | `8296c4d` |
 | 2026-11-28 | Wave 3a started: A2 (Haiku), D1 (Opus), D3 (Sonnet), D7 (Haiku); D4 waits for A2 | — |
-| 2026-11-28 | Plan protocol table updated: no `cancel`, `progress` or `log` messages | (next commit) |
+| 2026-11-28 | Plan protocol table updated: no `cancel`, `progress` or `log` messages | `8a5602f` |
 
 ## Decisions log (lead)
 
