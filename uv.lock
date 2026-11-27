@@ -2,6 +2,12 @@ version = 1
 revision = 3
 requires-python = "==3.12.*"
 
+[manifest]
+members = [
+    "imagory",
+    "imagory-faces",
+]
+
 [[package]]
 name = "altgraph"
 version = "0.17.5"
@@ -54,6 +60,11 @@ dev = [
     { name = "pytest-qt", specifier = ">=4.5.0" },
     { name = "ruff", specifier = ">=0.17.3" },
 ]
+
+[[package]]
+name = "imagory-faces"
+version = "0.1.0"
+source = { editable = "extensions/faces" }
 
 [[package]]
 name = "iniconfig"

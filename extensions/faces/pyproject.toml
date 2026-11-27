@@ -1,0 +1,15 @@
+[project]
+name = "imagory-faces"
+version = "0.1.0"
+description = "Imagory faces helper: a separate program that finds and compares faces"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+# Nothing yet: the model runtime is still being chosen (docs/face-recognition-todo.md, S1).
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.9.27,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
