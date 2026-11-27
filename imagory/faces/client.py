@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import subprocess
 from pathlib import Path
 
@@ -64,7 +65,11 @@ class Helper:
     def receive(self) -> Reply:
         """Wait for the next reply; raise HelperError if the helper stops or breaks the protocol."""
         line = self._process.stdout.readline()
-        return _decode(line, f"exit code {self._process.poll()}")
+        if not line:
+            # The helper closed its output; give it a moment to report why.
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                self._process.wait(timeout=2)
+        return _decode(line, f"exit code {self._process.returncode}")
 
     def close(self, timeout: float = 10.0) -> None:
         """Ask the helper to exit, and kill it if it doesn't within ``timeout`` seconds."""

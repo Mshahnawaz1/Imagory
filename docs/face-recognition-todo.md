@@ -73,8 +73,8 @@ edits this file and ticks the **Merged** column.
 | 2 | G end-to-end install of a packaged helper, real-app check | Sonnet | `feat/faces-install-e2e` | A, B, C | [[x] |
 | 3 | D2 phase 3 contracts (`protocol.py` detect, `client.Helper`, `faces/crops.py`) | Lead | `feat/faces` | L2 | [x] |
 | 3a | D1 migration 8 and `db/faces.py` | **Opus** | `feat/faces-db` | L2 | [x] |
-| 3a | D3 real helper `detect` | Sonnet | `feat/faces-helper-detect` | L2 | [ ] |
-| 3a | D4 fake helper `detect` | Haiku | `feat/faces-fake-detect` | L2, A2 (same file) | [ ] |
+| 3a | D3 real helper `detect` | Sonnet | `feat/faces-helper-detect` | L2 | [x] |
+| 3a | D4 fake helper `detect` | Haiku | `feat/faces-fake-detect` | L2, A2 (same file) | [x] |
 | 3a | D7 crop regeneration in the app | Haiku | `feat/faces-crops` | L2 | [x] |
 | 3b | D5 `faces/pipeline.py` | **Opus** | `feat/faces-pipeline` | D1, D4 | [ ] |
 | 3c | D6 face thread and wiring | **Opus** | `feat/faces-run` | D5 | [ ] |
@@ -374,20 +374,20 @@ Owns `imagory/db/schema.py` (migration 8 only), `imagory/db/faces.py`, `imagory/
 ### D3 real helper `detect` (Sonnet, `feat/faces-helper-detect`)
 Owns `extensions/faces/` (and its `pyproject.toml`/`uv.lock` changes through `uv` only), and a
 `face_model` pytest marker line in the root `pyproject.toml`.
-- [ ] Port S1's pipeline A from `spike/faces-runtime` (`spikes/faces/runtime/pipelines.py`): Pillow decode with draft mode and `exif_transpose` (pi-heif for HEIC, GIF first frame), patched dynamic-shape YuNet, NMS, half-pixel-correct similarity alignment, SFace embedding, L2-normalised, sent as float16
-- [ ] Coordinates normalised to the oriented image; `quality` documented (for example face size and detector score); crops written with `imagory.faces.crops` (bundled like `protocol.py`)
-- [ ] A decode thread pool feeding the models in one process; ONNX Runtime threads = the hello `threads`; below-normal priority kept. One bad photo gives an item `error`, never stops the batch
-- [ ] `hello` lists the model found in `models/` (id `yunet-2023mar+sface-2021dec`)
-- [ ] `extensions/faces/build_models.py`: fetch the two zoo files at build time (pinned URLs and SHA-256), patch YuNet's input shape (`onnx` as a build-only dependency), write `models/` (git-ignored). `package.py` adds the model entry to `extension.json` (thresholds group 0.42, join 0.45, suggest 0.33) and a `LICENSES/` folder per `docs/archive/face-spike-licences.md`
-- [ ] Main app unchanged: its runtime dependencies and its own PyInstaller build must not gain numpy or onnxruntime; say how helper tests get their dependencies (for example `uv sync --all-packages`) and keep `scripts/test.sh all` working
-- [ ] Tests: decode and orientation on generated images, alignment maths, protocol loop with `detect` (no faces in a blank image; an unreadable file gives `error`), crops written where `crop_relative_path` says; real-model tests on `.face-models/samples/` under `-m face_model`, skipped when models are absent
-- [ ] Linux frozen size and `.tar.gz` size with models; time per photo at 1,024 px
+- [x] Port S1's pipeline A from `spike/faces-runtime` (`spikes/faces/runtime/pipelines.py`): Pillow decode with draft mode and `exif_transpose` (pi-heif for HEIC, GIF first frame), patched dynamic-shape YuNet, NMS, half-pixel-correct similarity alignment, SFace embedding, L2-normalised, sent as float16
+- [x] Coordinates normalised to the oriented image; `quality` documented (for example face size and detector score); crops written with `imagory.faces.crops` (bundled like `protocol.py`)
+- [x] A decode thread pool feeding the models in one process; ONNX Runtime threads = the hello `threads`; below-normal priority kept. One bad photo gives an item `error`, never stops the batch
+- [x] `hello` lists the model found in `models/` (id `yunet-2023mar+sface-2021dec`)
+- [x] `extensions/faces/build_models.py`: fetch the two zoo files at build time (pinned URLs and SHA-256), patch YuNet's input shape (`onnx` as a build-only dependency), write `models/` (git-ignored). `package.py` adds the model entry to `extension.json` (thresholds group 0.42, join 0.45, suggest 0.33) and a `LICENSES/` folder per `docs/archive/face-spike-licences.md`
+- [x] Main app unchanged: its runtime dependencies and its own PyInstaller build must not gain numpy or onnxruntime; say how helper tests get their dependencies (for example `uv sync --all-packages`) and keep `scripts/test.sh all` working
+- [x] Tests: decode and orientation on generated images, alignment maths, protocol loop with `detect` (no faces in a blank image; an unreadable file gives `error`), crops written where `crop_relative_path` says; real-model tests on `.face-models/samples/` under `-m face_model`, skipped when models are absent
+- [x] Linux frozen size and `.tar.gz` size with models; time per photo at 1,024 px
 
 ### D4 fake helper `detect` (Haiku, `feat/faces-fake-detect`)
 Owns `tests/fake_faces_helper.py` and `tests/integration/test_faces_client.py`.
-- [ ] `detect` in the fake helper, deterministic and model-free: a file whose name contains `person-<k>` gets one face with identity k (a fixed float16 unit vector per k plus small noise seeded by the content hash); `nobody` gets no face; a name containing `bad` gets an item `error`; anything else gets faces from the hash (0 to 2). Boxes and landmarks fixed and valid. Writes a small JPEG crop per face at `crop_relative_path` using Pillow
-- [ ] Modes for tests: `crash-after-<n>` exits without answering the n-th `detect`; existing modes unchanged
-- [ ] Client tests: `Helper` sends two batches ahead and receives both in order; a crash mid-run raises `HelperError`; `kill` from another thread unblocks `receive`
+- [x] `detect` in the fake helper, deterministic and model-free: a file whose name contains `person-<k>` gets one face with identity k (a fixed float16 unit vector per k plus small noise seeded by the content hash); `nobody` gets no face; a name containing `bad` gets an item `error`; anything else gets faces from the hash (0 to 2). Boxes and landmarks fixed and valid. Writes a small JPEG crop per face at `crop_relative_path` using Pillow
+- [x] Modes for tests: `crash-after-<n>` exits without answering the n-th `detect`; existing modes unchanged
+- [x] Client tests: `Helper` sends two batches ahead and receives both in order; a crash mid-run raises `HelperError`; `kill` from another thread unblocks `receive`
 
 ### D7 crop regeneration in the app (Haiku, `feat/faces-crops`)
 Owns `imagory/thumbs.py` (one function), `imagory/paths.py` (`face_crops_dir(root)` =
@@ -399,6 +399,7 @@ Owns `imagory/thumbs.py` (one function), `imagory/paths.py` (`face_crops_dir(roo
 - [ ] The contract above. Tests with the fake helper on a generated library: batching and one ahead, commit per batch, stop and resume, one bad image, helper crash mid-batch (that batch is redone next run), duplicates once, source unchanged
 
 ### D6 face thread and wiring (**Opus**, `feat/faces-run`, after D5)
+- [ ] Helper option `--threads N` (parsed in `extensions/faces/imagory_faces/__main__.py`, overriding CPU count minus one; hello reports it) and the app passing half the threads for **Low impact**
 - [ ] `ui/faces_thread.py` (the only writer of face data during a run), **Find faces** with an estimate, status-bar progress and **Pause**, **Retry failed**, **Low impact** (half the threads), **Delete all face data** (confirm, names face-only people), automatic run after a completed scan once the first run has finished, Scan pausing and then resuming the run, no run during cleanup and no cleanup during a run, closing the app during a run; `faces.active_model` setting; helper log in `logs/faces-helper.log`
 - [ ] UI tests with the fake helper; `run-app` check in both themes
 
@@ -445,6 +446,9 @@ settled ones.
 | 2026-11-28 | D4 fake helper detect started (Haiku), now that A2 changed the same file | — |
 | 2026-11-28 | D7 face crop regeneration merged (`thumbs.ensure_face_crop`, shared atomic JPEG write); suite 838 passed | `dc2ca6d` |
 | 2026-11-28 | D1 migration 8 and `db/faces.py` merged; plan, PRD §9 and this file's contract updated (`after_id`) | `d758226` |
+| 2026-11-28 | D4 fake helper `detect` and D3 real helper `detect` merged; D1 suite 852 passed | `5cb07f3`, `84ce222` |
+| 2026-11-28 | Lead fixes: helper exit code in errors; app spec excludes numpy and onnxruntime | (next commit) |
+| 2026-11-28 | Wave 3b started: D5 pipeline (Opus) | — |
 
 ## Decisions log (lead)
 
@@ -465,4 +469,6 @@ settled ones.
 | 2026-11-28 | S4: `spikes/faces/eval/faces_eval.py` on `spike/faces-eval` (detect → label CSV → report); self-test only so far. **Author action:** run it on a few hundred of your own faces (commands in `docs/archive/face-spike-eval.md`) to set detection size and thresholds |
 | 2026-11-28 | L2 (author): ONNX Runtime + NumPy; one helper process with decode threads; float16 embeddings; installed state on disk; other-OS installs ignored; Windows reserved names refused; hello version must equal the manifest's; join = top-3 mean over at most 50 confirmed faces; group threshold starts at 0.42. Plan and PRD §5, §13, §16, §17, §18 updated |
 | 2026-11-28 | D1 (lead): migration 8 rebuilds `photo_people` for the `face` origin instead of changing baseline 7 on the 0.3.0 branch, so any version-7 library (including dev ones) upgrades the same way. `face_work` gains `after_id` so a batch can be queued ahead (5 ms against 700 ms at 100k photos). "Created only through faces" is inferred (no other link, no removed link, no Takeout name), keeping people when in doubt; no origin column on `people`. A failed photo replaces earlier faces of that model. Phase 4 clears `assignment` with `person_id`. `face_counts` costs about 330 ms at 100k photos: don't call it per batch |
+| 2026-11-28 | D3: real helper on Linux: 87 MB `.tar.gz` (174 MB unpacked, 39 MB of models), about 350–460 ms per 12 MP photo at 1,024 px under heavy load, 360–470 MB peak; decode pool capped at 3 threads (7 reached 750 MB). Crops are cut from the decoded image (at most `max_edge`); the app regenerates from the original. `quality` = detector score scaled down below 80 px faces. `scripts/test.sh all` uses `uv run --all-packages` so helper tests get numpy and onnxruntime; without it those tests skip. Real-model tests need `IMAGORY_FACE_SAMPLES` |
+| 2026-11-28 | Lead: Low impact is a helper command-line option `--threads N` (set when a run starts), not a protocol field: the thread count is fixed for a helper's life. Added to D6. The app's PyInstaller spec excludes numpy and onnxruntime as a safeguard |
 | 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |
