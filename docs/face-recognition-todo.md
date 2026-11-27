@@ -69,7 +69,7 @@ edits this file and ticks the **Merged** column.
 | 1 | C Face recognition dialog | Sonnet | `feat/faces-dialog` | wave 0 (codes against the A contract) | [[x] |
 | 2 | S4 eval script for detection size and thresholds (spikes 2, 3) | Sonnet | `spike/faces-eval` | S1 | [x] |
 | 2 | L2 runtime decision, plan and PRD updates, author sign-off | Lead | `feat/faces` | S1, S2, S3 | [x] |
-| 2 | A2 install checks: other-OS install, Windows reserved names, hello version = manifest | Haiku | `feat/faces-install-checks` | L2 | [ ] |
+| 2 | A2 install checks: other-OS install, Windows reserved names, hello version = manifest | Haiku | `feat/faces-install-checks` | L2 | [[x] |
 | 2 | G end-to-end install of a packaged helper, real-app check | Sonnet | `feat/faces-install-e2e` | A, B, C | [[x] |
 | 3 | D2 phase 3 contracts (`protocol.py` detect, `client.Helper`, `faces/crops.py`) | Lead | `feat/faces` | L2 | [x] |
 | 3a | D1 migration 8 and `db/faces.py` | **Opus** | `feat/faces-db` | L2 | [ ] |
@@ -440,6 +440,8 @@ settled ones.
 | 2026-11-28 | D2 phase 3 contracts (detect messages, `client.Helper`, `faces/crops.py`); phase 3 split into tasks | `8296c4d` |
 | 2026-11-28 | Wave 3a started: A2 (Haiku), D1 (Opus), D3 (Sonnet), D7 (Haiku); D4 waits for A2 | — |
 | 2026-11-28 | Plan protocol table updated: no `cancel`, `progress` or `log` messages | `8a5602f` |
+| 2026-11-28 | A2 install checks merged (other-OS installs ignored, Windows reserved names refused, hello version must match); full suite 834 passed | `b4e7452` |
+| 2026-11-28 | D4 fake helper detect started (Haiku), now that A2 changed the same file | — |
 
 ## Decisions log (lead)
 
