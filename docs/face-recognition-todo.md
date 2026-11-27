@@ -62,7 +62,7 @@ edits this file and ticks the **Merged** column.
 | 0 | L0 branch, this file, tasks entry | Lead | `feat/faces` | — | [x] |
 | 0 | L1 contracts: `faces/protocol.py`, `faces/client.py` (hello), fake helper | Lead | `feat/faces` | — | [x] |
 | 1 | S1 spike: runtime, speed, frozen size (plan spikes 1, 4, 6) | Sonnet | `spike/faces-runtime` | wave 0 | [[x] |
-| 1 | S2 spike: clustering and storage at scale (spike 4, open question 4) | Sonnet | `spike/faces-clustering` | wave 0 | [ ] |
+| 1 | S2 spike: clustering and storage at scale (spike 4, open question 4) | Sonnet | `spike/faces-clustering` | wave 0 | [[x] |
 | 1 | S3 spike: licences (spike 5) | Sonnet | `spike/faces-licences` | wave 0 | [x] |
 | 1 | A extension format and install | **Opus** | `feat/faces-extension` | wave 0 | [[x] |
 | 1 | B helper skeleton and packaging | Sonnet | `feat/faces-helper` | wave 0 | [x] |
@@ -189,22 +189,22 @@ Plan spikes 1, 4 (photo speed) and 6 (Linux part). Owns `spikes/faces/runtime/` 
 ### S2 spike: clustering and storage at scale (Sonnet, `spike/faces-clustering`)
 Plan spike 4 (clustering) and open question 4. Owns `spikes/faces/clustering/` and
 `docs/archive/face-spike-clustering.md`. NumPy only, via `uv run --with numpy`.
-- [ ] Synthetic data: 200,000 L2-normalised 128-d vectors: about 2,000 identities with
+- [x] Synthetic data: 200,000 L2-normalised 128-d vectors: about 2,000 identities with
   Zipf-like sizes, intra-identity cosine around SFace's (mean about 0.55, spread 0.1), plus 30%
   one-off faces. Seeded
-- [ ] Exact kNN graph with block matrix products (block size chosen to stay under 600 MB), edges
+- [x] Exact kNN graph with block matrix products (block size chosen to stay under 600 MB), edges
   above the group threshold, Chinese Whispers with a fixed seed. Time and peak memory
   (`resource.getrusage`) at 50k, 100k and 200k
-- [ ] Quality against ground truth (pairwise precision and recall, or ARI) across group
+- [x] Quality against ground truth (pairwise precision and recall, or ARI) across group
   thresholds 0.35 to 0.50
-- [ ] Step 1 join: top-k mean cosine against 500 people with 20 confirmed faces each; time for
+- [x] Step 1 join: top-k mean cosine against 500 people with 20 confirmed faces each; time for
   20,000 new faces
-- [ ] Stable keys: add 10% new faces, re-cluster, and show a rule that keeps a group's key when
+- [x] Stable keys: add 10% new faces, re-cluster, and show a rule that keeps a group's key when
   it keeps most of its faces. Measure how many keys change
-- [ ] Transfer and storage: base64 encode and decode time for 200k float32 embeddings; SQLite
+- [x] Transfer and storage: base64 encode and decode time for 200k float32 embeddings; SQLite
   file size for 200k face rows in the plan's `faces` shape with its indexes, float32 vs float16,
   and cosine error from float16
-- [ ] Findings with numbers, a recommended k, block size, and float32 or float16
+- [x] Findings with numbers, a recommended k, block size, and float32 or float16
 
 ### S3 spike: licences (Sonnet, `spike/faces-licences`)
 Plan spike 5. Owns `docs/archive/face-spike-licences.md` only. Web research; cite a URL for every
@@ -348,4 +348,5 @@ monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`)
 | 2026-11-28 | C: errors show inline in the dialog; the "about 80 MB" in its intro is a placeholder until S1's size |
 | 2026-11-28 | S1: recommends ONNX Runtime + NumPy (Linux frozen 143 MB, about 88 MB download with models) over OpenCV (286 MB, about 137 MB). Same detections; embeddings agree to cosine 0.9999. Needs a patched YuNet with dynamic input size (one-time build step) and a half-pixel alignment fix. Large close-up faces are missed at 1,600 px and above while group photos gain faces: S4 tests a two-pass scheme. One process with both models uses about 500 MB, so worker count must follow free memory (decide at L2) |
 | 2026-11-28 | G: the real Linux skeleton archive (14 MB, 42 MB unpacked) passes A's checks unchanged; dialog hides empty status/error labels. Dialog spacing between text and buttons is tight: fix in the phase 5 theme pass |
+| 2026-11-28 | S2: 200k faces grouped in about 95 s, 429 MB peak (exact kNN, k=10, 1024 blocks, damped Chinese Whispers). Synthetic data suggests group 0.42–0.45, join 0.45 on top-3 mean. float16 embeddings: identical groups, 573 B/face vs 881 B. Stable keys by majority overlap: 0 changes at 0.40. Thresholds still to be set on real photos (S4) |
 | 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |
