@@ -7,7 +7,7 @@ import os
 import sys
 
 from imagory.faces import protocol
-from imagory_faces import __version__
+from imagory_faces import __version__, models
 
 log = logging.getLogger("imagory_faces")
 
@@ -35,7 +35,7 @@ def hello_reply() -> protocol.HelloReply:
         helper_version=__version__,
         protocol_min=protocol.PROTOCOL_VERSION,
         protocol_max=protocol.PROTOCOL_VERSION,
-        models=(),
+        models=models.available_models(),
         threads=worker_threads(),
     )
 
@@ -46,6 +46,7 @@ def main() -> int:
         lower_priority()
     except OSError as exc:
         log.warning("could not lower priority: %s", exc)
+    detector = None
     for line in sys.stdin:
         try:
             request = protocol.decode_request(line)
@@ -54,7 +55,15 @@ def main() -> int:
             continue
         if isinstance(request, protocol.Bye):
             return 0
-        sys.stdout.write(protocol.encode(hello_reply()))
+        if isinstance(request, protocol.Detect):
+            if detector is None:  # numpy and ONNX Runtime load only when there is work for them
+                from imagory_faces.detect import Detector
+
+                detector = Detector(worker_threads())
+            reply = detector.run(request)
+        else:
+            reply = hello_reply()
+        sys.stdout.write(protocol.encode(reply))
         sys.stdout.flush()
     return 0
 

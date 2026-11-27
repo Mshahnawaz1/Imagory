@@ -21,3 +21,4 @@ skills-lock.json
 
 # Faces: dev-only model files and sample images for spikes (never committed)
 .face-models/
+extensions/faces/models/
