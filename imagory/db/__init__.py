@@ -73,6 +73,17 @@ from imagory.db.cleanup import (
     upsert_extra_files,
 )
 from imagory.db.connection import connect, transaction, utc_now
+from imagory.db.faces import (
+    FaceCounts,
+    FaceWork,
+    clear_face_errors,
+    delete_all_face_data,
+    face_counts,
+    face_work,
+    finish_face_run,
+    save_detected,
+    start_face_run,
+)
 from imagory.db.files import (
     DateInputs,
     FileRecord,
@@ -232,6 +243,15 @@ __all__ = [
     "reset_source_people",
     "set_person_hidden",
     "people_for_photo",
+    "FaceWork",
+    "FaceCounts",
+    "face_work",
+    "save_detected",
+    "clear_face_errors",
+    "face_counts",
+    "start_face_run",
+    "finish_face_run",
+    "delete_all_face_data",
     "AlbumNameError",
     "Album",
     "list_albums",
