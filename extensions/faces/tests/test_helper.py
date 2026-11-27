@@ -4,6 +4,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from imagory_faces import models
 
 from imagory.faces import client, protocol
 
@@ -25,7 +26,7 @@ def test_hello_round_trip():
     reply = client.hello(COMMAND)
     assert reply.helper_version
     assert protocol.supports(reply)
-    assert reply.models == ()
+    assert reply.models == models.available_models()
     assert reply.threads >= 1
 
 

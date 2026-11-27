@@ -13,8 +13,8 @@ a = Analysis(
     pathex=[str(REPO), str(HELPER)],
     binaries=[],
     datas=[],
-    hiddenimports=[],
-    excludes=["tkinter", "unittest", "pydoc", "pytest", "PySide6", "shiboken6", "PIL"],
+    hiddenimports=["imagory.faces.crops"],
+    excludes=["tkinter", "unittest", "pydoc", "pytest", "PySide6", "shiboken6"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

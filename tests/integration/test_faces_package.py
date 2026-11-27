@@ -26,8 +26,9 @@ def load_package_script():
 
 
 @pytest.fixture
-def archive(tmp_path):
+def archive(tmp_path, monkeypatch):
     """An archive of the non-frozen helper: the entry script runs ``python -m imagory_faces``."""
+    monkeypatch.syspath_prepend(str(HELPER))  # package.py imports imagory_faces.models
     package = load_package_script()
     stage = tmp_path / "stage"
     entry = stage / "imagory-faces" / "imagory-faces"
@@ -37,6 +38,9 @@ def archive(tmp_path):
         f"#!/bin/sh\nPYTHONPATH={shlex.quote(pythonpath)} exec {shlex.quote(sys.executable)}"
         " -m imagory_faces\n"
     )
+    (stage / "models").mkdir()  # the manifest lists the model's files, so they must exist
+    for name in (package.models.YUNET_FILE, package.models.SFACE_FILE):
+        (stage / name).write_bytes(b"not a real model")
     (stage / "LICENSES").mkdir()
     (stage / "LICENSES" / "helper.txt").write_text("MIT licence\n")
     package.write_manifest(stage, "0.1.0", "linux-x86_64")
@@ -48,7 +52,13 @@ def archive(tmp_path):
 def test_packaged_helper_installs_answers_verifies_and_uninstalls(archive, library):
     info = extension.inspect_archive(archive)
     assert info.manifest.entry == "imagory-faces/imagory-faces"
-    assert set(info.manifest.files) == {"imagory-faces/imagory-faces", "LICENSES/helper.txt"}
+    assert set(info.manifest.files) == {
+        "imagory-faces/imagory-faces",
+        "LICENSES/helper.txt",
+        "models/face_detection_yunet_2023mar.onnx",
+        "models/face_recognition_sface_2021dec.onnx",
+    }
+    assert [m.id for m in info.manifest.models] == ["yunet-2023mar+sface-2021dec"]
 
     inst = extension.install(archive, library)
 
