@@ -71,7 +71,13 @@ edits this file and ticks the **Merged** column.
 | 2 | L2 runtime decision, plan and PRD updates, author sign-off | Lead | `feat/faces` | S1, S2, S3 | [x] |
 | 2 | A2 install checks: other-OS install, Windows reserved names, hello version = manifest | Haiku | `feat/faces-install-checks` | L2 | [ ] |
 | 2 | G end-to-end install of a packaged helper, real-app check | Sonnet | `feat/faces-install-e2e` | A, B, C | [[x] |
-| 3 | Phase 3: detection runs (tasks below, split at L2) | mixed | — | L2, G | [ ] |
+| 3 | D2 phase 3 contracts (`protocol.py` detect, `client.Helper`, `faces/crops.py`) | Lead | `feat/faces` | L2 | [x] |
+| 3a | D1 migration 8 and `db/faces.py` | **Opus** | `feat/faces-db` | L2 | [ ] |
+| 3a | D3 real helper `detect` | Sonnet | `feat/faces-helper-detect` | L2 | [ ] |
+| 3a | D4 fake helper `detect` | Haiku | `feat/faces-fake-detect` | L2, A2 (same file) | [ ] |
+| 3a | D7 crop regeneration in the app | Haiku | `feat/faces-crops` | L2 | [ ] |
+| 3b | D5 `faces/pipeline.py` | **Opus** | `feat/faces-pipeline` | D1, D4 | [ ] |
+| 3c | D6 face thread and wiring | **Opus** | `feat/faces-run` | D5 | [ ] |
 | 4 | Phase 4: groups, naming and suggestions (split at the end of wave 3) | mixed | — | wave 3 | [ ] |
 
 ## Wave 0 (lead, on `feat/faces`)
@@ -294,7 +300,7 @@ monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`)
   author to confirm before the plan changes
 - [x] Copy the findings files into `feat/faces`; update `docs/face-recognition.md`, PRD §13, §16,
   §17 for what was decided
-- [ ] Split phase 3 into tasks here (draft below)
+- [x] Split phase 3 into tasks here
 
 ### G end-to-end install (Sonnet, `feat/faces-install-e2e`), after A, B, C
 - [x] Package the real helper skeleton with B's script, install it through the dialog's code path
@@ -302,17 +308,98 @@ monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`)
   archive from the non-frozen helper (no PyInstaller in tests)
 - [x] `run-app` check: open Help → Face recognition… in both states, screenshots in both themes
 
-## Phase 3 draft (split at L2)
+## Phase 3: detection runs
 
-| Task | Model | Owns |
-| --- | --- | --- |
-| D1 migration 8, `db/faces.py` (work list, apply batch, delete all face data) | **Opus** | `db/schema.py`, `db/faces.py` |
-| D2 protocol `detect`/`detected`/`cancel`/`progress`, client streaming | Lead | `faces/protocol.py`, `faces/client.py` |
-| D3 real helper `detect`: decode, detect, align, embed, crops, threads, priority | Sonnet | `extensions/faces/` |
-| D4 fake helper `detect` with deterministic faces and failure modes | Haiku | `tests/fake_faces_helper.py` |
-| D5 `faces/pipeline.py`: pick work, batches of 32 with one ahead, apply, errors | **Opus** | `faces/pipeline.py` |
-| D6 `ui/faces_thread.py` and wiring: Find faces, Pause, resume, auto-run after scan, Scan pauses the run, cleanup exclusion, close during a run | **Opus** | `ui/faces_thread.py`, `ui/main_window/` |
-| D7 crop regeneration in the app | Haiku | `thumbs.py` |
+Waves: **3a** D1, D3, D4, D7 in parallel; **3b** D5 after D1 and D4; **3c** D6 after D5.
+Detection uses one pass at 1,024 px until the author's eval run says otherwise (the app passes
+`max_edge`, so a second pass is a helper change only).
+
+### D2 contracts (lead, done)
+- [x] `protocol.py`: `DetectItem`, `Detect` (batch id, model id, `max_edge`, `crops_dir`, items), `Face` (box, landmarks, score, quality, float16 embedding as bytes, base64 in JSON), `DetectedItem` (faces or `error`), `Detected`. No `cancel` message: Pause stops sending batches, the in-flight batch finishes and is committed; closing the app kills the helper and the next run redoes that batch
+- [x] `client.Helper(command, log_path)`: start with stderr to the log, shake hands (`.info`), `send`, `receive`, `close` (bye, then kill after a timeout), `kill` (from another thread too)
+- [x] `faces/crops.py`: `crop_relative_path(model_id, content_hash, index)` and `crop_rect(box, width, height)`, `CROP_SIZE = 160`, `CROP_QUALITY = 85`. Helper and app both use it
+
+### Contract: `imagory/db/faces.py` (D1 implements; D5, D6 call)
+
+```python
+@dataclass(frozen=True)
+class FaceWork:
+    photo_id: int; path: Path; content_hash: str   # path: the photo's primary file, absolute
+
+@dataclass(frozen=True)
+class FaceCounts:
+    photos: int; done: int; errors: int; faces: int   # photos = all photos with an ok file
+
+def face_work(conn, model_id: str, limit: int) -> list[FaceWork]
+    # photos with an ok primary file on an online source and no face_scans row for model_id,
+    # by photo id; resume needs no saved state
+def save_detected(conn, model_id: str, items: Sequence[protocol.DetectedItem]) -> None
+    # per item: replace that photo's faces and face_scans row for the model ('ok' + face_count,
+    # or 'error' + message). Caller commits (one transaction per batch)
+def clear_face_errors(conn, model_id: str) -> int        # Retry failed
+def face_counts(conn, model_id: str) -> FaceCounts
+def start_face_run(conn, model_id: str, kind: str) -> int
+def finish_face_run(conn, run_id: int, status: str, photos: int, faces: int, errors: int) -> None
+def delete_all_face_data(conn) -> list[str]
+    # every face table, photo_people rows with origin 'face', and people left with no photos
+    # that only faces created; returns those people's names. Caller commits and removes
+    # thumbs/faces/
+```
+
+### Contract: `imagory/faces/pipeline.py` (D5 implements; D6 calls)
+
+```python
+BATCH_SIZE = 32
+
+@dataclass(frozen=True)
+class RunResult:
+    photos: int; faces: int; errors: int; stopped: bool
+
+def run_detection(conn, helper: client.Helper, model_id: str, crops_dir: Path, max_edge: int,
+                  should_stop: Callable[[], bool],
+                  on_progress: Callable[[FaceCounts], None]) -> RunResult
+    # keeps one batch queued ahead; commits each Detected batch; checks should_stop between
+    # batches, then drains what's in flight and returns stopped=True. HelperError propagates
+    # with the in-flight batch uncommitted
+```
+
+### D1 migration 8 and `db/faces.py` (**Opus**, `feat/faces-db`)
+Owns `imagory/db/schema.py` (migration 8 only), `imagory/db/faces.py`, `imagory/db/__init__.py`
+(re-exports), `tests/integration/test_faces_db.py`, `tests/unit/` migration tests if any.
+- [ ] Migration 8 exactly as the plan's "Migration 8" (float16 embeddings, `people.cover_face_id`, indexes), run in a transaction after the `.bak` copy like any migration. Tests: a baseline-7 library with data migrates, data kept; a new library gets 8
+- [ ] The contract functions above, all SQL in `db/faces.py`. `delete_all_face_data` never touches Takeout or manual links, or people that have them
+- [ ] Tests: work list skips scanned, missing, offline-source photos and resumes; duplicates (same hash, two files) processed once; a moved file keeps its faces; `save_detected` twice replaces; errors and Retry failed; counts; delete-all keeps Takeout/manual people and names face-only ones
+
+### D3 real helper `detect` (Sonnet, `feat/faces-helper-detect`)
+Owns `extensions/faces/` (and its `pyproject.toml`/`uv.lock` changes through `uv` only), and a
+`face_model` pytest marker line in the root `pyproject.toml`.
+- [ ] Port S1's pipeline A from `spike/faces-runtime` (`spikes/faces/runtime/pipelines.py`): Pillow decode with draft mode and `exif_transpose` (pi-heif for HEIC, GIF first frame), patched dynamic-shape YuNet, NMS, half-pixel-correct similarity alignment, SFace embedding, L2-normalised, sent as float16
+- [ ] Coordinates normalised to the oriented image; `quality` documented (for example face size and detector score); crops written with `imagory.faces.crops` (bundled like `protocol.py`)
+- [ ] A decode thread pool feeding the models in one process; ONNX Runtime threads = the hello `threads`; below-normal priority kept. One bad photo gives an item `error`, never stops the batch
+- [ ] `hello` lists the model found in `models/` (id `yunet-2023mar+sface-2021dec`)
+- [ ] `extensions/faces/build_models.py`: fetch the two zoo files at build time (pinned URLs and SHA-256), patch YuNet's input shape (`onnx` as a build-only dependency), write `models/` (git-ignored). `package.py` adds the model entry to `extension.json` (thresholds group 0.42, join 0.45, suggest 0.33) and a `LICENSES/` folder per `docs/archive/face-spike-licences.md`
+- [ ] Main app unchanged: its runtime dependencies and its own PyInstaller build must not gain numpy or onnxruntime; say how helper tests get their dependencies (for example `uv sync --all-packages`) and keep `scripts/test.sh all` working
+- [ ] Tests: decode and orientation on generated images, alignment maths, protocol loop with `detect` (no faces in a blank image; an unreadable file gives `error`), crops written where `crop_relative_path` says; real-model tests on `.face-models/samples/` under `-m face_model`, skipped when models are absent
+- [ ] Linux frozen size and `.tar.gz` size with models; time per photo at 1,024 px
+
+### D4 fake helper `detect` (Haiku, `feat/faces-fake-detect`)
+Owns `tests/fake_faces_helper.py` and `tests/integration/test_faces_client.py`.
+- [ ] `detect` in the fake helper, deterministic and model-free: a file whose name contains `person-<k>` gets one face with identity k (a fixed float16 unit vector per k plus small noise seeded by the content hash); `nobody` gets no face; a name containing `bad` gets an item `error`; anything else gets faces from the hash (0 to 2). Boxes and landmarks fixed and valid. Writes a small JPEG crop per face at `crop_relative_path` using Pillow
+- [ ] Modes for tests: `crash-after-<n>` exits without answering the n-th `detect`; existing modes unchanged
+- [ ] Client tests: `Helper` sends two batches ahead and receives both in order; a crash mid-run raises `HelperError`; `kill` from another thread unblocks `receive`
+
+### D7 crop regeneration in the app (Haiku, `feat/faces-crops`)
+Owns `imagory/thumbs.py` (one function), `imagory/paths.py` (`face_crops_dir(root)` =
+`thumbs/faces`), `tests/unit/` or `tests/integration/test_face_crops.py`.
+- [ ] `thumbs.ensure_face_crop(root, model_id, content_hash, index, primary_path, box) -> Path | None`: returns the crop path, regenerating it if missing from the original with Pillow (orientation applied, `crop_rect`, resized to `CROP_SIZE`, JPEG `CROP_QUALITY`), reading the photo read-only; None if the photo can't be read (logged). Never writes outside `thumbs/faces/`
+- [ ] Tests: regenerated crop has the right size and the region expected on a generated image with a coloured square at the box; rotated EXIF; existing crop is reused; source folder unchanged
+
+### D5 `faces/pipeline.py` (**Opus**, `feat/faces-pipeline`, after D1 and D4)
+- [ ] The contract above. Tests with the fake helper on a generated library: batching and one ahead, commit per batch, stop and resume, one bad image, helper crash mid-batch (that batch is redone next run), duplicates once, source unchanged
+
+### D6 face thread and wiring (**Opus**, `feat/faces-run`, after D5)
+- [ ] `ui/faces_thread.py` (the only writer of face data during a run), **Find faces** with an estimate, status-bar progress and **Pause**, **Retry failed**, **Low impact** (half the threads), **Delete all face data** (confirm, names face-only people), automatic run after a completed scan once the first run has finished, Scan pausing and then resuming the run, no run during cleanup and no cleanup during a run, closing the app during a run; `faces.active_model` setting; helper log in `logs/faces-helper.log`
+- [ ] UI tests with the fake helper; `run-app` check in both themes
 
 ## Phase 4 draft (split after wave 3)
 
