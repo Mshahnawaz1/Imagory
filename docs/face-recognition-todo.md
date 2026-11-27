@@ -450,7 +450,7 @@ settled ones.
 | 2026-11-28 | Lead fixes: helper exit code in errors; app spec excludes numpy and onnxruntime | `4d4c979` |
 | 2026-11-28 | Full suite on `feat/faces` with helper tests (`scripts/test.sh all`): 871 passed, 4 skipped (real-model tests skip without `IMAGORY_FACE_SAMPLES`) | `b7aa356` |
 | 2026-11-28 | Wave 3b started: D5 pipeline (Opus) | — |
-| 2026-11-28 | D5 pipeline merged (agent's suite: 877 passed); shared "can't read" message constant; plan says per-batch commits | (next commit) |
+| 2026-11-28 | D5 pipeline merged (agent's suite: 877 passed); shared "can't read" message constant; plan says per-batch commits | `f7f0421` |
 | 2026-11-28 | Wave 3c started: D6 face thread and wiring (Opus) | — |
 
 ## Decisions log (lead)
