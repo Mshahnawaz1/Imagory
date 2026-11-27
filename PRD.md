@@ -63,7 +63,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 | **V1.x** | Takeout cleanup: a deduplicated, metadata-preserving copy of an extracted Takeout (section 8.10) | Confirmed, planned |
 | **0.3.0** | Editable people: rename, merge, hide, delete, add or remove photos, reset to Takeout (section 8.9) | Confirmed, done |
 | **V1.5** | Takeout import from .zip files, including multi-part exports | Confirmed as after V1 |
-| **V2** | Face detection and recognition as a separate downloadable extension (`docs/face-recognition.md`) | Confirmed, planned |
+| **V2** | Face detection and recognition as a separate downloadable extension (`docs/face-recognition.md`) | Confirmed, in progress on branch `feat/faces` (spikes done, install format built) |
 
 ## 6. Architecture
 
@@ -406,6 +406,7 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 - **Website:** a static Astro site in `frontend/` at `https://imagory.mshahnawaz.me` (Vercel) shows what the app does, hosts user docs and a changelog, and links to the files on GitHub releases (Windows and Linux). Design and plan: `frontend/design.md`.
 - Published on GitHub releases. Free, unsigned at first. The README warns that Windows SmartScreen or antivirus may show warnings, and explains how to proceed.
 - **Size expectation:** roughly 30 to 60 MB, reducible to roughly 25 to 40 MB with a clean virtual environment, excluded modules, and unneeded Qt plugins removed. Measured on Windows 11 (V1, 2026-10-31): 49.4 MB.
+- **Face recognition extension (V2):** a separate archive per platform (`Imagory-Faces-<version>-windows-x64.zip`, `-linux-x86_64.tar.gz`) holding a PyInstaller `--onedir` helper, the YuNet and SFace ONNX files, `LICENSES/` and an `extension.json` with a SHA-256 per file. ONNX Runtime + NumPy, no OpenCV. About 88 MB with models (measured on Linux; Windows to measure). Built and released separately from the app (`docs/face-recognition.md`).
 - **Licensing:** all Imagory code is released under the **MIT licence** (a `LICENSE` file in the repository root, and the licence shown in the app's About dialog).
 - **Third-party components** bundled in the .exe keep their own licences, which MIT does not replace. The release includes a `THIRD_PARTY_LICENSES.txt` with their licence texts. Main ones: PySide6/Qt (LGPL), Pillow (MIT-CMU), and pi-heif (BSD-3) with libheif and libde265 (LGPLv3; the Windows wheels add the MinGW runtime under the GCC Runtime Library Exception). Because Imagory's source and build instructions are public, users can rebuild with a different Qt or libheif, which is the usual way to meet the LGPL for a single-file build. HEIC is decoded with pi-heif, the decode-only build of pillow-heif; pillow-heif itself bundles the GPLv2 x265 encoder, so it is a dev-only dependency (it writes HEIC test fixtures) and the spec excludes it from the build. Only dependencies with permissive or LGPL licences ship, so the app can stay MIT.
 
@@ -440,6 +441,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | People from Takeout | Names in Takeout sidecars are stored per photo (union across files, never removed by a rescan; no backfill for photos scanned earlier), shown in the info panel, searchable, filterable, and listed in a People sidebar section. Caption, favourite, and upload time are read too. Not face recognition. Extends V1 scope (section 8.9) |
 | Editable people (2026-11-26) | In 0.3.0 rather than a later V1.x, built before the face spikes (`docs/face-recognition.md` phase 1). Takeout names are kept as read and the originals (sidecars, cleanup output databases) are never edited; edits live in `imagory.db` as links with an origin, aliases and removal records. Reset to Takeout per source restores links only, through the current aliases; Reset all people to Takeout undoes name-level edits too. No undo; confirmations instead. Removing a photo from a person will also reject that person's faces on it once faces exist |
 | People page (2026-11-27) | A page of person tiles and a person bar above a person's photos, like Google Photos' People page, in 0.3.0. No schema change: the cover is the newest photo, not a stored choice; a chosen cover waits for faces (`cover_face_id`, migration 8). The sidebar list stays for quick jumps. Considered and left out: "Share as album" (saving a person as an album) |
+| Face recognition spikes (2026-11-28) | ONNX Runtime + NumPy in the helper rather than OpenCV: the same faces (embedding cosine 0.9999), half the download, no FFmpeg, about 10 to 25% slower per photo. One helper process (about 500 MB) with a decode thread pool. Embeddings stored as float16 (identical groups, about 35% smaller). The installed extension is recorded only by its folder in the data folder, not a settings row. Grouping 200,000 faces measured at about 95 s. Thresholds and detection size wait for the author's labelled photos. Findings in `docs/archive/face-spike-*.md` |
 | Face recognition plan (2026-11-26) | V2 as a separate helper installed from a file into the data folder; YuNet + SFace; the face thread is the only writer of face and people data, album edits stay allowed during a face run, and Scan pauses it. Faces the model joins automatically count in a person's photos. Cleanup outputs never carry face data. Details and open questions in `docs/face-recognition.md` |
 | V1 | Sources, Takeout folders, exact duplicates, grid, viewer, search and filters, albums |
 | Takeout zips | V1.5 |
@@ -542,7 +544,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 - **Executable size and antivirus:** single-file PyInstaller builds are large and often flagged when unsigned. Mitigated later by the folder build.
 - **Scale:** scan time and grid smoothness at 100,000 photos need measurement.
 - **Database safety:** cloud-synced folders can corrupt SQLite. Mitigated by the warning and the pre-migration backup.
-- **Licensing:** a dependency update could pull a GPL component into the build (as pillow-heif's x265 encoder did in 0.2.0). Check `THIRD_PARTY_LICENSES.txt` and the bundled binaries on each release. Face model weights (V2) may restrict use.
+- **Licensing:** a dependency update could pull a GPL component into the build (as pillow-heif's x265 encoder did in 0.2.0). Check `THIRD_PARTY_LICENSES.txt` and the bundled binaries on each release. Face model weights (V2): YuNet (MIT) and SFace (Apache-2.0) may be redistributed, but SFace's training data is undocumented and the likely datasets are research-only; ask upstream before the extension ships (`docs/archive/face-spike-licences.md`).
 - **Scope creep:** faces, zips, and portable mode stay out of V0 and V1.
 - **Duplicate limits:** exact-hash detection misses edited or re-saved copies, and users may expect more.
 
@@ -552,7 +554,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 2. **pillow-heif licences:** resolved 2026-11-13 by switching to pi-heif (see the HEIC decoder decision in section 16).
 3. **Competitor check:** test digiKam and Immich on a real Takeout export before building V1.
 4. **Zip handling (V1.5):** read inside zips or extract to an app-managed folder.
-5. **V2 details:** answered by `docs/face-recognition.md`; its own open questions (runtime, thresholds, a higher-accuracy model, embedding precision) are listed there.
+5. **V2 details:** answered by `docs/face-recognition.md`; runtime and embedding precision settled by the 2026-11-28 spikes; thresholds, SFace's training data and a higher-accuracy model are still open there.
 6. **Localized Takeout folder names (V1):** collect the localized names of "Google Photos" that type detection should recognize.
 7. **Takeout JSON within 24 h of EXIF:** the date is stored with `date_source = takeout_json` so it keeps the top rank across files; `exif` is the alternative. Confirm.
 8. **Future EXIF dates:** the 1990 and future limits apply only to filename dates. Decide whether EXIF dates in the future (wrong camera clock) should be rejected too.

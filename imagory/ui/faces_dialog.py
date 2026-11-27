@@ -28,7 +28,7 @@ log = logging.getLogger(__name__)
 
 ARCHIVE_FILTER = "Face recognition extension (*.zip *.tar.gz)"
 INTRO = (
-    "Face recognition is an optional extension (about 80 MB) that finds faces in your photos "
+    "Face recognition is an optional extension (about 90 MB) that finds faces in your photos "
     "so you can name the people in them. It runs on this computer only: no photo, face or name "
     "ever leaves it. Face data is stored in your Imagory folder, so a backup of that folder "
     "includes it. Imagory works fully without it."

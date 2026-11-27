@@ -86,7 +86,7 @@ def idle(qtbot, d):
 
 
 def test_not_installed_explains_and_offers_install(dialog):
-    assert "this computer only" in dialog.intro.text() and "80 MB" in dialog.intro.text()
+    assert "this computer only" in dialog.intro.text() and "90 MB" in dialog.intro.text()
     assert dialog.download_button.isVisible() and dialog.install_button.isVisible()
     assert not dialog.verify_button.isVisible() and not dialog.uninstall_button.isVisible()
 

@@ -67,8 +67,9 @@ edits this file and ticks the **Merged** column.
 | 1 | A extension format and install | **Opus** | `feat/faces-extension` | wave 0 | [[x] |
 | 1 | B helper skeleton and packaging | Sonnet | `feat/faces-helper` | wave 0 | [x] |
 | 1 | C Face recognition dialog | Sonnet | `feat/faces-dialog` | wave 0 (codes against the A contract) | [[x] |
-| 2 | S4 eval script for detection size and thresholds (spikes 2, 3) | Sonnet | `spike/faces-eval` | S1 | [ ] |
-| 2 | L2 runtime decision, plan and PRD updates, author sign-off | Lead | `feat/faces` | S1, S2, S3 | [ ] |
+| 2 | S4 eval script for detection size and thresholds (spikes 2, 3) | Sonnet | `spike/faces-eval` | S1 | [x] |
+| 2 | L2 runtime decision, plan and PRD updates, author sign-off | Lead | `feat/faces` | S1, S2, S3 | [x] |
+| 2 | A2 install checks: other-OS install, Windows reserved names, hello version = manifest | Haiku | `feat/faces-install-checks` | L2 | [ ] |
 | 2 | G end-to-end install of a packaged helper, real-app check | Sonnet | `feat/faces-install-e2e` | A, B, C | [[x] |
 | 3 | Phase 3: detection runs (tasks below, split at L2) | mixed | — | L2, G | [ ] |
 | 4 | Phase 4: groups, naming and suggestions (split at the end of wave 3) | mixed | — | wave 3 | [ ] |
@@ -282,16 +283,16 @@ monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`)
 ## Wave 2 tasks
 
 ### S4 eval script (Sonnet, `spike/faces-eval`), after S1
-- [ ] A local script, from S1's pipeline A (or B), that the author runs on their own photos:
+- [x] A local script, from S1's pipeline A (or B), that the author runs on their own photos:
   writes face crops and a labelling sheet (CSV) to a folder outside the repo, then reads the
   filled-in labels and reports faces found per detection size (1,024 / 1,600 / 2,048) and time,
   and precision and recall for the join, group and suggest thresholds. Instructions in its
   findings file. Never reads or writes inside photo folders except to read photos
 
 ### L2 decisions (lead)
-- [ ] Read S1 to S3; pick the runtime; fill numbers into the plan's **(proposed)** rows; ask the
+- [x] Read S1 to S3; pick the runtime; fill numbers into the plan's **(proposed)** rows; ask the
   author to confirm before the plan changes
-- [ ] Copy the findings files into `feat/faces`; update `docs/face-recognition.md`, PRD §13, §16,
+- [x] Copy the findings files into `feat/faces`; update `docs/face-recognition.md`, PRD §13, §16,
   §17 for what was decided
 - [ ] Split phase 3 into tasks here (draft below)
 
@@ -349,4 +350,6 @@ monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`)
 | 2026-11-28 | S1: recommends ONNX Runtime + NumPy (Linux frozen 143 MB, about 88 MB download with models) over OpenCV (286 MB, about 137 MB). Same detections; embeddings agree to cosine 0.9999. Needs a patched YuNet with dynamic input size (one-time build step) and a half-pixel alignment fix. Large close-up faces are missed at 1,600 px and above while group photos gain faces: S4 tests a two-pass scheme. One process with both models uses about 500 MB, so worker count must follow free memory (decide at L2) |
 | 2026-11-28 | G: the real Linux skeleton archive (14 MB, 42 MB unpacked) passes A's checks unchanged; dialog hides empty status/error labels. Dialog spacing between text and buttons is tight: fix in the phase 5 theme pass |
 | 2026-11-28 | S2: 200k faces grouped in about 95 s, 429 MB peak (exact kNN, k=10, 1024 blocks, damped Chinese Whispers). Synthetic data suggests group 0.42–0.45, join 0.45 on top-3 mean. float16 embeddings: identical groups, 573 B/face vs 881 B. Stable keys by majority overlap: 0 changes at 0.40. Thresholds still to be set on real photos (S4) |
+| 2026-11-28 | S4: `spikes/faces/eval/faces_eval.py` on `spike/faces-eval` (detect → label CSV → report); self-test only so far. **Author action:** run it on a few hundred of your own faces (commands in `docs/archive/face-spike-eval.md`) to set detection size and thresholds |
+| 2026-11-28 | L2 (author): ONNX Runtime + NumPy; one helper process with decode threads; float16 embeddings; installed state on disk; other-OS installs ignored; Windows reserved names refused; hello version must equal the manifest's; join = top-3 mean over at most 50 confirmed faces; group threshold starts at 0.42. Plan and PRD §5, §13, §16, §17, §18 updated |
 | 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |

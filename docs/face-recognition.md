@@ -1,6 +1,6 @@
 # Plan: face recognition as an extension (V2)
 
-Status: planning only, no code yet. Decisions marked **(agreed)** were made with the author on 2026-11-24 and 2026-11-26. Decisions marked **(proposed)** are recommendations the plan rests on and still need a yes (most are settled by the phase 0 spikes). The PRD changes this plan needs are listed in [PRD and docs impact](#prd-and-docs-impact); nothing here changes the PRD until they are applied.
+Status: phase 1 shipped in 0.3.0. Phase 0 spikes are done (findings in `docs/archive/face-spike-*.md`) except the threshold and detection-size runs on the author's photos. Phase 2 is built on branch `feat/faces`; work breakdown in `docs/face-recognition-todo.md`. Decisions marked **(agreed)** were made with the author on 2026-11-24, 2026-11-26 and 2026-11-28. Decisions marked **(proposed)** still need a yes. The PRD changes this plan needs are listed in [PRD and docs impact](#prd-and-docs-impact); nothing here changes the PRD until they are applied.
 
 ## Goal
 
@@ -29,9 +29,11 @@ The results join the existing **People** section (PRD §8.9). They add to the pe
 | When it runs | **(agreed)** The first run starts from **Find faces**. After that, new photos are processed automatically after each completed scan. Pause and resume work at any time |
 | Platforms | **(agreed)** Windows x64 (main) and Linux x86_64 (best effort), like the app |
 | Uninstall | **(agreed)** Removes only the extension program. Face data and names stay and remain browsable. **Delete all face data** is a separate action that asks for confirmation (principle 4) |
-| Process model | **(proposed)** The extension is a separate helper program, launched once per run, talking JSON lines over stdin/stdout. It never opens the database. The app's face thread is the only database writer |
-| Runtime | **(proposed)** ONNX Runtime (MIT) + NumPy (BSD) in the helper, after a spike against OpenCV's `FaceDetectorYN`/`FaceRecognizerSF` (Apache-2.0). The main app gains no new dependency |
-| Where vector math runs | **(proposed)** Only in the helper: detection, embeddings, clustering and similarity search. The main app stores vectors as BLOBs and never needs NumPy |
+| Process model | **(agreed 2026-11-28)** The extension is a separate helper program, launched once per run, talking JSON lines over stdin/stdout. It never opens the database. The app's face thread is the only database writer. One helper process (about 500 MB with both models loaded) with a decode thread pool, not several worker processes, so it fits 8 GB laptops |
+| Runtime | **(agreed 2026-11-28)** ONNX Runtime (MIT) + NumPy (BSD) in the helper. The spike found the same faces as OpenCV's `FaceDetectorYN`/`FaceRecognizerSF` (embedding cosine 0.9999) at about half the download (about 88 MB with models against 137 MB) and without FFmpeg, at about 10 to 25% more time per photo. The main app gains no new dependency |
+| Where vector math runs | **(agreed 2026-11-28)** Only in the helper: detection, embeddings, clustering and similarity search. The main app stores vectors as BLOBs and never needs NumPy |
+| Embedding precision | **(agreed 2026-11-28)** float16 in the database and over the pipe: groups identical to float32 in the spike, 573 against 881 bytes per face. The model entry fixes the format |
+| Installed state | **(agreed 2026-11-28)** The version folder under `extensions/faces/` is the only record of what is installed, not a `settings` row. An install for another OS counts as not installed |
 
 ## Scope
 
@@ -158,7 +160,7 @@ ui/people_view.py    unnamed groups, person faces
   - People edits: allowed during detection, which writes only `faces` and `face_scans`. Blocked only during the short apply step after clustering, when assignments and `photo_people` face links are written.
   - **Scan:** clicking it pauses the face run (the current batch finishes and commits), runs the scan, and then resumes the face run by itself, now including the new photos. The user never has to press Pause first.
   - Cleanup: needs the face run paused, and a face run can't start during cleanup.
-- **Helper:** one process. Inside, a small decode thread pool (Pillow decoding releases the GIL) feeds the model; ONNX Runtime uses its own intra-op threads. Default thread count is CPU count minus one, or half with **Low impact** chosen in the dialog. The helper sets its own priority to below normal.
+- **Helper:** one process. Inside, a small decode thread pool (Pillow decoding releases the GIL) feeds the model; ONNX Runtime uses its own intra-op threads. Decoding is the largest single cost per photo, so the pool matters more than model threads. One process uses about 500 MB. Default thread count is CPU count minus one, or half with **Low impact** chosen in the dialog. The helper sets its own priority to below normal.
 - The helper **never opens the database.** It receives absolute file paths and, for clustering, embeddings over the pipe, and returns plain results.
 - Main thread: UI only. Face crops for the UI load through the existing `QThreadPool` thumbnail loader with its memory cache.
 
@@ -185,9 +187,10 @@ Each message is one line of UTF-8 JSON. Large vectors are base64 of little-endia
 
 ### Image handling in the helper
 
-- Decode from the **original file** (thumbnails are 320 px, too small for faces in group photos), with Pillow draft mode for JPEGs and `ImageOps.exif_transpose`, down to a maximum edge of about 1,600 px for detection (the spike decides the size).
+- Decode from the **original file** (thumbnails are 320 px, too small for faces in group photos), with Pillow draft mode for JPEGs and `ImageOps.exif_transpose`, down to a maximum edge of 1,024 px for detection, plus a second, larger pass if the author's photos show it is worth the time. The spike found that large close-up faces are missed at 1,600 px and above, while group photos gain faces there; the phase 0 eval on the author's photos decides (`docs/archive/face-spike-eval.md`).
 - Coordinates are stored **normalised to the oriented image** (0..1), so they don't depend on the decode size and line up with the viewer, which also applies orientation.
-- Alignment: a similarity transform from the 5 YuNet landmarks to the standard 112×112 template, then SFace's embedding (128 floats), L2-normalised.
+- Alignment: a similarity transform from the 5 YuNet landmarks to the standard 112×112 template (with Pillow's half-pixel offset corrected, so it matches OpenCV's `alignCrop`), then SFace's embedding (128 floats), L2-normalised.
+- YuNet's ONNX file from the zoo only accepts 640×640 in ONNX Runtime. The build patches its declared input shape once (a build step using the `onnx` package); results are identical to OpenCV's.
 - Face crops for the UI (160 px, JPEG 85) are written in the same pass to `thumbs/faces/ab/cd/<content_hash>-<n>.jpg`. This is app data in the data folder, not a photo folder. Missing crops regenerate on demand **in the main app** with Pillow (no model needed): decode the primary file, apply orientation, cut the stored box with a margin.
 - GIF: first frame. HEIC: pi-heif, as in the app.
 
@@ -197,7 +200,8 @@ Each message is one line of UTF-8 JSON. Large vectors are base64 of little-endia
 - `extension.json`: `id` (`imagory-faces`), `version`, `protocol` (range), `platform` (`windows-x64` or `linux-x86_64`), `entry` (relative path of the helper executable), `models` (id, name, version, files, embedding size, speed tier, licence), and `files` with a SHA-256 for every file.
 - Checks before installing: right platform, protocol range overlaps, every file listed and matching its hash, no path escaping the target folder (zip-slip), no symlinks, total size sane. Any failure refuses the install with a plain message.
 - The hash list proves the archive is complete, not who made it (there is no code signing, PRD §4). The release page publishes `SHA256SUMS`, and the install confirmation shows the archive's SHA-256 so a careful user can compare. The install dialog says to download only from the official release page.
-- Installed to `<data folder>/extensions/faces/<version>/`, then `settings` records the installed version and path. One version at a time; installing a newer one replaces the old folder after the new one passes `hello`.
+- Installed to `<data folder>/extensions/faces/<version>/`; that folder is the record of what is installed. One version at a time; installing a newer one replaces the old folder after the new one passes `hello` and reports the manifest's version.
+- Archive paths must be plain portable names: no absolute paths, `..`, links, devices or Windows reserved names (`CON`, `NUL`, …). At most 5,000 files and 1 GB unpacked.
 - On each start of the dialog or a run, the app re-checks that the entry file still exists. It does not re-hash every time (too slow for 100 MB); **Verify** in the dialog does.
 - Antivirus may flag an unsigned helper. The dialog's error text and the docs explain this, as the README does for the app.
 
@@ -214,9 +218,9 @@ Each message is one line of UTF-8 JSON. Large vectors are base64 of little-endia
 
 - Runs in the helper after a detection run (and after **Re-group** in the dialog). The app streams the active model's embeddings to it. At 100,000 photos with about 2 faces each that is about 100 MB over the pipe, a few seconds.
 - **Constraints first:** faces the user confirmed for a person stay with that person. Rejections (face × person) are never broken. Clustering only places faces that have no confirmed person.
-- **Step 1, join known people:** each unconfirmed face is compared with each person's confirmed faces (top-k mean cosine similarity). At or above the **join threshold** it is assigned to that person as `auto`. Between the join and the **suggest threshold**, it becomes a suggestion for that person.
-- **Step 2, group the rest:** build a k-nearest-neighbour graph (block matrix products in NumPy, exact; about 200,000² dot products of 128 floats takes on the order of a minute on a laptop CPU, measured in the spike), keep edges above the group threshold, then run Chinese Whispers with a fixed seed for stable results. Groups get stable keys: a group that keeps most of its faces between runs keeps its id, so the UI doesn't reshuffle.
-- Starting thresholds for SFace cosine similarity: group about 0.40, join about 0.45, suggest about 0.33 (OpenCV's SFace reference threshold is 0.363). They are tuned on the author's own labelled photos with `scripts/eval_faces.py` (run locally, never committed) and stored in the model's entry in `extension.json`, so a new model brings its own thresholds.
+- **Step 1, join known people:** each unconfirmed face is compared with each person's confirmed faces (mean of the top 3 cosine similarities, against at most 50 confirmed faces per person). At or above the **join threshold** it is assigned to that person as `auto`. Between the join and the **suggest threshold**, it becomes a suggestion for that person.
+- **Step 2, group the rest:** build an exact k-nearest-neighbour graph (k = 10, 1,024 × 1,024 blocks of matrix products in NumPy, upper triangle only, discarding hits that can't beat a face's current k-th best), keep edges above the group threshold, then run damped Chinese Whispers with a fixed seed. Measured: 200,000 faces in about 95 s with a 429 MB peak on the author's Ryzen 3 5300U under load. Groups get stable keys: after a re-group, an old group's key goes to the new group holding more than half of its faces (largest overlaps first, one key per group); other groups get new keys. In the spike, 10% new faces changed no keys.
+- Starting thresholds for SFace cosine similarity: group 0.42, join 0.45, suggest 0.33 (OpenCV's SFace reference threshold is 0.363; the synthetic spike favoured 0.42 to 0.45 for groups). They are tuned on the author's own labelled photos with the eval script from phase 0 (`spikes/faces/eval/faces_eval.py` on branch `spike/faces-eval`; labels and photos never committed) and stored in the model's entry in `extension.json`, so a new model brings its own thresholds.
 - **Quality gate:** faces below a minimum size (about 40 px on the decoded image), detection score, or sharpness are stored but not used as group seeds. They can still join a person in step 1.
 - **Incremental runs:** after a scan, new faces go through step 1 against existing people and groups. A full re-group runs only when unassigned faces have grown by about 10% since the last one, or on **Re-group**.
 
@@ -272,7 +276,7 @@ faces          id, photo_id REFERENCES photos ON DELETE CASCADE, model_id TEXT,
                box_x, box_y, box_w, box_h REAL,           -- normalised to the oriented image
                landmarks TEXT,                            -- JSON, 5 points, normalised
                score REAL, quality REAL,
-               embedding BLOB,                            -- float32 little-endian, L2-normalised
+               embedding BLOB,                            -- float16 little-endian, L2-normalised
                person_id INTEGER NULL REFERENCES people ON DELETE SET NULL,
                assignment TEXT NULL,                      -- 'auto' | 'confirmed' | NULL
                group_id INTEGER NULL REFERENCES face_groups ON DELETE SET NULL,
@@ -300,14 +304,14 @@ face_runs      id, model_id, started_at, finished_at, status,
 - **Link to People:** whenever a face gets a person (auto or confirmed), the photo gets a `photo_people` row with origin `face`, unless a tombstone says otherwise. `auto` links count like confirmed ones in the grid, filter and search (agreed). It goes away when no face of that person remains on the photo. This one rule keeps every existing grid, filter and search query unchanged.
 - **Resume needs no saved state:** the work list is "photos with an ok file and no `face_scans` row for the active model". A cancelled run simply runs again.
 - **Photo identity is the content hash,** so a face row survives moves, renames and rescans. A photo deleted by Remove source or Remove missing loses its faces by cascade; people stay.
-- **Size:** about 600 bytes per face with indexes. 200,000 faces is about 120 MB in `imagory.db`, which is acceptable; float16 would halve it if needed (decide after measuring).
+- **Size (measured):** about 573 bytes per face with indexes in float16 (881 in float32). 200,000 faces is about 115 MB in `imagory.db`.
 - **Delete all face data** (confirmed) deletes `faces`, `face_groups`, rejections, `face_scans`, `face_runs` and `photo_people` rows with origin `face`, plus `thumbs/faces/`. People created only through faces and left with no photos are deleted in the same transaction and named in the confirmation. Takeout and manual links are untouched.
 
 ## Phases
 
 Each phase ends implemented, tested and committed, with docs in sync, before the next starts. Items go into `docs/tasks.md` when the phase starts. Phase 1 comes first and ships in 0.3.0; phase 0 can run in parallel in its own worktree whenever Windows time is free.
 
-### Phase 0: spikes (throwaway code, findings written up in `docs/archive/`)
+### Phase 0: spikes (done 2026-11-28 except items 2 and 3 on the author's photos; findings in `docs/archive/face-spike-*.md`)
 
 1. **Runtime:** YuNet + SFace through ONNX Runtime + NumPy versus OpenCV headless. Compare frozen size on Windows, speed per photo, and the effort of YuNet's post-processing and alignment. Pick one.
 2. **Detection size:** 1,024, 1,600 and 2,048 px maximum edge on the author's group photos: faces found versus time.
@@ -420,9 +424,8 @@ When phase 1 starts, the PRD changes in the same change (CLAUDE.md "Keeping docs
 
 ## Open questions
 
-1. **Runtime:** ONNX Runtime + NumPy or OpenCV (phase 0, spike 1).
-2. **Detection size and thresholds:** set from the spikes on the author's photos.
+1. **Detection size and thresholds:** set by running the phase 0 eval script on the author's labelled photos (a few hundred faces over 15+ people, including children and old photos).
+2. **SFace training data:** which dataset the zoo's SFace weights were trained on, and its terms (`docs/archive/face-spike-licences.md`). Ask upstream before the first release.
 3. **Higher-accuracy model:** which one, and its licence and training-data terms, once the first version is out.
-4. **Embeddings precision:** float32 or float16, after measuring database size.
 
-Settled on 2026-11-26: undo (none; confirm dialogs, merges kept as aliases), unnamed groups placement (an entry inside the People section, as described above), and faces in the cleanup output (never).
+Settled on 2026-11-26: undo (none; confirm dialogs, merges kept as aliases), unnamed groups placement (an entry inside the People section, as described above), and faces in the cleanup output (never). Settled on 2026-11-28 from the spikes: runtime (ONNX Runtime + NumPy), embedding precision (float16), one helper process.
