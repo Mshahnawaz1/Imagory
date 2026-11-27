@@ -17,8 +17,6 @@ import tomllib
 import zipfile
 from pathlib import Path
 
-import PyInstaller.__main__
-
 from imagory.faces.protocol import PROTOCOL_VERSION
 
 HELPER = Path(__file__).resolve().parent
@@ -40,6 +38,8 @@ def sha256(path: Path) -> str:
 
 
 def build_helper(stage: Path) -> None:
+    import PyInstaller.__main__  # here, so tests can import this module without PyInstaller
+
     PyInstaller.__main__.run(
         [
             str(HELPER / "imagory-faces.spec"),
@@ -77,15 +77,15 @@ def write_manifest(stage: Path, version: str, target: str) -> None:
     (stage / "extension.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
 
-def write_archive(stage: Path, name: str, target: str) -> Path:
+def write_archive(stage: Path, folder: Path, name: str, target: str) -> Path:
     members = sorted(p for p in stage.rglob("*") if p.is_file() or p.is_symlink())
     if target == "windows-x64":
-        archive = DIST / f"{name}.zip"
+        archive = folder / f"{name}.zip"
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
             for path in members:
                 zf.write(path, path.relative_to(stage).as_posix())
     else:
-        archive = DIST / f"{name}.tar.gz"
+        archive = folder / f"{name}.tar.gz"
         with tarfile.open(archive, "w:gz") as tf:
             for path in members:
                 tf.add(path, path.relative_to(stage).as_posix(), recursive=False)
@@ -102,7 +102,7 @@ def main() -> None:
     copy_optional("models", stage)
     copy_optional("LICENSES", stage)
     write_manifest(stage, version, target)
-    archive = write_archive(stage, name, target)
+    archive = write_archive(stage, DIST, name, target)
     print(f"{archive} ({archive.stat().st_size / 1e6:.1f} MB)")
 
 

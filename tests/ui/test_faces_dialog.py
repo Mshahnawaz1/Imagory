@@ -128,6 +128,7 @@ def test_inspect_error_is_shown_as_is(qtbot, dialog, fake):
     dialog.install_button.click()
     qtbot.waitUntil(lambda: dialog.error.text() != "")
     assert dialog.error.text() == "This archive is for Windows."
+    assert dialog.error.isVisible() and not dialog.status.isVisible()
     assert fake.asked == []
 
 
