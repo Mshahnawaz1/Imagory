@@ -61,7 +61,7 @@ edits this file and ticks the **Merged** column.
 | --- | --- | --- | --- | --- | --- |
 | 0 | L0 branch, this file, tasks entry | Lead | `feat/faces` | — | [x] |
 | 0 | L1 contracts: `faces/protocol.py`, `faces/client.py` (hello), fake helper | Lead | `feat/faces` | — | [x] |
-| 1 | S1 spike: runtime, speed, frozen size (plan spikes 1, 4, 6) | Sonnet | `spike/faces-runtime` | wave 0 | [ ] |
+| 1 | S1 spike: runtime, speed, frozen size (plan spikes 1, 4, 6) | Sonnet | `spike/faces-runtime` | wave 0 | [[x] |
 | 1 | S2 spike: clustering and storage at scale (spike 4, open question 4) | Sonnet | `spike/faces-clustering` | wave 0 | [ ] |
 | 1 | S3 spike: licences (spike 5) | Sonnet | `spike/faces-licences` | wave 0 | [x] |
 | 1 | A extension format and install | **Opus** | `feat/faces-extension` | wave 0 | [[x] |
@@ -69,7 +69,7 @@ edits this file and ticks the **Merged** column.
 | 1 | C Face recognition dialog | Sonnet | `feat/faces-dialog` | wave 0 (codes against the A contract) | [[x] |
 | 2 | S4 eval script for detection size and thresholds (spikes 2, 3) | Sonnet | `spike/faces-eval` | S1 | [ ] |
 | 2 | L2 runtime decision, plan and PRD updates, author sign-off | Lead | `feat/faces` | S1, S2, S3 | [ ] |
-| 2 | G end-to-end install of a packaged helper, real-app check | Sonnet | `feat/faces-install-e2e` | A, B, C | [ ] |
+| 2 | G end-to-end install of a packaged helper, real-app check | Sonnet | `feat/faces-install-e2e` | A, B, C | [[x] |
 | 3 | Phase 3: detection runs (tasks below, split at L2) | mixed | — | L2, G | [ ] |
 | 4 | Phase 4: groups, naming and suggestions (split at the end of wave 3) | mixed | — | wave 3 | [ ] |
 
@@ -167,23 +167,23 @@ def uninstall(root: Path) -> None                # removes extensions/faces/ onl
 ### S1 spike: runtime, speed, frozen size (Sonnet, `spike/faces-runtime`)
 Plan spikes 1, 4 (photo speed) and 6 (Linux part). Owns `spikes/faces/runtime/` and
 `docs/archive/face-spike-runtime.md`. Throwaway code, committed on the spike branch only.
-- [ ] Download YuNet (`face_detection_yunet_2023mar.onnx`) and SFace
+- [x] Download YuNet (`face_detection_yunet_2023mar.onnx`) and SFace
   (`face_recognition_sface_2021dec.onnx`) from the OpenCV model zoo, plus a few freely licensed
   sample images with faces (OpenCV samples or the zoo's examples), into `.face-models/`. Record
   URLs, sizes and SHA-256
-- [ ] Pipeline A: ONNX Runtime + NumPy. YuNet pre- and post-processing (priors, decode, NMS),
+- [x] Pipeline A: ONNX Runtime + NumPy. YuNet pre- and post-processing (priors, decode, NMS),
   5-point similarity transform to the 112x112 template, SFace embedding, L2-normalised. Pillow
   decode with draft mode and `exif_transpose`
-- [ ] Pipeline B: `opencv-python-headless` `FaceDetectorYN` + `FaceRecognizerSF` on the same input
-- [ ] Agreement: same faces found (box IoU), embedding cosine between A and B on the same face,
+- [x] Pipeline B: `opencv-python-headless` `FaceDetectorYN` + `FaceRecognizerSF` on the same input
+- [x] Agreement: same faces found (box IoU), embedding cosine between A and B on the same face,
   and the same-person vs different-person cosine on the samples
-- [ ] Speed: photos per second for decode + detect + align + embed at max edge 1,024, 1,600 and
+- [x] Speed: photos per second for decode + detect + align + embed at max edge 1,024, 1,600 and
   2,048, single process with 1 and 7 intra-op threads, on `test_data/test_plain` (read-only) and
   the samples. Record `lscpu` model name
-- [ ] Frozen size on Linux: PyInstaller `--onedir` hello-world helper for A (onnxruntime, numpy,
+- [x] Frozen size on Linux: PyInstaller `--onedir` hello-world helper for A (onnxruntime, numpy,
   Pillow, pi-heif) and for B (opencv-headless, numpy, Pillow, pi-heif): folder size, `.tar.gz`
   size, cold and warm start time. Note what must be checked on Windows
-- [ ] Findings: a table per measure, a recommendation (A or B) with reasons, the effort of
+- [x] Findings: a table per measure, a recommendation (A or B) with reasons, the effort of
   porting A into the helper, and the code paths phase 3 can reuse
 
 ### S2 spike: clustering and storage at scale (Sonnet, `spike/faces-clustering`)
@@ -296,10 +296,10 @@ monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`)
 - [ ] Split phase 3 into tasks here (draft below)
 
 ### G end-to-end install (Sonnet, `feat/faces-install-e2e`), after A, B, C
-- [ ] Package the real helper skeleton with B's script, install it through the dialog's code path
+- [x] Package the real helper skeleton with B's script, install it through the dialog's code path
   into a scratch library, check status, Verify and Uninstall; an integration test that builds the
   archive from the non-frozen helper (no PyInstaller in tests)
-- [ ] `run-app` check: open Help → Face recognition… in both states, screenshots in both themes
+- [x] `run-app` check: open Help → Face recognition… in both states, screenshots in both themes
 
 ## Phase 3 draft (split at L2)
 
@@ -346,4 +346,6 @@ monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`)
 | 2026-11-28 | Agent worktrees start from an older commit, not `feat/faces`; agents reset or fast-forward to `feat/faces` first (rule 1) |
 | 2026-11-28 | A: archives are unpacked by one checked streaming loop (no `tarfile`/`zipfile` extraction); member names must match `files` exactly (no `./`). Open: ignore an install for another platform in `installed()`? refuse Windows device names (`CON`, `NUL`)? compare hello's version with the manifest's? (decide in G) |
 | 2026-11-28 | C: errors show inline in the dialog; the "about 80 MB" in its intro is a placeholder until S1's size |
+| 2026-11-28 | S1: recommends ONNX Runtime + NumPy (Linux frozen 143 MB, about 88 MB download with models) over OpenCV (286 MB, about 137 MB). Same detections; embeddings agree to cosine 0.9999. Needs a patched YuNet with dynamic input size (one-time build step) and a half-pixel alignment fix. Large close-up faces are missed at 1,600 px and above while group photos gain faces: S4 tests a two-pass scheme. One process with both models uses about 500 MB, so worker count must follow free memory (decide at L2) |
+| 2026-11-28 | G: the real Linux skeleton archive (14 MB, 42 MB unpacked) passes A's checks unchanged; dialog hides empty status/error labels. Dialog spacing between text and buttons is tight: fix in the phase 5 theme pass |
 | 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |
