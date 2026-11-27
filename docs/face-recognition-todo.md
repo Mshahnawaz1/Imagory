@@ -447,7 +447,7 @@ settled ones.
 | 2026-11-28 | D7 face crop regeneration merged (`thumbs.ensure_face_crop`, shared atomic JPEG write); suite 838 passed | `dc2ca6d` |
 | 2026-11-28 | D1 migration 8 and `db/faces.py` merged; plan, PRD §9 and this file's contract updated (`after_id`) | `d758226` |
 | 2026-11-28 | D4 fake helper `detect` and D3 real helper `detect` merged; D1 suite 852 passed | `5cb07f3`, `84ce222` |
-| 2026-11-28 | Lead fixes: helper exit code in errors; app spec excludes numpy and onnxruntime | (next commit) |
+| 2026-11-28 | Lead fixes: helper exit code in errors; app spec excludes numpy and onnxruntime | `4d4c979` |
 | 2026-11-28 | Wave 3b started: D5 pipeline (Opus) | — |
 
 ## Decisions log (lead)
