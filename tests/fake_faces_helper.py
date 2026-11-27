@@ -2,7 +2,11 @@
 
 Run as ``python fake_faces_helper.py [mode]``. Modes: ``ok`` (default), ``old`` (answers with a
 protocol range the app doesn't speak), ``silent`` (exits without answering), ``garbage``
-(answers with a line that isn't JSON).
+(answers with a line that isn't JSON), ``crash-after-<n>`` (exits with code 4 on the n-th
+``detect`` without answering it).
+
+``detect`` needs no model. The file name decides the faces: ``bad`` gives an error, ``nobody``
+no face, ``person-<k>`` one face of identity k, anything else 0 to 2 faces from the content hash.
 
 The helper reports ``FAKE_VERSION``, or the ``FAKE_FACES_VERSION`` environment variable when it
 is set, so a test can build an archive whose helper reports another version.
@@ -10,14 +14,23 @@ is set, so a test can build an archive whose helper reports another version.
 
 from __future__ import annotations
 
+import math
 import os
+import random
+import re
+import struct
 import sys
 from pathlib import Path
 
+from PIL import Image
+
 from imagory.faces import protocol
+from imagory.faces.crops import CROP_QUALITY, CROP_SIZE, crop_rect, crop_relative_path
 
 FAKE_VERSION = "0.0.0-fake"
 FAKE_MODEL = protocol.ModelInfo(id="fake-model", embedding_size=128, licence="MIT")
+_LANDMARK_FRACTIONS = ((0.3, 0.35), (0.7, 0.35), (0.5, 0.55), (0.35, 0.8), (0.65, 0.8))
+_NOISE = 0.1  # relative size of the per-photo noise on an identity's base vector
 
 
 def command(mode: str = "ok") -> list[str]:
@@ -28,19 +41,104 @@ def command(mode: str = "ok") -> list[str]:
 def main(mode: str) -> int:
     if mode == "silent":
         return 3
+    crash_at = _crash_after(mode)
+    detects = 0
     for line in sys.stdin:
         request = protocol.decode_request(line)
         if isinstance(request, protocol.Bye):
             return 0
         if mode == "garbage":
             sys.stdout.write("not json\n")
+        elif isinstance(request, protocol.Detect):
+            detects += 1
+            if detects == crash_at:
+                return 4
+            sys.stdout.write(protocol.encode(_detect(request)))
         else:
-            low, high = (99, 99) if mode == "old" else (1, protocol.PROTOCOL_VERSION)
-            version = os.environ.get("FAKE_FACES_VERSION", FAKE_VERSION)
-            reply = protocol.HelloReply(version, low, high, (FAKE_MODEL,), threads=1)
-            sys.stdout.write(protocol.encode(reply))
+            sys.stdout.write(protocol.encode(_hello_reply(mode)))
         sys.stdout.flush()
     return 0
+
+
+def _crash_after(mode: str) -> int:
+    match = re.fullmatch(r"crash-after-(\d+)", mode)
+    return int(match.group(1)) if match else 0
+
+
+def _hello_reply(mode: str) -> protocol.HelloReply:
+    low, high = (99, 99) if mode == "old" else (1, protocol.PROTOCOL_VERSION)
+    version = os.environ.get("FAKE_FACES_VERSION", FAKE_VERSION)
+    return protocol.HelloReply(version, low, high, (FAKE_MODEL,), threads=1)
+
+
+def _detect(request: protocol.Detect) -> protocol.Detected:
+    items = tuple(_detect_item(request, item) for item in request.items)
+    return protocol.Detected(request.batch_id, items)
+
+
+def _detect_item(request: protocol.Detect, item: protocol.DetectItem) -> protocol.DetectedItem:
+    name = Path(item.path).name
+    if "bad" in name:
+        return protocol.DetectedItem(item.photo_id, (), error="cannot read")
+    try:
+        with Image.open(item.path) as opened:
+            image = opened.convert("RGB")
+    except OSError:
+        return protocol.DetectedItem(item.photo_id, (), error="cannot read")
+    faces = []
+    for index, identity in enumerate(_identities(name, item.content_hash)):
+        box = _box(index)
+        faces.append(_face(identity, box, item.content_hash))
+        crop_path = Path(request.crops_dir) / crop_relative_path(
+            request.model_id, item.content_hash, index
+        )
+        _write_crop(image, box, crop_path)
+    return protocol.DetectedItem(item.photo_id, tuple(faces))
+
+
+def _identities(name: str, content_hash: str) -> list[int]:
+    if "nobody" in name:
+        return []
+    match = re.search(r"person-(\d+)", name)
+    if match:
+        return [int(match.group(1))]
+    count = int(content_hash[0], 16) % 3
+    return [int(content_hash[i + 1], 16) for i in range(count)]
+
+
+def _box(index: int) -> tuple[float, float, float, float]:
+    return (0.1 + 0.3 * index, 0.2, 0.2, 0.2)
+
+
+def _face(
+    identity: int, box: tuple[float, float, float, float], content_hash: str
+) -> protocol.Face:
+    x, y, w, h = box
+    landmarks = tuple(v for fx, fy in _LANDMARK_FRACTIONS for v in (x + fx * w, y + fy * h))
+    return protocol.Face(
+        box=box,
+        landmarks=landmarks,
+        score=0.99,
+        quality=0.8,
+        embedding=_embedding(identity, content_hash),
+    )
+
+
+def _embedding(identity: int, content_hash: str) -> bytes:
+    """A unit vector near identity k's base vector; the same identity gives cosine > 0.9."""
+    base = random.Random(identity)
+    noise = random.Random(content_hash)
+    values = [
+        base.gauss(0, 1) + _NOISE * noise.gauss(0, 1) for _ in range(FAKE_MODEL.embedding_size)
+    ]
+    norm = math.sqrt(sum(v * v for v in values))
+    return struct.pack(f"<{FAKE_MODEL.embedding_size}e", *(v / norm for v in values))
+
+
+def _write_crop(image: Image.Image, box: tuple[float, float, float, float], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    crop = image.crop(crop_rect(box, image.width, image.height))
+    crop.resize((CROP_SIZE, CROP_SIZE)).save(path, "JPEG", quality=CROP_QUALITY)
 
 
 if __name__ == "__main__":
