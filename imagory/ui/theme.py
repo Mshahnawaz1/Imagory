@@ -193,7 +193,9 @@ QPushButton#chip {{ background: {c.surface_alt}; border: 1px solid {c.line};
     border-radius: 11px; padding: 2px 10px; font-weight: 400; color: {c.text}; }}
 QPushButton#chip:hover {{ border-color: {c.selection}; }}
 QLabel#folder-chosen {{ color: {c.selection}; font-weight: 600; }}
-QWidget#filter-bar {{ background: {c.surface}; border-bottom: 1px solid {c.line}; }}
+QWidget#filter-bar, QWidget#person-bar {{ background: {c.surface};
+    border-bottom: 1px solid {c.line}; }}
+QLabel#page-title {{ font-size: 18pt; font-weight: 600; }}
 """
 
 

@@ -84,7 +84,7 @@ def test_person_menu_hide_and_delete(window, qtbot, answers):
     window.refresh_sidebar()
     bo = next(p for p in db.list_people(window.conn) if p.name == "Bo")
     menu = window.people.person_menu(bo.id)
-    assert [a.text() for a in menu.actions()] == ["Rename “Bo”…", "Merge with…", "Hide", "Delete…"]
+    assert [a.text() for a in menu.actions()] == ["Rename…", "Merge with…", "Hide", "Delete…"]
     menu.actions()[2].trigger()
     assert [i.text() for i in person_items(window)] == ["Anna   1"]
     lst = window.sidebar._list

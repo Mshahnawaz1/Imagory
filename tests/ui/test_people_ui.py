@@ -157,6 +157,7 @@ def test_people_section_is_collapsible_and_starts_closed(window):
     assert not sidebar.is_section_expanded("people")
     assert "person" not in kinds()
 
+    sidebar._on_arrow = True  # the People header opens the People page, its arrow collapses
     sidebar._on_clicked(section_header(window, "people"))
     assert "person" in kinds()
     sidebar._on_clicked(section_header(window, "people"))

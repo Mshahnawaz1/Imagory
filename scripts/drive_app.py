@@ -210,7 +210,33 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     shot("11-after-reset-all")
 
 
-SCENARIOS = {"people": people_scenario}
+def people_page_scenario(window, takeout: Path) -> Iterator[int]:
+    """The People page (PRD §8.9): tiles, a person's photos with the person bar, hidden people."""
+    window.source_actions.add_source(takeout, "Fake Takeout")
+    yield from scan_done(window)
+    people = db.list_people(window.conn)
+    db.set_person_hidden(window.conn, people[-1].id, True)
+    window.people.show_all_action.trigger()
+    window.grab()  # paints the tiles, which asks for their covers
+    yield 1500
+    page = window.people_page
+    check(len(page.shown.tiles) == len(people) - 1, "a tile for every shown person")
+    check(len(page.hidden.tiles) == 1, "the hidden person waits in Hidden people")
+    shot("01-people-page")
+    page.hidden_toggle.click()
+    yield 500
+    shot("02-hidden-open")
+    page.personRequested.emit(people[0].id)
+    yield from until(lambda: window.grid_source.complete)
+    yield 800
+    check(window.person_bar.isVisible(), "the person bar shows above the grid")
+    shot("03-person")
+    window.person_bar.backRequested.emit()
+    yield 300
+    check(window.pages.currentIndex() == 3, "‹ People goes back to the page")
+
+
+SCENARIOS = {"people": people_scenario, "people-page": people_page_scenario}
 
 
 # --- runner -------------------------------------------------------------------------------

@@ -66,7 +66,8 @@ Imagory reads them, so a Takeout export opens the way it looked in Google Photos
 - **People's faces from Google Photos:** the face groups you named in Google Photos come
   across as people you can browse and filter by. Imagory uses Google's people data as it is
   in the export; it doesn't run face recognition itself. You can rename, merge, hide and
-  delete people, add or remove their photos, and reset them to what Takeout said.
+  delete people, add or remove their photos, and reset them to what Takeout said. A People
+  page shows everyone as a tile.
 - **Captions and favourites.**
 
 ### 3. Cleaning up a Google Takeout export

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QLabel,
@@ -25,12 +25,14 @@ SECTION_ROLE = Qt.ItemDataRole.UserRole + 2
 # Collapsible sections and whether each starts open. People starts closed; it can be long.
 # "hidden" is the hidden people inside People.
 SECTION_DEFAULTS = {"people": False, "hidden": False, "albums": True, "sources": True}
+ARROW_WIDTH = 24  # a click this close to a header's left edge only opens or closes it
 
 
 class Sidebar(QFrame):
     allPhotosRequested = Signal()
     duplicatesRequested = Signal()
     albumRequested = Signal(int)  # album id
+    peopleRequested = Signal()  # the People page
     personRequested = Signal(int)  # person id
     personMenuRequested = Signal(int, QPoint)  # person id, global position of a right-click
     sourceRequested = Signal(int)  # source id
@@ -50,6 +52,8 @@ class Sidebar(QFrame):
         self._list.itemClicked.connect(self._on_clicked)
         self._list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._list.customContextMenuRequested.connect(self._on_context_menu)
+        self._list.viewport().installEventFilter(self)
+        self._on_arrow = False  # the last press was on a header's arrow
         self._albums: list[tuple[int, str, int]] = []
         self._people: list[tuple[int, str, int]] = []
         self._hidden_people: list[tuple[int, str, int]] = []
@@ -110,8 +114,8 @@ class Sidebar(QFrame):
         return self._expanded.get(section, True)
 
     def set_current(self, kind: str, value: int | None = None) -> None:
-        """Highlight ``"all"``, ``"duplicates"``, or a kind (``"album"``, ``"person"``,
-        ``"source"``) with its id."""
+        """Highlight ``"all"``, ``"duplicates"``, ``"people"`` (the People page), or a kind
+        (``"album"``, ``"person"``, ``"source"``) with its id."""
         self._current = (kind, value)
         self._pinned_section = None
         if kind == "person" and not self._is_listed(value):  # never hide the highlighted row
@@ -144,7 +148,11 @@ class Sidebar(QFrame):
         item.setFont(font)
         item.setForeground(self.palette().placeholderText())
         item.setSizeHint(QSize(0, 30))
-        item.setToolTip("Click to collapse" if self._expanded[key] else "Click to expand")
+        verb = "collapse" if self._expanded[key] else "expand"
+        if key == "people":
+            item.setToolTip(f"Click to show all people; click the arrow to {verb}")
+        else:
+            item.setToolTip(f"Click to {verb}")
         self._list.addItem(item)
 
     def _add(
@@ -201,6 +209,11 @@ class Sidebar(QFrame):
         self._list.blockSignals(False)
         self._select_current()
 
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.MouseButtonPress:
+            self._on_arrow = event.position().x() < ARROW_WIDTH
+        return super().eventFilter(watched, event)
+
     def _is_listed(self, person_id: int | None) -> bool:
         if not self._expanded["people"]:
             return False
@@ -221,6 +234,8 @@ class Sidebar(QFrame):
             item = self._list.item(i)
             if self._pinned_section is not None:
                 match = item.data(SECTION_ROLE) == self._pinned_section
+            elif kind == "people":
+                match = item.data(SECTION_ROLE) == "people"
             else:
                 match = item.data(KIND_ROLE) == kind and item.data(VALUE_ROLE) == value
             if match:
@@ -238,6 +253,11 @@ class Sidebar(QFrame):
             self.duplicatesRequested.emit()
         elif kind == "album":
             self.albumRequested.emit(value)
+        elif kind == "section" and item.data(SECTION_ROLE) == "people" and not self._on_arrow:
+            self._expanded["people"] = True
+            self._current = ("people", None)
+            self._rebuild()
+            self.peopleRequested.emit()
         elif kind == "section":
             key = item.data(SECTION_ROLE)
             self._pinned_section = key  # the highlight stays on the header just clicked

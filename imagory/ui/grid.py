@@ -368,11 +368,12 @@ class PhotoThumbnails(PooledThumbnailProvider):
         sources: Mapping[int, Source],
         *,
         device_pixel_ratio: float = 1.0,
+        icon_size: int = ICON_SIZE,
         cache_items: int | None = None,
         parent: QObject | None = None,
     ) -> None:
         self.thumbs_root = thumbs_root
-        self.pixel_size = round(ICON_SIZE * device_pixel_ratio)
+        self.pixel_size = round(icon_size * device_pixel_ratio)
         extra = {} if cache_items is None else {"cache_items": cache_items}
         super().__init__(
             self._load_item,

@@ -38,7 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from imagory import __version__, db, paths
+from imagory import __version__, db, paths, thumbs
 from imagory.ui.albums import AddToAlbumDialog, AlbumsDialog
 from imagory.ui.filter_bar import FilterBar
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
@@ -47,6 +47,7 @@ from imagory.ui.main_window.cleanup import CleanupController
 from imagory.ui.main_window.people import PeopleController
 from imagory.ui.main_window.scan import ScanController
 from imagory.ui.main_window.source_actions import SourceActions
+from imagory.ui.people_page import PeoplePage, PersonBar
 from imagory.ui.photo_grid import PhotoGrid
 from imagory.ui.sidebar import Sidebar
 from imagory.ui.sources_dialog import SourcesDialog
@@ -62,7 +63,7 @@ from imagory.ui.theme import (
 )
 from imagory.ui.viewer import PhotoViewer
 
-PAGE_EMPTY, PAGE_GRID, PAGE_VIEWER = range(3)
+PAGE_EMPTY, PAGE_GRID, PAGE_VIEWER, PAGE_PEOPLE = range(4)
 SIDEBAR_SETTING = "sidebar_visible"
 THUMBNAIL_LEVELS = ("small", "medium", "large")
 
@@ -156,11 +157,27 @@ class MainWindow(QMainWindow):
         self.viewer.setPalette(viewer_palette)
         self.viewer.closed.connect(self.close_viewer)
         self.empty = EmptyPage(self.source_actions.add_source_interactive, self)
+        # Covers are cropped from full-size thumbnails, so they stay sharp on large tiles.
+        self.people_thumbnails = PhotoThumbnails(
+            self.thumbs_root,
+            self.sources_by_id,
+            device_pixel_ratio=self.devicePixelRatioF(),
+            icon_size=thumbs.THUMB_SIZE,
+            cache_items=200,
+            parent=self,
+        )
+        self.people_page = PeoplePage(self.people_thumbnails, self)
+        self.people_page.personRequested.connect(self.show_person)
+        self.people_page.menuRequested.connect(self._show_person_menu)
+        self.person_bar = PersonBar(self.people_thumbnails, self)
+        self.person_bar.backRequested.connect(self.show_people_page)
+        self.person_bar.setVisible(False)
 
         self.pages = QStackedWidget(self)
         self.pages.addWidget(self.empty)
         self.pages.addWidget(self.grid)
         self.pages.addWidget(self.viewer)
+        self.pages.addWidget(self.people_page)
 
         self.filter_bar = FilterBar(
             self,
@@ -174,6 +191,7 @@ class MainWindow(QMainWindow):
         self.sidebar.allPhotosRequested.connect(self._sidebar_all_photos)
         self.sidebar.duplicatesRequested.connect(self._sidebar_duplicates)
         self.sidebar.albumRequested.connect(self._sidebar_album)
+        self.sidebar.peopleRequested.connect(self.show_people_page)
         self.sidebar.personRequested.connect(self.show_person)
         self.sidebar.personMenuRequested.connect(self._show_person_menu)
         self.sidebar.sourceRequested.connect(self._sidebar_source)
@@ -191,6 +209,7 @@ class MainWindow(QMainWindow):
         column.setSpacing(0)
         column.addWidget(self.filter_bar)
         column.addWidget(self.album_bar)
+        column.addWidget(self.person_bar)
         column.addWidget(self.pages, 1)
         outer.addWidget(content, 1)
         self.setCentralWidget(central)
@@ -379,20 +398,26 @@ class MainWindow(QMainWindow):
         if self.grid_source.complete:
             self._anchor_id = None  # everything is loaded: a photo not found is gone
         self.update_empty_text()
-        if self.pages.currentIndex() != PAGE_VIEWER:
+        if self.pages.currentIndex() not in (PAGE_VIEWER, PAGE_PEOPLE):
             self.pages.setCurrentIndex(PAGE_GRID)
         self._update_bars()
         self.update_actions()
         self.show_photo_count()
 
     def _update_bars(self) -> None:
-        in_grid = bool(self.sources) and self.pages.currentIndex() != PAGE_VIEWER
+        in_grid = bool(self.sources) and self.pages.currentIndex() == PAGE_GRID
         self.filter_bar.setVisible(in_grid)
         self.sidebar.setVisible(self.sidebar_action.isChecked() and bool(self.sources))
         self._sync_sidebar_selection()
         self.album_bar.setVisible(in_grid and self.album is not None)
         if self.album is not None:
             self.album_label.setText(f"Album: <b>{html_escape(self.album.name)}</b>")
+        person = self.people.shown_person() if in_grid else None
+        self.person_bar.setVisible(person is not None)
+        if person is not None:
+            actions = self.people.person_actions(person)
+            cover = self.people.cover(person.id)
+            self.person_bar.set_person(person, cover, actions)
 
     def _on_rest_of_grid(self, positions: list[int]) -> None:
         if self.closing:
@@ -511,11 +536,15 @@ class MainWindow(QMainWindow):
         self.filter_bar.set_people(rows)
         self.sidebar.set_albums((a.id, a.name, a.photo_count) for a in db.list_albums(self.conn))
         self.sidebar.set_sources((s.id, s.label) for s in self.sources)
+        if self.pages.currentIndex() == PAGE_PEOPLE:
+            self.people_page.set_people(self.people.with_covers())
         self._sync_sidebar_selection()
 
     def _sync_sidebar_selection(self) -> None:
         f = self.filter_bar.filter()
-        if self.album is not None:
+        if self.pages.currentIndex() == PAGE_PEOPLE:
+            self.sidebar.set_current("people")
+        elif self.album is not None:
             self.sidebar.set_current("album", self.album.id)
         elif f.person_id is not None:
             self.sidebar.set_current("person", f.person_id)
@@ -539,12 +568,22 @@ class MainWindow(QMainWindow):
         album = next((a for a in db.list_albums(self.conn) if a.id == album_id), None)
         self.show_album(album)
 
+    def show_people_page(self) -> None:
+        """Every person as a tile. Locked during scans, like the People section."""
+        if self.scanning or not self.sources:
+            return
+        self.people_page.set_people(self.people.with_covers())
+        self.pages.setCurrentIndex(PAGE_PEOPLE)
+        self._update_bars()
+
     def show_person(self, person_id: int) -> None:
         """Show one person's photos. Like an album, it combines with the other filters."""
         if self.scanning:
             return
+        if self.pages.currentIndex() == PAGE_PEOPLE:
+            self.pages.setCurrentIndex(PAGE_GRID)
         self.filter_bar.set_filter(replace(self.filter_bar.filter(), person_id=person_id))
-        self._sync_sidebar_selection()
+        self._update_bars()
 
     def _show_person_menu(self, person_id: int, pos) -> None:
         menu = self.people.person_menu(person_id)
@@ -561,6 +600,8 @@ class MainWindow(QMainWindow):
         self.album = album
         if self.pages.currentIndex() == PAGE_VIEWER:
             self.close_viewer(-1)
+        elif self.pages.currentIndex() == PAGE_PEOPLE:
+            self.pages.setCurrentIndex(PAGE_GRID)
         self._apply_view()
 
     def show_albums(self) -> None:
@@ -680,6 +721,7 @@ class MainWindow(QMainWindow):
         self.grid_source.clear()
         self.grid.set_data_source(self.grid_source)  # also drops queued thumbnail loads
         self.thumbnails.wait()  # no thumbnail is written into the folder being removed
+        self.people_thumbnails.wait()
 
     # --- state --------------------------------------------------------------------------
 
@@ -705,6 +747,8 @@ class MainWindow(QMainWindow):
         self.empty.button.setEnabled(idle)
         self._update_album_actions()
         self.sidebar.set_people_enabled(not self.scanning)
+        self.people_page.setEnabled(not self.scanning)
+        self.person_bar.set_actions_enabled(idle)
 
     # --- help ---------------------------------------------------------------------------
 
@@ -732,6 +776,7 @@ class MainWindow(QMainWindow):
         self.cleanup.stop()
         self.scan.stop()
         self.grid_source.wait()
-        self.thumbnails.reset()
-        self.thumbnails.wait()
+        for provider in (self.thumbnails, self.people_thumbnails):
+            provider.reset()
+            provider.wait()
         super().closeEvent(event)

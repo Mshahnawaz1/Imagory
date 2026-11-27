@@ -3,6 +3,7 @@ reset. Like albums, every edit is locked while a scan or a cleanup runs."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QAction
@@ -32,6 +33,9 @@ class PeopleController:
         self.reset_all_action = QAction("Reset all people to Takeout…", window)
         self.reset_all_action.setStatusTip("Undo every edit of the people named in Takeout")
         self.reset_all_action.triggered.connect(self.reset_all_interactive)
+        self.show_all_action = QAction("Show all people", window)
+        self.show_all_action.setStatusTip("A page with every person")
+        self.show_all_action.triggered.connect(window.show_people_page)
 
     # --- state --------------------------------------------------------------------------
 
@@ -44,18 +48,29 @@ class PeopleController:
         """The person the grid is filtered to, if any."""
         return self.person(self.window.filter_bar.filter().person_id)
 
+    def cover(self, person_id: int) -> db.GridPhoto | None:
+        """The person's newest visible photo; their cover until faces exist (V2)."""
+        rows = db.filtered_grid_photos(self.window.conn, db.PhotoFilter(person_id=person_id), 1)
+        return rows[0] if rows else None
+
+    def with_covers(self) -> list[tuple[db.Person, db.GridPhoto | None]]:
+        return [(p, self.cover(p.id)) for p in db.list_people(self.window.conn)]
+
     def update_actions(self) -> None:
         idle = not self.window.busy
         selected = idle and self.window.grid.selected_count() > 0
         self.add_action.setEnabled(selected)
         self.remove_action.setEnabled(selected and self.shown_person() is not None)
         self.reset_all_action.setEnabled(idle)
+        self.show_all_action.setEnabled(not self.window.scanning)
 
     # --- menus --------------------------------------------------------------------------
 
     def fill_menu(self, menu: QMenu) -> None:
         """The People menu: photo actions, then the shown person's actions."""
         menu.clear()
+        menu.addAction(self.show_all_action)
+        menu.addSeparator()
         menu.addAction(self.add_action)
         menu.addAction(self.remove_action)
         person = self.shown_person()
@@ -66,24 +81,31 @@ class PeopleController:
         menu.addAction(self.reset_all_action)
 
     def person_menu(self, person_id: int) -> QMenu:
-        """The right-click menu of a person in the sidebar."""
+        """The edit menu of a person in the sidebar or on the People page."""
         menu = QMenu(self.window)
         person = self.person(person_id)
         if person is not None:
             self._add_person_actions(menu, person)
         return menu
 
+    def person_actions(self, person: db.Person) -> list[tuple[str, Callable[[], None]]]:
+        """The edits of one person, for the menus and the person bar."""
+        return [
+            (text, lambda _checked=False, s=slot: s(person))
+            for text, slot in (
+                ("Rename…", self.rename_interactive),
+                ("Merge with…", self.merge_interactive),
+                ("Unhide" if person.hidden else "Hide", self.toggle_hidden),
+                ("Delete…", self.delete_interactive),
+            )
+        ]
+
     def _add_person_actions(self, menu: QMenu, person: db.Person) -> None:
         idle = not self.window.busy
-        for text, slot in (
-            (f"Rename “{person.name}”…", self.rename_interactive),
-            ("Merge with…", self.merge_interactive),
-            ("Unhide" if person.hidden else "Hide", self.toggle_hidden),
-            ("Delete…", self.delete_interactive),
-        ):
+        for text, slot in self.person_actions(person):
             action = menu.addAction(text)
             action.setEnabled(idle)
-            action.triggered.connect(lambda _checked=False, s=slot, p=person: s(p))
+            action.triggered.connect(slot)
 
     # --- photo actions ------------------------------------------------------------------
 
@@ -231,7 +253,7 @@ class PeopleController:
 
     def _changed(self, message: str | None = None) -> None:
         window = self.window
-        window.refresh_sidebar()  # also drops a person filter whose person is gone
+        window.refresh_sidebar()  # also drops a gone person's filter, redraws People page
         window.reload_grid()
         window.refresh_viewer()
         if message:
