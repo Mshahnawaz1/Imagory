@@ -52,3 +52,8 @@ def test_unknown_message_is_logged_and_skipped():
 def test_hello_version_matches_pyproject():
     project = tomllib.loads((HELPER_FOLDER / "pyproject.toml").read_text())["project"]
     assert client.hello(COMMAND).helper_version == project["version"]
+
+
+def test_threads_option_overrides_the_default():
+    assert client.hello(COMMAND + ["--threads", "3"]).threads == 3
+    assert client.hello(COMMAND + ["--threads", "0"]).threads == 1
