@@ -1,5 +1,8 @@
 """Generate a fake photo library for performance and import testing (PRD §10).
 
+Images are simple landscapes (mountains, sea, city or forest at a time of day from dawn to
+night) with a label in the corner, so they look like photos and are easy to tell apart.
+
 Plain mode (the default) writes small JPEGs with varied EXIF dates into year/month folders,
 a share of exact duplicate copies, some PNGs without EXIF, a few corrupt files, and
 non-image files.
@@ -44,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import itertools
 import json
 import multiprocessing
 import os
@@ -55,7 +59,7 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 START = datetime(2005, 1, 1)
 SPAN_SECONDS = int((datetime(2026, 1, 1) - START).total_seconds())
@@ -63,14 +67,195 @@ EPOCH = datetime(1970, 1, 1)
 SIZES = [(640, 480), (480, 640), (800, 600), (600, 400)]
 
 
-def _canvas(rng: random.Random, w: int, h: int) -> Image.Image:
-    img = Image.new("RGB", (w, h), tuple(rng.randrange(256) for _ in range(3)))
+# --- Scenes: simple landscapes so test photos look like photos and are easy to tell apart ---
+
+Colour = tuple[int, int, int]
+# Times of day: sky top, sky at the horizon, sun or moon, darkest foreground tone.
+SKIES: dict[str, tuple[Colour, Colour, Colour, Colour]] = {
+    "dawn": ((40, 60, 120), (250, 180, 150), (255, 230, 190), (30, 30, 60)),
+    "day": ((60, 130, 210), (200, 225, 245), (255, 250, 230), (30, 70, 50)),
+    "sunset": ((50, 30, 90), (250, 130, 70), (255, 210, 120), (35, 15, 40)),
+    "night": ((5, 10, 30), (40, 60, 110), (235, 235, 220), (5, 8, 20)),
+    "ink": ((225, 220, 205), (240, 236, 222), (190, 60, 50), (30, 30, 30)),
+    "autumn": ((120, 160, 200), (240, 215, 170), (255, 245, 210), (90, 40, 20)),
+}
+
+
+def _mix(a: Colour, b: Colour, t: float) -> Colour:
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b, strict=True))
+
+
+def _soft(img: Image.Image, colour: Colour, draw_mask: Callable, blur: float) -> None:
+    """Blend ``colour`` through a blurred mask; blurred at quarter size, which is much faster."""
+    w, h = img.size
+    small = Image.new("L", (max(1, w // 4), max(1, h // 4)), 0)
+    draw_mask(ImageDraw.Draw(small), 0.25)
+    mask = small.filter(ImageFilter.GaussianBlur(max(0.5, blur / 4))).resize(img.size)
+    img.paste(colour, mask=mask)
+
+
+def _ridge(rng: random.Random, w: int, base: float, rough: float) -> list[tuple[float, float]]:
+    """A ridge line across the width by midpoint displacement."""
+    heights = [base + rng.uniform(-rough, rough), base + rng.uniform(-rough, rough)]
+    for _ in range(7):
+        rough *= 0.55
+        out = []
+        for a, b in itertools.pairwise(heights):
+            out += [a, (a + b) / 2 + rng.uniform(-rough, rough)]
+        heights = out + [heights[-1]]
+    n = len(heights) - 1
+    return [(i * w / n, y) for i, y in enumerate(heights)]
+
+
+def _sky(rng: random.Random, size: tuple[int, int], sky: str, horizon: float) -> Image.Image:
+    """Gradient sky with stars at night and a glowing sun or moon above the horizon."""
+    w, h = size
+    top, low, light, _ = SKIES[sky]
+    ramp = Image.linear_gradient("L").resize(size)
+    img = Image.composite(Image.new("RGB", size, low), Image.new("RGB", size, top), ramp)
     draw = ImageDraw.Draw(img)
-    for _ in range(6):
-        x0, y0 = rng.randrange(w), rng.randrange(h)
-        box = (x0, y0, x0 + rng.randrange(20, 200), y0 + rng.randrange(20, 200))
-        draw.ellipse(box, fill=tuple(rng.randrange(256) for _ in range(3)))
+    if sky == "night":
+        for _ in range(w * h // 1500):
+            draw.point((rng.randrange(w), rng.randrange(int(horizon))), fill=(220, 225, 235))
+    x, y = rng.uniform(0.15, 0.85) * w, horizon * rng.uniform(0.3, 0.8)
+    r = min(w, h) * rng.uniform(0.04, 0.07)
+
+    def glow(d: ImageDraw.ImageDraw, s: float) -> None:
+        d.ellipse(((x - 3 * r) * s, (y - 3 * r) * s, (x + 3 * r) * s, (y + 3 * r) * s), fill=110)
+
+    _soft(img, light, glow, r * 1.5)
+    draw.ellipse((x - r, y - r, x + r, y + r), fill=light)
     return img
+
+
+def _mountains(rng: random.Random, size: tuple[int, int], sky: str) -> Image.Image:
+    w, h = size
+    _, low, _, dark = SKIES[sky]
+    horizon = h * rng.uniform(0.55, 0.7)
+    img = _sky(rng, size, sky, horizon)
+    layers = rng.randint(4, 6)
+    for i in range(layers):
+        t = (i + 1) / layers
+        base = horizon - h * 0.25 * (1 - t) + h * 0.08 * t
+        ImageDraw.Draw(img).polygon(
+            _ridge(rng, w, base, h * (0.06 + 0.1 * (1 - t))) + [(w, h), (0, h)],
+            fill=_mix(low, dark, 0.25 + 0.75 * t),
+        )
+
+        def mist(d: ImageDraw.ImageDraw, s: float, base: float = base) -> None:
+            d.rectangle((0, (base + h * 0.02) * s, w * s, (base + h * 0.09) * s), fill=70)
+
+        _soft(img, low, mist, h * 0.03)
+    if rng.random() < 0.5:  # a lake reflecting the scene
+        lake = int(h * rng.uniform(0.8, 0.88))
+        mirror = img.crop((0, 2 * lake - h, w, lake)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        img.paste(Image.blend(mirror, Image.new("RGB", mirror.size, dark), 0.35), (0, lake))
+        _ripples(rng, img, lake, _mix(low, (255, 255, 255), 0.3))
+    return img
+
+
+def _sea(rng: random.Random, size: tuple[int, int], sky: str) -> Image.Image:
+    w, h = size
+    top, low, light, dark = SKIES[sky]
+    horizon = int(h * rng.uniform(0.45, 0.6))
+    img = _sky(rng, size, sky, horizon)
+    draw = ImageDraw.Draw(img)
+    if rng.random() < 0.5:  # a distant island
+        x0, width = rng.uniform(0, 0.6) * w, rng.uniform(0.2, 0.4) * w
+        island = _ridge(rng, int(width), horizon - h * 0.03, h * 0.02)
+        island = [(x0 + x, y) for x, y in island] + [(x0 + width, horizon), (x0, horizon)]
+        draw.polygon(island, fill=_mix(low, dark, 0.4))
+    water = Image.linear_gradient("L").resize((w, h - horizon))
+    sea = Image.composite(
+        Image.new("RGB", water.size, _mix(top, dark, 0.5)),
+        Image.new("RGB", water.size, _mix(low, top, 0.4)),
+        water,
+    )
+    img.paste(sea, (0, horizon))
+    _ripples(rng, img, horizon, _mix(low, light, 0.5))
+    if rng.random() < 0.6:  # a beach in the foreground
+        sand = _mix((225, 200, 160), dark, 0.35 if sky in ("night", "sunset") else 0.05)
+        shore = _ridge(rng, w, h * rng.uniform(0.8, 0.9), h * 0.03)
+        draw.polygon(shore + [(w, h), (0, h)], fill=sand)
+        draw.line(shore, fill=_mix(sand, (255, 255, 255), 0.6), width=max(1, h // 150))
+    return img
+
+
+def _city(rng: random.Random, size: tuple[int, int], sky: str) -> Image.Image:
+    w, h = size
+    _, low, _, dark = SKIES[sky]
+    horizon = h * rng.uniform(0.6, 0.75)
+    img = _sky(rng, size, sky, horizon)
+    draw = ImageDraw.Draw(img)
+    lit = sky in ("night", "sunset", "dawn")
+    for depth in (0.45, 1.0):  # a hazy far row, then the near row with windows
+        colour = _mix(low, dark, depth)
+        x = -rng.uniform(0, w * 0.05)
+        while x < w:
+            bw = rng.uniform(0.04, 0.1) * w
+            top = horizon - rng.uniform(0.05, 0.4 if depth == 1 else 0.25) * h
+            draw.rectangle((x, top, x + bw, h), fill=colour)
+            if depth == 1 and rng.random() < 0.15:  # an antenna
+                draw.line((x + bw / 2, top, x + bw / 2, top - h * 0.05), fill=colour, width=2)
+            if depth == 1:
+                window = _mix(colour, (255, 220, 140) if lit else low, 0.7 if lit else 0.25)
+                step = max(4, int(w / 90))
+                for wy in range(int(top) + step, h - step, step * 2):
+                    for wx in range(int(x) + step // 2, int(x + bw) - step, step):
+                        if rng.random() < (0.35 if lit else 0.8):
+                            draw.rectangle((wx, wy, wx + step // 2, wy + step), fill=window)
+            x += bw + rng.uniform(0, 0.02) * w
+    draw.rectangle((0, h * 0.93, w, h), fill=_mix(dark, (0, 0, 0), 0.4))
+    return img
+
+
+def _forest(rng: random.Random, size: tuple[int, int], sky: str) -> Image.Image:
+    w, h = size
+    _, low, _, dark = SKIES[sky]
+    horizon = h * rng.uniform(0.5, 0.65)
+    img = _sky(rng, size, sky, horizon)
+    draw = ImageDraw.Draw(img)
+    green = _mix((40, 90, 50), dark, 0.5)
+    for i in range(3):
+        t = (i + 1) / 3
+        colour = _mix(low, green, 0.3 + 0.7 * t)
+        hill = _ridge(rng, w, horizon + h * 0.12 * i, h * 0.04)
+        draw.polygon(hill + [(w, h), (0, h)], fill=colour)
+        tree = h * (0.05 + 0.08 * t)
+        for _ in range(int(14 + 20 * t)):  # pine trees standing on the hill line
+            x = rng.uniform(0, w)
+            y = hill[min(len(hill) - 1, int(x / w * (len(hill) - 1)))][1] + tree * 0.1
+            th, tw = tree * rng.uniform(0.7, 1.3), tree * rng.uniform(0.3, 0.45)
+            for k in range(3):
+                ty = y - th * k / 3
+                draw.polygon(
+                    [(x - tw * (1 - k / 4), ty), (x + tw * (1 - k / 4), ty), (x, ty - th * 0.55)],
+                    fill=_mix(colour, dark, 0.3),
+                )
+    return img
+
+
+def _ripples(rng: random.Random, img: Image.Image, top: int, colour: Colour) -> None:
+    w, h = img.size
+    draw = ImageDraw.Draw(img)
+    for _ in range(w // 15):
+        x, y = rng.uniform(0, w), rng.uniform(top, h)
+        draw.line((x, y, x + rng.uniform(0.02, 0.1) * w, y), fill=colour)
+
+
+SCENES = [_mountains, _sea, _city, _forest]
+
+
+def _scene(rng: random.Random, w: int, h: int) -> Image.Image:
+    """A random landscape (mountains, sea, city or forest) at a random time of day."""
+    return rng.choice(SCENES)(rng, (w, h), rng.choice(list(SKIES)))
+
+
+def _label(img: Image.Image, text: str) -> None:
+    """Write ``text`` in the top-left corner on a dark strip, readable on any sky."""
+    draw = ImageDraw.Draw(img)
+    draw.rectangle((6, 6, 14 + draw.textlength(text), 22), fill=(0, 0, 0))
+    draw.text((10, 10), text, fill=(255, 255, 255))
 
 
 def _make_one(args: tuple[str, int, int]) -> str:
@@ -80,8 +265,8 @@ def _make_one(args: tuple[str, int, int]) -> str:
     folder = Path(out) / f"{taken:%Y}" / f"{taken:%m}"
     folder.mkdir(parents=True, exist_ok=True)
     w, h = rng.choice(SIZES)
-    img = _canvas(rng, w, h)
-    ImageDraw.Draw(img).text((10, 10), f"#{index} {taken:%Y-%m-%d %H:%M}", fill=(255, 255, 255))
+    img = _scene(rng, w, h)
+    _label(img, f"#{index} {taken:%Y-%m-%d %H:%M}")
     if rng.random() < 0.05:
         path = folder / f"Screenshot_{taken:%Y%m%d-%H%M%S}_{index}.png"
         img.save(path, "PNG")
@@ -282,10 +467,10 @@ def _make_takeout_one(spec: dict) -> None:
     """Worker: render one image and write its sidecar, exactly as planned."""
     rng = random.Random(spec["seed"])
     w, h = rng.choice(SIZES)
-    img = _canvas(rng, w, h)
+    img = _scene(rng, w, h)
     if spec["edited"]:
         img = ImageOps.autocontrast(ImageOps.mirror(img), cutoff=2)
-    ImageDraw.Draw(img).text((10, 10), spec["label"], fill=(255, 255, 255))
+    _label(img, spec["label"])
     path = Path(spec["path"])
     path.parent.mkdir(parents=True, exist_ok=True)
     if spec["fmt"] == "PNG":
@@ -734,7 +919,7 @@ def _heic_bytes(rng: random.Random) -> bytes:
 
     pillow_heif.register_heif_opener()
     buf = io.BytesIO()
-    _canvas(rng, 64, 48).save(buf, "HEIF")
+    _scene(rng, 64, 48).save(buf, "HEIF")
     return buf.getvalue()
 
 
