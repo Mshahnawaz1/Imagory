@@ -20,6 +20,15 @@ Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end
 - [ ] Takeout cleanup default output (`takeout-cleanup\`) on a long path, and a pick on another drive
 - [ ] Website docs (`frontend/`) updated after the version is complete, on request only
 
+## Face recognition (V2, `docs/face-recognition.md`)
+
+On branch `feat/faces`, kept out of 0.3.0. Agent breakdown and status: `docs/face-recognition-todo.md`.
+
+- [ ] Phase 0: spikes (runtime, clustering, licences; thresholds and detection size on the author's photos)
+- [ ] Phase 2: extension format and install (manifest, install from file, Face recognition dialog, helper skeleton)
+- [ ] Phase 3: detection runs
+- [ ] Phase 4: groups, naming and suggestions
+
 ## Release 0.3.0
 
 Steps in order, on `release/v0.3.0`. Notes: `docs/changelog/v0.3.0.md`.

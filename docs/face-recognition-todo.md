@@ -1,0 +1,344 @@
+# Face recognition: agent todo
+
+Work breakdown for `docs/face-recognition.md` (the plan holds the decisions; this file holds who
+does what, in which order, on which model). Phase 1 (editable people) is done and in 0.3.0. This
+file covers phase 0 (spikes) and phase 2 (extension format and install) now, and outlines phases 3
+and 4, which are split into exact tasks once the runtime is chosen. Move this file to
+`docs/archive/` when phase 4 is merged.
+
+Tick a box only when the item is implemented, tested and committed on its branch. Only the lead
+edits this file and ticks the **Merged** column.
+
+## Branches
+
+- **`feat/faces`** is the integration branch, made from `release/v0.3.0` on 2026-11-28. Faces are
+  V2, so it does **not** merge into `release/v0.3.0`. After 0.3.0 ships it is brought up to date
+  with `main` and keeps going.
+- Each agent works in its own git worktree on its own branch from `feat/faces`, named in the task
+  table. The lead reviews every branch, runs the full tests and ruff, and merges it into
+  `feat/faces` (`git merge --no-ff`). Nothing is pushed.
+- **Spike branches are not merged.** The lead copies only the findings file
+  (`docs/archive/face-spike-<name>.md`) into `feat/faces`. The spike code stays on its branch for
+  reference until phase 4 is merged.
+
+## Roles and models
+
+| Role | Model | Use it for |
+| --- | --- | --- |
+| **Lead** | Opus 5.5, the main session | Contracts, this file, spawning, reviewing every branch, answering agents' questions, merging, plan/PRD/tasks updates |
+| **Opus agents** | Opus 5.5 | Data safety and concurrency: archive extraction and install, migration 8, the face pipeline and thread, assignment rules |
+| **Sonnet agents** | Sonnet 5.5 | Well-defined modules with a clear contract: spikes, the helper program, Qt dialogs and pages, licence research |
+| **Haiku agents** | Haiku 5.5 | Small mechanical tasks with an exact spec: fake helper modes, crop regeneration, benchmarks that record numbers |
+
+## Rules for every agent
+
+1. **Setup:** you start in your own worktree. First `git branch -m <branch from the table>`, check
+   `git log -1 feat/faces` is an ancestor of `HEAD`, then `uv sync`. Use a scratch
+   `IMAGORY_LIBRARY` of your own for any manual run.
+2. **Stay in your files** (the task's "Owns" line). If you need a change elsewhere, including the
+   contracts in `imagory/faces/protocol.py` and `client.py`, ask in your final report instead.
+   Never edit `PRD.md`, `README.md`, `CLAUDE.md`, `docs/tasks.md`, `docs/face-recognition.md` or
+   this file.
+3. **Never change `pyproject.toml` or `uv.lock`** unless your task says so. Spikes use
+   `uv run --with <pkg> ...`.
+4. **Principles:** never write to photo folders (`test_data/` is read-only for you too), no
+   network in app or helper code, every integration test that reads photos asserts the source is
+   unchanged with `tests/fs_snapshot.py`. Follow CLAUDE.md "Writing code" and "Testing".
+5. **Downloads (spikes only):** model files and sample images go to the shared, git-ignored
+   `/home/frontier/projects/imagory/.face-models/` (absolute path, outside your worktree). Never
+   commit them, never commit real photos.
+6. **Machine:** 8 CPUs and about 2 GB of free RAM shared by all agents. While working, run only
+   the tests you touch; run `scripts/test.sh all` once at the end. Keep any one process under
+   1 GB.
+7. **Finish:** `uv run ruff check .`, `uv run ruff format --check .`, the full tests, then commit
+   (Conventional Commits, scope `faces`, `ui` or `scripts`, ending with the `Co-Authored-By`
+   line) and stop. Final report: what you did, test results, files changed, decisions you made,
+   open questions.
+
+## Waves at a glance
+
+| Wave | Task | Model | Branch | Needs | Merged |
+| --- | --- | --- | --- | --- | --- |
+| 0 | L0 branch, this file, tasks entry | Lead | `feat/faces` | — | [x] |
+| 0 | L1 contracts: `faces/protocol.py`, `faces/client.py` (hello), fake helper | Lead | `feat/faces` | — | [x] |
+| 1 | S1 spike: runtime, speed, frozen size (plan spikes 1, 4, 6) | Sonnet | `spike/faces-runtime` | wave 0 | [ ] |
+| 1 | S2 spike: clustering and storage at scale (spike 4, open question 4) | Sonnet | `spike/faces-clustering` | wave 0 | [ ] |
+| 1 | S3 spike: licences (spike 5) | Sonnet | `spike/faces-licences` | wave 0 | [ ] |
+| 1 | A extension format and install | **Opus** | `feat/faces-extension` | wave 0 | [ ] |
+| 1 | B helper skeleton and packaging | Sonnet | `feat/faces-helper` | wave 0 | [ ] |
+| 1 | C Face recognition dialog | Sonnet | `feat/faces-dialog` | wave 0 (codes against the A contract) | [ ] |
+| 2 | S4 eval script for detection size and thresholds (spikes 2, 3) | Sonnet | `spike/faces-eval` | S1 | [ ] |
+| 2 | L2 runtime decision, plan and PRD updates, author sign-off | Lead | `feat/faces` | S1, S2, S3 | [ ] |
+| 2 | G end-to-end install of a packaged helper, real-app check | Sonnet | `feat/faces-install-e2e` | A, B, C | [ ] |
+| 3 | Phase 3: detection runs (tasks below, split at L2) | mixed | — | L2, G | [ ] |
+| 4 | Phase 4: groups, naming and suggestions (split at the end of wave 3) | mixed | — | wave 3 | [ ] |
+
+## Wave 0 (lead, on `feat/faces`)
+
+### L0 branch and docs
+- [x] `feat/faces` from `release/v0.3.0`; `.face-models/` git-ignored
+- [x] This file; a "Face recognition (V2)" entry in `docs/tasks.md` pointing here
+
+### L1 contracts
+- [x] `imagory/faces/protocol.py`: `PROTOCOL_VERSION = 1`, `Hello`, `HelloReply`, `ModelInfo`, `Bye`, `encode`, `decode_request`, `decode_reply`, `supports`, `ProtocolError`. Stdlib only. Phase 3 adds `detect`, `detected`, `cancel`, `progress`; phase 4 adds `cluster`, `similar`
+- [x] `imagory/faces/client.py`: `hello(command: list[str], timeout=15.0) -> HelloReply`, raising `HelperError` with a message for the user (start failure, silence, garbage, protocol mismatch)
+- [x] `tests/fake_faces_helper.py`: `command(mode="ok")` with modes `ok`, `old`, `silent`, `garbage`; `FAKE_MODEL`
+- [x] Tests: `tests/unit/test_faces_protocol.py`, `tests/integration/test_faces_client.py`
+
+## Contracts for wave 1
+
+### Archive and `extension.json`
+
+```
+Imagory-Faces-<version>-<platform>.zip   (Windows)   or .tar.gz (Linux)
+  extension.json
+  imagory-faces/            PyInstaller --onedir output; entry is inside
+  models/                   .onnx files (empty in phase 2)
+  LICENSES/                 one text file per bundled component
+```
+
+```json
+{
+  "id": "imagory-faces",
+  "version": "0.1.0",
+  "protocol": {"min": 1, "max": 1},
+  "platform": "linux-x86_64",
+  "entry": "imagory-faces/imagory-faces",
+  "models": [
+    {"id": "yunet-2023mar+sface-2021dec", "name": "YuNet + SFace", "embedding_size": 128,
+     "speed": "fast", "licence": "MIT (YuNet), Apache-2.0 (SFace)",
+     "files": ["models/face_detection_yunet_2023mar.onnx",
+               "models/face_recognition_sface_2021dec.onnx"],
+     "thresholds": {"group": 0.40, "join": 0.45, "suggest": 0.33}}
+  ],
+  "files": {"imagory-faces/imagory-faces": "<sha256 hex>", "LICENSES/onnxruntime.txt": "<sha256>"}
+}
+```
+
+- `platform` is `windows-x64` or `linux-x86_64`. `entry` ends in `.exe` on Windows.
+- `files` lists every file in the archive except `extension.json`, with `/` separators. Folders are
+  not listed. `models` may be `[]` (phase 2 skeleton).
+
+### `imagory/faces/extension.py` (task A implements, task C calls)
+
+```python
+EXTENSION_ID = "imagory-faces"
+DOWNLOAD_PAGE = "https://github.com/Mshahnawaz1/Imagory/releases"
+
+class ExtensionError(Exception): ...           # message is shown to the user as is
+
+@dataclass(frozen=True)
+class ModelEntry:
+    id: str; name: str; embedding_size: int; speed: str; licence: str
+    files: tuple[str, ...]; thresholds: Mapping[str, float]
+
+@dataclass(frozen=True)
+class Manifest:
+    id: str; version: str; protocol_min: int; protocol_max: int; platform: str; entry: str
+    models: tuple[ModelEntry, ...]; files: Mapping[str, str]   # relative path -> sha256
+
+@dataclass(frozen=True)
+class ArchiveInfo:                               # what the install confirmation shows
+    manifest: Manifest; archive_sha256: str; unpacked_size: int
+
+@dataclass(frozen=True)
+class Installed:
+    manifest: Manifest; folder: Path             # <data folder>/extensions/faces/<version>
+
+def current_platform() -> str | None             # None on an unsupported OS or CPU
+def inspect_archive(archive: Path) -> ArchiveInfo   # every check, nothing written; ExtensionError
+def install(archive: Path, root: Path) -> Installed # inspect, extract, client.hello, swap in
+def installed(root: Path) -> Installed | None    # None if nothing installed
+def entry_exists(inst: Installed) -> bool        # cheap check on each dialog open
+def helper_command(inst: Installed) -> list[str]
+def verify(inst: Installed) -> list[str]         # relative paths missing or changed; [] = ok
+def uninstall(root: Path) -> None                # removes extensions/faces/ only
+```
+
+- **Installed state lives on disk, not in `settings`** (lead decision, a change from the plan's
+  "settings records the installed version"): `installed()` reads the one version folder under
+  `<root>/extensions/faces/`. One source of truth; uninstall can't leave a stale row.
+  `faces.active_model` stays a setting, from phase 3.
+- `install` and `verify` are slow (hashing about 100 MB, starting the helper). The dialog runs
+  them off the main thread.
+
+## Wave 1 tasks
+
+### S1 spike: runtime, speed, frozen size (Sonnet, `spike/faces-runtime`)
+Plan spikes 1, 4 (photo speed) and 6 (Linux part). Owns `spikes/faces/runtime/` and
+`docs/archive/face-spike-runtime.md`. Throwaway code, committed on the spike branch only.
+- [ ] Download YuNet (`face_detection_yunet_2023mar.onnx`) and SFace
+  (`face_recognition_sface_2021dec.onnx`) from the OpenCV model zoo, plus a few freely licensed
+  sample images with faces (OpenCV samples or the zoo's examples), into `.face-models/`. Record
+  URLs, sizes and SHA-256
+- [ ] Pipeline A: ONNX Runtime + NumPy. YuNet pre- and post-processing (priors, decode, NMS),
+  5-point similarity transform to the 112x112 template, SFace embedding, L2-normalised. Pillow
+  decode with draft mode and `exif_transpose`
+- [ ] Pipeline B: `opencv-python-headless` `FaceDetectorYN` + `FaceRecognizerSF` on the same input
+- [ ] Agreement: same faces found (box IoU), embedding cosine between A and B on the same face,
+  and the same-person vs different-person cosine on the samples
+- [ ] Speed: photos per second for decode + detect + align + embed at max edge 1,024, 1,600 and
+  2,048, single process with 1 and 7 intra-op threads, on `test_data/test_plain` (read-only) and
+  the samples. Record `lscpu` model name
+- [ ] Frozen size on Linux: PyInstaller `--onedir` hello-world helper for A (onnxruntime, numpy,
+  Pillow, pi-heif) and for B (opencv-headless, numpy, Pillow, pi-heif): folder size, `.tar.gz`
+  size, cold and warm start time. Note what must be checked on Windows
+- [ ] Findings: a table per measure, a recommendation (A or B) with reasons, the effort of
+  porting A into the helper, and the code paths phase 3 can reuse
+
+### S2 spike: clustering and storage at scale (Sonnet, `spike/faces-clustering`)
+Plan spike 4 (clustering) and open question 4. Owns `spikes/faces/clustering/` and
+`docs/archive/face-spike-clustering.md`. NumPy only, via `uv run --with numpy`.
+- [ ] Synthetic data: 200,000 L2-normalised 128-d vectors: about 2,000 identities with
+  Zipf-like sizes, intra-identity cosine around SFace's (mean about 0.55, spread 0.1), plus 30%
+  one-off faces. Seeded
+- [ ] Exact kNN graph with block matrix products (block size chosen to stay under 600 MB), edges
+  above the group threshold, Chinese Whispers with a fixed seed. Time and peak memory
+  (`resource.getrusage`) at 50k, 100k and 200k
+- [ ] Quality against ground truth (pairwise precision and recall, or ARI) across group
+  thresholds 0.35 to 0.50
+- [ ] Step 1 join: top-k mean cosine against 500 people with 20 confirmed faces each; time for
+  20,000 new faces
+- [ ] Stable keys: add 10% new faces, re-cluster, and show a rule that keeps a group's key when
+  it keeps most of its faces. Measure how many keys change
+- [ ] Transfer and storage: base64 encode and decode time for 200k float32 embeddings; SQLite
+  file size for 200k face rows in the plan's `faces` shape with its indexes, float32 vs float16,
+  and cosine error from float16
+- [ ] Findings with numbers, a recommended k, block size, and float32 or float16
+
+### S3 spike: licences (Sonnet, `spike/faces-licences`)
+Plan spike 5. Owns `docs/archive/face-spike-licences.md` only. Web research; cite a URL for every
+claim.
+- [ ] YuNet and SFace: licence of the weights and code in the OpenCV model zoo, the training data
+  each was trained on, and that data's terms (for example WIDER FACE, CASIA-WebFace, MS-Celeb-1M).
+  Say plainly whether training-data terms limit redistribution in an MIT app
+- [ ] ONNX Runtime, NumPy (and its bundled OpenBLAS and gfortran runtime), opencv-python-headless
+  (and what its wheel bundles, such as FFmpeg), Pillow, pi-heif (libheif, libde265), and the
+  PyInstaller bootloader: licence, bundled third-party binaries, notice files the archive must
+  carry
+- [ ] AuraFace (the possible later model): licence and training-data terms, briefly
+- [ ] A verdict table (OK / OK with notices / not OK) and the list of files `LICENSES/` must hold
+
+### A extension format and install (Opus, `feat/faces-extension`)
+Owns `imagory/faces/extension.py`, `imagory/paths.py` (add `extensions_dir(root)` only),
+`tests/unit/test_faces_extension.py`, `tests/integration/test_faces_install.py`. Implements the
+contract above exactly.
+- [ ] Manifest parsing and validation into the dataclasses: wrong id, bad version, missing keys,
+  unknown platform, `entry` not in `files`, model files not in `files`
+- [ ] `inspect_archive` for `.zip` and `.tar.gz`: right platform, protocol range includes
+  `PROTOCOL_VERSION`, every archive file listed in `files` and every listed file present, hashes
+  match, no absolute paths or `..` (zip-slip), no symlinks, hard links or devices, at most 5,000
+  members and 1 GB unpacked. Each failure is an `ExtensionError` with a plain message
+- [ ] `install`: extract into a staging folder under `extensions/faces/`, make `entry` executable
+  on Linux, run `client.hello(helper_command(...))`, then swap it in and remove the previous
+  version folder only after the new one answered. Any failure removes the staging folder and
+  leaves the old install working. Never writes outside `<root>/extensions/faces/`
+- [ ] `installed`, `entry_exists`, `helper_command`, `verify`, `uninstall` (removes the program
+  only; nothing else in the data folder changes)
+- [ ] Tests build archives in code (zip and tar) with a small entry script that runs
+  `tests/fake_faces_helper.py`, or monkeypatch `client.hello`. Cover: good install, upgrade
+  replaces the old version, failed hello keeps the old version, each rejection above, `verify`
+  finds a changed file, uninstall leaves `imagory.db`, `thumbs/` and `logs/` untouched
+
+### B helper skeleton and packaging (Sonnet, `feat/faces-helper`)
+Owns `extensions/faces/` (new), the root `pyproject.toml` workspace lines and `uv.lock` (via
+`uv` only, never by hand), and `.gitignore` additions for build output.
+- [ ] `extensions/faces/` as a uv workspace member: its own `pyproject.toml` (package
+  `imagory_faces`; dependencies kept to what the skeleton needs now). The main app's
+  dependencies stay unchanged; check `uv sync` and `uv run python -m imagory` still work
+- [ ] `imagory_faces/__main__.py`: the protocol loop over stdin and stdout using the **same**
+  `imagory/faces/protocol.py` (one copy; the helper imports it, and the build bundles it, not a
+  copy in the repo). Answers `hello` (version, protocol range, `models: []` for now, threads),
+  exits on `bye` or end of input, logs to stderr, sets below-normal priority
+- [ ] Tests in `extensions/faces/tests/` (run by `uv run pytest extensions/faces/tests`), with
+  sockets blocked: hello round trip through `imagory.faces.client.hello` with `[sys.executable,
+  "-m", "imagory_faces"]`, end of input, unknown message logged and skipped
+- [ ] PyInstaller `--onedir` spec and `extensions/faces/package.py`: builds the helper, copies
+  `models/` and `LICENSES/` if present, writes `extension.json` (contract above) with SHA-256s,
+  and writes the `.zip` or `.tar.gz` for the current platform. Build once on Linux and check
+  `client.hello` against the frozen entry
+- [ ] A short `extensions/faces/README.md`: build steps, layout, and that it must be built on the
+  target OS
+
+### C Face recognition dialog (Sonnet, `feat/faces-dialog`)
+Owns `imagory/ui/faces_dialog.py`, the Help menu line in `imagory/ui/main_window/window.py`,
+`tests/ui/test_faces_dialog.py`. Codes against the `extension.py` contract; until A merges, tests
+monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`). If
+`extension.py` isn't on your branch yet, create a stub with the contract's signatures that raise
+`NotImplementedError`, and say so in your report (the lead drops it at merge).
+- [ ] Help menu: **Face recognition…** opens the dialog
+- [ ] Not installed: what the extension is, its size (about 80 MB), that it runs on this computer
+  only and stores face data in the data folder; **Open download page** (`QDesktopServices` with
+  `DOWNLOAD_PAGE`; the only link out) and **Install extension from file…** (`.zip`, `.tar.gz`)
+- [ ] Install flow: `inspect_archive` off the main thread, then a confirmation showing name,
+  version, models, licences, unpacked size, the archive's SHA-256, and "Download only from the
+  official release page". `install` off the main thread with a busy state; errors shown as is
+- [ ] Installed: version, models and licences, **Verify** (off the main thread; lists changed
+  files), **Uninstall** (confirm: "Face data and names stay"). Entry missing: says so and offers
+  install again. No **Find faces** yet (phase 3)
+- [ ] Theme tokens from `ui/theme.py` like the other dialogs; both themes. UI tests for each state
+  and flow with `qtbot`; then the `run-app` check with a screenshot of the dialog in both themes
+
+## Wave 2 tasks
+
+### S4 eval script (Sonnet, `spike/faces-eval`), after S1
+- [ ] A local script, from S1's pipeline A (or B), that the author runs on their own photos:
+  writes face crops and a labelling sheet (CSV) to a folder outside the repo, then reads the
+  filled-in labels and reports faces found per detection size (1,024 / 1,600 / 2,048) and time,
+  and precision and recall for the join, group and suggest thresholds. Instructions in its
+  findings file. Never reads or writes inside photo folders except to read photos
+
+### L2 decisions (lead)
+- [ ] Read S1 to S3; pick the runtime; fill numbers into the plan's **(proposed)** rows; ask the
+  author to confirm before the plan changes
+- [ ] Copy the findings files into `feat/faces`; update `docs/face-recognition.md`, PRD §13, §16,
+  §17 for what was decided
+- [ ] Split phase 3 into tasks here (draft below)
+
+### G end-to-end install (Sonnet, `feat/faces-install-e2e`), after A, B, C
+- [ ] Package the real helper skeleton with B's script, install it through the dialog's code path
+  into a scratch library, check status, Verify and Uninstall; an integration test that builds the
+  archive from the non-frozen helper (no PyInstaller in tests)
+- [ ] `run-app` check: open Help → Face recognition… in both states, screenshots in both themes
+
+## Phase 3 draft (split at L2)
+
+| Task | Model | Owns |
+| --- | --- | --- |
+| D1 migration 8, `db/faces.py` (work list, apply batch, delete all face data) | **Opus** | `db/schema.py`, `db/faces.py` |
+| D2 protocol `detect`/`detected`/`cancel`/`progress`, client streaming | Lead | `faces/protocol.py`, `faces/client.py` |
+| D3 real helper `detect`: decode, detect, align, embed, crops, threads, priority | Sonnet | `extensions/faces/` |
+| D4 fake helper `detect` with deterministic faces and failure modes | Haiku | `tests/fake_faces_helper.py` |
+| D5 `faces/pipeline.py`: pick work, batches of 32 with one ahead, apply, errors | **Opus** | `faces/pipeline.py` |
+| D6 `ui/faces_thread.py` and wiring: Find faces, Pause, resume, auto-run after scan, Scan pauses the run, cleanup exclusion, close during a run | **Opus** | `ui/faces_thread.py`, `ui/main_window/` |
+| D7 crop regeneration in the app | Haiku | `thumbs.py` |
+
+## Phase 4 draft (split after wave 3)
+
+| Task | Model |
+| --- | --- |
+| E1 helper `cluster` and `similar` (from S2) | Sonnet |
+| E2 `faces/suggest.py` Takeout name suggestions (pure) | Sonnet |
+| E3 assignment rules, `photo_people` face links, rejections | **Opus** |
+| E4 Unnamed groups page | Sonnet |
+| E5 person Faces strip, Review suggestions, cover face | Sonnet |
+| E6 wiring: Re-group, suggestion flows, people-edit lock during apply | Sonnet |
+
+## Lead review checklist (every branch)
+
+1. `git log feat/faces..<branch>` and `git diff feat/faces...<branch> --stat`: only owned files.
+2. In the worktree: `scripts/test.sh all`, `uv run ruff check .`, `uv run ruff format --check .`.
+3. Read the diff in full (Haiku and Sonnet branches get the same review), then `/code-review`.
+4. Safety grep (principle 1): `grep -rnE "os\.(remove|unlink|rename|replace)|shutil\.(move|rmtree)|\.unlink\(|\.rename\(|open\([^)]*['\"][wa]" imagory/ extensions/`. Hits are allowed only under the data folder (`extensions/`, `thumbs/faces/`), and the code must show it.
+5. Network grep on app and helper code: `socket|urllib|http|requests`. Only `DOWNLOAD_PAGE` handed to `QDesktopServices` may appear.
+6. Merge with `--no-ff`, rerun the tests on `feat/faces`, tick **Merged**.
+
+## Decisions log (lead)
+
+| Date | Decision |
+| --- | --- |
+| 2026-11-28 | Face work lives on `feat/faces` from `release/v0.3.0`, not merged into 0.3.0 (author) |
+| 2026-11-28 | Phases 0 and 2 run now, phases 3 and 4 after; the lead merges agent branches after review (author) |
+| 2026-11-28 | Dev-time downloads allowed into git-ignored `.face-models/`; threshold and detection-size spikes wait for the author's labelled photos (author) |
+| 2026-11-28 | Installed extension state is read from `extensions/faces/<version>/`, not `settings` (lead; confirm at L2) |
+| 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |
