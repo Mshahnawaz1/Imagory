@@ -23,6 +23,9 @@ from imagory.faces.protocol import (
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
+UNREADABLE_ANSWER = "The face recognition program gave an answer Imagory can't read."
+
+
 class HelperError(Exception):
     """The helper could not start, or did not speak the protocol. The message is for the user."""
 
@@ -109,14 +112,12 @@ def _decode(line: str, detail: str) -> Reply:
     try:
         return decode_reply(line)
     except ProtocolError as exc:
-        raise HelperError(
-            "The face recognition program gave an answer Imagory can't read."
-        ) from exc
+        raise HelperError(UNREADABLE_ANSWER) from exc
 
 
 def _check_hello(reply: Reply) -> HelloReply:
     if not isinstance(reply, HelloReply):
-        raise HelperError("The face recognition program gave an answer Imagory can't read.")
+        raise HelperError(UNREADABLE_ANSWER)
     if not supports(reply):
         raise HelperError(
             f"This face recognition program speaks protocol {reply.protocol_min} to "

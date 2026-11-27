@@ -154,7 +154,7 @@ ui/people_view.py    unnamed groups, person faces
 
 ### Process and threads
 
-- **FaceThread** (one `QThread`, like the scan coordinator) starts the helper with `subprocess.Popen` (no console window on Windows: `CREATE_NO_WINDOW`), feeds it batches, reads results, and commits about 200 photos per transaction. It is the **only writer of face and people data** during a face run.
+- **FaceThread** (one `QThread`, like the scan coordinator) starts the helper with `subprocess.Popen` (no console window on Windows: `CREATE_NO_WINDOW`), feeds it batches, reads results, and commits each batch of 32 photos in its own transaction (`imagory/faces/pipeline.py`). It is the **only writer of face and people data** during a face run.
 - **What stays usable during a face run (agreed):**
   - Album edits: allowed. They are tiny transactions on `album_photos` and `albums`; SQLite serialises them against the face thread's batch commits.
   - People edits: allowed during detection, which writes only `faces` and `face_scans`. Blocked only during the short apply step after clustering, when assignments and `photo_people` face links are written.

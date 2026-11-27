@@ -76,7 +76,7 @@ edits this file and ticks the **Merged** column.
 | 3a | D3 real helper `detect` | Sonnet | `feat/faces-helper-detect` | L2 | [x] |
 | 3a | D4 fake helper `detect` | Haiku | `feat/faces-fake-detect` | L2, A2 (same file) | [x] |
 | 3a | D7 crop regeneration in the app | Haiku | `feat/faces-crops` | L2 | [x] |
-| 3b | D5 `faces/pipeline.py` | **Opus** | `feat/faces-pipeline` | D1, D4 | [ ] |
+| 3b | D5 `faces/pipeline.py` | **Opus** | `feat/faces-pipeline` | D1, D4 | [x] |
 | 3c | D6 face thread and wiring | **Opus** | `feat/faces-run` | D5 | [ ] |
 | 4 | Phase 4: groups, naming and suggestions (split at the end of wave 3) | mixed | — | wave 3 | [ ] |
 
@@ -396,7 +396,7 @@ Owns `imagory/thumbs.py` (one function), `imagory/paths.py` (`face_crops_dir(roo
 - [x] Tests: regenerated crop has the right size and the region expected on a generated image with a coloured square at the box; rotated EXIF; existing crop is reused; source folder unchanged
 
 ### D5 `faces/pipeline.py` (**Opus**, `feat/faces-pipeline`, after D1 and D4)
-- [ ] The contract above. Tests with the fake helper on a generated library: batching and one ahead, commit per batch, stop and resume, one bad image, helper crash mid-batch (that batch is redone next run), duplicates once, source unchanged
+- [x] The contract above. Tests with the fake helper on a generated library: batching and one ahead, commit per batch, stop and resume, one bad image, helper crash mid-batch (that batch is redone next run), duplicates once, source unchanged
 
 ### D6 face thread and wiring (**Opus**, `feat/faces-run`, after D5)
 - [ ] Helper option `--threads N` (parsed in `extensions/faces/imagory_faces/__main__.py`, overriding CPU count minus one; hello reports it) and the app passing half the threads for **Low impact**
@@ -450,6 +450,8 @@ settled ones.
 | 2026-11-28 | Lead fixes: helper exit code in errors; app spec excludes numpy and onnxruntime | `4d4c979` |
 | 2026-11-28 | Full suite on `feat/faces` with helper tests (`scripts/test.sh all`): 871 passed, 4 skipped (real-model tests skip without `IMAGORY_FACE_SAMPLES`) | `b7aa356` |
 | 2026-11-28 | Wave 3b started: D5 pipeline (Opus) | — |
+| 2026-11-28 | D5 pipeline merged (agent's suite: 877 passed); shared "can't read" message constant; plan says per-batch commits | (next commit) |
+| 2026-11-28 | Wave 3c started: D6 face thread and wiring (Opus) | — |
 
 ## Decisions log (lead)
 
@@ -472,4 +474,5 @@ settled ones.
 | 2026-11-28 | D1 (lead): migration 8 rebuilds `photo_people` for the `face` origin instead of changing baseline 7 on the 0.3.0 branch, so any version-7 library (including dev ones) upgrades the same way. `face_work` gains `after_id` so a batch can be queued ahead (5 ms against 700 ms at 100k photos). "Created only through faces" is inferred (no other link, no removed link, no Takeout name), keeping people when in doubt; no origin column on `people`. A failed photo replaces earlier faces of that model. Phase 4 clears `assignment` with `person_id`. `face_counts` costs about 330 ms at 100k photos: don't call it per batch |
 | 2026-11-28 | D3: real helper on Linux: 87 MB `.tar.gz` (174 MB unpacked, 39 MB of models), about 350–460 ms per 12 MP photo at 1,024 px under heavy load, 360–470 MB peak; decode pool capped at 3 threads (7 reached 750 MB). Crops are cut from the decoded image (at most `max_edge`); the app regenerates from the original. `quality` = detector score scaled down below 80 px faces. `scripts/test.sh all` uses `uv run --all-packages` so helper tests get numpy and onnxruntime; without it those tests skip. Real-model tests need `IMAGORY_FACE_SAMPLES` |
 | 2026-11-28 | Lead: Low impact is a helper command-line option `--threads N` (set when a run starts), not a protocol field: the thread count is fixed for a helper's life. Added to D6. The app's PyInstaller spec excludes numpy and onnxruntime as a safeguard |
+| 2026-11-28 | D5: the pipeline records its own `face_runs` row ('done', 'stopped', 'failed'), like the scanner records `scan_runs`. Commits are per batch of 32, not about 200 photos. Closing the app kills the helper; the run then ends 'failed' and the thread must treat that as an expected stop. Progress comes from one `face_counts` call plus per-batch updates |
 | 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |

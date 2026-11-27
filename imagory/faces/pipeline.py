@@ -120,7 +120,7 @@ def _receive(helper: client.Helper, sent: Detect) -> Detected:
         or reply.batch_id != sent.batch_id
         or [item.photo_id for item in reply.items] != [item.photo_id for item in sent.items]
     ):
-        raise client.HelperError("The face recognition program gave an answer Imagory can't read.")
+        raise client.HelperError(client.UNREADABLE_ANSWER)
     return reply
 
 
