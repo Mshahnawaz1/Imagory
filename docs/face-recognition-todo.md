@@ -448,6 +448,7 @@ settled ones.
 | 2026-11-28 | D1 migration 8 and `db/faces.py` merged; plan, PRD §9 and this file's contract updated (`after_id`) | `d758226` |
 | 2026-11-28 | D4 fake helper `detect` and D3 real helper `detect` merged; D1 suite 852 passed | `5cb07f3`, `84ce222` |
 | 2026-11-28 | Lead fixes: helper exit code in errors; app spec excludes numpy and onnxruntime | `4d4c979` |
+| 2026-11-28 | Full suite on `feat/faces` with helper tests (`scripts/test.sh all`): 871 passed, 4 skipped (real-model tests skip without `IMAGORY_FACE_SAMPLES`) | `b7aa356` |
 | 2026-11-28 | Wave 3b started: D5 pipeline (Opus) | — |
 
 ## Decisions log (lead)
