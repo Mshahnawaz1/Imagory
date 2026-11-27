@@ -324,7 +324,7 @@ Branch `feat/editable-people` from `release/v0.3.0`, after this plan is merged t
 
 - Baseline 7 (drop migration 6, fold its camera columns in) and the rename-aside of older databases with its notice. Update the 0.3.0 changelog ("schema version 7") and CLAUDE.md's "baseline schema (version 5)".
 - `db/people.py` editing queries, scanner use of aliases and tombstones, cleanup **Add to library** use of them too.
-- Rename (renaming to an existing name asks to merge), Merge with…, Add to person… (toolbar and right-click, like Add to album), Remove from person, Hide and Unhide, Delete person (confirm, links only), all in full.
+- Rename (renaming to an existing name asks to merge), Merge with…, Add to person… (People menu and right-click, like Add to album), Remove from person, Hide and Unhide, Delete person (confirm, links only), all in full.
 - Reset to Takeout people (per source) and Reset all people to Takeout (library-wide), both confirmed.
 - Person view actions in the sidebar menu and the grid header.
 - Disabled during scans and cleanup, like albums.

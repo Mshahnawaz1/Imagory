@@ -31,7 +31,7 @@ See [Windows warnings](/docs/windows-warnings).
 
 ## Some photos are missing from the grid
 
-- Photos whose files cannot be found are hidden, not deleted. Check that the drive is plugged in, then **Rescan all**.
+- Photos whose files cannot be found are hidden, not deleted. **View > Only missing photos** lists them. Check that the drive is plugged in, then **Rescan all**.
 - If you moved a folder, use **Sources…** then **Relocate…**. See [Sources](/docs/sources).
 - Imagory reads JPEG, PNG, GIF and HEIC photos only. Videos and RAW files are not shown.
 

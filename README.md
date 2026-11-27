@@ -190,8 +190,9 @@ tar -xzf Imagory-0.2.1-linux-x86_64.tar.gz
    backup". Imagory detects whether it is a Takeout export; you can change the type.
 2. **Browse:** photos appear in the grid, newest first with month headers, while the scan runs
    in the background. You can cancel at any time.
-3. **Find photos:** use the search box and filters, or pick an album or a person in the
-   sidebar. Right-click a person to rename, merge, hide or delete them; **Add to person…**
+3. **Find photos:** use the search box and filters in the toolbar, or pick an album or a
+   person in the sidebar. The View menu shows only photos with duplicates, or only missing
+   ones. Right-click a person to rename, merge, hide or delete them; **Add to person…**
    tags the selected photos.
 4. **View:** double-click a thumbnail or press Enter. **Left** and **Right** move between
    photos. Esc returns to the grid. The info panel shows the date, place, camera and exposure,

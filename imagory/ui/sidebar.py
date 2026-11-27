@@ -1,4 +1,4 @@
-"""The left sidebar: All photos, Duplicates, people, albums, and sources. No database access.
+"""The left sidebar: All photos, people, albums, and sources. No database access.
 
 The window feeds it albums, people and sources through setters and listens to its signals.
 """
@@ -30,7 +30,6 @@ ARROW_WIDTH = 24  # a click this close to a header's left edge only opens or clo
 
 class Sidebar(QFrame):
     allPhotosRequested = Signal()
-    duplicatesRequested = Signal()
     albumRequested = Signal(int)  # album id
     peopleRequested = Signal()  # the People page
     personRequested = Signal(int)  # person id
@@ -114,7 +113,7 @@ class Sidebar(QFrame):
         return self._expanded.get(section, True)
 
     def set_current(self, kind: str, value: int | None = None) -> None:
-        """Highlight ``"all"``, ``"duplicates"``, ``"people"`` (the People page), or a kind
+        """Highlight ``"all"``, ``"people"`` (the People page), or a kind
         (``"album"``, ``"person"``, ``"source"``) with its id."""
         self._current = (kind, value)
         self._pinned_section = None
@@ -177,7 +176,6 @@ class Sidebar(QFrame):
         self._list.clear()
         self._heading("Library")
         self._add("All photos", "all")
-        self._add("Duplicates", "duplicates")
         self._section("People", "people")
         if self._expanded["people"]:
             for person_id, name, count in self._people:
@@ -249,8 +247,6 @@ class Sidebar(QFrame):
             self._pinned_section = None
         if kind == "all":
             self.allPhotosRequested.emit()
-        elif kind == "duplicates":
-            self.duplicatesRequested.emit()
         elif kind == "album":
             self.albumRequested.emit(value)
         elif kind == "section" and item.data(SECTION_ROLE) == "people" and not self._on_arrow:

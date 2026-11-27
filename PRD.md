@@ -238,7 +238,7 @@ Each file gets one best date and a `date_source` recording where it came from (`
 
 - **Grid:** sorted newest first by `taken_at_local`, with month section headers ("October 2026"). Photos with no date at all sort into an "Unknown date" section at the end.
 - The grid is a custom virtualized view (based on QAbstractScrollArea). It computes row positions from per-month photo counts and only paints and loads the visible rows. This keeps scrolling smooth at 100,000 photos with headers, which a standard QListView does not handle well. Prototype this early in V1 (risk in section 17).
-- **Selection:** click, Ctrl-click, Shift-click, and Ctrl+A. The right-click menu and toolbar offer "Add to album" and "Open in viewer".
+- **Selection:** click, Ctrl-click, Shift-click, and Ctrl+A. The right-click menu offers "Add to album" and "Open in viewer"; "Add to album" is also in the Albums menu.
 - **Viewer:** fit-to-window view, zoom and pan, next and previous (arrow keys), and an info panel with date and its source, location coordinates if known, camera, lens and exposure (from EXIF) when present, source label, full path, size, dimensions, duplicate locations, and, for Takeout photos, the people, caption, favourite flag, and Google Photos upload date. "Show in Explorer" opens the folder containing the file (read-only, allowed by principle 1).
 
 ### 8.7 Search and filters
@@ -246,6 +246,7 @@ Each file gets one best date and a `date_source` recording where it came from (`
 - **Text search** on filename, relative folder path, person names, and the caption (SQL `LIKE`, which is fast enough at this scale). Every word must match at least one of these.
 - **Filters:** date range, source, folder, album, person, "Has duplicates", and "Missing".
 - Filters combine with AND, and the grid and month headers update to the filtered set.
+- **Layout (0.3.0):** the search box and the source, folder, person and date controls sit in the toolbar row after the Add source, Clean up Takeout, Rescan all and Sources buttons. When the window is too narrow for one row, they move to a row above the grid. Below them, a chip row (shown only while a filter is on) lists each active filter with a ✕, and Clear all. "Has duplicates" and "Missing" are checkable View menu items (Only photos with duplicates, Only missing photos), not controls in the row.
 - No object or content search, and no face-based search, in V1. Person search and filtering use only the names from Takeout sidecars.
 
 ### 8.8 Albums
@@ -267,7 +268,7 @@ Google Photos stores the names you tagged in a photo in its Takeout sidecar (`pe
 - **People page (0.3.0):** clicking the People header (not its arrow, which only opens or closes the section), or People > Show all people, opens a page in the main area with a square tile per person, most photos first: a cover, the name and the photo count. Until faces exist (V2) the cover is the person's newest photo, cropped to a square from its thumbnail, so in a group photo the person may be small or off-centre. Hidden people are in a closed **Hidden people** list below. Clicking a tile opens the person's photos; a right-click or the tile's ⋮ button opens the same edit menu as the sidebar. While the grid shows one person, a **person bar** above it shows the cover, name and count, with ‹ People and the edit buttons (Rename, Merge with, Hide, Delete). The page is read from the database each time it opens; disabled during scans.
 - **Filter bar:** a person control sets the same filter and shows as a chip.
 - **Search:** the text box also matches person names and captions.
-- **Editing (0.3.0):** from the People menu, the sidebar's right-click menu on a person, the toolbar and the grid's right-click menu. All of it is disabled during scans and cleanup, like albums, and changes only `imagory.db`: the sidecars and cleanup output databases stay the untouched originals.
+- **Editing (0.3.0):** from the People menu, the sidebar's right-click menu on a person, the person bar and the grid's right-click menu. All of it is disabled during scans and cleanup, like albums, and changes only `imagory.db`: the sidecars and cleanup output databases stay the untouched originals.
   - **Rename.** The old name becomes an alias, so a later scan that reads it finds the same person. Renaming onto another person's name offers to merge.
   - **Merge with…** (confirmed): every photo and name of one person moves to the other, which keeps its name.
   - **Hide / Unhide:** a hidden person is listed in a closed **Hidden** list at the bottom of People and is left out of the info panel and text search. The person filter still works.
@@ -531,6 +532,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Grid query thread | The grid's background query runs on a one-thread `QThreadPool` (`GridQuery`), not a new `QThread` per reload: deleting finished `QThread`s intermittently crashed the UI tests ("pure virtual method called"). Root cause in C++ still unknown; details in `docs/archive/issues.md` |
 | `db` package (2026-11-09) | `db.py` (2,700 lines) split into `imagory/db/`, one module per area, for readability. `imagory.db` re-exports every public name, so call sites are unchanged and "all SQL in one place" now means the package. Helpers shared between modules keep their leading underscore and are imported explicitly |
 | HEIC decoder (2026-11-13) | Decode HEIC with `pi-heif` (decode-only, LGPL wheels) instead of `pillow-heif`, whose wheels bundle the GPLv2 x265 encoder. Imagory only reads photos, so it needs no encoder, and the app stays MIT. `pillow-heif` stays a dev dependency for test fixtures and is excluded from the build. Rejected: relicensing to GPL, a custom libheif build, dropping HEIC. The 0.2.0 binaries still contain x265 |
+| Toolbar filters (2026-11-27) | The filter row is gone to keep the window clean: search and the source, folder, person and date controls moved into the toolbar row (wrapping to a row above the grid in narrow windows), Add to album and Add to person left the toolbar (still in the Albums and People menus and the right-click menu), and "Has duplicates" and "Missing" became View menu toggles, replacing the sidebar's Duplicates item. The source control reads "All sources" so it doesn't clash with the Sources button |
 | Website (2026-11-12) | Static Astro site in `frontend/` on Vercel (`imagory.mshahnawaz.me`), no Starlight; layout modelled on themia.app with Imagory's colours. Version typed by hand in `src/site.ts`; downloads link to GitHub release files. The **website** uses cookieless Vercel Web Analytics (page views, downloads through `/download/<os>` pages); this does not change section 11, which covers the **app**. The site must not claim "no tracking" |
 
 ## 17. Risks

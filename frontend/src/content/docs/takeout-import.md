@@ -34,7 +34,7 @@ Imagory only copies names that are already in the export. It does **no face reco
 Your changes are kept in Imagory's database only. The export itself is never changed.
 
 - **Rename, merge, hide or delete** a person: right-click them in the sidebar, or use the **People** menu while their photos are shown. Renaming to a name that already exists offers to merge the two.
-- **Add to person…** (toolbar or right-click on photos) tags the selected photos. **Remove from person** untags them from the person shown.
+- **Add to person…** (People menu or right-click on photos) tags the selected photos. **Remove from person** untags them from the person shown.
 - Your edits survive rescans. A renamed or merged name keeps finding the same person, and a deleted person or a removed photo doesn't come back.
 - Hidden people are listed under **Hidden** at the bottom of People.
 - To go back to what Takeout said, use **Reset people…** in **Sources** for one export, or **People > Reset all people to Takeout** for everything. People and photos you added by hand stay.

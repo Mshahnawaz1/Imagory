@@ -189,7 +189,6 @@ class MainWindow(QMainWindow):
         self.album_bar = self._build_album_bar()
         self.sidebar = Sidebar(self)
         self.sidebar.allPhotosRequested.connect(self._sidebar_all_photos)
-        self.sidebar.duplicatesRequested.connect(self._sidebar_duplicates)
         self.sidebar.albumRequested.connect(self._sidebar_album)
         self.sidebar.peopleRequested.connect(self.show_people_page)
         self.sidebar.personRequested.connect(self.show_person)
@@ -261,8 +260,7 @@ class MainWindow(QMainWindow):
         toolbar.addAction(self.rescan_action)
         toolbar.addAction(self.sources_action)
         toolbar.addSeparator()
-        toolbar.addAction(self.add_to_album_action)
-        toolbar.addAction(self.people.add_action)
+        self.filter_controls_action = toolbar.addWidget(self.filter_bar.toolbar_slot)
         self.addToolBar(toolbar)
         self.toolbar = toolbar
 
@@ -283,6 +281,9 @@ class MainWindow(QMainWindow):
         self.sidebar_action.toggled.connect(self.set_sidebar_visible)
         view_menu = self.menuBar().addMenu("&View")
         view_menu.addAction(self.sidebar_action)
+        view_menu.addSeparator()
+        view_menu.addAction(self.filter_bar.duplicates_action)
+        view_menu.addAction(self.filter_bar.missing_action)
         view_menu.addSeparator()
         theme_menu = view_menu.addMenu("&Theme")
         self.theme_group = QActionGroup(self)
@@ -308,6 +309,21 @@ class MainWindow(QMainWindow):
         help_menu = self.menuBar().addMenu("&Help")
         help_menu.addAction("Open log folder", self.open_log_folder)
         help_menu.addAction("About Imagory", self.show_about)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit_filters()
+
+    def _fit_filters(self) -> None:
+        """Give the filter controls the toolbar width the buttons leave, so they wrap below
+        the toolbar when the window is too narrow."""
+        used = sum(
+            widget.sizeHint().width()
+            for action in self.toolbar.actions()
+            if action is not self.filter_controls_action
+            and (widget := self.toolbar.widgetForAction(action)) is not None
+        )
+        self.filter_bar.fit(self.width() - used - 48)  # 48: toolbar margins and spacing, with room
 
     def set_theme(self, mode: str) -> None:
         """Apply a theme mode to the whole app now and remember it."""
@@ -406,7 +422,8 @@ class MainWindow(QMainWindow):
 
     def _update_bars(self) -> None:
         in_grid = bool(self.sources) and self.pages.currentIndex() == PAGE_GRID
-        self.filter_bar.setVisible(in_grid)
+        self.filter_bar.set_shown(in_grid)
+        self.filter_controls_action.setVisible(in_grid)
         self.sidebar.setVisible(self.sidebar_action.isChecked() and bool(self.sources))
         self._sync_sidebar_selection()
         self.album_bar.setVisible(in_grid and self.album is not None)
@@ -548,8 +565,6 @@ class MainWindow(QMainWindow):
             self.sidebar.set_current("album", self.album.id)
         elif f.person_id is not None:
             self.sidebar.set_current("person", f.person_id)
-        elif f.has_duplicates:
-            self.sidebar.set_current("duplicates")
         elif len(f.source_ids) == 1:
             self.sidebar.set_current("source", next(iter(f.source_ids)))
         else:
@@ -557,11 +572,6 @@ class MainWindow(QMainWindow):
 
     def _sidebar_all_photos(self) -> None:
         self.filter_bar.clear()
-        self.show_album(None)
-
-    def _sidebar_duplicates(self) -> None:
-        self.album = None
-        self.filter_bar.set_filter(db.PhotoFilter(has_duplicates=True))
         self.show_album(None)
 
     def _sidebar_album(self, album_id: int) -> None:
