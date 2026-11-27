@@ -64,9 +64,9 @@ edits this file and ticks the **Merged** column.
 | 1 | S1 spike: runtime, speed, frozen size (plan spikes 1, 4, 6) | Sonnet | `spike/faces-runtime` | wave 0 | [ ] |
 | 1 | S2 spike: clustering and storage at scale (spike 4, open question 4) | Sonnet | `spike/faces-clustering` | wave 0 | [ ] |
 | 1 | S3 spike: licences (spike 5) | Sonnet | `spike/faces-licences` | wave 0 | [x] |
-| 1 | A extension format and install | **Opus** | `feat/faces-extension` | wave 0 | [ ] |
+| 1 | A extension format and install | **Opus** | `feat/faces-extension` | wave 0 | [[x] |
 | 1 | B helper skeleton and packaging | Sonnet | `feat/faces-helper` | wave 0 | [x] |
-| 1 | C Face recognition dialog | Sonnet | `feat/faces-dialog` | wave 0 (codes against the A contract) | [ ] |
+| 1 | C Face recognition dialog | Sonnet | `feat/faces-dialog` | wave 0 (codes against the A contract) | [[x] |
 | 2 | S4 eval script for detection size and thresholds (spikes 2, 3) | Sonnet | `spike/faces-eval` | S1 | [ ] |
 | 2 | L2 runtime decision, plan and PRD updates, author sign-off | Lead | `feat/faces` | S1, S2, S3 | [ ] |
 | 2 | G end-to-end install of a packaged helper, real-app check | Sonnet | `feat/faces-install-e2e` | A, B, C | [ ] |
@@ -223,19 +223,19 @@ claim.
 Owns `imagory/faces/extension.py`, `imagory/paths.py` (add `extensions_dir(root)` only),
 `tests/unit/test_faces_extension.py`, `tests/integration/test_faces_install.py`. Implements the
 contract above exactly.
-- [ ] Manifest parsing and validation into the dataclasses: wrong id, bad version, missing keys,
+- [x] Manifest parsing and validation into the dataclasses: wrong id, bad version, missing keys,
   unknown platform, `entry` not in `files`, model files not in `files`
-- [ ] `inspect_archive` for `.zip` and `.tar.gz`: right platform, protocol range includes
+- [x] `inspect_archive` for `.zip` and `.tar.gz`: right platform, protocol range includes
   `PROTOCOL_VERSION`, every archive file listed in `files` and every listed file present, hashes
   match, no absolute paths or `..` (zip-slip), no symlinks, hard links or devices, at most 5,000
   members and 1 GB unpacked. Each failure is an `ExtensionError` with a plain message
-- [ ] `install`: extract into a staging folder under `extensions/faces/`, make `entry` executable
+- [x] `install`: extract into a staging folder under `extensions/faces/`, make `entry` executable
   on Linux, run `client.hello(helper_command(...))`, then swap it in and remove the previous
   version folder only after the new one answered. Any failure removes the staging folder and
   leaves the old install working. Never writes outside `<root>/extensions/faces/`
-- [ ] `installed`, `entry_exists`, `helper_command`, `verify`, `uninstall` (removes the program
+- [x] `installed`, `entry_exists`, `helper_command`, `verify`, `uninstall` (removes the program
   only; nothing else in the data folder changes)
-- [ ] Tests build archives in code (zip and tar) with a small entry script that runs
+- [x] Tests build archives in code (zip and tar) with a small entry script that runs
   `tests/fake_faces_helper.py`, or monkeypatch `client.hello`. Cover: good install, upgrade
   replaces the old version, failed hello keeps the old version, each rejection above, `verify`
   finds a changed file, uninstall leaves `imagory.db`, `thumbs/` and `logs/` untouched
@@ -266,17 +266,17 @@ Owns `imagory/ui/faces_dialog.py`, the Help menu line in `imagory/ui/main_window
 monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`). If
 `extension.py` isn't on your branch yet, create a stub with the contract's signatures that raise
 `NotImplementedError`, and say so in your report (the lead drops it at merge).
-- [ ] Help menu: **Face recognition…** opens the dialog
-- [ ] Not installed: what the extension is, its size (about 80 MB), that it runs on this computer
+- [x] Help menu: **Face recognition…** opens the dialog
+- [x] Not installed: what the extension is, its size (about 80 MB), that it runs on this computer
   only and stores face data in the data folder; **Open download page** (`QDesktopServices` with
   `DOWNLOAD_PAGE`; the only link out) and **Install extension from file…** (`.zip`, `.tar.gz`)
-- [ ] Install flow: `inspect_archive` off the main thread, then a confirmation showing name,
+- [x] Install flow: `inspect_archive` off the main thread, then a confirmation showing name,
   version, models, licences, unpacked size, the archive's SHA-256, and "Download only from the
   official release page". `install` off the main thread with a busy state; errors shown as is
-- [ ] Installed: version, models and licences, **Verify** (off the main thread; lists changed
+- [x] Installed: version, models and licences, **Verify** (off the main thread; lists changed
   files), **Uninstall** (confirm: "Face data and names stay"). Entry missing: says so and offers
   install again. No **Find faces** yet (phase 3)
-- [ ] Theme tokens from `ui/theme.py` like the other dialogs; both themes. UI tests for each state
+- [x] Theme tokens from `ui/theme.py` like the other dialogs; both themes. UI tests for each state
   and flow with `qtbot`; then the `run-app` check with a screenshot of the dialog in both themes
 
 ## Wave 2 tasks
@@ -344,4 +344,6 @@ monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`)
 | 2026-11-28 | S3: no licence blocker for YuNet + SFace; SFace's training data is undocumented (medium risk, ask upstream before release); prefer onnxruntime + NumPy + Pillow over OpenCV if S1 agrees (drops FFmpeg/LGPL and about 80 MB) |
 | 2026-11-28 | B: helper tests (`extensions/faces/tests`) run with the main suite via `testpaths`; the Linux skeleton archive is 14 MB (40 MB unpacked), hello takes about 0.15 s; `LICENSES/` filled at packaging time from S3's list (phase 3) |
 | 2026-11-28 | Agent worktrees start from an older commit, not `feat/faces`; agents reset or fast-forward to `feat/faces` first (rule 1) |
+| 2026-11-28 | A: archives are unpacked by one checked streaming loop (no `tarfile`/`zipfile` extraction); member names must match `files` exactly (no `./`). Open: ignore an install for another platform in `installed()`? refuse Windows device names (`CON`, `NUL`)? compare hello's version with the manifest's? (decide in G) |
+| 2026-11-28 | C: errors show inline in the dialog; the "about 80 MB" in its intro is a placeholder until S1's size |
 | 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |
