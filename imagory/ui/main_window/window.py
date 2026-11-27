@@ -323,7 +323,9 @@ class MainWindow(QMainWindow):
             if action is not self.filter_controls_action
             and (widget := self.toolbar.widgetForAction(action)) is not None
         )
-        self.filter_bar.fit(self.width() - used - 48)  # 48: toolbar margins and spacing, with room
+        self.filter_bar.fit(self.width() - used - 36)  # 36: toolbar margins and spacing
+        # An empty slot left in the toolbar would overflow into a stray "»" button.
+        self.filter_controls_action.setVisible(self.filter_bar.in_toolbar())
 
     def set_theme(self, mode: str) -> None:
         """Apply a theme mode to the whole app now and remember it."""
@@ -423,7 +425,7 @@ class MainWindow(QMainWindow):
     def _update_bars(self) -> None:
         in_grid = bool(self.sources) and self.pages.currentIndex() == PAGE_GRID
         self.filter_bar.set_shown(in_grid)
-        self.filter_controls_action.setVisible(in_grid)
+        self.filter_controls_action.setVisible(self.filter_bar.in_toolbar())
         self.sidebar.setVisible(self.sidebar_action.isChecked() and bool(self.sources))
         self._sync_sidebar_selection()
         self.album_bar.setVisible(in_grid and self.album is not None)

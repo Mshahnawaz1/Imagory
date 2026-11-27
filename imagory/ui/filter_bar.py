@@ -74,7 +74,7 @@ class FilterBar(QWidget):
         self._text = QLineEdit()
         self._text.setPlaceholderText("Search")
         self._text.setToolTip("Search file names, folders, people and captions")
-        self._text.setMinimumWidth(90)
+        self._text.setMinimumWidth(80)
         self._text.setMaximumWidth(220)
         self._text.setClearButtonEnabled(True)
         self._text.textChanged.connect(lambda _text: self._debounce.start())
@@ -92,7 +92,7 @@ class FilterBar(QWidget):
 
         self._folder = QComboBox()
         self._folder.setToolTip("Only photos in this folder and its subfolders")
-        self._folder.setMinimumContentsLength(10)
+        self._folder.setMinimumContentsLength(8)
         self._folder.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
@@ -100,7 +100,7 @@ class FilterBar(QWidget):
 
         self._person = QComboBox()
         self._person.setToolTip("Only photos tagged with this person (from Google Takeout)")
-        self._person.setMinimumContentsLength(10)
+        self._person.setMinimumContentsLength(8)
         self._person.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
@@ -124,7 +124,7 @@ class FilterBar(QWidget):
         self.controls = QWidget()
         self.controls.setObjectName("filter-controls")
         top = QHBoxLayout(self.controls)
-        top.setSpacing(8)
+        top.setSpacing(6)
         top.addWidget(self._text, 1)
         top.addWidget(self._source_button)
         top.addWidget(self._folder)
@@ -200,6 +200,10 @@ class FilterBar(QWidget):
         filter, or the controls when they don't fit in the toolbar."""
         self._shown = shown
         self._rebuild_chips()
+
+    def in_toolbar(self) -> bool:
+        """Whether the controls show in ``toolbar_slot``, so its toolbar action should."""
+        return self._shown and not self._wrapped
 
     def fit(self, width: int) -> None:
         """Put the controls in ``toolbar_slot`` if ``width`` pixels of toolbar hold them, or
@@ -284,7 +288,7 @@ class FilterBar(QWidget):
     def _make_date_edit(self, tooltip: str, unset: str) -> QDateEdit:
         edit = QDateEdit()
         edit.setCalendarPopup(True)
-        edit.setFixedWidth(104)
+        edit.setFixedWidth(96)
         edit.setDisplayFormat("yyyy-MM-dd")
         edit.setMinimumDate(NO_DATE)
         edit.setSpecialValueText(unset)

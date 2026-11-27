@@ -143,7 +143,7 @@ def test_sidebar_navigation_leaves_the_page(window):
     window.show_people_page()
     window.sidebar.allPhotosRequested.emit()
     assert window.pages.currentIndex() == mw.PAGE_GRID
-    assert window.filter_controls_action.isVisible()
+    assert window.filter_bar.controls.isVisible()
 
 
 def test_page_is_locked_during_scans(window):

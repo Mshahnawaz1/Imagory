@@ -153,10 +153,16 @@ def test_filters_sit_in_the_toolbar_and_toggles_in_the_view_menu(qtbot):
     )
 
 
-def test_filters_wrap_below_the_toolbar_in_a_narrow_window(qtbot):
+def test_filters_wrap_below_the_toolbar_in_a_narrow_window(qtbot, photos_dir):
     window, _conn = open_window(qtbot)
+    window.source_actions.add_source(photos_dir)
+    qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
     bar = window.filter_bar
     window.resize(1600, 700)
     qtbot.waitUntil(lambda: bar.controls.parent() is bar.toolbar_slot)
     window.resize(900, 700)
     qtbot.waitUntil(lambda: bar.controls.parent() is bar)
+    assert not window.filter_controls_action.isVisible()  # no empty slot to overflow into "»"
+    window.resize(1600, 700)
+    qtbot.waitUntil(lambda: bar.controls.parent() is bar.toolbar_slot)
+    assert window.filter_controls_action.isVisible()
