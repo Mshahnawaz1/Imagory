@@ -126,7 +126,7 @@ There are two ways to get Imagory on Windows. Pick one.
 
 ### Option A: download the `.exe` (Windows)
 
-1. Download `Imagory.exe` from the [releases page](https://github.com/Mshahnawaz1/Imagory/releases).
+1. Download `Imagory-<version>.exe` from the [releases page](https://github.com/Mshahnawaz1/Imagory/releases).
 2. Double-click it. There is no installer.
 3. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**.
 
@@ -155,7 +155,7 @@ uv sync
 uv run pyinstaller --noconfirm --clean imagory.spec
 ```
 
-The result is `dist\Imagory.exe`. Move it anywhere and double-click it.
+The result is `dist\Imagory-<version>.exe`. Move it anywhere and double-click it.
 
 - uv downloads Python 3.12 for you if it isn't installed.
 - Build on real Windows, in a Windows folder. A WSL build makes a Linux program, not an `.exe`.

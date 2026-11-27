@@ -1,8 +1,15 @@
 # PyInstaller spec for Imagory.  Build with:  uv run pyinstaller imagory.spec
-# Produces a single-file build (dist/Imagory.exe on Windows, dist/Imagory on Linux). The same spec will later
-# produce the zipped folder build (PRD §13) by switching ONEFILE to False.
+# Produces a single-file build named after the version (dist/Imagory-0.3.0.exe on Windows,
+# dist/Imagory-0.3.0 on Linux). The same spec will later produce the zipped folder build
+# (PRD §13) by switching ONEFILE to False.
+
+import sys
+
+sys.path.insert(0, SPECPATH)
+from imagory import __version__
 
 ONEFILE = True
+NAME = f"Imagory-{__version__}"
 
 # Qt modules Imagory never uses. QtNetwork is excluded on purpose: the app is offline.
 QT_EXCLUDES = [
@@ -37,13 +44,13 @@ if ONEFILE:
         a.binaries,
         a.datas,
         [],
-        name="Imagory",
+        name=NAME,
         console=False,
         icon="assets/imagory.ico",
         upx=False,
         strip=False,
     )
 else:
-    exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Imagory", console=False,
+    exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=NAME, console=False,
               icon="assets/imagory.ico")
-    coll = COLLECT(exe, a.binaries, a.datas, name="Imagory", upx=False, strip=False)
+    coll = COLLECT(exe, a.binaries, a.datas, name=NAME, upx=False, strip=False)

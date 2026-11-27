@@ -1,6 +1,6 @@
 name: Windows build
 
-# Builds Imagory.exe with PyInstaller on a real Windows runner and uploads it as a
+# Builds Imagory-<version>.exe with PyInstaller on a real Windows runner and uploads it as a
 # downloadable artifact. Run it by hand: Actions > Windows build > Run workflow, then pick the
 # branch. (GitHub lists a manual workflow only once the file is on the default branch; until
 # then, push a branch named build/<anything> to trigger it.)
@@ -38,18 +38,19 @@ jobs:
       - name: Tests
         if: ${{ github.event_name == 'push' || inputs.run_tests }}
         run: uv run pytest -q
-      - name: Build Imagory.exe
+      - name: Build Imagory-<version>.exe
         run: uv run pyinstaller --noconfirm --clean imagory.spec
       - name: Smoke test (the exe starts and stays up)
         shell: pwsh
         run: |
-          $p = Start-Process dist\Imagory.exe -PassThru
+          $exe = Get-Item dist\Imagory-*.exe
+          $p = Start-Process $exe.FullName -PassThru
           Start-Sleep -Seconds 8
-          if ($p.HasExited) { throw "Imagory.exe exited early with code $($p.ExitCode)" }
+          if ($p.HasExited) { throw "$($exe.Name) exited early with code $($p.ExitCode)" }
           Stop-Process $p
       - uses: actions/upload-artifact@v4
         with:
           name: Imagory-windows-${{ github.sha }}
-          path: dist/Imagory.exe
+          path: dist/Imagory-*.exe
           if-no-files-found: error
           retention-days: 14
