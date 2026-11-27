@@ -65,7 +65,7 @@ edits this file and ticks the **Merged** column.
 | 1 | S2 spike: clustering and storage at scale (spike 4, open question 4) | Sonnet | `spike/faces-clustering` | wave 0 | [ ] |
 | 1 | S3 spike: licences (spike 5) | Sonnet | `spike/faces-licences` | wave 0 | [x] |
 | 1 | A extension format and install | **Opus** | `feat/faces-extension` | wave 0 | [ ] |
-| 1 | B helper skeleton and packaging | Sonnet | `feat/faces-helper` | wave 0 | [ ] |
+| 1 | B helper skeleton and packaging | Sonnet | `feat/faces-helper` | wave 0 | [x] |
 | 1 | C Face recognition dialog | Sonnet | `feat/faces-dialog` | wave 0 (codes against the A contract) | [ ] |
 | 2 | S4 eval script for detection size and thresholds (spikes 2, 3) | Sonnet | `spike/faces-eval` | S1 | [ ] |
 | 2 | L2 runtime decision, plan and PRD updates, author sign-off | Lead | `feat/faces` | S1, S2, S3 | [ ] |
@@ -243,21 +243,21 @@ contract above exactly.
 ### B helper skeleton and packaging (Sonnet, `feat/faces-helper`)
 Owns `extensions/faces/` (new), the root `pyproject.toml` workspace lines and `uv.lock` (via
 `uv` only, never by hand), and `.gitignore` additions for build output.
-- [ ] `extensions/faces/` as a uv workspace member: its own `pyproject.toml` (package
+- [x] `extensions/faces/` as a uv workspace member: its own `pyproject.toml` (package
   `imagory_faces`; dependencies kept to what the skeleton needs now). The main app's
   dependencies stay unchanged; check `uv sync` and `uv run python -m imagory` still work
-- [ ] `imagory_faces/__main__.py`: the protocol loop over stdin and stdout using the **same**
+- [x] `imagory_faces/__main__.py`: the protocol loop over stdin and stdout using the **same**
   `imagory/faces/protocol.py` (one copy; the helper imports it, and the build bundles it, not a
   copy in the repo). Answers `hello` (version, protocol range, `models: []` for now, threads),
   exits on `bye` or end of input, logs to stderr, sets below-normal priority
-- [ ] Tests in `extensions/faces/tests/` (run by `uv run pytest extensions/faces/tests`), with
+- [x] Tests in `extensions/faces/tests/` (run by `uv run pytest extensions/faces/tests`), with
   sockets blocked: hello round trip through `imagory.faces.client.hello` with `[sys.executable,
   "-m", "imagory_faces"]`, end of input, unknown message logged and skipped
-- [ ] PyInstaller `--onedir` spec and `extensions/faces/package.py`: builds the helper, copies
+- [x] PyInstaller `--onedir` spec and `extensions/faces/package.py`: builds the helper, copies
   `models/` and `LICENSES/` if present, writes `extension.json` (contract above) with SHA-256s,
   and writes the `.zip` or `.tar.gz` for the current platform. Build once on Linux and check
   `client.hello` against the frozen entry
-- [ ] A short `extensions/faces/README.md`: build steps, layout, and that it must be built on the
+- [x] A short `extensions/faces/README.md`: build steps, layout, and that it must be built on the
   target OS
 
 ### C Face recognition dialog (Sonnet, `feat/faces-dialog`)
@@ -342,4 +342,6 @@ monkeypatch those functions (`monkeypatch.setattr(extension, "installed", ...)`)
 | 2026-11-28 | Dev-time downloads allowed into git-ignored `.face-models/`; threshold and detection-size spikes wait for the author's labelled photos (author) |
 | 2026-11-28 | Installed extension state is read from `extensions/faces/<version>/`, not `settings` (lead; confirm at L2) |
 | 2026-11-28 | S3: no licence blocker for YuNet + SFace; SFace's training data is undocumented (medium risk, ask upstream before release); prefer onnxruntime + NumPy + Pillow over OpenCV if S1 agrees (drops FFmpeg/LGPL and about 80 MB) |
+| 2026-11-28 | B: helper tests (`extensions/faces/tests`) run with the main suite via `testpaths`; the Linux skeleton archive is 14 MB (40 MB unpacked), hello takes about 0.15 s; `LICENSES/` filled at packaging time from S3's list (phase 3) |
+| 2026-11-28 | Agent worktrees start from an older commit, not `feat/faces`; agents reset or fast-forward to `feat/faces` first (rule 1) |
 | 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |

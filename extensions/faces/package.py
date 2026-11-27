@@ -19,10 +19,11 @@ from pathlib import Path
 
 import PyInstaller.__main__
 
+from imagory.faces.protocol import PROTOCOL_VERSION
+
 HELPER = Path(__file__).resolve().parent
 DIST = HELPER / "dist"
 WORK = HELPER / "build"
-PROTOCOL_RANGE = {"min": 1, "max": 1}
 
 
 def current_platform() -> str:
@@ -67,7 +68,7 @@ def write_manifest(stage: Path, version: str, target: str) -> None:
     manifest = {
         "id": "imagory-faces",
         "version": version,
-        "protocol": PROTOCOL_RANGE,
+        "protocol": {"min": PROTOCOL_VERSION, "max": PROTOCOL_VERSION},
         "platform": target,
         "entry": entry,
         "models": [],  # the model files and their entries arrive with the runtime decision

@@ -14,7 +14,7 @@ category="${1:-all}"
 
 case "$category" in
   unit|integration|ui) exec uv run pytest -q "tests/$category" "$@" ;;
-  all) exec uv run pytest -q tests "$@" ;;
+  all) exec uv run pytest -q "$@" ;;
   -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "Unknown category: $category (use unit, integration, ui or all)" >&2; exit 2 ;;
 esac

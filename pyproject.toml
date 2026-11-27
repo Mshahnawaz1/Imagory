@@ -36,7 +36,7 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "extensions/faces/tests"]
 qt_api = "pyside6"
 
 [dependency-groups]
