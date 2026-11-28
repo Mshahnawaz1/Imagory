@@ -2,9 +2,8 @@
 
 Work breakdown for `docs/face-recognition.md` (the plan holds the decisions; this file holds who
 does what, in which order, on which model). Phase 1 (editable people) is done and in 0.3.0. This
-file covers phase 0 (spikes), phase 2 (extension format and install), phase 3 (detection runs)
-and phase 4 (groups, naming and suggestions). It stays live for phases 5 and 6 (split when they
-start) and moves to `docs/archive/` when phase 6 is merged.
+file covers phases 0 and 2 to 5 (spikes, install, detection runs, groups and naming, viewer and
+polish). It stays live for phase 6 and moves to `docs/archive/` when phase 6 is merged.
 
 Tick a box only when the item is implemented, tested and committed on its branch. Only the lead
 edits this file and ticks the **Merged** column.
@@ -61,16 +60,16 @@ edits this file and ticks the **Merged** column.
 | --- | --- | --- | --- | --- | --- |
 | 0 | L0 branch, this file, tasks entry | Lead | `feat/faces` | — | [x] |
 | 0 | L1 contracts: `faces/protocol.py`, `faces/client.py` (hello), fake helper | Lead | `feat/faces` | — | [x] |
-| 1 | S1 spike: runtime, speed, frozen size (plan spikes 1, 4, 6) | Sonnet | `spike/faces-runtime` | wave 0 | [[x] |
-| 1 | S2 spike: clustering and storage at scale (spike 4, open question 4) | Sonnet | `spike/faces-clustering` | wave 0 | [[x] |
+| 1 | S1 spike: runtime, speed, frozen size (plan spikes 1, 4, 6) | Sonnet | `spike/faces-runtime` | wave 0 | [x] |
+| 1 | S2 spike: clustering and storage at scale (spike 4, open question 4) | Sonnet | `spike/faces-clustering` | wave 0 | [x] |
 | 1 | S3 spike: licences (spike 5) | Sonnet | `spike/faces-licences` | wave 0 | [x] |
-| 1 | A extension format and install | **Opus** | `feat/faces-extension` | wave 0 | [[x] |
+| 1 | A extension format and install | **Opus** | `feat/faces-extension` | wave 0 | [x] |
 | 1 | B helper skeleton and packaging | Sonnet | `feat/faces-helper` | wave 0 | [x] |
-| 1 | C Face recognition dialog | Sonnet | `feat/faces-dialog` | wave 0 (codes against the A contract) | [[x] |
+| 1 | C Face recognition dialog | Sonnet | `feat/faces-dialog` | wave 0 (codes against the A contract) | [x] |
 | 2 | S4 eval script for detection size and thresholds (spikes 2, 3) | Sonnet | `spike/faces-eval` | S1 | [x] |
 | 2 | L2 runtime decision, plan and PRD updates, author sign-off | Lead | `feat/faces` | S1, S2, S3 | [x] |
-| 2 | A2 install checks: other-OS install, Windows reserved names, hello version = manifest | Haiku | `feat/faces-install-checks` | L2 | [[x] |
-| 2 | G end-to-end install of a packaged helper, real-app check | Sonnet | `feat/faces-install-e2e` | A, B, C | [[x] |
+| 2 | A2 install checks: other-OS install, Windows reserved names, hello version = manifest | Haiku | `feat/faces-install-checks` | L2 | [x] |
+| 2 | G end-to-end install of a packaged helper, real-app check | Sonnet | `feat/faces-install-e2e` | A, B, C | [x] |
 | 3 | D2 phase 3 contracts (`protocol.py` detect, `client.Helper`, `faces/crops.py`) | Lead | `feat/faces` | L2 | [x] |
 | 3a | D1 migration 8 and `db/faces.py` | **Opus** | `feat/faces-db` | L2 | [x] |
 | 3a | D3 real helper `detect` | Sonnet | `feat/faces-helper-detect` | L2 | [x] |
@@ -87,6 +86,12 @@ edits this file and ticks the **Merged** column.
 | 4a | E5 person Faces strip, Review suggestions, round covers | Sonnet | `feat/faces-person-faces` | L4 | [x] |
 | 4b | E6a grouping step, Re-group, apply lock | **Opus** | `feat/faces-grouping` | E1f, E3 | [x] |
 | 4c | E6b wiring the pages | Sonnet | `feat/faces-people-wiring` | E2, E4, E5, E6a | [x] |
+| 5 | L5 phase 5 contracts (this file) | Lead | `feat/faces` | phase 4 | [x] |
+| 5a | F1 face boxes in the viewer, click menu, Hide this face | **Opus** | `feat/faces-viewer` | L5 | [ ] |
+| 5a | F2 info panel people origins | Sonnet | `feat/faces-origins` | L5 | [ ] |
+| 5a | F3 phase 4 polish list | Sonnet | `feat/faces-polish` | L5 | [ ] |
+| 5b | F4 performance pass (`scripts/bench_faces.py`), on a quiet machine | Sonnet | `feat/faces-bench` | F1, F2, F3 merged | [ ] |
+| 5c | L6 theme check by eye (run-app, both themes), dialog spacing | Lead | `feat/faces` | F4 | [ ] |
 
 ## Wave 0 (lead, on `feat/faces`)
 
@@ -645,6 +650,87 @@ Owns `imagory/ui/main_window/window.py`, `imagory/ui/main_window/people.py`,
 - [x] Pages refresh after a face run, a group step and every edit; all edits off while results are applied
 - [x] `drive_app.py` and the `run-app` check: fake helper run, groups page, naming, person strip, screenshots in both themes
 
+## Phase 5: viewer and polish
+
+Plan: `docs/face-recognition.md`, "Viewer" and "Phase 5". Wave 5a runs F1, F2 and F3 side by
+side (each owns different files; where two touch one file it is noted). F4 measures speed, so it
+runs alone after 5a is merged.
+
+### Contract: viewer faces (F1)
+
+```python
+# imagory/db/face_groups.py
+@dataclass(frozen=True)
+class PhotoFace:
+    face_id: int
+    box: tuple[float, float, float, float]  # fractions of the oriented photo, like FaceCrop.box
+    person_id: int | None                   # None: unnamed; hidden people count as unnamed
+    name: str | None
+    assignment: str | None                  # 'auto', 'confirmed' or None
+
+def photo_faces(conn, photo_id: int, model_id: str) -> list[PhotoFace]:
+    """The photo's unhidden faces of the model, left to right."""
+
+def hide_faces(conn, face_ids: Iterable[int]) -> None:
+    """Hide this face: hidden, out of its person and group, its photo's face links re-synced
+    (one transaction). Grouping already skips hidden faces."""
+```
+
+- `ImageCanvas` draws boxes over the image at fit and at any zoom or pan (one mapping from
+  image fractions to widget points, unit-tested), with the name, or "Unnamed", under each box.
+  Auto names are drawn lighter than confirmed ones. Colours come from the theme palette.
+- `PhotoViewer`: `F` toggles boxes (off by default; the choice stays while the viewer is open,
+  across photos). Signals `photoShown(int photo_id)` and `faceClicked(int face_id, QPoint
+  global_pos)`; `set_faces(list[PhotoFace])`. The viewer never reads face data itself.
+- Window side, in `ui/main_window/face_groups.py`, section "the viewer": on `photoShown` it
+  passes `photo_faces` (none without a model). On a click it opens a menu: **Name this face…**
+  (a name box with people completion; an existing name asks to join, as on the groups page,
+  then `confirm_faces`), **Not <name>** (only with a person, `reject_faces`) and **Hide this
+  face** (`hide_faces`). Every action respects `window.people_locked` and ends with
+  `window.people.changed(...)`, then re-reads the viewer's faces.
+- Owns: `imagory/ui/viewer.py`, `db/face_groups.py` (the two functions), the viewer section of
+  `ui/main_window/face_groups.py`, window wiring for the two signals, tests.
+
+### Contract: people origins (F2)
+
+- `PhotoInfo.people` becomes `tuple[PhotoPerson, ...]`, with `PhotoPerson(name: str, origins:
+  tuple[str, ...])`, where origins are drawn from `takeout`, `manual` and `face` in that order.
+  Hidden people stay out, as today.
+- The info panel lists names as today. Hovering a name shows where it came from: "From
+  Takeout", "Added by hand", "From faces", joined with " · ". Nothing more is shown without a
+  hover (plan: "labelled by origin only on hover").
+- Owns: `db/photo_info.py`, `people_for_photo` in `db/people.py` (or a new query next to it),
+  `ui/info_panel.py`, their tests.
+
+### F3 phase 4 polish list
+
+From the phase 4 reviews (Decisions log, last row):
+1. Review suggestions: in dark mode its default button looks like Close; make Done the clear
+   default. In the Face recognition dialog, Verify shows as highlighted; only the main action
+   should be.
+2. A typed name that is only an alias of a person, or a person with no visible photos, joins
+   without the confirmation. Add a public `db` lookup ("the person this typed name means", alias
+   aware) in `db/people.py` and use it in `name_groups`. F1's Name this face reuses it.
+3. The Faces strip loses its selection when the grid reloads; keep the selected faces that are
+   still there.
+4. Refresh the face pages right after a group step's apply, not only when the run ends.
+5. "1 photos match the filter" (`ui/main_window/window.py`): singular for one.
+- Owns: `ui/person_faces.py`, `ui/faces_dialog.py`, `ui/face_groups_page.py`, the groups-page
+  and strip sections of `ui/main_window/face_groups.py`, `ui/main_window/faces.py`, the status
+  text in `ui/main_window/window.py`, the lookup in `db/people.py`, tests. F1 shares
+  `main_window/face_groups.py`: add the lookup as its own function so the lead merges both.
+
+### F4 performance pass
+
+- `scripts/bench_faces.py`: a synthetic library of 100,000 photos with the fake helper (a
+  detection run's apply rate per batch), then grouping at 100,000 and 200,000 synthetic faces
+  with the real helper's `cluster` from source (`extensions/faces`). Record wall time and peak
+  memory in `docs/archive/face-bench.md`.
+- Target: grouping 200,000 faces in under 3 minutes (E1 measured 259 s under load). If it
+  misses on a quiet machine, tune the pass schedule in the helper's clustering and record the
+  before and after numbers. Unnamed groups page first screen within 1 second at 100,000 faces.
+- Run nothing else at the same time (the lead holds other agents back).
+
 ## Lead review checklist (every branch)
 
 1. `git log feat/faces..<branch>` and `git diff feat/faces...<branch> --stat`: only owned files.
@@ -702,6 +788,7 @@ settled ones.
 | 2026-11-28 | Wave 4c started: E6b wiring the pages (Sonnet) | — |
 | 2026-11-28 | E6b wiring merged (agent's suite: 1066 passed, 4 skipped; `run-app` faces scenario in both themes, 0 failed checks; lead looked at the groups page and person strip). Safety and network greps clean | `2fb8dd8` |
 | 2026-11-28 | Phase 4 done: full suite 1066 passed, 4 skipped; `docs/tasks.md`, PRD §5, §6.2, §8.9, §16 and `GLOSSARY.md` (Person, Extension, Face model, Face, Face group, Face run) updated | `e977fae` |
+| 2026-11-28 | Lead: removed the phase 0-4 worktrees and branches (kept `spike/faces-eval`, whose eval script is not on `feat/faces`); merged `main` and `release/v0.4.0` (faces ship in 0.4.0); full suite and ruff pass; phase 5 contracts written | `ac3d8b0` |
 
 ## Decisions log (lead)
 
