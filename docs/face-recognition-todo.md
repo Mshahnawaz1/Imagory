@@ -80,7 +80,7 @@ edits this file and ticks the **Merged** column.
 | 3c | D6 face thread and wiring | **Opus** | `feat/faces-run` | D5 | [x] |
 | 4 | L4 phase 4 contracts (protocol grouping messages, dataclasses, `ui/face_crops.py`) | Lead | `feat/faces` | wave 3 | [x] |
 | 4a | E1 helper `cluster` and `similar` | Sonnet | `feat/faces-helper-cluster` | L4 | [ ] |
-| 4a | E1f fake helper `cluster` and `similar` | Haiku | `feat/faces-fake-cluster` | L4 | [ ] |
+| 4a | E1f fake helper `cluster` and `similar` | Haiku | `feat/faces-fake-cluster` | L4 | [x] |
 | 4a | E2 `faces/suggest.py` | Sonnet | `feat/faces-suggest` | L4 | [x] |
 | 4a | E3 assignment rules, `db/face_groups.py`, people edits with faces | **Opus** | `feat/faces-assign` | L4 | [ ] |
 | 4a | E4 Unnamed groups page | Sonnet | `feat/faces-groups-page` | L4 | [ ] |
@@ -595,9 +595,9 @@ Owns `extensions/faces/imagory_faces/cluster.py` (new), `extensions/faces/imagor
 
 ### E1f fake helper `cluster` and `similar` (Haiku, `feat/faces-fake-cluster`)
 Owns `tests/fake_faces_helper.py`, `tests/integration/test_faces_client.py`.
-- [ ] Pure Python (no NumPy), same rules as the `Cluster` and `Similar` docstrings, except step 2 with `regroup` uses connected components of edges at or above `group` instead of Chinese Whispers; labels 0, 1, ... by smallest face id, groups of one unlisted
-- [ ] Mode `crash-on-cluster`: exits with code 5 on `FacesEnd` of a `Cluster` without answering
-- [ ] Client tests: a cluster round trip through `client.Helper` with three fake identities (two groups plus one join to a reference), a similar round trip, the crash mode raises `HelperError`
+- [x] Pure Python (no NumPy), same rules as the `Cluster` and `Similar` docstrings, except step 2 with `regroup` uses connected components of edges at or above `group` instead of Chinese Whispers; labels 0, 1, ... by smallest face id, groups of one unlisted
+- [x] Mode `crash-on-cluster`: exits with code 5 on `FacesEnd` of a `Cluster` without answering
+- [x] Client tests: a cluster round trip through `client.Helper` with three fake identities (two groups plus one join to a reference), a similar round trip, the crash mode raises `HelperError`
 
 ### E2 `faces/suggest.py` (Sonnet, `feat/faces-suggest`)
 Owns `imagory/faces/suggest.py` (keep the dataclasses), `tests/unit/test_faces_suggest.py`.
@@ -690,6 +690,7 @@ settled ones.
 | 2026-11-28 | L4 phase 4 contracts (grouping protocol messages, `FaceCrop`/`FaceGroup`/`PersonFace`, `GroupPhoto`/`Suggestion`, `ui/face_crops.py`); phase 4 split into tasks; plan and PRD §16 updated | `6404d58` |
 | 2026-11-28 | Wave 4a started: E1 (Sonnet), E1f (Haiku), E2 (Sonnet), E3 (Opus), E4 (Sonnet), E5 (Sonnet) | — |
 | 2026-11-28 | E2 Takeout suggestions merged (agent's suite: 919 passed, 4 skipped); exact boundaries compared as whole percent points | `86a6ee5` |
+| 2026-11-28 | E1f fake helper `cluster`/`similar` merged (agent's suite: 913 passed, 4 skipped) | `f1b7921` |
 
 ## Decisions log (lead)
 
