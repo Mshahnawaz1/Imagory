@@ -687,7 +687,7 @@ settled ones.
 | 2026-11-28 | D6 face thread and wiring merged (agent's suite: 893 passed); lead fix: a failed automatic run reports only in the status bar; full suite 894 passed, 4 skipped | `6dd385c` |
 | 2026-11-28 | Phase 3 done. Phase 4 to start in a new lead session (prompt given to the author) | — |
 | 2026-11-28 | Phase 4 lead session: full suite on `feat/faces` 894 passed, 4 skipped | `cda6e13` |
-| 2026-11-28 | L4 phase 4 contracts (grouping protocol messages, `FaceCrop`/`FaceGroup`/`PersonFace`, `GroupPhoto`/`Suggestion`, `ui/face_crops.py`); phase 4 split into tasks; plan and PRD §16 updated | L4COMMIT |
+| 2026-11-28 | L4 phase 4 contracts (grouping protocol messages, `FaceCrop`/`FaceGroup`/`PersonFace`, `GroupPhoto`/`Suggestion`, `ui/face_crops.py`); phase 4 split into tasks; plan and PRD §16 updated | `6404d58` |
 
 ## Decisions log (lead)
 
