@@ -194,3 +194,17 @@ def test_name_merge_and_reject_survive_a_regroup(conn):
     assert face_state(conn, x)[:2] == (None, None)
     assert [f.crop.face_id for f in db.person_faces(conn, ana, FACE_MODEL)] == [a1, a2, b1]
     assert {p.name for p in db.list_people(conn)} == {"Ana"}
+
+
+def test_merge_drops_the_link_of_a_target_face_the_source_rejected(conn):
+    ana, bo = person(conn, "Ana"), person(conn, "Bo")
+    ref, auto_for_ana = face_photos(conn, 2)
+    db.confirm_faces(conn, ana, [ref])
+    group_step(conn, regroup=True, joins=((auto_for_ana, ana),))
+    db.reject_faces(conn, bo, [auto_for_ana])  # Bo was told it is not him
+    assert (photo_of(conn, auto_for_ana), ana) in face_links(conn)
+
+    db.merge_people(conn, bo, ana)
+
+    assert face_state(conn, auto_for_ana) == (None, None, None)
+    assert (photo_of(conn, auto_for_ana), ana) not in face_links(conn)

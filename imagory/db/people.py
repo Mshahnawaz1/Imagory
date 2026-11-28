@@ -177,7 +177,8 @@ def merge_people(conn: sqlite3.Connection, source_id: int, target_id: int) -> No
     with transaction(conn):
         name = conn.execute("SELECT name FROM people WHERE id = ?", (source_id,)).fetchone()[0]
         params = {"src": source_id, "dst": target_id}
-        face_photos = _face_photos(conn, source_id)
+        # Both sides: a target's auto face the source rejected loses its person too.
+        face_photos = _face_photos(conn, source_id) + _face_photos(conn, target_id)
         _merge_faces(conn, params)
         # A photo the source has is the target's now, even if it was removed from the target.
         conn.execute(
