@@ -82,7 +82,7 @@ edits this file and ticks the **Merged** column.
 | 4a | E1 helper `cluster` and `similar` | Sonnet | `feat/faces-helper-cluster` | L4 | [x] |
 | 4a | E1f fake helper `cluster` and `similar` | Haiku | `feat/faces-fake-cluster` | L4 | [x] |
 | 4a | E2 `faces/suggest.py` | Sonnet | `feat/faces-suggest` | L4 | [x] |
-| 4a | E3 assignment rules, `db/face_groups.py`, people edits with faces | **Opus** | `feat/faces-assign` | L4 | [ ] |
+| 4a | E3 assignment rules, `db/face_groups.py`, people edits with faces | **Opus** | `feat/faces-assign` | L4 | [x] |
 | 4a | E4 Unnamed groups page | Sonnet | `feat/faces-groups-page` | L4 | [x] |
 | 4a | E5 person Faces strip, Review suggestions, round covers | Sonnet | `feat/faces-person-faces` | L4 | [x] |
 | 4b | E6a grouping step, Re-group, apply lock | **Opus** | `feat/faces-grouping` | E1f, E3 | [ ] |
@@ -609,10 +609,10 @@ Owns `imagory/faces/assign.py` (new), `imagory/db/face_groups.py`, `imagory/db/f
 `imagory/db/people.py`, `imagory/db/__init__.py`, `tests/db_helpers.py` (face helpers only),
 `tests/unit/test_faces_assign.py`, `tests/integration/test_face_groups_db.py`,
 `tests/integration/test_people_faces.py` (new).
-- [ ] `assign.py` as its contract; unit tests: stable keys (majority kept, split, merge, ties by size, one key per label), plans for regroup and incremental, `should_regroup` boundaries
-- [ ] `db/face_groups.py` as its contract, all SQL there; `sync_face_links` in `db/faces.py`, used by `save_detected` too
-- [ ] `db/people.py` face rules (merge, delete, Remove from person) as the contract says
-- [ ] Integration tests: confirmed faces never move in a regroup; rejections hold; `auto` joins write face links and a tombstone blocks them; Remove from person writes rejections; delete clears assignment; merge carries faces, rejections and cover; apply after edits made while the helper worked (confirmed, rejected, deleted person, hidden face, gone group); name, merge and reject followed by a re-group undoes none of them; the 50-reference cap; Delete all face data still keeps Takeout and manual people
+- [x] `assign.py` as its contract; unit tests: stable keys (majority kept, split, merge, ties by size, one key per label), plans for regroup and incremental, `should_regroup` boundaries
+- [x] `db/face_groups.py` as its contract, all SQL there; `sync_face_links` in `db/faces.py`, used by `save_detected` too
+- [x] `db/people.py` face rules (merge, delete, Remove from person) as the contract says
+- [x] Integration tests: confirmed faces never move in a regroup; rejections hold; `auto` joins write face links and a tombstone blocks them; Remove from person writes rejections; delete clears assignment; merge carries faces, rejections and cover; apply after edits made while the helper worked (confirmed, rejected, deleted person, hidden face, gone group); name, merge and reject followed by a re-group undoes none of them; the 50-reference cap; Delete all face data still keeps Takeout and manual people
 
 ### E4 Unnamed groups page (Sonnet, `feat/faces-groups-page`)
 Owns `imagory/ui/face_groups_page.py` (new), `tests/ui/test_face_groups_page.py` (new).
@@ -694,6 +694,7 @@ settled ones.
 | 2026-11-28 | E4 Unnamed groups page merged (agent's suite: 919 passed, 4 skipped, 1 flaky face-run timing test that passed on rerun); screenshots checked in both themes. Lead fix: hidden groups can't be selected | `1d96bac`, `983c232` |
 | 2026-11-28 | E5 person Faces strip, Review suggestions dialog, round avatars merged (agent's suite: 929 passed, 4 skipped); screenshots checked. Lead fix: the dialog escapes the name; one `MENU_STYLE` for both pages | `9121354`, `c6ad9a0` |
 | 2026-11-28 | E1 helper `cluster`/`similar` merged (agent's suite: 925 passed, 4 skipped) | `8547e88` |
+| 2026-11-28 | E3 assignment rules, `db/face_groups.py`, people edits with faces merged (agent's suite: 963 passed, 4 skipped). Lead fix: a merge resyncs the target's face photos too (a target auto face the source rejected kept a stale link) | `ca66fcb`, `a71bd2f` |
 
 ## Decisions log (lead)
 
@@ -727,3 +728,5 @@ settled ones.
 | 2026-11-28 | E4: hidden groups show only Unhide (no name box or chip); every tile keeps the chip's space so rows line up; a plain click selects one tile (the Shift anchor). Lead: hidden groups can't be selected. `_MENU_STYLE` is duplicated from `people_page.py`: the lead merges the two after E5 |
 | 2026-11-28 | E5: `PeoplePage` and `PersonBar` take `face_crops=` as a keyword (the window passes `self` second today); tiles are 130–180 px avatars with the name and count under them; the Review dialog has **Close** besides **Done** (unanswered faces stay suggestions); `set_candidates([])` shows the empty state, so the window calls `set_busy` before ranking |
 | 2026-11-28 | E1: a full regroup of 100k synthetic faces took 74 s at 336 MB peak, 200k took 259 s at 628 MB, on a loaded machine (S2 measured about 95 s for 200k). Chinese Whispers now stops only when no face wants another label (the spike could stop early and leave stray one-face groups), which costs passes. **Phase 5 performance pass:** time 200k on a quiet machine against the 3-minute target and tune the pass schedule if needed. A mismatched chunk drops the request without a reply; the app never sends one |
+| 2026-11-28 | E3: the face-link rule holds everywhere (a `face` link exactly when a face has the person and no tombstone), so Add to person and both resets resync face links after clearing tombstones; face assignments themselves stay. Merge: a confirmed face beats a rejection, a rejection beats an auto face. Only face rejections go to the helper; group rejections only block chips. Stable-key ties go to the lowest old group id. Groups an edit leaves empty are deleted by the next group step (they don't list). `json_each` passes id lists (SQLite 3.38+, in Python 3.12's builds). SQLite reuses a deleted group's id, so `apply_grouping` reads existing ids before creating any |
+| 2026-11-28 | Lead (E3 questions): an incremental step places only new faces, so a grouped face or a face whose person was deleted joins a person named later only at the next full re-group (110% growth or **Re-group**). Accepted: incremental steps stay cheap, and naming a group confirms its own faces at once. Apply runs about three statements per placement: E6a measures it at 100k faces |
