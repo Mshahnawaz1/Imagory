@@ -73,6 +73,7 @@ from imagory.db.cleanup import (
     upsert_extra_files,
 )
 from imagory.db.connection import connect, transaction, utc_now
+from imagory.db.face_groups import FaceCrop, FaceGroup, PersonFace
 from imagory.db.faces import (
     FaceCounts,
     FaceWork,
@@ -246,6 +247,9 @@ __all__ = [
     "people_for_photo",
     "FaceWork",
     "FaceCounts",
+    "FaceCrop",
+    "FaceGroup",
+    "PersonFace",
     "face_work",
     "save_detected",
     "clear_face_errors",

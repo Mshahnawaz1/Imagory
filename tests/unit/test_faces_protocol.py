@@ -80,3 +80,65 @@ def test_bad_face_raises_protocol_error(change):
     data["items"][0]["faces"][0].update(change)
     with pytest.raises(ProtocolError):
         protocol.decode_reply(json.dumps(data))
+
+
+VECTORS = (
+    protocol.FaceVector(1, bytes(range(256)), person_id=5),
+    protocol.FaceVector(2, bytes(256), group_id=9, rejected=(5, 6)),
+    protocol.FaceVector(3, b"\x01\x02"),
+)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        protocol.Cluster(3, "m", group=0.42, join=0.45, regroup=True),
+        protocol.Similar(4, "m", min_score=0.33),
+        protocol.FaceChunk(3, VECTORS),
+        protocol.FacesEnd(3),
+    ],
+)
+def test_grouping_requests_round_trip(message):
+    assert protocol.decode_request(protocol.encode(message)) == message
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        protocol.Clustered(3, joins=((1, 5), (2, 6)), groups=((3, 0), (4, 0))),
+        protocol.Clustered(3, joins=(), groups=()),
+        protocol.Ranked(4, matches=((7, 0.41), (8, 0.35))),
+    ],
+)
+def test_grouping_replies_round_trip(message):
+    assert protocol.decode_reply(protocol.encode(message)) == message
+
+
+def test_chunks_split_faces_and_end():
+    faces = [protocol.FaceVector(i, b"\x00\x00") for i in range(protocol.CHUNK_FACES * 2 + 1)]
+    messages = list(protocol.chunks(8, faces))
+    assert [len(m.faces) for m in messages[:-1]] == [protocol.CHUNK_FACES] * 2 + [1]
+    assert messages[-1] == protocol.FacesEnd(8)
+    assert [f for m in messages[:-1] for f in m.faces] == faces
+    assert list(protocol.chunks(8, [])) == [protocol.FacesEnd(8)]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        '{"type": "cluster", "request_id": 1, "model_id": "m", "group": 0.4}',
+        '{"type": "faces", "request_id": 1, "faces": [{"face_id": 1}]}',
+        '{"type": "faces", "request_id": 1, "faces": [{"face_id": 1, "embedding": "!"}]}',
+        '{"type": "end"}',
+    ],
+)
+def test_bad_grouping_requests_raise_protocol_error(line):
+    with pytest.raises(ProtocolError):
+        protocol.decode_request(line)
+
+
+def test_bad_clustered_raises_protocol_error():
+    with pytest.raises(ProtocolError):
+        protocol.decode_reply(
+            '{"type": "clustered", "request_id": 1, "joins": [[1]], "groups": []}'
+        )

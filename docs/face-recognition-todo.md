@@ -2,8 +2,8 @@
 
 Work breakdown for `docs/face-recognition.md` (the plan holds the decisions; this file holds who
 does what, in which order, on which model). Phase 1 (editable people) is done and in 0.3.0. This
-file covers phase 0 (spikes) and phase 2 (extension format and install) now, and outlines phases 3
-and 4, which are split into exact tasks once the runtime is chosen. Move this file to
+file covers phase 0 (spikes), phase 2 (extension format and install), phase 3 (detection runs)
+and phase 4 (groups, naming and suggestions). Move this file to
 `docs/archive/` when phase 4 is merged.
 
 Tick a box only when the item is implemented, tested and committed on its branch. Only the lead
@@ -78,7 +78,15 @@ edits this file and ticks the **Merged** column.
 | 3a | D7 crop regeneration in the app | Haiku | `feat/faces-crops` | L2 | [x] |
 | 3b | D5 `faces/pipeline.py` | **Opus** | `feat/faces-pipeline` | D1, D4 | [x] |
 | 3c | D6 face thread and wiring | **Opus** | `feat/faces-run` | D5 | [x] |
-| 4 | Phase 4: groups, naming and suggestions (split at the end of wave 3) | mixed | — | wave 3 | [ ] |
+| 4 | L4 phase 4 contracts (protocol grouping messages, dataclasses, `ui/face_crops.py`) | Lead | `feat/faces` | wave 3 | [x] |
+| 4a | E1 helper `cluster` and `similar` | Sonnet | `feat/faces-helper-cluster` | L4 | [ ] |
+| 4a | E1f fake helper `cluster` and `similar` | Haiku | `feat/faces-fake-cluster` | L4 | [ ] |
+| 4a | E2 `faces/suggest.py` | Sonnet | `feat/faces-suggest` | L4 | [ ] |
+| 4a | E3 assignment rules, `db/face_groups.py`, people edits with faces | **Opus** | `feat/faces-assign` | L4 | [ ] |
+| 4a | E4 Unnamed groups page | Sonnet | `feat/faces-groups-page` | L4 | [ ] |
+| 4a | E5 person Faces strip, Review suggestions, round covers | Sonnet | `feat/faces-person-faces` | L4 | [ ] |
+| 4b | E6a grouping step, Re-group, apply lock | **Opus** | `feat/faces-grouping` | E1f, E3 | [ ] |
+| 4c | E6b wiring the pages | Sonnet | `feat/faces-people-wiring` | E2, E4, E5, E6a | [ ] |
 
 ## Wave 0 (lead, on `feat/faces`)
 
@@ -403,16 +411,239 @@ Owns `imagory/thumbs.py` (one function), `imagory/paths.py` (`face_crops_dir(roo
 - [x] `ui/faces_thread.py` (the only writer of face data during a run), **Find faces** with an estimate, status-bar progress and **Pause**, **Retry failed**, **Low impact** (half the threads), **Delete all face data** (confirm, names face-only people), automatic run after a completed scan once the first run has finished, Scan pausing and then resuming the run, no run during cleanup and no cleanup during a run, closing the app during a run; `faces.active_model` setting; helper log in `logs/faces-helper.log`
 - [x] UI tests with the fake helper; `run-app` check in both themes
 
-## Phase 4 draft (split after wave 3)
+## Phase 4: groups, naming and suggestions
 
-| Task | Model |
-| --- | --- |
-| E1 helper `cluster` and `similar` (from S2) | Sonnet |
-| E2 `faces/suggest.py` Takeout name suggestions (pure) | Sonnet |
-| E3 assignment rules, `photo_people` face links, rejections; clear `assignment` whenever a face's person is cleared | **Opus** |
-| E4 Unnamed groups page | Sonnet |
-| E5 person Faces strip, Review suggestions, cover face | Sonnet |
-| E6 wiring: Re-group, suggestion flows, people-edit lock during apply | Sonnet |
+Waves: **4a** E1, E1f, E2, E3, E4, E5 in parallel; **4b** E6a after E1f and E3; **4c** E6b after
+E2, E4, E5 and E6a. Thresholds stay group 0.42, join 0.45, suggest 0.33 (from the model entry in
+`extension.json`; the app passes them to the helper) until the author's eval run replaces them.
+
+**Setup for every phase 4 agent** (replaces rule 1, because worktrees start from an old
+commit): `git branch -m <branch>`; then, with no commits of your own yet,
+`git reset --hard feat/faces` and check `git log -1` shows the commit named in your prompt; then
+`uv sync --all-packages`. Qt tests run alone need `QT_QPA_PLATFORM=offscreen`.
+
+### L4 contracts (lead, done)
+- [x] `protocol.py`: `FaceVector`, `Cluster`, `Similar`, `FaceChunk` (`faces`), `FacesEnd` (`end`), `Clustered`, `Ranked`, `CHUNK_FACES = 1000`, `chunks()`; tests in `tests/unit/test_faces_protocol.py`. Still protocol 1 (nothing released)
+- [x] `db/face_groups.py` dataclasses `FaceCrop`, `FaceGroup`, `PersonFace` (re-exported by `db`); `faces/suggest.py` dataclasses `GroupPhoto`, `Suggestion`
+- [x] `ui/face_crops.py`: `FaceCrops`, a `PooledThumbnailProvider` for `FaceCrop` items (regenerates missing crops with `thumbs.ensure_face_crop`); test in `tests/ui/test_face_crops_ui.py`
+
+### Contract: `imagory/faces/assign.py` (E3 implements; E6a calls). Pure, no database
+
+```python
+REGROUP_GROWTH = 1.10    # a full re-group once unassigned faces reach 110% of the last one's
+
+@dataclass(frozen=True)
+class FacePlacement:
+    face_id: int
+    person_id: int | None   # the auto person, or None
+    group: int | None       # an existing face_groups id, a new group (-1, -2, ...), or None
+
+@dataclass(frozen=True)
+class GroupingPlan:
+    regroup: bool
+    placements: tuple[FacePlacement, ...]
+    new_groups: int         # keys -1 .. -new_groups
+
+def should_regroup(unassigned: int, at_last_regroup: int | None) -> bool
+    # True when there was no full re-group yet, or unassigned >= at_last_regroup * 1.10
+    # and unassigned > at_last_regroup
+def stable_keys(old: Mapping[int, int], new: Mapping[int, int]) -> dict[int, int]
+    # old: face id -> group id before; new: face id -> label from the helper. Returns
+    # label -> old group id it keeps: an old group's id goes to the label holding more than
+    # half of the old group's faces, largest overlaps first, each id and label used once
+def plan_grouping(sent: Sequence[FaceVector], reply: Clustered, regroup: bool) -> GroupingPlan
+    # one placement per face the step may move: with regroup every sent face without a
+    # person_id, otherwise those with no group_id either. person = its join, else None;
+    # a joined face has no group; with regroup a label keeps its stable key or becomes a new
+    # group; without it the label is the existing group id
+```
+
+### Contract: `imagory/db/face_groups.py` (E3 implements; E6a and E6b call)
+
+```python
+REFERENCE_FACES = 50     # confirmed faces per person sent as references
+
+# --- grouping run (face thread; the caller commits apply_grouping in one transaction) ---
+def grouping_faces(conn, model_id: str, regroup: bool) -> list[FaceVector]
+    # references: each person's confirmed, unhidden faces of the model, at most 50 (highest
+    # quality, then lowest id), with person_id. regroup: also every unhidden face that isn't
+    # confirmed (person_id None, its group_id and rejections). Otherwise: also the unhidden
+    # faces with no person and a group, and those with no person and no group created at or
+    # after the start of the last finished group step (all of them if there was none)
+def unassigned_faces(conn, model_id: str) -> int          # no person, not hidden
+def last_regroup_faces(conn, model_id: str) -> int | None
+    # `faces` of the newest face_runs row with kind 'group' and status 'done'
+def apply_grouping(conn, model_id: str, plan: GroupingPlan) -> None
+    # writes the placements, creates the new groups, deletes groups left with no face, and
+    # syncs face links on the photos touched. Safe against edits made while the helper
+    # worked: never changes a face now confirmed, hidden or gone; never joins a face to a
+    # person who is gone or rejected for it; a kept key whose group is gone gets a new group
+
+# --- people edits from the UI (each its own transaction) ---
+def confirm_faces(conn, person_id: int, face_ids: Iterable[int]) -> None
+    # confirmed, group cleared; drops that person's rejection of these faces and the photo's
+    # tombstone for the person (the user said so, like Add to person); links
+def reject_faces(conn, person_id: int, face_ids: Iterable[int]) -> None
+    # face_rejections; the person's faces among them lose person, assignment and group
+def name_group(conn, group_id: int, person_id: int) -> None
+    # confirm_faces for every unhidden face of the group with no person; delete the group
+def reject_group(conn, group_id: int, person_id: int) -> None      # "Is this Ana? No"
+def set_group_hidden(conn, group_id: int, hidden: bool) -> None    # Not a person / Unhide
+def set_cover_face(conn, person_id: int, face_id: int | None) -> None
+
+# --- reads for the UI ---
+def list_face_groups(conn, model_id: str) -> list[FaceGroup]
+    # groups with at least one unhidden face that has no person, hidden ones included,
+    # most faces first; cover = best face (quality, then lowest id)
+def group_suggestion_photos(conn, model_id: str) -> dict[int, list[GroupPhoto]]
+    # per group: its distinct photos, each with the model's face count and Takeout people
+def group_rejected_people(conn, model_id: str) -> dict[int, set[int]]
+def person_faces(conn, person_id: int, model_id: str) -> list[PersonFace]
+    # unhidden faces with that person: confirmed first, then auto; each by quality
+def cover_faces(conn, model_id: str) -> dict[int, FaceCrop]
+    # per person: cover_face_id if it is still theirs and unhidden, else the best confirmed
+    # face, else the best auto face
+def review_faces(conn, person_id: int, model_id: str) -> list[FaceVector]
+    # the person's references (as in grouping_faces) and the candidates: unhidden faces with
+    # no person and no rejection for this person (person_id None)
+def face_crops(conn, face_ids: Sequence[int]) -> list[FaceCrop]   # in the order given
+```
+
+`db/people.py` edits that touch faces (E3): **merge** moves the source's faces (assignment
+kept), its face and group rejections (dropped where the face is confirmed for the target), and
+its cover if the target has none; **delete** clears its faces' person and assignment;
+**Remove from person** also writes `face_rejections` for the person's faces on those photos and
+clears them. `db/faces.py`: one `sync_face_links(conn, photo_ids)` replaces
+`_drop_faceless_links`: a `face` link for each person a face on the photo has, unless a
+tombstone exists, and none for anyone else.
+
+### Contract: `imagory/faces/suggest.py` (E2 implements; E6b calls)
+
+```python
+MIN_SHARE, MIN_PHOTOS, MIN_LEAD = 0.60, 3, 0.20
+def suggest_person(photos: Sequence[GroupPhoto], excluded: Collection[int]) -> Suggestion | None
+    # weight 2 for a photo with one face, else 1; share = weighted photos with the person /
+    # all weighted photos. Suggest the best person when share >= 0.60, on >= 3 photos, and
+    # every other person (excluded ones too) is at least 20 points lower. Never an excluded
+    # person (rejected for the group, hidden); deleted names have no person, so never appear
+```
+
+### Contract: UI widgets (no database access; the window passes data in and listens)
+
+```python
+# imagory/ui/face_groups_page.py (E4)
+GroupTile = tuple[FaceGroup, tuple[int, str] | None]   # the group and its suggestion (person id, name)
+
+class FaceGroupsPage(QScrollArea):
+    nameEntered = Signal(list, str)          # group ids (one, or the selection), the name typed
+    suggestionAnswered = Signal(int, int, bool)  # group id, person id, yes
+    hideRequested = Signal(list)             # group ids: Not a person / Hide
+    unhideRequested = Signal(int)
+    def __init__(self, crops: ThumbnailProvider, parent=None)
+    def set_groups(self, tiles: Sequence[GroupTile]) -> None
+        # 3+ faces in the main grid, 2-face groups under a closed "Other faces", hidden groups
+        # under a closed "Hidden groups"; an empty state when there are none
+    def set_people_names(self, names: Sequence[str]) -> None   # completer of the name boxes
+    def set_actions_enabled(self, enabled: bool) -> None       # off while results are applied
+
+# imagory/ui/person_faces.py (E5)
+class FacesStrip(QWidget):                   # above a person's grid; hidden with no faces
+    rejectRequested = Signal(list)           # face ids: "Not <name>"
+    coverRequested = Signal(int)             # face id: "Use as cover"
+    reviewRequested = Signal()               # "Review suggestions"
+    def __init__(self, crops: ThumbnailProvider, parent=None)
+    def set_person(self, name: str, faces: Sequence[PersonFace]) -> None
+    def set_actions_enabled(self, enabled: bool) -> None
+
+class ReviewSuggestionsDialog(QDialog):
+    answered = Signal(list, list)            # confirmed face ids, rejected face ids (one page)
+    def __init__(self, name: str, crops: ThumbnailProvider, parent=None)
+    def set_busy(self, text: str | None) -> None     # while the helper ranks
+    def set_candidates(self, faces: Sequence[FaceCrop]) -> None   # best first, pages of 50
+```
+
+People page (E5, `people_page.py`): round face avatars with the name under them (author,
+2026-11-28). `PersonCover = tuple[Person, FaceCrop | GridPhoto | None]`: a face crop when the
+person has one, else their newest photo cropped round, else their initial. The person bar's
+avatar the same way. `PeoplePage` and `PersonBar` take a second provider for face crops.
+
+### Contract: `imagory/faces/grouping.py` (E6a implements; the face thread calls)
+
+```python
+@dataclass(frozen=True)
+class GroupingResult:
+    regrouped: bool; joined: int; grouped: int; groups: int
+
+def run_grouping(conn, helper: client.Helper, model_id: str, thresholds: Mapping[str, float],
+                 force_regroup: bool, on_apply: Callable[[bool], None]) -> GroupingResult
+    # record a face_runs 'group' row; regroup if forced or should_regroup; send Cluster and
+    # chunks; check the Clustered request id; plan; on_apply(True), apply in one transaction,
+    # on_apply(False) (in a finally); finish the run 'done' (faces = unassigned after) or
+    # 'joined'. HelperError propagates with nothing applied
+def rank_similar(helper: client.Helper, model_id: str, faces: Sequence[FaceVector],
+                 min_score: float) -> list[tuple[int, float]]
+```
+
+### E1 helper `cluster` and `similar` (Sonnet, `feat/faces-helper-cluster`)
+Owns `extensions/faces/imagory_faces/cluster.py` (new), `extensions/faces/imagory_faces/__main__.py`,
+`extensions/faces/tests/test_cluster.py` (new), `extensions/faces/tests/test_helper.py`.
+- [ ] Port S2 (`git show spike/faces-clustering:spikes/faces/clustering/common.py`): exact blocked kNN (k = 10, 1,024 blocks, upper triangle, k-th best pruning, floor = the group threshold), damped Chinese Whispers with a fixed seed; groups of one face get no label; labels 0, 1, ... by smallest face id
+- [ ] Step 1 join: top-3 mean cosine against each person's references, rejected people skipped, float32 maths on float16 input; step 2 as the `Cluster` docstring says for `regroup` true and false; `Similar` ranking with the same score
+- [ ] `__main__.py`: `Cluster`/`Similar`, then `FaceChunk`s, then `FacesEnd`, then one reply; a chunk or end for another request id is logged and the request dropped; the detector is released before clustering so the process stays under 1 GB
+- [ ] Tests: synthetic Gaussian clusters (port `make_data`, small and seeded): groups match the truth, references never moved, rejections held, incremental joins the nearest group, ranking order; the protocol loop with `cluster` and `similar`; sockets stay blocked
+- [ ] Once at the end: time and peak memory for 100k (200k if over 1.5 GB is free) faces, in the report
+
+### E1f fake helper `cluster` and `similar` (Haiku, `feat/faces-fake-cluster`)
+Owns `tests/fake_faces_helper.py`, `tests/integration/test_faces_client.py`.
+- [ ] Pure Python (no NumPy), same rules as the `Cluster` and `Similar` docstrings, except step 2 with `regroup` uses connected components of edges at or above `group` instead of Chinese Whispers; labels 0, 1, ... by smallest face id, groups of one unlisted
+- [ ] Mode `crash-on-cluster`: exits with code 5 on `FacesEnd` of a `Cluster` without answering
+- [ ] Client tests: a cluster round trip through `client.Helper` with three fake identities (two groups plus one join to a reference), a similar round trip, the crash mode raises `HelperError`
+
+### E2 `faces/suggest.py` (Sonnet, `feat/faces-suggest`)
+Owns `imagory/faces/suggest.py` (keep the dataclasses), `tests/unit/test_faces_suggest.py`.
+- [ ] `suggest_person` and the three constants as the contract says
+- [ ] Tests: each rule at its boundary (exactly 60%, 3 photos, a 20-point lead), single-face photos count double, excluded people never suggested but still rivals, no photos, ties
+
+### E3 assignment rules and `db/face_groups.py` (**Opus**, `feat/faces-assign`)
+Owns `imagory/faces/assign.py` (new), `imagory/db/face_groups.py`, `imagory/db/faces.py`,
+`imagory/db/people.py`, `imagory/db/__init__.py`, `tests/db_helpers.py` (face helpers only),
+`tests/unit/test_faces_assign.py`, `tests/integration/test_face_groups_db.py`,
+`tests/integration/test_people_faces.py` (new).
+- [ ] `assign.py` as its contract; unit tests: stable keys (majority kept, split, merge, ties by size, one key per label), plans for regroup and incremental, `should_regroup` boundaries
+- [ ] `db/face_groups.py` as its contract, all SQL there; `sync_face_links` in `db/faces.py`, used by `save_detected` too
+- [ ] `db/people.py` face rules (merge, delete, Remove from person) as the contract says
+- [ ] Integration tests: confirmed faces never move in a regroup; rejections hold; `auto` joins write face links and a tombstone blocks them; Remove from person writes rejections; delete clears assignment; merge carries faces, rejections and cover; apply after edits made while the helper worked (confirmed, rejected, deleted person, hidden face, gone group); name, merge and reject followed by a re-group undoes none of them; the 50-reference cap; Delete all face data still keeps Takeout and manual people
+
+### E4 Unnamed groups page (Sonnet, `feat/faces-groups-page`)
+Owns `imagory/ui/face_groups_page.py` (new), `tests/ui/test_face_groups_page.py` (new).
+- [ ] The widget contract: round crops (reuse `people_page.draw_cover` with a round radius), face count under each, a name box with a completer (Enter emits `nameEntered`), the chip "Is this **Ana**? Yes / No", a menu with Not a person / Hide (Unhide in Hidden groups), Ctrl-click and Shift-click selection with a **Name these…** button for the selection
+- [ ] Theme tokens from `ui/theme.py`; keyboard reachable; tests with `qtbot` for every signal and section; screenshots in both themes from a small test harness (the window wiring comes in E6b)
+
+### E5 person Faces strip, Review suggestions, round covers (Sonnet, `feat/faces-person-faces`)
+Owns `imagory/ui/person_faces.py` (new), `imagory/ui/people_page.py`,
+`tests/ui/test_person_faces.py` (new), `tests/ui/test_people_page.py`.
+- [ ] `FacesStrip` and `ReviewSuggestionsDialog` as the contract says: multi-select crops, **Not <name>**, **Use as cover** in the right-click menu, auto faces marked subtly; the dialog pages 50 at a time, each face Yes / No / skip, **Done** emits one page
+- [ ] People page round avatars and the person bar's avatar (contract above); the window keeps passing `GridPhoto` covers until E6b, so nothing else changes. Keep `draw_cover`'s signature: E4 uses it
+- [ ] Tests with `qtbot`; screenshots in both themes from a test harness
+
+### E6a grouping step, Re-group and the apply lock (**Opus**, `feat/faces-grouping`, after E1f and E3)
+Owns `imagory/faces/grouping.py` (new), `imagory/ui/faces_thread.py`, `imagory/ui/faces_dialog.py`,
+`imagory/ui/main_window/faces.py`, `imagory/ui/main_window/people.py` (the lock check only),
+`tests/integration/test_faces_grouping.py` (new), `tests/ui/test_faces_run.py`, `tests/ui/test_faces_dialog.py`.
+- [ ] `grouping.py` as its contract, thresholds from the installed model entry
+- [ ] The face thread runs a group step after every detection run that wasn't paused (none after a pause, a failure or a kill), on the same helper; `applying` signal; `FacesThread(regroup=True)` for **Re-group** in the dialog (detection first if there is work)
+- [ ] People edits (the People menu, person menus, the person bar) are disabled only while results are applied; a `SimilarThread` (own connection, read-only, own helper) for Review suggestions returning `FaceCrop`s best first with their scores
+- [ ] Status text for the group step ("Grouping faces…"), failures as for detection; tests with the fake helper: a first run groups, an incremental run joins, a forced re-group, crash on cluster applies nothing, pause skips grouping, the lock is on only during apply, source unchanged
+
+### E6b wiring the pages (Sonnet, `feat/faces-people-wiring`, after E2, E4, E5 and E6a)
+Owns `imagory/ui/main_window/window.py`, `imagory/ui/main_window/people.py`,
+`imagory/ui/main_window/face_groups.py` (new controller), `imagory/ui/sidebar.py`,
+`scripts/drive_app.py`, `tests/ui/test_face_groups_wiring.py` (new), `tests/ui/test_people_page.py` if needed.
+- [ ] Sidebar **Unnamed groups** entry inside People (shown only when the model has groups) opening the groups page; chips from `suggest_person` with excluded = group rejections and hidden people
+- [ ] Name box: an existing name asks to join that person (confirm), a new name creates the person (`find_or_create_person`), then `name_group`; **Name these…** names each selected group; Yes = `name_group`, No = `reject_group`; Hide and Unhide
+- [ ] Person view: the Faces strip above the grid (Not <name> = `reject_faces`, Use as cover), **Review suggestions** (runs `SimilarThread`, then `confirm_faces` / `reject_faces`), **Choose cover face** in the person actions; People page and person bar use `cover_faces`
+- [ ] Pages refresh after a face run, a group step and every edit; all edits off while results are applied
+- [ ] `drive_app.py` and the `run-app` check: fake helper run, groups page, naming, person strip, screenshots in both themes
 
 ## Lead review checklist (every branch)
 
@@ -455,6 +686,8 @@ settled ones.
 | 2026-11-28 | Wave 3c started: D6 face thread and wiring (Opus) | — |
 | 2026-11-28 | D6 face thread and wiring merged (agent's suite: 893 passed); lead fix: a failed automatic run reports only in the status bar; full suite 894 passed, 4 skipped | `6dd385c` |
 | 2026-11-28 | Phase 3 done. Phase 4 to start in a new lead session (prompt given to the author) | — |
+| 2026-11-28 | Phase 4 lead session: full suite on `feat/faces` 894 passed, 4 skipped | `cda6e13` |
+| 2026-11-28 | L4 phase 4 contracts (grouping protocol messages, `FaceCrop`/`FaceGroup`/`PersonFace`, `GroupPhoto`/`Suggestion`, `ui/face_crops.py`); phase 4 split into tasks; plan and PRD §16 updated | L4COMMIT |
 
 ## Decisions log (lead)
 
@@ -480,3 +713,8 @@ settled ones.
 | 2026-11-28 | D5: the pipeline records its own `face_runs` row ('done', 'stopped', 'failed'), like the scanner records `scan_runs`. Commits are per batch of 32, not about 200 photos. Closing the app kills the helper; the run then ends 'failed' and the thread must treat that as an expected stop. Progress comes from one `face_counts` call plus per-batch updates |
 | 2026-11-28 | D6: a scan waits for the paused face run to stop before it starts, so two writers never overlap (no SQLite busy errors); a run the user paused isn't resumed after the scan. Closing kills the helper (the plan said "waits for the batch"; changed so closing is instant). Settings `faces.active_model`, `faces.first_run_done`, `faces.low_impact`; Delete all face data clears the first two and runs off the main thread, also offered when the program is missing. `db.face_only_people` holds the "made by faces" rule for both the confirmation and the delete. Face runs show status text and Pause, no progress bar. Lead: an automatic run that fails reports in the status bar only. Open for later: switching models (`faces.active_model` naming a model the extension lacks); the estimate's 0.4 s per photo until the author's eval |
 | 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |
+| 2026-11-28 | Phase 4 (author): the Unnamed groups page is an entry in the People section (as planned); thresholds stay 0.42 / 0.45 / 0.33 until the eval run; People page tiles become **round face avatars** with the name under them; Review suggestions are computed **on demand** by the helper's `similar` (needs the extension; always fresh; no schema change); group chips come from **Takeout names only** (similarity to known people works per face through auto joins and Review suggestions) |
+| 2026-11-28 | L4 (lead): the grouping messages join protocol 1, since no protocol is released. Faces go in chunks of 1,000 (`faces`) ended by `end`, after a `cluster` or `similar` header. `clustered` holds step 1 joins and step 2 labels only. The helper stays stateless: stable group keys are worked out in the app (`faces/assign.py`) from the group ids it sent. The app picks each person's references (at most 50 confirmed faces, best quality first); the helper scores with the top-3 mean |
+| 2026-11-28 | L4 (lead): **incremental** step = step 1 plus "join the group of the most similar grouped face" for new faces (no person, no group, created since the last group step); **full re-group** when there was none yet, unassigned faces reached 110% of the last one's count, or on Re-group. Group steps are `face_runs` rows of kind `group`, status `done` (full, `faces` = unassigned faces after it) or `joined` (incremental), so no schema change. Every detection run that wasn't paused is followed by a group step on the same helper, which releases its models first to stay under 1 GB. Re-group is a face run with a forced full re-group |
+| 2026-11-28 | L4 (lead): the apply step is one transaction that re-checks every face against edits made while the helper worked (never overrides a confirmed or hidden face, a rejection, or a deleted person), so people edits are locked only during apply. Naming a group confirms its faces and deletes the group row. Groups of one face get no row; groups of two wait under **Other faces**; hidden groups are listed closed for Unhide. Confirming a face clears that person's rejection of it and the photo's tombstone (the user said so, like Add to person). Merge moves faces, rejections and the cover; delete clears assignments; Remove from person writes face rejections |
+| 2026-11-28 | L4 (lead): Takeout suggestions count every name as a rival, rejected and hidden ones too, so a mixed group gets no chip. A person with no faces keeps their newest photo as a round cover, then their initial, so libraries without the extension keep their covers (lead's reading of "round face avatar"; the author may prefer initials) |

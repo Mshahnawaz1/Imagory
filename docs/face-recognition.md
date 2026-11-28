@@ -97,21 +97,24 @@ Phase 1 adds editing to the existing People section (see [Phase 1](#phase-1-edit
 
 The sidebar's People section (closed by default) lists:
 
-1. **Named people**, most photos first, as today. A person's photo count includes photos linked by Takeout, by hand and through confirmed faces.
+1. **Named people**, most photos first, as today. A person's photo count includes photos linked by Takeout, by hand and through faces (confirmed and auto).
+
+On the People page each person is a **round face avatar** with the name under it (agreed 2026-11-28): the chosen cover face, else their best confirmed face, else their best auto face. A person with no faces shows their newest photo cropped round, then their initial. The person bar uses the same avatar.
 2. **Unnamed groups** (one entry, shown only with the extension's data present): opens a page of face groups.
 3. **Hidden people** at the bottom, collapsed.
 
 **Unnamed groups page** (a new view in the main area, not a dialog):
-- A grid of round face crops, one per group, largest groups first, with the photo count under each. Groups smaller than 3 faces are not listed there; they wait under **Other faces**.
+- A grid of round face crops, one per group, largest groups first, with the face count under each. Groups of 2 faces wait under a closed **Other faces**; hidden groups are listed under a closed **Hidden groups**, with Unhide.
 - Each group shows a name box. Typing a name that exists offers to join that person (merge). Typing a new name creates the person.
 - A **suggestion chip** appears when Takeout names point to one name: "Is this **Ana**? Yes / No". Yes joins the group to Ana. No records a rejection, so it is not suggested again.
 - **Not a person / Hide** hides the group (for strangers in the background, statues, posters).
-- Ctrl-click several groups, then **Merge** combines them into one person.
+- Ctrl-click several groups, then **Name these…** gives them all one person (a merge).
+- Naming a group confirms each of its faces for the person and removes the group.
 
 **Person view** (opening a person):
 - The usual month-grouped grid, filtered to the person, combined with the other filters as today.
 - A **Faces** strip above the grid (only for people with faces) to review the person's face crops. Selecting crops and pressing **Not Ana** removes them from the person (a rejection). Each removed face goes back to unassigned.
-- **Review suggestions**: faces the model thinks are this person (similar but below the auto-join threshold). Confirm or reject each, in pages of 50.
+- **Review suggestions**: faces the model thinks are this person (similar but below the auto-join threshold), ranked on demand by the helper, so it needs the extension installed. Confirm or reject each, in pages of 50.
 - Actions: Rename, Merge with…, Hide, Delete person (confirm), Choose cover face.
 
 **Viewer**:
@@ -167,7 +170,7 @@ ui/people_view.py    unnamed groups, person faces
 
 ### Protocol (JSON lines over stdin and stdout)
 
-Each message is one line of UTF-8 JSON. Large vectors are base64 of little-endian float32. stderr goes to `logs/faces-helper.log` (rotated by the app).
+Each message is one line of UTF-8 JSON. Embeddings are base64 of little-endian float16. stderr goes to `logs/faces-helper.log` (rotated by the app).
 
 | Direction | Message | Content |
 | --- | --- | --- |
@@ -175,9 +178,10 @@ Each message is one line of UTF-8 JSON. Large vectors are base64 of little-endia
 | helper → app | `hello` | helper version, protocol versions supported, models available (id, embedding size, licence), threads |
 | app → helper | `detect` | batch id, model id, max decode edge, face crops folder, items: `{photo_id, path, content_hash}` |
 | helper → app | `detected` | per item, in order: faces `[{box, landmarks, score, quality, embedding}]` (embedding float16, base64), or `{error}` |
-| app → helper | `cluster` | model id, thresholds, faces `{face_id, embedding, person_id or null, rejected person ids}` streamed in chunks, then `end` |
-| helper → app | `clustered` | `{face_id → group key}`, plus suggested person per group with its similarity |
-| app → helper | `similar` | one person's embeddings and candidate face ids; returns ranked candidates (for Review suggestions) |
+| app → helper | `cluster` | request id, model id, group and join thresholds, `regroup`; then the faces `{face_id, embedding, person_id (confirmed only), group_id, rejected person ids}` in `faces` chunks of 1,000, then `end` |
+| helper → app | `clustered` | step 1 joins `(face id, person id)` and step 2 labels `(face id, label)` |
+| app → helper | `similar` | request id, model id, minimum score; then one person's reference faces and the candidates in `faces` chunks, then `end` |
+| helper → app | `ranked` | `(face id, score)` for the candidates, best first (for Review suggestions) |
 | app → helper | `bye` | exit |
 
 - Versioned: the app refuses a helper whose protocol range doesn't include its own, and says which version to download.
@@ -220,11 +224,13 @@ Each message is one line of UTF-8 JSON. Large vectors are base64 of little-endia
 
 - Runs in the helper after a detection run (and after **Re-group** in the dialog). The app streams the active model's embeddings to it. At 100,000 photos with about 2 faces each that is about 100 MB over the pipe, a few seconds.
 - **Constraints first:** faces the user confirmed for a person stay with that person. Rejections (face × person) are never broken. Clustering only places faces that have no confirmed person.
-- **Step 1, join known people:** each unconfirmed face is compared with each person's confirmed faces (mean of the top 3 cosine similarities, against at most 50 confirmed faces per person). At or above the **join threshold** it is assigned to that person as `auto`. Between the join and the **suggest threshold**, it becomes a suggestion for that person.
-- **Step 2, group the rest:** build an exact k-nearest-neighbour graph (k = 10, 1,024 × 1,024 blocks of matrix products in NumPy, upper triangle only, discarding hits that can't beat a face's current k-th best), keep edges above the group threshold, then run damped Chinese Whispers with a fixed seed. Measured: 200,000 faces in about 95 s with a 429 MB peak on the author's Ryzen 3 5300U under load. Groups get stable keys: after a re-group, an old group's key goes to the new group holding more than half of its faces (largest overlaps first, one key per group); other groups get new keys. In the spike, 10% new faces changed no keys.
+- **Step 1, join known people:** each unconfirmed face is compared with each person's confirmed faces (mean of the top 3 cosine similarities, against at most 50 confirmed faces per person, the best quality ones, chosen by the app). At or above the **join threshold** it is assigned to that person as `auto`. Between the join and the **suggest threshold** it can be offered in **Review suggestions**, which ranks the candidates on demand with the helper's `similar` (agreed 2026-11-28: always fresh, no stored suggestions).
+- **Step 2, group the rest:** build an exact k-nearest-neighbour graph (k = 10, 1,024 × 1,024 blocks of matrix products in NumPy, upper triangle only, discarding hits that can't beat a face's current k-th best), keep edges above the group threshold, then run damped Chinese Whispers with a fixed seed. Measured: 200,000 faces in about 95 s with a 429 MB peak on the author's Ryzen 3 5300U under load. Groups get stable keys: after a re-group, an old group's key goes to the new group holding more than half of its faces (largest overlaps first, one key per group); other groups get new keys. In the spike, 10% new faces changed no keys. The helper stays stateless: the app sends each face's current group and works out the keys itself (`faces/assign.py`), so a hidden or rejected group keeps its state. Groups of one face get no group row.
 - Starting thresholds for SFace cosine similarity: group 0.42, join 0.45, suggest 0.33 (OpenCV's SFace reference threshold is 0.363; the synthetic spike favoured 0.42 to 0.45 for groups). They are tuned on the author's own labelled photos with the eval script from phase 0 (`spikes/faces/eval/faces_eval.py` on branch `spike/faces-eval`; labels and photos never committed) and stored in the model's entry in `extension.json`, so a new model brings its own thresholds.
 - **Quality gate:** faces below a minimum size (about 40 px on the decoded image), detection score, or sharpness are stored but not used as group seeds. They can still join a person in step 1.
-- **Incremental runs:** after a scan, new faces go through step 1 against existing people and groups. A full re-group runs only when unassigned faces have grown by about 10% since the last one, or on **Re-group**.
+- **Incremental runs:** after a scan, new faces (no person, no group, created since the last group step) go through step 1, and those left join the group of their most similar grouped face if it is at or above the group threshold. A full re-group runs when there was none yet, when unassigned faces reach 110% of the count at the last one, or on **Re-group** in the Face recognition dialog. Each group step is a `face_runs` row of kind `group` (status `done` for a full re-group, `joined` for an incremental one).
+- **When it runs (2026-11-28):** after every detection run that wasn't paused, on the same helper, which releases its models first so the process stays under 1 GB.
+- **Applying results:** one transaction that re-checks each face against edits made while the helper worked: a face confirmed, hidden or deleted since is left alone, a person deleted or rejected since is not joined. People edits are locked only during this step.
 
 ### Takeout name suggestions
 
@@ -232,7 +238,7 @@ Pure function in `faces/suggest.py`, tested without Qt or a database:
 
 - For a face group, count the Takeout names (`photo_people` rows with origin `takeout`) on its photos.
 - Suggest name N when N is on at least 60% of the group's photos, on at least 3 photos, and no other name is within 20 percentage points. Photos with exactly one detected face count double (their name almost surely belongs to that face).
-- Never suggest a person the group was already rejected for, or a hidden person.
+- Never suggest a person the group was already rejected for, or a hidden person. Those still count as rivals, so a mixed group gets no suggestion (2026-11-28).
 - Accepting confirms every face in the group for N (`confirmed`) and joins the group to the existing person. The person keeps its Takeout links.
 
 ## Reset to Takeout
