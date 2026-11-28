@@ -14,7 +14,11 @@ a = Analysis(
     binaries=[],
     datas=[],
     hiddenimports=["imagory.faces.crops"],
-    excludes=["tkinter", "unittest", "pydoc", "pytest", "PySide6", "shiboken6"],
+    # The last line is the network code the helper never uses (docs/face-recognition.md,
+    # "Privacy"); smoke_offline.py fails the build if any of it comes back. `socket` stays: the
+    # standard library's multiprocessing imports it, and nothing here opens a connection.
+    excludes=["tkinter", "unittest", "pydoc", "pytest", "PySide6", "shiboken6"]
+    + ["ssl", "http", "urllib.request", "ftplib", "xmlrpc", "asyncio", "smtplib"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
