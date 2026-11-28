@@ -60,6 +60,8 @@ def test_resolve_choice(tmp_path):
     assert data_folder.resolve_choice(empty) == empty
     assert data_folder.resolve_choice(library) == library
     assert data_folder.resolve_choice(other) == other / "Imagory"
+    root = Path(tmp_path.anchor)  # a drive root never gets the subfolder
+    assert data_folder.resolve_choice(root) == root
 
 
 def test_check_refuses_root_overlap_and_file(tmp_path):

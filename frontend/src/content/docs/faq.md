@@ -16,7 +16,7 @@ No. Imagory only reads your photos. It never changes, moves, renames or deletes 
 
 ## Where does Imagory keep its data?
 
-In its own library folder: `%LOCALAPPDATA%\Imagory\` on Windows and `~/.local/share/imagory/` on Linux. See [Troubleshooting](/docs/troubleshooting).
+In the data folder you choose the first time you start it, `Documents\Imagory` on Windows and `~/Imagory` on Linux by default. See [Getting started](/docs/getting-started#where-imagory-keeps-its-data).
 
 ## Is it free?
 
