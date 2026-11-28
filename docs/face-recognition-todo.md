@@ -695,6 +695,7 @@ settled ones.
 | 2026-11-28 | E5 person Faces strip, Review suggestions dialog, round avatars merged (agent's suite: 929 passed, 4 skipped); screenshots checked. Lead fix: the dialog escapes the name; one `MENU_STYLE` for both pages | `9121354`, `c6ad9a0` |
 | 2026-11-28 | E1 helper `cluster`/`similar` merged (agent's suite: 925 passed, 4 skipped) | `8547e88` |
 | 2026-11-28 | E3 assignment rules, `db/face_groups.py`, people edits with faces merged (agent's suite: 963 passed, 4 skipped). Lead fix: a merge resyncs the target's face photos too (a target auto face the source rejected kept a stale link) | `ca66fcb`, `a71bd2f` |
+| 2026-11-28 | Wave 4a merged. Wave 4b started: E6a grouping step, Re-group, apply lock (Opus) | — |
 
 ## Decisions log (lead)
 
