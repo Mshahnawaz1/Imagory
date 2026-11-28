@@ -28,7 +28,7 @@ Steps in order, on `release/v0.3.0`. Notes: `docs/changelog/v0.3.0.md`.
 - [x] Bump the version to 0.3.0 in `pyproject.toml` and `imagory/__init__.py`
 - [x] Check every bullet in `docs/changelog/v0.3.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
 - [x] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.3.0.md` entry (the notes without hashes), and the site docs
-- [ ] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both
+- [x] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both (2026-11-28, both run)
 - [ ] Merge into `main`, tag `v0.3.0`, push, publish the GitHub release with both files
 - [ ] Start the next release branch and point CLAUDE.md at it
 
