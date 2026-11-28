@@ -9,7 +9,6 @@ controller; they never read the database.
 
 from __future__ import annotations
 
-import sqlite3
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPoint
@@ -256,7 +255,7 @@ class FaceGroupsController:
         name = name.strip()
         if window.people_locked or not ok or not name:
             return
-        existing = _person_named(window.conn, name)
+        existing = db.person_meant_by(window.conn, name)
         if existing is None:
             person_id = db.find_or_create_person(window.conn, name)
         elif existing.id == face.person_id or self._confirm_join(existing.name):
@@ -362,8 +361,3 @@ class FaceGroupsController:
         if self.similar is not None:
             self.similar.kill()
             self.similar.wait()
-
-
-def _person_named(conn: sqlite3.Connection, name: str) -> db.Person | None:
-    """The person a typed name means: same name, ignoring case."""
-    return next((p for p in db.list_people(conn) if p.name.casefold() == name.casefold()), None)

@@ -87,9 +87,9 @@ edits this file and ticks the **Merged** column.
 | 4b | E6a grouping step, Re-group, apply lock | **Opus** | `feat/faces-grouping` | E1f, E3 | [x] |
 | 4c | E6b wiring the pages | Sonnet | `feat/faces-people-wiring` | E2, E4, E5, E6a | [x] |
 | 5 | L5 phase 5 contracts (this file) | Lead | `feat/faces` | phase 4 | [x] |
-| 5a | F1 face boxes in the viewer, click menu, Hide this face | **Opus** | `feat/faces-viewer` | L5 | [ ] |
+| 5a | F1 face boxes in the viewer, click menu, Hide this face | **Opus** | `feat/faces-viewer` | L5 | [x] |
 | 5a | F2 info panel people origins | Sonnet | `feat/faces-origins` | L5 | [x] |
-| 5a | F3 phase 4 polish list | Sonnet | `feat/faces-polish` | L5 | [ ] |
+| 5a | F3 phase 4 polish list | Sonnet | `feat/faces-polish` | L5 | [x] |
 | 5b | F4 performance pass (`scripts/bench_faces.py`), on a quiet machine | Sonnet | `feat/faces-bench` | F1, F2, F3 merged | [ ] |
 | 5c | L6 theme check by eye (run-app, both themes), dialog spacing | Lead | `feat/faces` | F4 | [ ] |
 
@@ -792,6 +792,7 @@ settled ones.
 | 2026-11-28 | Phase 4 done: full suite 1066 passed, 4 skipped; `docs/tasks.md`, PRD §5, §6.2, §8.9, §16 and `GLOSSARY.md` (Person, Extension, Face model, Face, Face group, Face run) updated | `e977fae` |
 | 2026-11-28 | Lead: removed the phase 0-4 worktrees and branches (kept `spike/faces-eval`, whose eval script is not on `feat/faces`); merged `main` and `release/v0.4.0` (faces ship in 0.4.0); full suite and ruff pass; phase 5 contracts written | `ac3d8b0` |
 | 2026-11-28 | Wave 5a started (F1 Opus, F2 and F3 Sonnet). F2 origins merged: names are anchors whose hover shows the origins; explicit text colour because a styled QLabel ignores the palette link colour (agent's suite 1068 passed, 4 skipped, real-app check in both themes). Hover tooltip not seen offscreen: check by hand on Windows | `733d9e5` |
+| 2026-11-28 | F3 polish merged (`376c7fa`): `db.person_meant_by` (alias aware, finds hidden and photo-less people), Done is the only default in Review suggestions, no default button in the Face recognition dialog, strip keeps its selection, pages refresh when apply is written, singular photo text. F1 viewer merged (`792b012`): `photo_faces`, `hide_faces`, boxes with F, click menu; lead switched its name lookup to `person_meant_by`. Open: a visible Faces toggle next to Info, a Face recognition dialog screenshot in `drive_app.py`, light theme viewer background is the paper colour (L6) | — |
 
 ## Decisions log (lead)
 
