@@ -360,7 +360,33 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
     shot("06-person-after-review")
 
 
+def info_scenario(window, takeout: Path) -> Iterator[int]:
+    """The viewer's info panel with people from Takeout, by hand and from faces."""
+    window.source_actions.add_source(takeout, "Fake Takeout")
+    yield from scan_done(window)
+    ana = db.list_people(window.conn)[0]
+    window.show_person(ana.id)
+    yield from until(lambda: window.grid_source.complete)
+    photo_id = window.photos[0].photo_id
+    cy = db.find_or_create_person(window.conn, "Cy (by hand)")
+    face = db.find_or_create_person(window.conn, "Di (faces)")
+    for person, origin in ((cy, "manual"), (face, "face"), (ana.id, "face")):
+        window.conn.execute(
+            "INSERT OR IGNORE INTO photo_people (photo_id, person_id, origin) VALUES (?, ?, ?)",
+            (photo_id, person, origin),
+        )
+    window.open_viewer(0)
+    window.viewer.set_info_visible(True)
+    yield 500
+    panel = window.viewer.info_panel
+    html = panel.details.text()
+    check("From Takeout \u00b7 From faces" in html, "the person with two origins lists both")
+    check('href="origins:Added by hand"' in html, "a hand-added person says so")
+    shot("01-info-people")
+
+
 SCENARIOS = {
+    "info": info_scenario,
     "people": people_scenario,
     "people-page": people_page_scenario,
     "faces": faces_scenario,

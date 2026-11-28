@@ -14,10 +14,17 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtGui import QCursor, QDesktopServices, QPalette
+from PySide6.QtWidgets import (
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QToolTip,
+    QVBoxLayout,
+    QWidget,
+)
 
-from imagory.db import PhotoInfo, PhotoLocation
+from imagory.db import PhotoInfo, PhotoLocation, PhotoPerson
 from imagory.metadata import CameraInfo
 from imagory.ui.grid import format_date
 
@@ -85,8 +92,28 @@ def format_camera_rows(camera: CameraInfo) -> list[tuple[str, str]]:
     return [(name, value) for name, value in rows if value]
 
 
-def format_people(names: tuple[str, ...] | list[str]) -> str:
-    return ", ".join(name for name in names if name)
+ORIGIN_LABELS = {"takeout": "From Takeout", "manual": "Added by hand", "face": "From faces"}
+ORIGIN_LINK = "origins:"
+
+
+def format_origins(person: PhotoPerson) -> str:
+    return " \u00b7 ".join(ORIGIN_LABELS[o] for o in person.origins)
+
+
+def format_people(
+    people: tuple[PhotoPerson, ...] | list[PhotoPerson], colour: str | None = None
+) -> str:
+    """Names as HTML. Each is an anchor whose target carries its origins, because a QLabel
+    can only show a tooltip per anchor (see InfoPanel._show_origins). ``colour`` keeps the
+    names in the text colour: a stylesheet-polished QLabel ignores a palette Link colour,
+    and Qt does not understand ``inherit``."""
+    colour_style = f"color: {colour}; " if colour else ""
+    return ", ".join(
+        f'<a href="{escape(ORIGIN_LINK + format_origins(p), quote=True)}" '
+        f'style="{colour_style}text-decoration: none;">{escape(p.name)}</a>'
+        for p in people
+        if p.name
+    )
 
 
 def full_path(location: PhotoLocation) -> Path:
@@ -149,7 +176,7 @@ def show_in_explorer(path: Path) -> bool:
     return QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
 
-def describe(info: PhotoInfo | None) -> str:
+def describe(info: PhotoInfo | None, text_colour: str | None = None) -> str:
     """The panel text as HTML; a plain function so it can be tested without a window."""
     if info is None:
         return "No details available."
@@ -164,7 +191,7 @@ def describe(info: PhotoInfo | None) -> str:
         date = "Unknown date"
     parts = [row("Date", date), row("Location", format_coordinates(info.latitude, info.longitude))]
     if info.people:
-        parts.append(row("People", format_people(info.people)))
+        parts.append(f"<p><b>People</b><br>{format_people(info.people, text_colour)}</p>")
     if info.description:
         parts.append(row("Caption", info.description))
     if info.favorite:
@@ -206,7 +233,11 @@ class InfoPanel(QWidget):
         self.details.setTextFormat(Qt.TextFormat.RichText)
         self.details.setWordWrap(True)
         self.details.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        self.details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.details.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+            | Qt.TextInteractionFlag.LinksAccessibleByMouse
+        )
+        self.details.linkHovered.connect(self._show_origins)
         self.reveal_button = QPushButton("Show in Explorer", self)
         self.reveal_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.reveal_button.clicked.connect(self._reveal)
@@ -224,7 +255,14 @@ class InfoPanel(QWidget):
     def set_info(self, info: PhotoInfo | None) -> None:
         self._primary = info.primary if info else None
         self.reveal_button.setEnabled(self._primary is not None)
-        self.details.setText(describe(info))
+        colour = self.palette().color(QPalette.ColorRole.WindowText).name()
+        self.details.setText(describe(info, colour))
+
+    def _show_origins(self, link: str) -> None:
+        if link.startswith(ORIGIN_LINK):
+            QToolTip.showText(QCursor.pos(), link.removeprefix(ORIGIN_LINK), self.details)
+        else:
+            QToolTip.hideText()
 
     def _reveal(self) -> None:
         if self._primary is not None:

@@ -271,7 +271,7 @@ def test_scan_carries_metadata_from_the_output_database(output, lib):
         48.85,
         2.35,
     )
-    assert db.people_for_photo(conn, row[1]) == ["Ana", "Ben"]
+    assert [p.name for p in db.people_for_photo(conn, row[1])] == ["Ana", "Ben"]
     # The EXIF inputs are still stored for later recomputation.
     exif = conn.execute("SELECT exif_taken_at FROM files WHERE id = ?", (row[0],)).fetchone()
     assert exif[0] == "2001-01-01T00:00:00"
@@ -300,7 +300,7 @@ def test_changed_file_follows_plain_rules(output, lib):
     assert_unchanged(output, before)
     row = file_row(conn, source.id, "2019/07/IMG_1.jpg")
     assert tuple(row[2:5]) == ("2015-01-01T00:00:00", None, "exif")
-    assert db.people_for_photo(conn, row[1]) == []
+    assert [p.name for p in db.people_for_photo(conn, row[1])] == []
 
 
 def test_rescan_is_incremental_and_output_untouched(output, lib):
@@ -449,7 +449,9 @@ def test_second_run_rescans_cleanly(output, lib):
     no_side_files(output)
     assert file_row(conn, source.id, "2019/07/IMG_1.jpg")[1] == first_photo
     new = file_row(conn, source.id, "2020/01/IMG_3.jpg")
-    assert new[4] == "takeout_json" and db.people_for_photo(conn, new[1]) == ["Cleo"]
+    assert new[4] == "takeout_json" and [p.name for p in db.people_for_photo(conn, new[1])] == [
+        "Cleo"
+    ]
 
     imported = sources.import_run_albums(conn, paths.cleanup_db_path(output), None, source.id)
     names = sorted(a.name for a in imported)
@@ -629,7 +631,7 @@ def test_swap_keeps_photo_ids_dates_people_and_albums(lib, tmp_path):
         assert after_row[1] == before_row[1]  # same photo id
         assert tuple(after_row[5:7]) == tuple(before_row[5:7])  # same photo date
         assert album_ids_of(conn, after_row[1]) == [favourites]
-    assert db.people_for_photo(conn, ids["IMG_1.jpg"][1]) == ["Ana"]
+    assert [p.name for p in db.people_for_photo(conn, ids["IMG_1.jpg"][1])] == ["Ana"]
     assert file_row(conn, cleaned.id, "2019/07/IMG_1.jpg")[7] == "Beach"
     assert_unchanged(takeout_dir, input_before)
     assert_unchanged(out, output_before)
@@ -792,7 +794,7 @@ def test_rescan_after_a_later_run_refreshes_unchanged_files(output, lib):
     source = sources.add_cleaned_source(conn, output)
     scan(conn, root, source)
     img1 = file_row(conn, source.id, "2019/07/IMG_1.jpg")
-    assert db.people_for_photo(conn, img1[1]) == ["Ana", "Ben"]
+    assert [p.name for p in db.people_for_photo(conn, img1[1])] == ["Ana", "Ben"]
 
     # Run 2 knows more about two files already in the output: a new person for IMG_1 and
     # (as a later run's sidecar would give) a real date for the undated scan.
@@ -820,14 +822,14 @@ def test_rescan_after_a_later_run_refreshes_unchanged_files(output, lib):
     cancelled = Scanner(conn, db.get_source(conn, source.id), paths.thumbs_dir(root), root)
     cancelled.cancel()
     assert cancelled.run().status == "cancelled"
-    assert db.people_for_photo(conn, img1[1]) == ["Ana", "Ben"]
+    assert [p.name for p in db.people_for_photo(conn, img1[1])] == ["Ana", "Ben"]
 
     before = snapshot(output)
     summary = scan(conn, root, db.get_source(conn, source.id))
     assert (summary.counts.added, summary.counts.updated, summary.counts.unchanged) == (0, 0, 3)
     assert_unchanged(output, before)
     no_side_files(output)
-    assert db.people_for_photo(conn, img1[1]) == ["Ana", "Ben", "Dana"]
+    assert [p.name for p in db.people_for_photo(conn, img1[1])] == ["Ana", "Ben", "Dana"]
     undated = file_row(conn, source.id, "Unknown date/scan.jpg")
     assert (undated[2], undated[4], undated[5]) == (
         "2020-02-02T02:02:02",

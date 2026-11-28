@@ -18,7 +18,6 @@ def info(**extra) -> db.PhotoInfo:
 def test_format_helpers():
     assert info_panel.format_utc("2019-01-31T23:59:59Z") == "2019-01-31 23:59:59 UTC"
     assert info_panel.format_utc(None) == ""
-    assert info_panel.format_people(["Anna", "", "Bo"]) == "Anna, Bo"
     assert info_panel.format_people([]) == ""
 
 
@@ -31,13 +30,13 @@ def test_date_shown_to_the_second():
 def test_rows_shown_when_present():
     text = info_panel.describe(
         info(
-            people=("Anna", "Bo"),
+            people=(db.PhotoPerson("Anna", ("takeout",)), db.PhotoPerson("Bo", ("manual", "face"))),
             description="Birthday",
             favorite=True,
             uploaded_at_utc="2020-02-02T10:00:00Z",
         )
     )
-    assert "People" in text and "Anna, Bo" in text
+    assert "People" in text and ">Anna</a>, <a" in text and ">Bo</a>" in text
     assert "Caption" in text and "Birthday" in text
     assert "Favourite" in text
     assert "Added to Google Photos" in text and "2020-02-02 10:00:00 UTC" in text
@@ -50,7 +49,9 @@ def test_empty_rows_hidden():
 
 
 def test_names_and_captions_are_escaped():
-    text = info_panel.describe(info(people=("<b>x</b>",), description="<script>a()</script>"))
+    text = info_panel.describe(
+        info(people=(db.PhotoPerson("<b>x</b>", ()),), description="<script>a()</script>")
+    )
     assert "<script>" not in text and "<b>x</b>" not in text
     assert "&lt;script&gt;" in text and "&lt;b&gt;x&lt;/b&gt;" in text
 
@@ -69,5 +70,19 @@ def test_photo_info_reads_people_from_database(tmp_path):
     conn.execute("UPDATE photos SET primary_file_id = ? WHERE id = ?", (fid, pid))
     db.set_photo_takeout_metadata(conn, fid, ["Zed", "Amy"], "Hi", True, "2020-01-01T00:00:00Z")
     text = info_panel.describe(db.photo_info(conn, pid))
-    assert "Amy, Zed" in text and "Hi" in text and "Favourite" in text
+    assert ">Amy</a>, <a" in text and ">Zed</a>" in text and "Hi" in text and "Favourite" in text
     conn.close()
+
+
+def test_hover_tooltip_names_the_origins(qtbot, monkeypatch):
+    shown = []
+    monkeypatch.setattr(info_panel.QToolTip, "showText", lambda pos, text, w: shown.append(text))
+    panel = info_panel.InfoPanel()
+    qtbot.addWidget(panel)
+    both = db.PhotoPerson("Bo", ("takeout", "manual", "face"))
+    panel.set_info(info(people=(db.PhotoPerson("Anna", ("takeout",)), both)))
+    html = panel.details.text()
+    assert 'href="origins:From Takeout"' in html
+    assert "From Takeout \u00b7 Added by hand \u00b7 From faces" in info_panel.format_origins(both)
+    panel.details.linkHovered.emit("origins:From Takeout \u00b7 Added by hand")
+    assert shown == ["From Takeout \u00b7 Added by hand"]
