@@ -1,8 +1,8 @@
 """The People page and the person bar (PRD §8.9). No database access.
 
-The page shows a tile for each person, and the bar sits above the grid while it shows one
-person. A cover is the person's newest photo, cropped to a square from its thumbnail:
-there are no face crops before V2. The window passes people, covers and actions in.
+The page shows a round avatar with the name under it for each person, and the bar sits above
+the grid while it shows one person. A cover is a face crop when the person has one, else their
+newest photo cropped round, else their initial. The window passes people, covers and actions in.
 """
 
 from __future__ import annotations
@@ -12,16 +12,15 @@ from html import escape
 
 from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
-    QColor,
     QContextMenuEvent,
     QEnterEvent,
     QKeyEvent,
-    QLinearGradient,
     QMouseEvent,
     QPainter,
     QPainterPath,
     QPaintEvent,
     QPalette,
+    QPen,
     QPixmap,
     QResizeEvent,
 )
@@ -37,20 +36,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from imagory.db import GridPhoto, Person
+from imagory.db import FaceCrop, GridPhoto, Person
 from imagory.ui.photo_grid import ThumbnailProvider
 
-TILE_MIN, TILE_MAX, GAP = 150, 240, 8
+TILE_MIN, TILE_MAX, GAP, LABEL = 130, 180, 8, 44
 AVATAR = 40
-# Text and the menu button sit on the photo, so they use the same colours in both themes.
-_ON_PHOTO = QColor("#FFFFFF")
+# The menu button sits on the avatar, so it uses the same colours in both themes.
 _MENU_STYLE = (
     "QToolButton { background: rgba(0, 0, 0, 140); color: white; border: 0;"
     " border-radius: 14px; font-size: 14pt; font-weight: bold; padding: 0; }"
     "QToolButton:hover { background: rgba(0, 0, 0, 200); }"
 )
 
-PersonCover = tuple[Person, GridPhoto | None]
+PersonCover = tuple[Person, FaceCrop | GridPhoto | None]
 PersonAction = tuple[str, Callable[[], None]]
 
 
@@ -66,7 +64,8 @@ def draw_cover(
     palette: QPalette,
     radius: float,
 ) -> None:
-    """A person's cover in ``rect``: the photo cropped to a square, or their initial."""
+    """A person's cover in ``rect``: the picture cropped to a square, or their initial.
+    ``radius`` is half the side for a round avatar."""
     painter.save()
     path = QPainterPath()
     path.addRoundedRect(QRectF(rect), radius, radius)
@@ -88,9 +87,11 @@ def draw_cover(
 
 
 class PersonTile(QWidget):
-    """One person: cover, name and photo count. Click to open, right-click or ⋮ for edits."""
+    """One person: round avatar, name and photo count. Click to open, right-click or ⋮ for edits."""
 
-    def __init__(self, page: PeoplePage, person: Person, cover: GridPhoto | None) -> None:
+    def __init__(
+        self, page: PeoplePage, person: Person, cover: FaceCrop | GridPhoto | None
+    ) -> None:
         super().__init__()
         self.page = page
         self.person = person
@@ -129,7 +130,8 @@ class PersonTile(QWidget):
         super().focusOutEvent(event)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
-        self.menu_button.move(self.width() - self.menu_button.width() - 6, 6)
+        avatar = self._avatar_rect()
+        self.menu_button.move(avatar.right() - self.menu_button.width() - 2, avatar.top() + 2)
         super().resizeEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
@@ -147,48 +149,53 @@ class PersonTile(QWidget):
         else:
             super().keyPressEvent(event)
 
+    def _avatar_rect(self) -> QRect:
+        side = min(self.width(), self.height() - LABEL)
+        return QRect((self.width() - side) // 2, 0, side, side)
+
     def paintEvent(self, _event: QPaintEvent) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         if self.person.hidden or not self.isEnabled():
             painter.setOpacity(0.5)
-        rect = self.rect()
+        avatar = self._avatar_rect()
         draw_cover(
-            painter, rect, self.page.cover_pixmap(self.cover), self.person.name, self.palette(), 8
+            painter,
+            avatar,
+            self.page.cover_pixmap(self.cover),
+            self.person.name,
+            self.palette(),
+            avatar.width() / 2,
         )
-        shade = QLinearGradient(0, rect.height() * 0.55, 0, rect.height())
-        shade.setColorAt(0, QColor(0, 0, 0, 0))
-        shade.setColorAt(1, QColor(0, 0, 0, 170))
-        path = QPainterPath()
-        path.addRoundedRect(QRectF(rect), 8, 8)
-        painter.fillPath(path, shade)
-        painter.setPen(_ON_PHOTO)
+        palette = self.palette()
+        painter.setPen(palette.color(QPalette.ColorRole.WindowText))
         font = self.font()
         font.setBold(True)
-        font.setPointSizeF(font.pointSizeF() + 1)
         painter.setFont(font)
-        text = rect.adjusted(8, 0, -8, -24)
+        below = QRect(4, avatar.bottom() + 6, self.width() - 8, LABEL - 6)
         name = painter.fontMetrics().elidedText(
-            self.person.name, Qt.TextElideMode.ElideRight, text.width()
+            self.person.name, Qt.TextElideMode.ElideRight, below.width()
         )
-        painter.drawText(text, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom, name)
+        painter.drawText(below, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, name)
         font.setBold(False)
-        font.setPointSizeF(font.pointSizeF() - 2)
+        font.setPointSizeF(font.pointSizeF() - 1)
         painter.setFont(font)
+        painter.setPen(palette.color(QPalette.ColorRole.PlaceholderText))
         painter.drawText(
-            rect.adjusted(8, 0, -8, -7),
+            below,
             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom,
             _plural(self.person.photo_count),
         )
         if self.hasFocus():
             painter.setOpacity(1)
-            painter.setPen(self.palette().color(QPalette.ColorRole.Highlight))
-            painter.drawRoundedRect(QRectF(rect).adjusted(1, 1, -1, -1), 8, 8)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(palette.color(QPalette.ColorRole.Highlight), 2))
+            painter.drawEllipse(QRectF(avatar).adjusted(1, 1, -1, -1))
 
 
 class _TileFlow(QWidget):
-    """Square tiles in rows that fill the width, as many per row as fit."""
+    """Avatar tiles in rows that fill the width, as many per row as fit."""
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
@@ -221,7 +228,7 @@ class _TileFlow(QWidget):
             return 0
         columns, side = self._columns(width)
         rows = -(-len(self.tiles) // columns)
-        return rows * side + (rows - 1) * GAP
+        return rows * (side + LABEL) + (rows - 1) * GAP
 
     def sizeHint(self) -> QSize:
         return QSize(TILE_MAX * 4, self.heightForWidth(TILE_MAX * 4))
@@ -234,7 +241,16 @@ class _TileFlow(QWidget):
         columns, side = self._columns(self.width())
         for i, tile in enumerate(self.tiles):
             row, column = divmod(i, columns)
-            tile.setGeometry(column * (side + GAP), row * (side + GAP), side, side)
+            tile.setGeometry(column * (side + GAP), row * (side + LABEL + GAP), side, side + LABEL)
+
+
+def cover_pixmap(
+    photos: ThumbnailProvider, faces: ThumbnailProvider | None, cover: FaceCrop | GridPhoto | None
+) -> QPixmap | None:
+    """The cover's picture from the right provider, or None (initial) while it loads."""
+    if isinstance(cover, FaceCrop):
+        return None if faces is None else faces.thumbnail(0, cover)
+    return None if cover is None else photos.thumbnail(0, cover)
 
 
 class PeoplePage(QScrollArea):
@@ -243,13 +259,22 @@ class PeoplePage(QScrollArea):
     personRequested = Signal(int)  # person id
     menuRequested = Signal(int, QPoint)  # person id, global position for the edit menu
 
-    def __init__(self, thumbnails: ThumbnailProvider, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        thumbnails: ThumbnailProvider,
+        parent: QWidget | None = None,
+        *,
+        face_crops: ThumbnailProvider | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("people-page")
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.thumbnails = thumbnails
+        self.face_crops = face_crops
         thumbnails.ready.connect(self._on_cover_ready)
+        if face_crops is not None:
+            face_crops.ready.connect(self._on_cover_ready)
 
         content = QWidget(self)
         layout = QVBoxLayout(content)
@@ -279,7 +304,7 @@ class PeoplePage(QScrollArea):
         self.setWidget(content)
 
     def set_people(self, people: Sequence[PersonCover]) -> None:
-        """``(person, newest photo)`` pairs, most photos first."""
+        """``(person, cover)`` pairs, most photos first."""
         self.shown.set_tiles([PersonTile(self, p, c) for p, c in people if not p.hidden])
         hidden = [PersonTile(self, p, c) for p, c in people if p.hidden]
         self.hidden.set_tiles(hidden)
@@ -290,8 +315,8 @@ class PeoplePage(QScrollArea):
     def tiles(self) -> list[PersonTile]:
         return self.shown.tiles + self.hidden.tiles
 
-    def cover_pixmap(self, cover: GridPhoto | None) -> QPixmap | None:
-        return None if cover is None else self.thumbnails.thumbnail(0, cover)
+    def cover_pixmap(self, cover: FaceCrop | GridPhoto | None) -> QPixmap | None:
+        return cover_pixmap(self.thumbnails, self.face_crops, cover)
 
     def _show_hidden(self, shown: bool) -> None:
         self.hidden.setVisible(shown and bool(self.hidden.tiles))
@@ -316,7 +341,7 @@ class _Avatar(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        pixmap = None if cover is None else self.bar.thumbnails.thumbnail(0, cover)
+        pixmap = cover_pixmap(self.bar.thumbnails, self.bar.face_crops, cover)
         draw_cover(painter, self.rect(), pixmap, person.name, self.palette(), AVATAR / 2)
 
 
@@ -325,13 +350,20 @@ class PersonBar(QWidget):
 
     backRequested = Signal()
 
-    def __init__(self, thumbnails: ThumbnailProvider, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        thumbnails: ThumbnailProvider,
+        parent: QWidget | None = None,
+        *,
+        face_crops: ThumbnailProvider | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("person-bar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.thumbnails = thumbnails
+        self.face_crops = face_crops
         self.person: Person | None = None
-        self.cover: GridPhoto | None = None
+        self.cover: FaceCrop | GridPhoto | None = None
         row = QHBoxLayout(self)
         row.setContentsMargins(8, 6, 8, 6)
         back = QPushButton("‹ People", self)
@@ -348,9 +380,14 @@ class PersonBar(QWidget):
         self.buttons: list[QPushButton] = []
         self._actions_enabled = True
         thumbnails.ready.connect(lambda _i: self.avatar.update())
+        if face_crops is not None:
+            face_crops.ready.connect(lambda _i: self.avatar.update())
 
     def set_person(
-        self, person: Person, cover: GridPhoto | None, actions: Sequence[PersonAction]
+        self,
+        person: Person,
+        cover: FaceCrop | GridPhoto | None,
+        actions: Sequence[PersonAction],
     ) -> None:
         self.person, self.cover = person, cover
         self.name.setText(
