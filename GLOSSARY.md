@@ -75,11 +75,28 @@ _Avoid_: Edited copy
 A named set of Photos made by the user. It references Photos, not Files, so moves and renames never break it.
 
 **Person**:
-Someone attached to Photos: from a name in Takeout Sidecars, or added by the user. A Photo has the union of the people on all its Files. The user can rename, merge, hide and delete people; a renamed or merged Takeout name keeps finding its Person.
-_Avoid_: Face, tag
+Someone attached to Photos: from a name in Takeout Sidecars, added by the user, or through their Faces. A Photo has the union of the people on all its Files. The user can rename, merge, hide and delete people; a renamed or merged Takeout name keeps finding its Person.
+_Avoid_: tag (and Face, which is one appearance, not the Person)
 
 **Takeout name**:
 A person's name exactly as a Takeout Sidecar gives it for a Photo. Never edited, so the user's people edits can be reset to it.
+
+## Faces (V2)
+
+**Extension**:
+The optional face recognition program the user installs from a file into the data folder. Imagory works fully without it; uninstalling it keeps face data and names.
+
+**Face model**:
+One face detector and one recognizer used together, with its own thresholds. Faces found by different Face models are never compared.
+
+**Face**:
+One person's face found in a Photo by a Face model: where it is, and a fingerprint used to compare it with other Faces. A Face may belong to a Person, confirmed by the user or joined automatically.
+
+**Face group**:
+Faces with no Person yet that look like the same someone. The user names a Face group to make or join a Person, or hides it.
+
+**Face run**:
+One pass of the Extension over the Photos it hasn't looked at yet, followed by grouping their Faces. It can be paused and resumed at any time.
 
 ## Takeout cleanup
 

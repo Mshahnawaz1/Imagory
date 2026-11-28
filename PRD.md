@@ -63,7 +63,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 | **V1.x** | Takeout cleanup: a deduplicated, metadata-preserving copy of an extracted Takeout (section 8.10) | Confirmed, planned |
 | **0.3.0** | Editable people: rename, merge, hide, delete, add or remove photos, reset to Takeout (section 8.9) | Confirmed, done |
 | **V1.5** | Takeout import from .zip files, including multi-part exports | Confirmed as after V1 |
-| **V2** | Face detection and recognition as a separate downloadable extension (`docs/face-recognition.md`) | Confirmed, in progress on branch `feat/faces` (spikes done, install format built) |
+| **V2** | Face detection and recognition as a separate downloadable extension (`docs/face-recognition.md`) | Confirmed, in progress on branch `feat/faces` (spikes, install, detection runs, and groups and naming built; viewer, builds and release left) |
 
 ## 6. Architecture
 
@@ -87,7 +87,7 @@ The code is split into small modules with one job each. The UI never touches fil
 - **Scan coordinator (one QThread):** walks the folders, sends work to the process pool, and is the **only writer** to the database during a scan. Results are committed in batches (around 200 files per transaction) so work is never lost in large chunks.
 - **Worker processes (ProcessPoolExecutor, CPU count minus one):** for each file they read metadata, compute the hash (V1 and later), and generate the thumbnail, all in a single read of the file where possible. Workers return plain results and **never write to the database.**
 - **Thumbnail loader (QThreadPool):** loads cached thumbnail files for the visible part of the grid. Decoded images are kept in a size-limited in-memory cache.
-- **Face thread (V2, one QThread, branch `feat/faces`):** runs a face run against the separate faces helper and is the **only writer of face data** during it, committing one batch of 32 photos per transaction. A scan pauses the run, starts once the face thread has stopped, and resumes the run afterwards; cleanup and face runs exclude each other; people and album edits stay allowed. Closing the app kills the helper and the unsaved batch is redone next run (`docs/face-recognition.md`).
+- **Face thread (V2, one QThread, branch `feat/faces`):** runs a face run against the separate faces helper and is the **only writer of face data** during it, committing one batch of 32 photos per transaction. A scan pauses the run, starts once the face thread has stopped, and resumes the run afterwards; cleanup and face runs exclude each other; people and album edits stay allowed. After a run that wasn't paused, a **group step** on the same helper joins faces to people and groups the rest; people edits are locked only while its results are written, in one transaction that re-checks the user's edits. Every write transaction takes the write lock at its start (`BEGIN IMMEDIATE`), so the face thread and the main thread wait for each other rather than fail. Review suggestions are ranked by a second, read-only thread with a helper of its own. Closing the app kills the helper and the unsaved batch is redone next run (`docs/face-recognition.md`).
 - `multiprocessing.freeze_support()` must be called at startup, or worker processes fail inside a PyInstaller build.
 
 ### 6.3 Scan pipeline
@@ -278,7 +278,12 @@ Google Photos stores the names you tagged in a photo in its Takeout sidecar (`pe
   - **Reset people…** (Sources dialog, Takeout and cleaned sources, confirmed): puts back the Takeout links of that source's photos the user removed. Renames, merges, hides and deletions act on whole people, so they stay.
   - **Reset all people to Takeout** (People menu, confirmed): undoes every edit of the people Takeout named. A renamed person gets the Takeout name back (same person), merged people are separated (the merge target keeps its id), hidden and deleted ones return, removed links come back. People and links added by hand stay. Both resets work from `takeout_names` and need no rescan.
   - No undo: confirmations instead, and merges kept as aliases so no name is lost (`docs/face-recognition.md`).
-- **Out of scope:** a Favourites filter and anything face-based (V2, `docs/face-recognition.md`).
+- **Faces (V2, branch `feat/faces`, not in 0.3.0):** with the extension installed, face groups join this section (`docs/face-recognition.md`, "People section"):
+  - an **Unnamed groups** entry opens a page of face groups, each with a name box, a Takeout name suggestion chip ("Is this Ana? Yes / No"), and Not a person / Hide; several groups can be named at once;
+  - a person's photos get a **Faces** strip (Not <name>, Use as cover) and **Review suggestions** (faces that may be them, ranked when opened);
+  - People page tiles and the person bar show a **round face avatar** (the chosen cover face, else the best face, else the newest photo);
+  - Remove from person also rejects that person's faces on those photos, merge carries faces and rejections, and delete leaves the faces unassigned.
+- **Out of scope:** a Favourites filter.
 - **Privacy:** names are personal data stored only in the local database. Nothing is sent anywhere.
 
 ### 8.10 Takeout cleanup

@@ -1,6 +1,6 @@
 # Plan: face recognition as an extension (V2)
 
-Status: phase 1 shipped in 0.3.0. Phase 0 spikes are done (findings in `docs/archive/face-spike-*.md`) except the threshold and detection-size runs on the author's photos. Phase 2 is built on branch `feat/faces`; work breakdown in `docs/face-recognition-todo.md`. Decisions marked **(agreed)** were made with the author on 2026-11-24, 2026-11-26 and 2026-11-28. Decisions marked **(proposed)** still need a yes. The PRD changes this plan needs are listed in [PRD and docs impact](#prd-and-docs-impact); nothing here changes the PRD until they are applied.
+Status: phase 1 shipped in 0.3.0. Phase 0 spikes are done (findings in `docs/archive/face-spike-*.md`) except the threshold and detection-size runs on the author's photos. Phases 2, 3 and 4 are built on branch `feat/faces`; phases 5 and 6 are left. Work breakdown in `docs/face-recognition-todo.md`. Decisions marked **(agreed)** were made with the author on 2026-11-24, 2026-11-26 and 2026-11-28. Decisions marked **(proposed)** still need a yes. The PRD changes this plan needs are listed in [PRD and docs impact](#prd-and-docs-impact); nothing here changes the PRD until they are applied.
 
 ## Goal
 

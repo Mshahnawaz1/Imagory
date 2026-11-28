@@ -3,8 +3,8 @@
 Work breakdown for `docs/face-recognition.md` (the plan holds the decisions; this file holds who
 does what, in which order, on which model). Phase 1 (editable people) is done and in 0.3.0. This
 file covers phase 0 (spikes), phase 2 (extension format and install), phase 3 (detection runs)
-and phase 4 (groups, naming and suggestions). Move this file to
-`docs/archive/` when phase 4 is merged.
+and phase 4 (groups, naming and suggestions). It stays live for phases 5 and 6 (split when they
+start) and moves to `docs/archive/` when phase 6 is merged.
 
 Tick a box only when the item is implemented, tested and committed on its branch. Only the lead
 edits this file and ticks the **Merged** column.
@@ -86,7 +86,7 @@ edits this file and ticks the **Merged** column.
 | 4a | E4 Unnamed groups page | Sonnet | `feat/faces-groups-page` | L4 | [x] |
 | 4a | E5 person Faces strip, Review suggestions, round covers | Sonnet | `feat/faces-person-faces` | L4 | [x] |
 | 4b | E6a grouping step, Re-group, apply lock | **Opus** | `feat/faces-grouping` | E1f, E3 | [x] |
-| 4c | E6b wiring the pages | Sonnet | `feat/faces-people-wiring` | E2, E4, E5, E6a | [ ] |
+| 4c | E6b wiring the pages | Sonnet | `feat/faces-people-wiring` | E2, E4, E5, E6a | [x] |
 
 ## Wave 0 (lead, on `feat/faces`)
 
@@ -639,11 +639,11 @@ Owns `imagory/faces/grouping.py` (new), `imagory/ui/faces_thread.py`, `imagory/u
 Owns `imagory/ui/main_window/window.py`, `imagory/ui/main_window/people.py`,
 `imagory/ui/main_window/face_groups.py` (new controller), `imagory/ui/sidebar.py`,
 `scripts/drive_app.py`, `tests/ui/test_face_groups_wiring.py` (new), `tests/ui/test_people_page.py` if needed.
-- [ ] Sidebar **Unnamed groups** entry inside People (shown only when the model has groups) opening the groups page; chips from `suggest_person` with excluded = group rejections and hidden people
-- [ ] Name box: an existing name asks to join that person (confirm), a new name creates the person (`find_or_create_person`), then `name_group`; **Name these…** names each selected group; Yes = `name_group`, No = `reject_group`; Hide and Unhide
-- [ ] Person view: the Faces strip above the grid (Not <name> = `reject_faces`, Use as cover), **Review suggestions** (runs `SimilarThread`, then `confirm_faces` / `reject_faces`), **Choose cover face** in the person actions; People page and person bar use `cover_faces`
-- [ ] Pages refresh after a face run, a group step and every edit; all edits off while results are applied
-- [ ] `drive_app.py` and the `run-app` check: fake helper run, groups page, naming, person strip, screenshots in both themes
+- [x] Sidebar **Unnamed groups** entry inside People (shown only when the model has groups) opening the groups page; chips from `suggest_person` with excluded = group rejections and hidden people
+- [x] Name box: an existing name asks to join that person (confirm), a new name creates the person (`find_or_create_person`), then `name_group`; **Name these…** names each selected group; Yes = `name_group`, No = `reject_group`; Hide and Unhide
+- [x] Person view: the Faces strip above the grid (Not <name> = `reject_faces`, Use as cover), **Review suggestions** (runs `SimilarThread`, then `confirm_faces` / `reject_faces`), **Choose cover face** in the person actions; People page and person bar use `cover_faces`
+- [x] Pages refresh after a face run, a group step and every edit; all edits off while results are applied
+- [x] `drive_app.py` and the `run-app` check: fake helper run, groups page, naming, person strip, screenshots in both themes
 
 ## Lead review checklist (every branch)
 
@@ -700,6 +700,8 @@ settled ones.
 | 2026-11-28 | E6a grouping step, Re-group, apply lock, `SimilarThread` merged (agent's suite: 1050 passed, 4 skipped); the scan test race fixed (20 runs each). Lead: migration 9 adds `faces(group_id)`; `db.transaction` uses `BEGIN IMMEDIATE` | `24bb96d`, `e27e1ac` |
 | 2026-11-28 | Full suite on `feat/faces` after wave 4b: 1051 passed, 4 skipped | `8c38b07` |
 | 2026-11-28 | Wave 4c started: E6b wiring the pages (Sonnet) | — |
+| 2026-11-28 | E6b wiring merged (agent's suite: 1066 passed, 4 skipped; `run-app` faces scenario in both themes, 0 failed checks; lead looked at the groups page and person strip). Safety and network greps clean | `2fb8dd8` |
+| 2026-11-28 | Phase 4 done: full suite 1066 passed, 4 skipped; `docs/tasks.md`, PRD §5, §6.2, §8.9, §16 and `GLOSSARY.md` (Person, Extension, Face model, Face, Face group, Face run) updated | DOCSCOMMIT |
 
 ## Decisions log (lead)
 
@@ -738,3 +740,5 @@ settled ones.
 | 2026-11-28 | E6a: thresholds come from the model's manifest entry (a missing one fails the step with "install the extension again"). Any pause, even during the last batch, skips the group step. Pause is ignored during a group step; a scan waits for it. Re-group runs detection first (an empty `detect` run when there's nothing new). The group run's finish is written in the apply transaction. `SimilarThread` uses its own helper (two helpers can run at once; ranking loads no models). Input dialogs check the lock only before opening; apply re-checks every face, so that stays safe |
 | 2026-11-28 | Lead (E6a findings): apply took 38 s for a first re-group and 390 s for a second at 100k faces, because deleting emptied groups scanned `faces` twice per group (query and `ON DELETE SET NULL`). **Migration 9** adds `faces(group_id)`: about 3 s. A new migration rather than an edit of 8, because development libraries are already at 8. And `db.transaction` now starts with `BEGIN IMMEDIATE`: a deferred transaction that reads first failed at once with "database is locked" when another connection committed in between (both the face thread and the main thread write); now it waits up to the busy timeout. Every `transaction` in the code writes, so taking the lock at the start costs nothing |
 | 2026-11-28 | Lead, open for the author: any schema bump refuses to continue a cleanup output made at an older version (`cleanup/checks.py`), so an unfinished 0.3.0 cleanup (version 7) can't be continued once faces ship (already true with migration 8). Decide before faces are released whether outputs should be migrated too |
+| 2026-11-28 | E6b: a `FaceGroupsController` (`window.face_groups`) owns one `FaceCrops`, the groups page and the strip; pages refresh when a run ends (`faces.changed`), not right after apply. Review suggestions refuses to start without the extension or during a face run (keeps to one helper's memory); closing the dialog kills the ranking. **Choose cover face…** uses the one face selected in the strip, else says how. `drive_app.py faces` builds its own `person-<k>` photos (the fake Takeout has no stable identities) |
+| 2026-11-28 | Phase 5 polish list (from phase 4 reviews): the Review dialog's default button looks like Close in dark mode and Verify is highlighted in the Face recognition dialog; a typed name that is only an alias, or a person with no visible photos, joins without the confirmation (needs a public `db` name lookup); the strip loses its selection on grid reloads; refresh pages right after apply; "1 photos match" wording; time grouping at 200k on a quiet machine; the cleanup-output version question above. This file stays live for phases 5 and 6 |

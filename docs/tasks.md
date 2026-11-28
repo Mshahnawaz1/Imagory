@@ -27,6 +27,9 @@ On branch `feat/faces`, kept out of 0.3.0. Agent breakdown and status: `docs/fac
 - [x] Phase 0: spikes (runtime, clustering, licences). Thresholds and detection size still wait for the author's labelled photos (`docs/archive/face-spike-eval.md`)
 - [x] Phase 2: extension format and install (manifest, install from file, Face recognition dialog, helper skeleton). Windows run still open
 - [x] Phase 3: detection runs (migration 8, real helper detect, pipeline, face thread, Find faces, Pause, Low impact, Delete all face data). Windows run and real-model run on a real library still open
+- [x] Phase 4: groups, naming and suggestions (helper `cluster`/`similar`, assignment rules, migration 9, Unnamed groups page, Takeout name chips, person Faces strip, Review suggestions, round face avatars, Re-group, people-edit lock while results are applied). Thresholds wait for the author's eval run; Windows run still open
+- [ ] Phase 5: viewer face boxes (`F`), info panel origins, performance pass at 100,000 photos (grouping 200k under 3 minutes), theme check by eye
+- [ ] Phase 6: extension builds in CI for Windows and Linux, `faces-v<version>` releases, docs, Windows checks
 - [ ] Phase 4: groups, naming and suggestions
 
 ## Release 0.3.0
