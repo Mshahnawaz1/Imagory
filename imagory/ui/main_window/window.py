@@ -763,6 +763,11 @@ class MainWindow(QMainWindow):
         """A scan or a cleanup is running: sources, albums and scanning are locked."""
         return self.scanning or self.cleaning
 
+    @property
+    def people_locked(self) -> bool:
+        """People edits are locked: while ``busy``, and while a group step writes its results."""
+        return self.busy or self.faces.applying
+
     def update_actions(self) -> None:
         idle = not self.busy
         self.add_action.setEnabled(idle)
@@ -773,7 +778,6 @@ class MainWindow(QMainWindow):
         self._update_album_actions()
         self.sidebar.set_people_enabled(not self.scanning)
         self.people_page.setEnabled(not self.scanning)
-        self.person_bar.set_actions_enabled(idle)
 
     # --- help ---------------------------------------------------------------------------
 

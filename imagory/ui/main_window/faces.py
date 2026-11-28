@@ -1,8 +1,10 @@
-"""Face runs from the main window: Find faces, Pause, Retry failed, Low impact, the automatic
-run after a scan, and Delete all face data (docs/face-recognition.md, "User experience").
+"""Face runs from the main window: Find faces, Pause, Retry failed, Low impact, Re-group, the
+automatic run after a scan, and Delete all face data (docs/face-recognition.md, "User
+experience"). Every run that isn't paused ends with a group step.
 
 A scan never runs beside a face run: Scan pauses the run, scans once it has stopped, and then
 resumes it. Cleanup can't start during a run, and a run can't start during a scan or cleanup.
+People edits are locked while a group step writes its results (``applying``).
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QMessageBox
 
 from imagory import db
-from imagory.faces import extension, pipeline
+from imagory.faces import extension, grouping, pipeline
 from imagory.ui.faces_dialog import counts_text
 from imagory.ui.faces_thread import (
     ACTIVE_MODEL,
@@ -24,13 +26,24 @@ from imagory.ui.faces_thread import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from imagory.ui.main_window.window import MainWindow
 
 
 def progress_text(counts: db.FaceCounts) -> str:
     return f"{counts.done + counts.errors:,} of {counts.photos:,} photos"
+
+
+def grouping_text(result: grouping.GroupingResult) -> str:
+    parts = []
+    if result.grouped:
+        faces = "1 face" if result.grouped == 1 else f"{result.grouped:,} faces"
+        groups = "1 group" if result.groups == 1 else f"{result.groups:,} groups"
+        parts.append(f"{faces} in {groups}")
+    if result.joined:
+        parts.append(f"{result.joined:,} recognised as people you named")
+    return f"Grouping faces done: {', '.join(parts)}." if parts else "Grouping faces done."
 
 
 class FacesController(QObject):
@@ -44,7 +57,10 @@ class FacesController(QObject):
         self.window = window
         self.thread: FacesThread | None = None
         self.counts: db.FaceCounts | None = None  # the running run's latest counts
+        self.grouping = False  # the running run has reached its group step
+        self._applying = False
         self._auto = False  # the run started by itself after a scan
+        self._regroup = False  # the run ends with a full re-group
         self._resume = False  # resume the run once the scan that paused it has ended
         self._then: Callable[[], None] | None = None  # the scan waiting for the run to stop
 
@@ -53,6 +69,15 @@ class FacesController(QObject):
     @property
     def running(self) -> bool:
         return self.thread is not None
+
+    @property
+    def applying(self) -> bool:
+        """A group step is writing its results; the window locks people edits meanwhile."""
+        return self._applying
+
+    @property
+    def first_run_done(self) -> bool:
+        return db.get_setting(self.window.conn, FIRST_RUN_DONE) is not None
 
     def ready(self) -> tuple[extension.Installed, str] | None:
         """The installed extension and the library's face model, if a run can use them: the
@@ -64,6 +89,12 @@ class FacesController(QObject):
         if active is not None:
             return inst, active
         return (inst, inst.manifest.models[0].id) if inst.manifest.models else None
+
+    @staticmethod
+    def thresholds(inst: extension.Installed, model_id: str) -> Mapping[str, float]:
+        """The model's grouping thresholds from its entry in the extension, if it has one."""
+        entry = next((m for m in inst.manifest.models if m.id == model_id), None)
+        return {} if entry is None else entry.thresholds
 
     def blocked_reason(self) -> str | None:
         """Why a run can't start now, or None."""
@@ -82,8 +113,9 @@ class FacesController(QObject):
 
     # --- runs ---------------------------------------------------------------------------
 
-    def start(self, *, auto: bool = False) -> None:
-        """Start a run for the photos the model hasn't looked at yet."""
+    def start(self, *, auto: bool = False, regroup: bool = False) -> None:
+        """Start a run for the photos the model hasn't looked at yet, then group the faces;
+        ``regroup`` makes that a full re-group (Re-group)."""
         if self.running or self.window.closing or self.blocked_reason() is not None:
             return
         ready = self.ready()
@@ -98,14 +130,20 @@ class FacesController(QObject):
             extension.helper_command(inst),
             model_id,
             helper_threads(self.low_impact),
+            self.thresholds(inst, model_id),
+            regroup,
             self.window,
         )
         thread.progressed.connect(self._on_progress)
         thread.succeeded.connect(self._on_succeeded)
+        thread.grouping.connect(self._on_grouping)
+        thread.applying.connect(self._on_applying)
+        thread.grouped.connect(self._on_grouped)
         thread.failed.connect(self._on_failed)
         thread.finished.connect(self._on_thread_finished)
         self.thread = thread
         self._auto = auto
+        self._regroup = regroup
         self.counts = None
         self._show(f"{self._title()}: starting…")
         self.window.faces_label.setVisible(True)
@@ -125,6 +163,9 @@ class FacesController(QObject):
         self.start()
 
     def pause(self) -> None:
+        """Stop after the current photos. A group step that has started isn't stopped."""
+        if self.grouping:
+            return
         if self.thread is not None and not self.thread.pause_requested:
             self.thread.pause()
             self.window.faces_pause_button.setEnabled(False)
@@ -136,6 +177,8 @@ class FacesController(QObject):
         after that scan, unless the user had paused it already."""
         assert self.thread is not None
         self._then = then
+        if self.grouping:  # detection is done; the scan starts once the step ends
+            return
         self._resume = not self.thread.pause_requested
         self.pause()
         self._show("Finding faces: pausing for the scan…")
@@ -149,8 +192,8 @@ class FacesController(QObject):
             return
         resume, self._resume = self._resume, False
         if resume:
-            self.start(auto=self._auto)
-        elif completed and db.get_setting(self.window.conn, FIRST_RUN_DONE) and self._has_work():
+            self.start(auto=self._auto, regroup=self._regroup)
+        elif completed and self.first_run_done and self._has_work():
             self.start(auto=True)
 
     def _has_work(self) -> bool:
@@ -204,18 +247,33 @@ class FacesController(QObject):
                 text += f" {counts_text(counts)}"
         self.window.status_label.setText(text)
 
+    def _on_grouping(self) -> None:
+        self.grouping = True
+        self._show("Grouping faces…")
+        self.window.faces_pause_button.setEnabled(False)
+        self.changed.emit()
+
+    def _on_applying(self, applying: bool) -> None:
+        self._applying = applying
+        self.window.update_actions()  # people edits follow the lock
+
+    def _on_grouped(self, result: grouping.GroupingResult) -> None:
+        if not self.window.closing and self._then is None:
+            self.window.status_label.setText(grouping_text(result))
+
     def _on_failed(self, message: str) -> None:
         self._resume = False
         if self.window.closing:
             return
+        title = "Grouping faces" if self.grouping else "Finding faces"
         self.window.status_label.setText(
-            "Finding faces stopped with a problem. Details are in the log (Help > Open log folder)."
+            f"{title} stopped with a problem. Details are in the log (Help > Open log folder)."
         )
         if self._auto:  # a run the user didn't start reports only in the status bar
             return
         QMessageBox.warning(
             self.window,
-            "Finding faces stopped",
+            f"{title} stopped",
             f"{message}\n\nDetails are in the log (Help > Open log folder).",
         )
 
@@ -223,6 +281,7 @@ class FacesController(QObject):
         if self.thread is not None:
             self.thread.deleteLater()
         self.thread = None
+        self.grouping = False
         then, self._then = self._then, None
         self.window.faces_label.setVisible(False)
         self.window.faces_pause_button.setVisible(False)

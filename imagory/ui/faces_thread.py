@@ -1,9 +1,11 @@
-"""Face work off the main thread: the face thread, which runs one detection run and is the
-only writer of face data while it does (docs/face-recognition.md, "Process and threads"),
-and the slow reads and deletes the Face recognition dialog runs on its own worker.
+"""Face work off the main thread: the face thread, which runs one detection run and then a
+group step and is the only writer of face data while it does (docs/face-recognition.md,
+"Process and threads"); the thread that ranks Review suggestions, which writes nothing; and
+the slow reads and deletes the Face recognition dialog runs on its own worker.
 
-Pause lets the batch in progress finish and be committed. Closing the app kills the helper
-instead; the batch in flight is lost and the next run does it again.
+Pause lets the batch in progress finish and be committed, and skips the group step. Closing
+the app kills the helper instead; the batch or group step in flight is lost and the next run
+does it again.
 """
 
 from __future__ import annotations
@@ -12,12 +14,13 @@ import logging
 import os
 import shutil
 import threading
+from collections.abc import Mapping
 from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal
 
 from imagory import db, paths
-from imagory.faces import client, pipeline
+from imagory.faces import client, grouping, pipeline
 
 log = logging.getLogger(__name__)
 
@@ -64,9 +67,20 @@ def delete_all_face_data(library_root: Path) -> list[str]:
     return names
 
 
+def _start_helper(library_root: Path, command: list[str]) -> client.Helper:
+    logs = paths.logs_dir(library_root)
+    logs.mkdir(parents=True, exist_ok=True)
+    return client.Helper(command, logs / HELPER_LOG)
+
+
 class FacesThread(QThread):
+    """A detection run, then, unless it was paused, a group step on the same helper."""
+
     progressed = Signal(object)  # db.FaceCounts
-    succeeded = Signal(object)  # pipeline.RunResult
+    succeeded = Signal(object)  # pipeline.RunResult, when detection has ended
+    grouping = Signal()  # the group step has started
+    applying = Signal(bool)  # the group step's results are being written (people edits locked)
+    grouped = Signal(object)  # grouping.GroupingResult
     failed = Signal(str)  # a message for the user
 
     def __init__(
@@ -75,12 +89,17 @@ class FacesThread(QThread):
         command: list[str],
         model_id: str,
         threads: int,
+        thresholds: Mapping[str, float],
+        regroup: bool = False,
         parent=None,
     ) -> None:
+        """``regroup`` makes the group step a full re-group."""
         super().__init__(parent)
         self._root = library_root
         self.command = [*command, "--threads", str(threads)]
         self.model_id = model_id
+        self.thresholds = thresholds
+        self.regroup = regroup
         self._stop = threading.Event()
         self._killed = False
         self._helper: client.Helper | None = None
@@ -104,22 +123,11 @@ class FacesThread(QThread):
     def run(self) -> None:
         conn = db.connect(paths.db_path(self._root))  # sqlite connections belong to one thread
         try:
-            logs = paths.logs_dir(self._root)
-            logs.mkdir(parents=True, exist_ok=True)
-            self._helper = client.Helper(self.command, logs / HELPER_LOG)
+            self._helper = _start_helper(self._root, self.command)
             try:
-                result = pipeline.run_detection(
-                    conn,
-                    self._helper,
-                    self.model_id,
-                    paths.face_crops_dir(self._root),
-                    MAX_EDGE,
-                    self._stop.is_set,
-                    self.progressed.emit,
-                )
+                self._run(conn, self._helper)
             finally:
                 self._helper.close()
-            self.succeeded.emit(result)
         except client.HelperError as exc:
             if self._killed:  # the app killed it on close: an expected stop
                 log.info("Face run stopped: the app is closing")
@@ -128,6 +136,79 @@ class FacesThread(QThread):
                 self.failed.emit(str(exc))
         except Exception as exc:  # never crash the app; the window shows the message
             log.exception("Face run failed")
+            self.failed.emit(str(exc) or exc.__class__.__name__)
+        finally:
+            conn.close()
+
+    def _run(self, conn, helper: client.Helper) -> None:
+        result = pipeline.run_detection(
+            conn,
+            helper,
+            self.model_id,
+            paths.face_crops_dir(self._root),
+            MAX_EDGE,
+            self._stop.is_set,
+            self.progressed.emit,
+        )
+        self.succeeded.emit(result)
+        # A pause asked for during the last batch counts too: the user (or a scan) is waiting.
+        if self._stop.is_set():
+            return
+        self.grouping.emit()
+        self.grouped.emit(
+            grouping.run_grouping(
+                conn, helper, self.model_id, self.thresholds, self.regroup, self.applying.emit
+            )
+        )
+
+
+class SimilarThread(QThread):
+    """Ranks the faces that may be one person, for Review suggestions, on a helper of its
+    own. It only reads the database."""
+
+    ranked = Signal(list)  # [(db.FaceCrop, score)], best first
+    failed = Signal(str)  # a message for the user
+
+    def __init__(
+        self,
+        library_root: Path,
+        command: list[str],
+        model_id: str,
+        person_id: int,
+        min_score: float,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self._root = library_root
+        self.command = command
+        self.model_id = model_id
+        self.person_id = person_id
+        self.min_score = min_score
+        self._helper: client.Helper | None = None
+
+    def kill(self) -> None:
+        """Stop now (the app is closing): kill the helper; ``failed`` follows."""
+        helper = self._helper
+        if helper is not None:
+            helper.kill()
+
+    def run(self) -> None:
+        conn = db.connect(paths.db_path(self._root))
+        try:
+            faces = db.review_faces(conn, self.person_id, self.model_id)
+            self._helper = helper = _start_helper(self._root, self.command)
+            try:
+                matches = grouping.rank_similar(helper, self.model_id, faces, self.min_score)
+            finally:
+                helper.close()
+            scores = dict(matches)
+            crops = db.face_crops(conn, [face_id for face_id, _ in matches])
+            self.ranked.emit([(crop, scores[crop.face_id]) for crop in crops])
+        except client.HelperError as exc:
+            log.warning("Ranking suggestions failed: %s", exc)
+            self.failed.emit(str(exc))
+        except Exception as exc:  # never crash the app; the window shows the message
+            log.exception("Ranking suggestions failed")
             self.failed.emit(str(exc) or exc.__class__.__name__)
         finally:
             conn.close()
