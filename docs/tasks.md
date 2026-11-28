@@ -24,9 +24,9 @@ Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end
 
 On branch `feat/faces`, kept out of 0.3.0. Agent breakdown and status: `docs/face-recognition-todo.md`.
 
-- [ ] Phase 0: spikes (runtime, clustering, licences; thresholds and detection size on the author's photos)
-- [ ] Phase 2: extension format and install (manifest, install from file, Face recognition dialog, helper skeleton)
-- [ ] Phase 3: detection runs
+- [x] Phase 0: spikes (runtime, clustering, licences). Thresholds and detection size still wait for the author's labelled photos (`docs/archive/face-spike-eval.md`)
+- [x] Phase 2: extension format and install (manifest, install from file, Face recognition dialog, helper skeleton). Windows run still open
+- [x] Phase 3: detection runs (migration 8, real helper detect, pipeline, face thread, Find faces, Pause, Low impact, Delete all face data). Windows run and real-model run on a real library still open
 - [ ] Phase 4: groups, naming and suggestions
 
 ## Release 0.3.0

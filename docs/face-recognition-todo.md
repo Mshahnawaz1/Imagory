@@ -77,7 +77,7 @@ edits this file and ticks the **Merged** column.
 | 3a | D4 fake helper `detect` | Haiku | `feat/faces-fake-detect` | L2, A2 (same file) | [x] |
 | 3a | D7 crop regeneration in the app | Haiku | `feat/faces-crops` | L2 | [x] |
 | 3b | D5 `faces/pipeline.py` | **Opus** | `feat/faces-pipeline` | D1, D4 | [x] |
-| 3c | D6 face thread and wiring | **Opus** | `feat/faces-run` | D5 | [ ] |
+| 3c | D6 face thread and wiring | **Opus** | `feat/faces-run` | D5 | [x] |
 | 4 | Phase 4: groups, naming and suggestions (split at the end of wave 3) | mixed | — | wave 3 | [ ] |
 
 ## Wave 0 (lead, on `feat/faces`)
@@ -399,9 +399,9 @@ Owns `imagory/thumbs.py` (one function), `imagory/paths.py` (`face_crops_dir(roo
 - [x] The contract above. Tests with the fake helper on a generated library: batching and one ahead, commit per batch, stop and resume, one bad image, helper crash mid-batch (that batch is redone next run), duplicates once, source unchanged
 
 ### D6 face thread and wiring (**Opus**, `feat/faces-run`, after D5)
-- [ ] Helper option `--threads N` (parsed in `extensions/faces/imagory_faces/__main__.py`, overriding CPU count minus one; hello reports it) and the app passing half the threads for **Low impact**
-- [ ] `ui/faces_thread.py` (the only writer of face data during a run), **Find faces** with an estimate, status-bar progress and **Pause**, **Retry failed**, **Low impact** (half the threads), **Delete all face data** (confirm, names face-only people), automatic run after a completed scan once the first run has finished, Scan pausing and then resuming the run, no run during cleanup and no cleanup during a run, closing the app during a run; `faces.active_model` setting; helper log in `logs/faces-helper.log`
-- [ ] UI tests with the fake helper; `run-app` check in both themes
+- [x] Helper option `--threads N` (parsed in `extensions/faces/imagory_faces/__main__.py`, overriding CPU count minus one; hello reports it) and the app passing half the threads for **Low impact**
+- [x] `ui/faces_thread.py` (the only writer of face data during a run), **Find faces** with an estimate, status-bar progress and **Pause**, **Retry failed**, **Low impact** (half the threads), **Delete all face data** (confirm, names face-only people), automatic run after a completed scan once the first run has finished, Scan pausing and then resuming the run, no run during cleanup and no cleanup during a run, closing the app during a run; `faces.active_model` setting; helper log in `logs/faces-helper.log`
+- [x] UI tests with the fake helper; `run-app` check in both themes
 
 ## Phase 4 draft (split after wave 3)
 
@@ -453,6 +453,8 @@ settled ones.
 | 2026-11-28 | D5 pipeline merged (agent's suite: 877 passed); shared "can't read" message constant; plan says per-batch commits | `f7f0421` |
 | 2026-11-28 | Full suite on `feat/faces` after D5: 877 passed, 4 skipped | `68d69d0` |
 | 2026-11-28 | Wave 3c started: D6 face thread and wiring (Opus) | — |
+| 2026-11-28 | D6 face thread and wiring merged (agent's suite: 893 passed); lead fix: a failed automatic run reports only in the status bar; full suite 894 passed, 4 skipped | `6dd385c` |
+| 2026-11-28 | Phase 3 done. Phase 4 to start in a new lead session (prompt given to the author) | — |
 
 ## Decisions log (lead)
 
@@ -476,4 +478,5 @@ settled ones.
 | 2026-11-28 | D3: real helper on Linux: 87 MB `.tar.gz` (174 MB unpacked, 39 MB of models), about 350–460 ms per 12 MP photo at 1,024 px under heavy load, 360–470 MB peak; decode pool capped at 3 threads (7 reached 750 MB). Crops are cut from the decoded image (at most `max_edge`); the app regenerates from the original. `quality` = detector score scaled down below 80 px faces. `scripts/test.sh all` uses `uv run --all-packages` so helper tests get numpy and onnxruntime; without it those tests skip. Real-model tests need `IMAGORY_FACE_SAMPLES` |
 | 2026-11-28 | Lead: Low impact is a helper command-line option `--threads N` (set when a run starts), not a protocol field: the thread count is fixed for a helper's life. Added to D6. The app's PyInstaller spec excludes numpy and onnxruntime as a safeguard |
 | 2026-11-28 | D5: the pipeline records its own `face_runs` row ('done', 'stopped', 'failed'), like the scanner records `scan_runs`. Commits are per batch of 32, not about 200 photos. Closing the app kills the helper; the run then ends 'failed' and the thread must treat that as an expected stop. Progress comes from one `face_counts` call plus per-batch updates |
+| 2026-11-28 | D6: a scan waits for the paused face run to stop before it starts, so two writers never overlap (no SQLite busy errors); a run the user paused isn't resumed after the scan. Closing kills the helper (the plan said "waits for the batch"; changed so closing is instant). Settings `faces.active_model`, `faces.first_run_done`, `faces.low_impact`; Delete all face data clears the first two and runs off the main thread, also offered when the program is missing. `db.face_only_people` holds the "made by faces" rule for both the confirmation and the delete. Face runs show status text and Pause, no progress bar. Lead: an automatic run that fails reports in the status bar only. Open for later: switching models (`faces.active_model` naming a model the extension lacks); the estimate's 0.4 s per photo until the author's eval |
 | 2026-11-28 | Protocol: `decode_request` and `decode_reply` are separate, so both `hello` messages keep the plan's name (lead) |

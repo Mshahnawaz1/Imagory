@@ -84,11 +84,12 @@ Phase 1 adds editing to the existing People section (see [Phase 1](#phase-1-edit
 - **Find faces** starts a background face run. The status bar shows progress ("Finding faces: 3,214 of 12,000 photos") with **Pause**.
 - Pause stops the run after the batch in progress; **Find faces** later resumes where it stopped, because each finished photo is committed.
 - When detection is done, clustering runs (seconds to a couple of minutes), then the People section shows **Unnamed groups**.
-- Closing the app during a run waits for the current batch and stops the helper.
+- Closing the app during a run stops the helper at once; the batch it was working on is not saved and the next run does it again (changed 2026-11-28, so closing never waits).
 
 ### Afterwards
 
-- After each completed scan, if the extension is installed and the first run has finished once, a face run starts by itself for photos that have no face data yet. A status-bar note says so and offers Pause. **(agreed)**
+- After each completed scan, if the extension is installed and the first run has finished once, a face run starts by itself for photos that have no face data yet. A status-bar note says so and offers Pause. **(agreed)** If such an automatic run fails, it says so in the status bar only, with no warning box.
+- Settings: `faces.active_model` (the model the face data comes from, set on the first run), `faces.first_run_done` (set when a run ends without being paused), `faces.low_impact`. **Delete all face data** clears the first two.
 - A photo is processed once per model, by content hash, so duplicates and moved files are never redone.
 - Edited files (`-edited`) are separate photos and are processed separately (their faces usually match the original's).
 
@@ -158,9 +159,9 @@ ui/people_view.py    unnamed groups, person faces
 - **What stays usable during a face run (agreed):**
   - Album edits: allowed. They are tiny transactions on `album_photos` and `albums`; SQLite serialises them against the face thread's batch commits.
   - People edits: allowed during detection, which writes only `faces` and `face_scans`. Blocked only during the short apply step after clustering, when assignments and `photo_people` face links are written.
-  - **Scan:** clicking it pauses the face run (the current batch finishes and commits), runs the scan, and then resumes the face run by itself, now including the new photos. The user never has to press Pause first.
+  - **Scan:** clicking it pauses the face run (the current batch finishes and commits), starts the scan once the face thread has stopped (so the two never write at the same time), and then resumes the face run by itself, now including the new photos. The user never has to press Pause first; a run the user had paused stays paused.
   - Cleanup: needs the face run paused, and a face run can't start during cleanup.
-- **Helper:** one process. Inside, a small decode thread pool (Pillow decoding releases the GIL) feeds the model; ONNX Runtime uses its own intra-op threads. Decoding is the largest single cost per photo, so the pool matters more than model threads. One process uses about 500 MB. Default thread count is CPU count minus one, or half with **Low impact** chosen in the dialog. The helper sets its own priority to below normal.
+- **Helper:** one process. Inside, a small decode thread pool (Pillow decoding releases the GIL) feeds the model; ONNX Runtime uses its own intra-op threads. Decoding is the largest single cost per photo, so the pool matters more than model threads. One process uses about 500 MB. Default thread count is CPU count minus one, or half with **Low impact** chosen in the dialog, passed as the helper's `--threads N` option when a run starts. The helper sets its own priority to below normal.
 - The helper **never opens the database.** It receives absolute file paths and, for clustering, embeddings over the pipe, and returns plain results.
 - Main thread: UI only. Face crops for the UI load through the existing `QThreadPool` thumbnail loader with its memory cache.
 

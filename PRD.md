@@ -87,6 +87,7 @@ The code is split into small modules with one job each. The UI never touches fil
 - **Scan coordinator (one QThread):** walks the folders, sends work to the process pool, and is the **only writer** to the database during a scan. Results are committed in batches (around 200 files per transaction) so work is never lost in large chunks.
 - **Worker processes (ProcessPoolExecutor, CPU count minus one):** for each file they read metadata, compute the hash (V1 and later), and generate the thumbnail, all in a single read of the file where possible. Workers return plain results and **never write to the database.**
 - **Thumbnail loader (QThreadPool):** loads cached thumbnail files for the visible part of the grid. Decoded images are kept in a size-limited in-memory cache.
+- **Face thread (V2, one QThread, branch `feat/faces`):** runs a face run against the separate faces helper and is the **only writer of face data** during it, committing one batch of 32 photos per transaction. A scan pauses the run, starts once the face thread has stopped, and resumes the run afterwards; cleanup and face runs exclude each other; people and album edits stay allowed. Closing the app kills the helper and the unsaved batch is redone next run (`docs/face-recognition.md`).
 - `multiprocessing.freeze_support()` must be called at startup, or worker processes fail inside a PyInstaller build.
 
 ### 6.3 Scan pipeline
