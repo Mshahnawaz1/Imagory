@@ -31,11 +31,38 @@ Ships in 0.4.0 (decided 2026-11-28). Built on branch `feat/faces`, which merges 
 - [x] Phase 5: viewer face boxes (`F`), info panel origins, phase 4 polish, performance pass (grouping 200k faces in 90 s, `docs/archive/face-bench.md`), theme check by eye. Hover tooltips and the viewer on real Windows still open
 - [ ] Phase 6: extension builds in CI for Windows and Linux, `faces-v<version>` releases, docs, Windows checks
 
+Before faces ship, by the author:
+
+- [ ] Run the eval script (branch `spike/faces-eval`, `docs/archive/face-spike-eval.md`) on your own labelled photos and set the detection size and the grouping thresholds (now 0.42, 0.45, 0.33)
+- [ ] SFace training data and its terms (`docs/face-recognition.md` open question 2): ask upstream, record the answer in PRD §17
+
+### Face recognition: Windows checks
+
+On real Windows, not WSL, with the `.exe` and the Windows extension archive from **Faces build**:
+
+- [ ] Install from file: the confirmation shows the archive's SHA-256; Verify; antivirus or SmartScreen behaviour with the unsigned helper (note what appears)
+- [ ] A full Find faces run on a real library: speed with and without Low impact, the machine stays usable, Pause and resume, closing the app mid-run and starting again
+- [ ] A scan during a run pauses it and the run resumes after
+- [ ] Unnamed groups, naming, Takeout suggestions, the Faces strip, Review suggestions and the viewer boxes (F and the Faces button), in light and dark theme by eye
+- [ ] The info panel's hover on a name shows where it came from
+- [ ] Re-group, Delete all face data, then Uninstall: the extension folder is gone and the photos are untouched
+
+### Release faces-v0.1.0 (with 0.4.0)
+
+The extension is released apart from the app, under its own tag, and must be published before or with 0.4.0.
+
+- [ ] Versions match in `extensions/faces/pyproject.toml` and `imagory_faces/__init__.py` (a test checks)
+- [ ] Push the branch, run **Faces build** in Actions (Windows and Linux); both smoke tests pass
+- [ ] Tag `faces-v0.1.0`, publish a GitHub release with both archives and `SHA256SUMS` in its notes (mark it not latest, so the app's release stays the latest)
+- [ ] Install each published archive once (Windows and Linux) and check the SHA-256 the dialog shows matches `SHA256SUMS`
+
 ## Release 0.4.0
 
 Steps in order, on `release/v0.4.0`. Notes: `docs/changelog/v0.4.0.md`.
 
 - [ ] All Windows checks above done, or listed as known limits in the notes
+- [ ] `feat/faces` merged into `release/v0.4.0` (after phase 6), full tests pass
+- [ ] `faces-v0.1.0` published (see above)
 - [ ] Bump the version to 0.4.0 in `pyproject.toml` and `imagory/__init__.py`
 - [ ] Check every bullet in `docs/changelog/v0.4.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
 - [ ] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.4.0.md` entry (the notes without hashes), and the site docs
