@@ -79,7 +79,7 @@ edits this file and ticks the **Merged** column.
 | 3b | D5 `faces/pipeline.py` | **Opus** | `feat/faces-pipeline` | D1, D4 | [x] |
 | 3c | D6 face thread and wiring | **Opus** | `feat/faces-run` | D5 | [x] |
 | 4 | L4 phase 4 contracts (protocol grouping messages, dataclasses, `ui/face_crops.py`) | Lead | `feat/faces` | wave 3 | [x] |
-| 4a | E1 helper `cluster` and `similar` | Sonnet | `feat/faces-helper-cluster` | L4 | [ ] |
+| 4a | E1 helper `cluster` and `similar` | Sonnet | `feat/faces-helper-cluster` | L4 | [x] |
 | 4a | E1f fake helper `cluster` and `similar` | Haiku | `feat/faces-fake-cluster` | L4 | [x] |
 | 4a | E2 `faces/suggest.py` | Sonnet | `feat/faces-suggest` | L4 | [x] |
 | 4a | E3 assignment rules, `db/face_groups.py`, people edits with faces | **Opus** | `feat/faces-assign` | L4 | [ ] |
@@ -587,11 +587,11 @@ def rank_similar(helper: client.Helper, model_id: str, faces: Sequence[FaceVecto
 ### E1 helper `cluster` and `similar` (Sonnet, `feat/faces-helper-cluster`)
 Owns `extensions/faces/imagory_faces/cluster.py` (new), `extensions/faces/imagory_faces/__main__.py`,
 `extensions/faces/tests/test_cluster.py` (new), `extensions/faces/tests/test_helper.py`.
-- [ ] Port S2 (`git show spike/faces-clustering:spikes/faces/clustering/common.py`): exact blocked kNN (k = 10, 1,024 blocks, upper triangle, k-th best pruning, floor = the group threshold), damped Chinese Whispers with a fixed seed; groups of one face get no label; labels 0, 1, ... by smallest face id
-- [ ] Step 1 join: top-3 mean cosine against each person's references, rejected people skipped, float32 maths on float16 input; step 2 as the `Cluster` docstring says for `regroup` true and false; `Similar` ranking with the same score
-- [ ] `__main__.py`: `Cluster`/`Similar`, then `FaceChunk`s, then `FacesEnd`, then one reply; a chunk or end for another request id is logged and the request dropped; the detector is released before clustering so the process stays under 1 GB
-- [ ] Tests: synthetic Gaussian clusters (port `make_data`, small and seeded): groups match the truth, references never moved, rejections held, incremental joins the nearest group, ranking order; the protocol loop with `cluster` and `similar`; sockets stay blocked
-- [ ] Once at the end: time and peak memory for 100k (200k if over 1.5 GB is free) faces, in the report
+- [x] Port S2 (`git show spike/faces-clustering:spikes/faces/clustering/common.py`): exact blocked kNN (k = 10, 1,024 blocks, upper triangle, k-th best pruning, floor = the group threshold), damped Chinese Whispers with a fixed seed; groups of one face get no label; labels 0, 1, ... by smallest face id
+- [x] Step 1 join: top-3 mean cosine against each person's references, rejected people skipped, float32 maths on float16 input; step 2 as the `Cluster` docstring says for `regroup` true and false; `Similar` ranking with the same score
+- [x] `__main__.py`: `Cluster`/`Similar`, then `FaceChunk`s, then `FacesEnd`, then one reply; a chunk or end for another request id is logged and the request dropped; the detector is released before clustering so the process stays under 1 GB
+- [x] Tests: synthetic Gaussian clusters (port `make_data`, small and seeded): groups match the truth, references never moved, rejections held, incremental joins the nearest group, ranking order; the protocol loop with `cluster` and `similar`; sockets stay blocked
+- [x] Once at the end: time and peak memory for 100k (200k if over 1.5 GB is free) faces, in the report
 
 ### E1f fake helper `cluster` and `similar` (Haiku, `feat/faces-fake-cluster`)
 Owns `tests/fake_faces_helper.py`, `tests/integration/test_faces_client.py`.
@@ -693,6 +693,7 @@ settled ones.
 | 2026-11-28 | E1f fake helper `cluster`/`similar` merged (agent's suite: 913 passed, 4 skipped) | `f1b7921` |
 | 2026-11-28 | E4 Unnamed groups page merged (agent's suite: 919 passed, 4 skipped, 1 flaky face-run timing test that passed on rerun); screenshots checked in both themes. Lead fix: hidden groups can't be selected | `1d96bac`, `983c232` |
 | 2026-11-28 | E5 person Faces strip, Review suggestions dialog, round avatars merged (agent's suite: 929 passed, 4 skipped); screenshots checked. Lead fix: the dialog escapes the name; one `MENU_STYLE` for both pages | `9121354`, `c6ad9a0` |
+| 2026-11-28 | E1 helper `cluster`/`similar` merged (agent's suite: 925 passed, 4 skipped) | `8547e88` |
 
 ## Decisions log (lead)
 
@@ -725,3 +726,4 @@ settled ones.
 | 2026-11-28 | L4 (lead): Takeout suggestions count every name as a rival, rejected and hidden ones too, so a mixed group gets no chip. A person with no faces keeps their newest photo as a round cover, then their initial, so libraries without the extension keep their covers (lead's reading of "round face avatar"; the author may prefer initials) |
 | 2026-11-28 | E4: hidden groups show only Unhide (no name box or chip); every tile keeps the chip's space so rows line up; a plain click selects one tile (the Shift anchor). Lead: hidden groups can't be selected. `_MENU_STYLE` is duplicated from `people_page.py`: the lead merges the two after E5 |
 | 2026-11-28 | E5: `PeoplePage` and `PersonBar` take `face_crops=` as a keyword (the window passes `self` second today); tiles are 130–180 px avatars with the name and count under them; the Review dialog has **Close** besides **Done** (unanswered faces stay suggestions); `set_candidates([])` shows the empty state, so the window calls `set_busy` before ranking |
+| 2026-11-28 | E1: a full regroup of 100k synthetic faces took 74 s at 336 MB peak, 200k took 259 s at 628 MB, on a loaded machine (S2 measured about 95 s for 200k). Chinese Whispers now stops only when no face wants another label (the spike could stop early and leave stray one-face groups), which costs passes. **Phase 5 performance pass:** time 200k on a quiet machine against the 3-minute target and tune the pass schedule if needed. A mismatched chunk drops the request without a reply; the app never sends one |
