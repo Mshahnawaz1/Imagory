@@ -9,8 +9,19 @@ from PIL import Image
 from imagory.faces import client
 from imagory.faces.client import HelperError
 from imagory.faces.crops import CROP_SIZE, crop_relative_path
-from imagory.faces.protocol import Detect, Detected, DetectItem
+from imagory.faces.protocol import (
+    Cluster,
+    Clustered,
+    Detect,
+    Detected,
+    DetectItem,
+    FaceVector,
+    Ranked,
+    Similar,
+    chunks,
+)
 from tests.fake_faces_helper import FAKE_MODEL, command
+from tests.fake_faces_helper import _embedding as fake_embedding
 from tests.fs_snapshot import assert_unchanged, snapshot
 
 
@@ -178,3 +189,109 @@ def test_kill_from_another_thread_unblocks_receive(tmp_path):
         timer.join()
     finally:
         waiting.close()
+
+
+def _vector(face_id: int, identity: int, name: str, **fields) -> FaceVector:
+    """A face of ``identity`` from the photo ``name``, as the app sends it for grouping."""
+    return FaceVector(face_id, fake_embedding(identity, _hash(name)), **fields)
+
+
+def _run_cluster(helper, request_id: int, faces, *, regroup: bool = True) -> Clustered:
+    helper.send(Cluster(request_id, FAKE_MODEL.id, group=0.42, join=0.45, regroup=regroup))
+    for message in chunks(request_id, faces):
+        helper.send(message)
+    return helper.receive()
+
+
+def _run_similar(helper, request_id: int, faces, min_score: float) -> Ranked:
+    helper.send(Similar(request_id, FAKE_MODEL.id, min_score))
+    for message in chunks(request_id, faces):
+        helper.send(message)
+    return helper.receive()
+
+
+def test_cluster_joins_confirmed_people_and_groups_the_rest(helper):
+    faces = (
+        _vector(1, 1, "a-1.jpg", person_id=10),
+        _vector(2, 1, "a-2.jpg", person_id=10),
+        _vector(3, 1, "a-3.jpg"),
+        _vector(4, 1, "a-4.jpg"),
+        _vector(5, 2, "b-1.jpg"),
+        _vector(6, 2, "b-2.jpg"),
+        _vector(7, 2, "b-3.jpg"),
+        _vector(8, 3, "c-1.jpg"),
+        _vector(9, 3, "c-2.jpg"),
+        _vector(10, 4, "d-1.jpg"),  # alone, so it gets no label
+    )
+
+    reply = _run_cluster(helper, 1, faces)
+
+    assert reply == Clustered(
+        1,
+        joins=((3, 10), (4, 10)),
+        groups=((5, 0), (6, 0), (7, 0), (8, 1), (9, 1)),
+    )
+
+
+def test_cluster_holds_a_rejected_person(helper):
+    faces = (
+        _vector(1, 1, "a-1.jpg", person_id=10),
+        _vector(2, 1, "a-2.jpg", person_id=10),
+        _vector(3, 1, "a-3.jpg", rejected=(10,)),
+    )
+
+    reply = _run_cluster(helper, 1, faces)
+
+    assert reply.joins == ()
+    assert reply.groups == ()
+
+
+def test_incremental_cluster_joins_the_group_of_a_similar_face(helper):
+    faces = (
+        _vector(5, 2, "b-1.jpg", group_id=4),
+        _vector(6, 2, "b-2.jpg", group_id=4),
+        _vector(7, 2, "b-3.jpg"),
+        _vector(8, 3, "c-1.jpg"),
+    )
+
+    reply = _run_cluster(helper, 1, faces, regroup=False)
+
+    assert reply.joins == ()
+    assert reply.groups == ((7, 4),)
+
+
+def test_similar_ranks_candidates_and_applies_min_score(helper):
+    faces = (
+        _vector(1, 1, "a-1.jpg", person_id=10),
+        _vector(2, 1, "a-2.jpg", person_id=10),
+        _vector(3, 2, "b-1.jpg", person_id=20),
+        _vector(4, 1, "a-3.jpg"),
+        _vector(5, 2, "b-2.jpg"),
+        _vector(6, 3, "c-1.jpg"),
+        _vector(7, 1, "same.jpg"),
+        _vector(8, 1, "same.jpg"),  # the same embedding as 7, so an equal score
+    )
+
+    ranked = _run_similar(helper, 1, faces, min_score=0.5)
+    ids = [face_id for face_id, _ in ranked.matches]
+    scores = [score for _, score in ranked.matches]
+
+    assert set(ids) == {4, 5, 7, 8}  # the identity-3 face scores below 0.5
+    assert scores == sorted(scores, reverse=True)
+    assert ids.index(7) < ids.index(8)
+
+    with_everything = _run_similar(helper, 2, faces, min_score=-1.0)
+    assert 6 in {face_id for face_id, _ in with_everything.matches}
+
+
+def test_crash_on_cluster_raises_when_reading_the_reply(tmp_path):
+    crashing = client.Helper(command("crash-on-cluster"), tmp_path / "helper.log")
+    try:
+        crashing.send(Cluster(1, FAKE_MODEL.id, group=0.42, join=0.45, regroup=True))
+        for message in chunks(1, (_vector(1, 1, "a-1.jpg"),)):
+            crashing.send(message)
+
+        with pytest.raises(HelperError, match="stopped without answering"):
+            crashing.receive()
+    finally:
+        crashing.close()
