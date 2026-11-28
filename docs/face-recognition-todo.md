@@ -701,7 +701,7 @@ settled ones.
 | 2026-11-28 | Full suite on `feat/faces` after wave 4b: 1051 passed, 4 skipped | `8c38b07` |
 | 2026-11-28 | Wave 4c started: E6b wiring the pages (Sonnet) | — |
 | 2026-11-28 | E6b wiring merged (agent's suite: 1066 passed, 4 skipped; `run-app` faces scenario in both themes, 0 failed checks; lead looked at the groups page and person strip). Safety and network greps clean | `2fb8dd8` |
-| 2026-11-28 | Phase 4 done: full suite 1066 passed, 4 skipped; `docs/tasks.md`, PRD §5, §6.2, §8.9, §16 and `GLOSSARY.md` (Person, Extension, Face model, Face, Face group, Face run) updated | DOCSCOMMIT |
+| 2026-11-28 | Phase 4 done: full suite 1066 passed, 4 skipped; `docs/tasks.md`, PRD §5, §6.2, §8.9, §16 and `GLOSSARY.md` (Person, Extension, Face model, Face, Face group, Face run) updated | `e977fae` |
 
 ## Decisions log (lead)
 
