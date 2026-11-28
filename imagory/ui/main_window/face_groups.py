@@ -26,6 +26,10 @@ if TYPE_CHECKING:
 _YES, _CANCEL = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Cancel
 
 
+def _count(n: int, noun: str) -> str:
+    return f"1 {noun}" if n == 1 else f"{n:,} {noun}s"
+
+
 class FaceGroupsController:
     def __init__(self, window: MainWindow) -> None:
         self.window = window
@@ -143,7 +147,7 @@ class FaceGroupsController:
             person_id = existing.id
         for group_id in group_ids:
             db.name_group(conn, group_id, person_id)
-        self.window.people.changed(f"Named {len(group_ids)} group(s) “{name}”.")
+        self.window.people.changed(f"Named {_count(len(group_ids), 'group')} “{name}”.")
 
     def answer_suggestion(self, group_id: int, person_id: int, yes: bool) -> None:
         """Yes joins the group to the suggested person; No remembers it isn't them."""
@@ -175,7 +179,7 @@ class FaceGroupsController:
         if self.window.people_locked or person is None or not face_ids:
             return
         db.reject_faces(self.window.conn, person.id, face_ids)
-        self.window.people.changed(f"Took {len(face_ids)} face(s) off “{person.name}”.")
+        self.window.people.changed(f"Took {_count(len(face_ids), 'face')} off “{person.name}”.")
 
     def use_as_cover(self, face_id: int) -> None:
         person = self.window.people.shown_person()
