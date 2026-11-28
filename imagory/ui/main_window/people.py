@@ -4,7 +4,7 @@ step writes its results (``window.people_locked``)."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QAction
@@ -49,13 +49,20 @@ class PeopleController:
         """The person the grid is filtered to, if any."""
         return self.person(self.window.filter_bar.filter().person_id)
 
-    def cover(self, person_id: int) -> db.GridPhoto | None:
-        """The person's newest visible photo; their cover until faces exist (V2)."""
+    def cover(
+        self, person_id: int, faces: Mapping[int, db.FaceCrop] | None = None
+    ) -> db.FaceCrop | db.GridPhoto | None:
+        """The person's cover face, else their newest visible photo. ``faces`` is
+        ``face_groups.covers()``, passed in when many covers are wanted."""
+        faces = self.window.face_groups.covers() if faces is None else faces
+        if person_id in faces:
+            return faces[person_id]
         rows = db.filtered_grid_photos(self.window.conn, db.PhotoFilter(person_id=person_id), 1)
         return rows[0] if rows else None
 
-    def with_covers(self) -> list[tuple[db.Person, db.GridPhoto | None]]:
-        return [(p, self.cover(p.id)) for p in db.list_people(self.window.conn)]
+    def with_covers(self) -> list[tuple[db.Person, db.FaceCrop | db.GridPhoto | None]]:
+        faces = self.window.face_groups.covers()
+        return [(p, self.cover(p.id, faces)) for p in db.list_people(self.window.conn)]
 
     def update_actions(self) -> None:
         idle = not self.window.people_locked
@@ -92,15 +99,15 @@ class PeopleController:
 
     def person_actions(self, person: db.Person) -> list[tuple[str, Callable[[], None]]]:
         """The edits of one person, for the menus and the person bar."""
-        return [
-            (text, lambda _checked=False, s=slot: s(person))
-            for text, slot in (
-                ("Rename…", self.rename_interactive),
-                ("Merge with…", self.merge_interactive),
-                ("Unhide" if person.hidden else "Hide", self.toggle_hidden),
-                ("Delete…", self.delete_interactive),
-            )
+        edits = [
+            ("Rename…", self.rename_interactive),
+            ("Merge with…", self.merge_interactive),
+            ("Unhide" if person.hidden else "Hide", self.toggle_hidden),
+            ("Delete…", self.delete_interactive),
         ]
+        if person.id in self.window.face_groups.covers():  # the person has faces to pick from
+            edits.insert(2, ("Choose cover face…", self.window.face_groups.choose_cover))
+        return [(text, lambda _checked=False, s=slot: s(person)) for text, slot in edits]
 
     def _add_person_actions(self, menu: QMenu, person: db.Person) -> None:
         idle = not self.window.people_locked
@@ -124,7 +131,7 @@ class PeopleController:
             return
         person_id = db.find_or_create_person(window.conn, name)
         added = db.add_photos_to_person(window.conn, person_id, ids)
-        self._changed(f"Added {_plural(added)} to “{name.strip()}”.")
+        self.changed(f"Added {_plural(added)} to “{name.strip()}”.")
 
     def remove_selection(self) -> None:
         window = self.window
@@ -132,7 +139,7 @@ class PeopleController:
         if window.people_locked or not ids or person is None:
             return
         removed = db.remove_photos_from_person(window.conn, person.id, ids)
-        self._changed(f"Removed {_plural(removed)} from “{person.name}”.")
+        self.changed(f"Removed {_plural(removed)} from “{person.name}”.")
 
     # --- person actions -----------------------------------------------------------------
 
@@ -150,7 +157,7 @@ class PeopleController:
             if target is not None:
                 self._confirm_merge(person, target)
             return
-        self._changed()
+        self.changed()
 
     def merge_interactive(self, person: db.Person) -> None:
         window = self.window
@@ -189,13 +196,13 @@ class PeopleController:
         db.merge_people(self.window.conn, person.id, target.id)
         if self.window.filter_bar.filter().person_id == person.id:
             self.window.show_person(target.id)
-        self._changed()
+        self.changed()
 
     def toggle_hidden(self, person: db.Person) -> None:
         if self.window.people_locked:
             return
         db.set_person_hidden(self.window.conn, person.id, not person.hidden)
-        self._changed()
+        self.changed()
 
     def delete_interactive(self, person: db.Person) -> None:
         window = self.window
@@ -213,7 +220,7 @@ class PeopleController:
         if answer != _YES:
             return
         db.delete_person(window.conn, person.id)
-        self._changed()
+        self.changed()
 
     # --- resets -------------------------------------------------------------------------
 
@@ -233,7 +240,7 @@ class PeopleController:
         )
         if answer == _YES:
             db.reset_source_people(window.conn, source.id)
-            self._changed()
+            self.changed()
 
     def reset_all_interactive(self) -> None:
         window = self.window
@@ -251,9 +258,9 @@ class PeopleController:
         )
         if answer == _YES:
             db.reset_all_people(window.conn)
-            self._changed()
+            self.changed()
 
-    def _changed(self, message: str | None = None) -> None:
+    def changed(self, message: str | None = None) -> None:
         window = self.window
         window.refresh_sidebar()  # also drops a gone person's filter, redraws People page
         window.reload_grid()
