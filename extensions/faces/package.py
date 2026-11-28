@@ -59,6 +59,16 @@ def build_helper(stage: Path) -> None:
     )
 
 
+def replace_links_with_copies(stage: Path) -> None:
+    """PyInstaller on Linux links duplicate libraries; the app refuses archives with links."""
+    for path in sorted(stage.rglob("*")):
+        if path.is_symlink():
+            target = path.resolve()
+            path.unlink()
+            shutil.copyfile(target, path)
+            shutil.copymode(target, path)
+
+
 def copy_models(stage: Path) -> None:
     if not (HELPER / "models").is_dir():
         raise SystemExit("No models/ folder: run extensions/faces/build_models.py first")
@@ -142,7 +152,7 @@ def write_manifest(stage: Path, version: str, target: str) -> None:
 
 
 def write_archive(stage: Path, folder: Path, name: str, target: str) -> Path:
-    members = sorted(p for p in stage.rglob("*") if p.is_file() or p.is_symlink())
+    members = sorted(p for p in stage.rglob("*") if p.is_file())
     if target == "windows-x64":
         archive = folder / f"{name}.zip"
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -163,6 +173,7 @@ def main() -> None:
     stage = DIST / name
     shutil.rmtree(stage, ignore_errors=True)
     build_helper(stage)
+    replace_links_with_copies(stage)
     copy_models(stage)
     write_licences(stage)
     write_manifest(stage, version, target)
