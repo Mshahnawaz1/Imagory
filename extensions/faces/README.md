@@ -35,6 +35,14 @@ This writes `extensions/faces/dist/Imagory-Faces-<version>-<platform>.zip` (Wind
 (Linux), with `extension.json` and SHA-256 hashes inside. `dist/` and `build/` are git-ignored.
 Keep the version in `pyproject.toml` and `imagory_faces/__init__.py` the same (a test checks).
 
+Then the checks CI runs (`.github/workflows/faces-build.yml`, which also writes `SHA256SUMS`):
+
+    uv run --package imagory-faces python extensions/faces/offline_check.py
+    uv run --package imagory-faces python extensions/faces/smoke.py extensions/faces/dist/<archive>
+
+`offline_check.py` fails if network modules are bundled; `smoke.py` installs the archive with the
+app's own checks into a temporary data folder and runs `hello` and one `detect`.
+
 ## What `detect` does
 
 Per photo: decode from the original file (draft mode, EXIF orientation, longest edge `max_edge`),

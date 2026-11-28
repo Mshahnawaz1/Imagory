@@ -46,8 +46,10 @@ jobs:
         id: archive
         shell: bash
         run: |
-          archive=$(ls extensions/faces/dist/Imagory-Faces-*.zip extensions/faces/dist/Imagory-Faces-*.tar.gz 2>/dev/null)
-          test "$(echo "$archive" | wc -l)" -eq 1
+          shopt -s nullglob  # each OS makes one kind; an unmatched glob must not fail the step
+          found=(extensions/faces/dist/Imagory-Faces-*.zip extensions/faces/dist/Imagory-Faces-*.tar.gz)
+          test "${#found[@]}" -eq 1
+          archive="${found[0]}"
           echo "path=$archive" >> "$GITHUB_OUTPUT"
           echo "name=$(basename "${archive%.zip}" .tar.gz)" >> "$GITHUB_OUTPUT"
       - name: Offline check (no network code in the helper)
