@@ -20,16 +20,16 @@ Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end
 - [x] Takeout cleanup default output (`takeout-cleanup\`) on a long path, and a pick on another drive
 - [x] Website docs (`frontend/`) updated after the version is complete, on request only
 
-## Release 0.3.0
+## Release 0.4.0
 
-Steps in order, on `release/v0.3.0`. Notes: `docs/changelog/v0.3.0.md`.
+Steps in order, on `release/v0.4.0`. Notes: `docs/changelog/v0.4.0.md`.
 
-- [x] All Windows checks above done, or listed as known limits in the notes (2026-11-28: marked done by the author)
-- [x] Bump the version to 0.3.0 in `pyproject.toml` and `imagory/__init__.py`
-- [x] Check every bullet in `docs/changelog/v0.3.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
-- [x] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.3.0.md` entry (the notes without hashes), and the site docs
-- [x] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both (2026-11-28, both run)
-- [ ] Merge into `main`, tag `v0.3.0`, push, publish the GitHub release with both files
+- [ ] All Windows checks above done, or listed as known limits in the notes
+- [ ] Bump the version to 0.4.0 in `pyproject.toml` and `imagory/__init__.py`
+- [ ] Check every bullet in `docs/changelog/v0.4.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
+- [ ] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.4.0.md` entry (the notes without hashes), and the site docs
+- [ ] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both
+- [ ] Merge into `main`, tag `v0.4.0`, push, publish the GitHub release with both files
 - [ ] Start the next release branch and point CLAUDE.md at it
 
 ## Takeout cleanup: Windows checks
@@ -90,6 +90,7 @@ The feature is merged (see Completed). Still to check on real Windows, not WSL:
 
 ### Releases
 - [x] 0.2.0 (2026-11-12) and 0.2.1 (2026-11-13) published on GitHub
+- [ ] 0.3.0 (2026-11-28): merged into `main` and tagged `v0.3.0`; publish the GitHub release with `Imagory-0.3.0.exe` and `Imagory-0.3.0-linux-x86_64.tar.gz`
 
 ### Maintenance
 - [x] Refactor (2026-11-09): one baseline schema instead of development migrations, dead code removed, `db/`, `cleanup/` and `ui/main_window/` packages, `GLOSSARY.md`, docs reorganised (`docs/setup.md`, `docs/takeout-cleanup.md`, `docs/archive/`)
