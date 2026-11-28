@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import logging
 import os
 import sys
@@ -25,22 +26,26 @@ def lower_priority() -> None:
         os.nice(10)
 
 
-def worker_threads() -> int:
-    """CPU count minus one, at least one."""
-    return max(1, (os.cpu_count() or 2) - 1)
+def worker_threads(argv: list[str] | None = None) -> int:
+    """The ``--threads N`` option (the app halves it for Low impact), else CPU count minus
+    one; at least one."""
+    parser = argparse.ArgumentParser(prog="imagory-faces")
+    parser.add_argument("--threads", type=int, default=(os.cpu_count() or 2) - 1)
+    return max(1, parser.parse_args(argv).threads)
 
 
-def hello_reply() -> protocol.HelloReply:
+def hello_reply(threads: int) -> protocol.HelloReply:
     return protocol.HelloReply(
         helper_version=__version__,
         protocol_min=protocol.PROTOCOL_VERSION,
         protocol_max=protocol.PROTOCOL_VERSION,
         models=models.available_models(),
-        threads=worker_threads(),
+        threads=threads,
     )
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    threads = worker_threads(argv)
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(message)s")
     try:
         lower_priority()
@@ -59,10 +64,10 @@ def main() -> int:
             if detector is None:  # numpy and ONNX Runtime load only when there is work for them
                 from imagory_faces.detect import Detector
 
-                detector = Detector(worker_threads())
+                detector = Detector(threads)
             reply = detector.run(request)
         else:
-            reply = hello_reply()
+            reply = hello_reply(threads)
         sys.stdout.write(protocol.encode(reply))
         sys.stdout.flush()
     return 0

@@ -335,6 +335,7 @@ def test_delete_all_face_data_keeps_takeout_and_manual_people(conn, tmp_path):
     conn.execute("INSERT INTO face_rejections SELECT id, ?, 'z' FROM faces LIMIT 1", (bo,))
     conn.execute("INSERT INTO group_rejections VALUES (1, ?)", (bo,))
     db.start_face_run(conn, MODEL, "detect")
+    assert [name for _, name in db.face_only_people(conn)] == ["Cy", "Florence"]
 
     with db.transaction(conn):
         deleted = db.delete_all_face_data(conn)

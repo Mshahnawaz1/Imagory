@@ -1,9 +1,9 @@
 """A stand-in for the faces helper in tests: speaks the protocol and needs no model.
 
-Run as ``python fake_faces_helper.py [mode]``. Modes: ``ok`` (default), ``old`` (answers with a
-protocol range the app doesn't speak), ``silent`` (exits without answering), ``garbage``
-(answers with a line that isn't JSON), ``crash-after-<n>`` (exits with code 4 on the n-th
-``detect`` without answering it).
+Run as ``python fake_faces_helper.py [mode] [--threads N]``; hello reports N (default 1).
+Modes: ``ok`` (default), ``old`` (answers with a protocol range the app doesn't speak),
+``silent`` (exits without answering), ``garbage`` (answers with a line that isn't JSON),
+``crash-after-<n>`` (exits with code 4 on the n-th ``detect`` without answering it).
 
 ``detect`` needs no model. The file name decides the faces: ``bad`` gives an error, ``nobody``
 no face, ``person-<k>`` one face of identity k, anything else 0 to 2 faces from the content hash.
@@ -38,7 +38,7 @@ def command(mode: str = "ok") -> list[str]:
     return [sys.executable, str(Path(__file__).resolve()), mode]
 
 
-def main(mode: str) -> int:
+def main(mode: str, threads: int) -> int:
     if mode == "silent":
         return 3
     crash_at = _crash_after(mode)
@@ -55,7 +55,7 @@ def main(mode: str) -> int:
                 return 4
             sys.stdout.write(protocol.encode(_detect(request)))
         else:
-            sys.stdout.write(protocol.encode(_hello_reply(mode)))
+            sys.stdout.write(protocol.encode(_hello_reply(mode, threads)))
         sys.stdout.flush()
     return 0
 
@@ -65,10 +65,10 @@ def _crash_after(mode: str) -> int:
     return int(match.group(1)) if match else 0
 
 
-def _hello_reply(mode: str) -> protocol.HelloReply:
+def _hello_reply(mode: str, threads: int) -> protocol.HelloReply:
     low, high = (99, 99) if mode == "old" else (1, protocol.PROTOCOL_VERSION)
     version = os.environ.get("FAKE_FACES_VERSION", FAKE_VERSION)
-    return protocol.HelloReply(version, low, high, (FAKE_MODEL,), threads=1)
+    return protocol.HelloReply(version, low, high, (FAKE_MODEL,), threads=threads)
 
 
 def _detect(request: protocol.Detect) -> protocol.Detected:
@@ -142,4 +142,6 @@ def _write_crop(image: Image.Image, box: tuple[float, float, float, float], path
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "ok"))
+    args = sys.argv[1:]
+    threads = int(args[args.index("--threads") + 1]) if "--threads" in args else 1
+    sys.exit(main(args[0] if args else "ok", threads))

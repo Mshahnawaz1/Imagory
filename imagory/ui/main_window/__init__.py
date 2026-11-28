@@ -1,6 +1,8 @@
-"""The main window and the controllers that run its sources, scans and Takeout cleanup."""
+"""The main window and the controllers that run its sources, scans, Takeout cleanup and
+face runs."""
 
 from imagory.ui.main_window.cleanup import CleanedAdd, CleanupController
+from imagory.ui.main_window.faces import FacesController
 from imagory.ui.main_window.scan import ScanController, results_text, summary_text
 from imagory.ui.main_window.source_actions import SourceActions
 from imagory.ui.main_window.window import (
@@ -24,6 +26,7 @@ __all__ = [
     "CleanedAdd",
     "CleanupController",
     "EmptyPage",
+    "FacesController",
     "MainWindow",
     "ScanController",
     "SourceActions",

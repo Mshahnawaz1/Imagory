@@ -1,16 +1,21 @@
-"""Help > Face recognition: what the optional extension is, and installing, verifying and
-removing it. Slow steps run on a worker thread. This dialog makes no network calls: it only
-hands the release page's address to the system browser when the user clicks."""
+"""Help > Face recognition: what the optional extension is; installing, verifying and removing
+it; and the face run controls (Find faces, Pause, Retry failed, Low impact, Delete all face
+data), which the window's face controller carries out. Slow steps run on a worker thread.
+This dialog makes no network calls: it only hands the release page's address to the system
+browser when the user clicks."""
 
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt, QThread, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QFileDialog,
     QHBoxLayout,
@@ -21,8 +26,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from imagory import db
 from imagory.faces import client, extension
 from imagory.ui.cleanup_wizard import format_bytes
+from imagory.ui.faces_thread import delete_all_face_data, read_counts
+
+if TYPE_CHECKING:
+    from imagory.ui.main_window.faces import FacesController
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +46,12 @@ INTRO = (
 UNSUPPORTED = "Face recognition is not available for this operating system or processor."
 OFFICIAL_ONLY = "Download only from the official release page."
 UNINSTALL_NOTE = "Face data and names stay. Only the extension program is removed."
+# The real helper's time per photo at 1,024 px on a busy computer; only for the estimate.
+SECONDS_PER_PHOTO = 0.4
+LOW_IMPACT_TIP = (
+    "Use half the processor threads, so the computer stays responsive. "
+    "Takes longer. Applies from the next run."
+)
 
 
 class _Job(QThread):
@@ -64,23 +80,51 @@ def describe_models(manifest: extension.Manifest) -> str:
     return "Models:\n" + "\n".join(f"  {m.name} ({m.licence})" for m in manifest.models)
 
 
+def estimate_text(photos: int) -> str:
+    """How long looking at ``photos`` photos may take, said before a run starts."""
+    hours = photos * SECONDS_PER_PHOTO / 3600
+    if hours < 1:
+        took = "less than an hour"
+    elif hours < 1.5:
+        took = "about an hour"
+    else:
+        took = f"about {math.ceil(hours)} hours"
+    return (
+        f"About {photos:,} photos to look at. This can take {took}. "
+        "You can keep using Imagory, and pause at any time."
+    )
+
+
+def counts_text(counts: db.FaceCounts) -> str:
+    text = f"Faces found: {counts.faces:,} in {counts.done:,} of {counts.photos:,} photos."
+    if counts.errors:
+        photos = "1 photo" if counts.errors == 1 else f"{counts.errors:,} photos"
+        text += f" {photos} could not be read."
+    return text
+
+
 class FacesDialog(QDialog):
-    def __init__(self, library_root: Path, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, library_root: Path, faces: FacesController, parent: QWidget | None = None
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Face recognition")
         self.library_root = library_root
+        self.faces = faces
         self._job: _Job | None = None
+        self._counts: db.FaceCounts | None = None
 
         self.heading = QLabel("Face recognition extension", self)
         self.heading.setStyleSheet("font-size: 13pt; font-weight: 600;")
         self.intro = self._label(INTRO)
         self.details = self._label("")
         self.details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.counts = self._label("")  # faces found so far, and the estimate for the rest
         self.status = self._label("")  # progress, and the result of the last action
         self.error = self._label("")
         self.error.setObjectName("error")
-        self.status.hide()
-        self.error.hide()
+        for label in (self.counts, self.status, self.error):
+            label.hide()
 
         self.download_button = QPushButton("Open download page", self)
         self.install_button = QPushButton("Install extension from file…", self)
@@ -99,17 +143,42 @@ class FacesDialog(QDialog):
             self.uninstall_button,
         )
 
+        self.find_button = QPushButton("Find faces", self)
+        self.retry_button = QPushButton("Retry failed", self)
+        self.low_impact = QCheckBox("Low impact", self)
+        self.low_impact.setToolTip(LOW_IMPACT_TIP)
+        self.low_impact.setChecked(faces.low_impact)
+        self.delete_button = QPushButton("Delete all face data…", self)
+        self.find_button.clicked.connect(self.find_or_pause)
+        self.retry_button.clicked.connect(faces.retry_failed)
+        self.low_impact.toggled.connect(faces.set_low_impact)
+        self.delete_button.clicked.connect(self.delete_face_data)
+        faces.changed.connect(self._on_run_changed)
+        faces.progressed.connect(self._show_counts)
+        faces.window.scan_state_changed.connect(self._set_busy_state)
+
+        run_row = QHBoxLayout()
+        for widget in (self.find_button, self.retry_button, self.low_impact):
+            run_row.addWidget(widget)
+        run_row.addStretch(1)
+        run_row.addWidget(self.delete_button)
         row = QHBoxLayout()
         for button in self.action_buttons:
             row.addWidget(button)
         row.addStretch(1)
         row.addWidget(self.close_button)
         layout = QVBoxLayout(self)
-        for widget in (self.heading, self.intro, self.details, self.status, self.error):
+        for widget in (self.heading, self.intro, self.details, self.counts):
+            layout.addWidget(widget)
+        layout.addLayout(run_row)
+        for widget in (self.status, self.error):
             layout.addWidget(widget)
         layout.addLayout(row)
         self.setMinimumWidth(540)
         self.refresh()
+        if faces.running and faces.counts is not None:
+            self._show_counts(faces.counts)
+        self._load_counts()
 
     def _show_status(self, text: str) -> None:
         self.status.setText(text)
@@ -148,6 +217,9 @@ class FacesDialog(QDialog):
         )
         self.verify_button.setVisible(inst is not None and not missing)
         self.uninstall_button.setVisible(inst is not None)
+        runnable = self.faces.ready() is not None
+        self.find_button.setVisible(runnable)
+        self.low_impact.setVisible(runnable)
         self._set_busy_state()
 
     def _installed_text(self, inst: extension.Installed, missing: bool) -> str:
@@ -158,14 +230,30 @@ class FacesDialog(QDialog):
 
     def _set_busy_state(self) -> None:
         idle = not self.busy
+        running = self.faces.running
         for button in (*self.action_buttons, self.close_button):
             button.setEnabled(idle)
-        if extension.current_platform() is None:
+        if extension.current_platform() is None or running:
             self.install_button.setEnabled(False)
+        self.uninstall_button.setEnabled(idle and not running)  # its program is in use
+        blocked = self.faces.blocked_reason()
+        pausing = running and self.faces.thread.pause_requested
+        self.find_button.setText("Pausing…" if pausing else "Pause" if running else "Find faces")
+        self.find_button.setEnabled(idle and not pausing and (running or blocked is None))
+        can_change = idle and not running and blocked is None
+        errors = self._counts.errors if self._counts is not None else 0
+        self.retry_button.setVisible(self.find_button.isVisibleTo(self) and errors > 0)
+        self.retry_button.setEnabled(can_change)
+        self.low_impact.setEnabled(not running)  # a run keeps its thread count
+        self.delete_button.setEnabled(can_change)
+        self._show_counts_text(blocked)
 
     def _start(self, work: Callable[[], object], message: str, on_done: Callable) -> None:
-        self._show_error("")
-        self._show_status(message)
+        """Run ``work`` on a job thread. Without a ``message`` the job is quiet and keeps the
+        last action's result on show."""
+        if message:
+            self._show_error("")
+            self._show_status(message)
         job = self._job = _Job(work, on_done, self)
         job.finished.connect(self._finished)
         self._set_busy_state()
@@ -216,8 +304,12 @@ class FacesDialog(QDialog):
         self._start(
             lambda: extension.install(archive, self.library_root),
             "Installing…",
-            lambda inst: self._show_status(f"Installed version {inst.manifest.version}."),
+            self._installed,
         )
+
+    def _installed(self, inst: extension.Installed) -> None:
+        self._show_status(f"Installed version {inst.manifest.version}.")
+        self._load_counts()
 
     def start_verify(self) -> None:
         inst = extension.installed(self.library_root)
@@ -246,3 +338,66 @@ class FacesDialog(QDialog):
 
     def confirm(self, title: str, text: str) -> bool:
         return QMessageBox.question(self, title, text) == QMessageBox.StandardButton.Yes
+
+    # --- face runs ------------------------------------------------------------------------
+
+    def _load_counts(self) -> None:
+        """Read the counts off the main thread (slow on a large library), unless a run is
+        reporting them."""
+        ready = self.faces.ready()
+        if ready is None or self.busy or self.faces.running:
+            return
+        model_id = ready[1]
+        self._start(lambda: read_counts(self.library_root, model_id), "", self._show_counts)
+
+    def _show_counts(self, counts: db.FaceCounts) -> None:
+        self._counts = counts
+        self._set_busy_state()
+
+    def _show_counts_text(self, blocked: str | None) -> None:
+        """The counts, then why a run can't start or how long one would take."""
+        counts = self._counts
+        self.counts.setVisible(counts is not None)
+        if counts is None:
+            return
+        lines = [counts_text(counts)]
+        left = counts.photos - counts.done - counts.errors
+        if not self.faces.running:
+            if blocked is not None:
+                lines.append(blocked)
+            elif left > 0:
+                lines.append(estimate_text(left))
+        self.counts.setText("\n".join(lines))
+        self.adjustSize()  # the counts arrive after the dialog is shown
+
+    def _on_run_changed(self) -> None:
+        self._set_busy_state()
+        if not self.faces.running:
+            self._load_counts()
+
+    def find_or_pause(self) -> None:
+        if self.faces.running:
+            self.faces.pause()
+        else:
+            self.faces.start()
+
+    def delete_face_data(self) -> None:
+        text = (
+            "Delete all face data?\n\nThis deletes every face Imagory found and the face "
+            "pictures it made. Your photos stay, and so do people from Takeout or added by you."
+        )
+        names = self.faces.face_only_people()
+        if names:
+            text += "\n\nThese people were only found through faces and will be deleted:\n"
+            text += "\n".join(names)
+        if not self.confirm("Delete all face data", text):
+            return
+        self._start(
+            lambda: delete_all_face_data(self.library_root), "Deleting face data…", self._deleted
+        )
+
+    def _deleted(self, _names: list[str]) -> None:
+        self._counts = None
+        self._show_status("All face data was deleted.")
+        self.faces.after_delete()
+        self._load_counts()

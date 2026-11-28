@@ -171,38 +171,32 @@ _FACE_TABLES = (
 )
 
 
-def delete_all_face_data(conn: sqlite3.Connection) -> list[str]:
-    """Delete every face table's rows and the photo links faces made, then the people only
-    faces gave photos to and who are left with none. Returns those people's names, sorted.
+def face_only_people(conn: sqlite3.Connection) -> list[tuple[int, str]]:
+    """The people only faces gave photos to: (id, name), sorted by name. Delete all face data
+    deletes them. A person is kept if anything else ties them to a photo: a Takeout or
+    manual link, a removed link, or a Takeout name (theirs or an alias's)."""
+    rows = conn.execute(
+        "SELECT id, name FROM people pe WHERE id IN (SELECT person_id FROM photo_people "
+        "WHERE origin = 'face' UNION SELECT person_id FROM faces WHERE person_id IS NOT NULL) "
+        "AND NOT EXISTS (SELECT 1 FROM photo_people pp WHERE pp.person_id = pe.id "
+        "AND pp.origin != 'face') "
+        "AND NOT EXISTS (SELECT 1 FROM photo_people_removed r WHERE r.person_id = pe.id) "
+        "AND NOT EXISTS (SELECT 1 FROM takeout_names t WHERE t.name = pe.name "
+        "OR t.name IN (SELECT name FROM person_aliases a WHERE a.person_id = pe.id))"
+    ).fetchall()
+    return sorted(((r[0], r[1]) for r in rows), key=lambda r: r[1].casefold())
 
-    A person is kept if anything else still ties them to a photo: a Takeout or manual link,
-    a removed link, or a Takeout name (theirs or an alias's). The caller commits and
-    removes ``thumbs/faces/``.
-    """
-    candidates = [
-        r[0]
-        for r in conn.execute(
-            "SELECT person_id FROM photo_people WHERE origin = 'face' "
-            "UNION SELECT person_id FROM faces WHERE person_id IS NOT NULL"
-        )
-    ]
+
+def delete_all_face_data(conn: sqlite3.Connection) -> list[str]:
+    """Delete every face table's rows and the photo links faces made, then the
+    :func:`face_only_people`. Returns those people's names, sorted. The caller commits and
+    removes ``thumbs/faces/``."""
+    deleted = face_only_people(conn)
     conn.execute("DELETE FROM photo_people WHERE origin = 'face'")
     for table in _FACE_TABLES:
         conn.execute(f"DELETE FROM {table}")
-    deleted: list[tuple[int, str]] = []
-    for person_id in candidates:
-        row = conn.execute(
-            "SELECT name FROM people pe WHERE id = ?1 "
-            "AND NOT EXISTS (SELECT 1 FROM photo_people WHERE person_id = ?1) "
-            "AND NOT EXISTS (SELECT 1 FROM photo_people_removed WHERE person_id = ?1) "
-            "AND NOT EXISTS (SELECT 1 FROM takeout_names t WHERE t.name = pe.name "
-            "OR t.name IN (SELECT name FROM person_aliases WHERE person_id = ?1))",
-            (person_id,),
-        ).fetchone()
-        if row is not None:
-            deleted.append((person_id, row[0]))
     for person_id, _ in deleted:
         # Their old names only ever pointed at them; leaving them would hide those names.
         conn.execute("DELETE FROM person_aliases WHERE person_id = ?", (person_id,))
         conn.execute("DELETE FROM people WHERE id = ?", (person_id,))
-    return sorted((name for _, name in deleted), key=str.casefold)
+    return [name for _, name in deleted]
