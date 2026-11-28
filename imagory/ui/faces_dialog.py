@@ -368,6 +368,7 @@ class FacesDialog(QDialog):
             elif left > 0:
                 lines.append(estimate_text(left))
         self.counts.setText("\n".join(lines))
+        self.adjustSize()  # the counts arrive after the dialog is shown
 
     def _on_run_changed(self) -> None:
         self._set_busy_state()
