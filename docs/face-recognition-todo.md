@@ -83,7 +83,7 @@ edits this file and ticks the **Merged** column.
 | 4a | E1f fake helper `cluster` and `similar` | Haiku | `feat/faces-fake-cluster` | L4 | [x] |
 | 4a | E2 `faces/suggest.py` | Sonnet | `feat/faces-suggest` | L4 | [x] |
 | 4a | E3 assignment rules, `db/face_groups.py`, people edits with faces | **Opus** | `feat/faces-assign` | L4 | [ ] |
-| 4a | E4 Unnamed groups page | Sonnet | `feat/faces-groups-page` | L4 | [ ] |
+| 4a | E4 Unnamed groups page | Sonnet | `feat/faces-groups-page` | L4 | [x] |
 | 4a | E5 person Faces strip, Review suggestions, round covers | Sonnet | `feat/faces-person-faces` | L4 | [ ] |
 | 4b | E6a grouping step, Re-group, apply lock | **Opus** | `feat/faces-grouping` | E1f, E3 | [ ] |
 | 4c | E6b wiring the pages | Sonnet | `feat/faces-people-wiring` | E2, E4, E5, E6a | [ ] |
@@ -616,8 +616,8 @@ Owns `imagory/faces/assign.py` (new), `imagory/db/face_groups.py`, `imagory/db/f
 
 ### E4 Unnamed groups page (Sonnet, `feat/faces-groups-page`)
 Owns `imagory/ui/face_groups_page.py` (new), `tests/ui/test_face_groups_page.py` (new).
-- [ ] The widget contract: round crops (reuse `people_page.draw_cover` with a round radius), face count under each, a name box with a completer (Enter emits `nameEntered`), the chip "Is this **Ana**? Yes / No", a menu with Not a person / Hide (Unhide in Hidden groups), Ctrl-click and Shift-click selection with a **Name these…** button for the selection
-- [ ] Theme tokens from `ui/theme.py`; keyboard reachable; tests with `qtbot` for every signal and section; screenshots in both themes from a small test harness (the window wiring comes in E6b)
+- [x] The widget contract: round crops (reuse `people_page.draw_cover` with a round radius), face count under each, a name box with a completer (Enter emits `nameEntered`), the chip "Is this **Ana**? Yes / No", a menu with Not a person / Hide (Unhide in Hidden groups), Ctrl-click and Shift-click selection with a **Name these…** button for the selection
+- [x] Theme tokens from `ui/theme.py`; keyboard reachable; tests with `qtbot` for every signal and section; screenshots in both themes from a small test harness (the window wiring comes in E6b)
 
 ### E5 person Faces strip, Review suggestions, round covers (Sonnet, `feat/faces-person-faces`)
 Owns `imagory/ui/person_faces.py` (new), `imagory/ui/people_page.py`,
@@ -691,6 +691,7 @@ settled ones.
 | 2026-11-28 | Wave 4a started: E1 (Sonnet), E1f (Haiku), E2 (Sonnet), E3 (Opus), E4 (Sonnet), E5 (Sonnet) | — |
 | 2026-11-28 | E2 Takeout suggestions merged (agent's suite: 919 passed, 4 skipped); exact boundaries compared as whole percent points | `86a6ee5` |
 | 2026-11-28 | E1f fake helper `cluster`/`similar` merged (agent's suite: 913 passed, 4 skipped) | `f1b7921` |
+| 2026-11-28 | E4 Unnamed groups page merged (agent's suite: 919 passed, 4 skipped, 1 flaky face-run timing test that passed on rerun); screenshots checked in both themes. Lead fix: hidden groups can't be selected | `1d96bac`, `983c232` |
 
 ## Decisions log (lead)
 
@@ -721,3 +722,4 @@ settled ones.
 | 2026-11-28 | L4 (lead): **incremental** step = step 1 plus "join the group of the most similar grouped face" for new faces (no person, no group, created since the last group step); **full re-group** when there was none yet, unassigned faces reached 110% of the last one's count, or on Re-group. Group steps are `face_runs` rows of kind `group`, status `done` (full, `faces` = unassigned faces after it) or `joined` (incremental), so no schema change. Every detection run that wasn't paused is followed by a group step on the same helper, which releases its models first to stay under 1 GB. Re-group is a face run with a forced full re-group |
 | 2026-11-28 | L4 (lead): the apply step is one transaction that re-checks every face against edits made while the helper worked (never overrides a confirmed or hidden face, a rejection, or a deleted person), so people edits are locked only during apply. Naming a group confirms its faces and deletes the group row. Groups of one face get no row; groups of two wait under **Other faces**; hidden groups are listed closed for Unhide. Confirming a face clears that person's rejection of it and the photo's tombstone (the user said so, like Add to person). Merge moves faces, rejections and the cover; delete clears assignments; Remove from person writes face rejections |
 | 2026-11-28 | L4 (lead): Takeout suggestions count every name as a rival, rejected and hidden ones too, so a mixed group gets no chip. A person with no faces keeps their newest photo as a round cover, then their initial, so libraries without the extension keep their covers (lead's reading of "round face avatar"; the author may prefer initials) |
+| 2026-11-28 | E4: hidden groups show only Unhide (no name box or chip); every tile keeps the chip's space so rows line up; a plain click selects one tile (the Shift anchor). Lead: hidden groups can't be selected. `_MENU_STYLE` is duplicated from `people_page.py`: the lead merges the two after E5 |
