@@ -119,6 +119,26 @@ def list_people(conn: sqlite3.Connection) -> list[Person]:
     return [Person(r[0], r[1], r[2], bool(r[3])) for r in rows]
 
 
+def person_meant_by(conn: sqlite3.Connection, name: str) -> Person | None:
+    """The existing person a typed name means: one whose own name or alias it is, ignoring case.
+
+    Unlike :func:`list_people` this finds people with no visible photos and hidden people
+    (the caller should treat a hidden one like any other and name them in a confirmation).
+    A deleted person's alias means nobody. The photo count is 0 when none is visible.
+    """
+    name = name.strip()
+    row = conn.execute(
+        "SELECT pe.id, pe.name, pe.hidden, "
+        "(SELECT COUNT(DISTINCT pp.photo_id) FROM photo_people pp "
+        "WHERE pp.person_id = pe.id AND EXISTS (SELECT 1 FROM files k "
+        "WHERE k.photo_id = pp.photo_id AND k.status = 'ok')) FROM people pe "
+        "WHERE pe.name = ?1 OR pe.id = (SELECT person_id FROM person_aliases WHERE name = ?1) "
+        "ORDER BY pe.name = ?1 DESC LIMIT 1",
+        (name,),
+    ).fetchone()
+    return Person(row[0], row[1], row[3], bool(row[2])) if row else None
+
+
 def people_for_photo(conn: sqlite3.Connection, photo_id: int) -> list[str]:
     """Names of the photo's people that are not hidden."""
     rows = conn.execute(

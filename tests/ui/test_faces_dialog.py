@@ -240,3 +240,9 @@ def test_re_group_starts_a_run_that_re_groups(qtbot, dialog, fake, window, monke
     monkeypatch.setattr(window.faces, "start", lambda **kw: started.append(kw))
     dialog.regroup_button.click()
     assert started == [{"regroup": True}]
+
+
+def test_no_button_looks_highlighted_by_default(dialog):
+    from PySide6.QtWidgets import QPushButton
+
+    assert not any(b.autoDefault() or b.isDefault() for b in dialog.findChildren(QPushButton))

@@ -183,6 +183,8 @@ class FacesDialog(QDialog):
             layout.addWidget(widget)
         layout.addLayout(row)
         self.setMinimumWidth(540)
+        for button in self.findChildren(QPushButton):
+            button.setAutoDefault(False)  # no button looks highlighted just by being first
         self.refresh()
         if faces.running and faces.counts is not None:
             self._show_counts(faces.counts)

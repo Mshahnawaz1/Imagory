@@ -153,6 +153,38 @@ def test_naming_a_group_with_an_existing_name_asks_first(faced, boxes, monkeypat
     assert person_names(window) == ["Ana"]
 
 
+def test_naming_a_group_with_an_alias_or_a_photoless_name_asks_first(faced, monkeypatch):
+    window = faced
+    tag(window.conn, "nobody.jpg", "Ana")
+    db.rename_person(window.conn, person(window, "Ana").id, "Anna")  # "Ana" is an alias now
+    db.find_or_create_person(window.conn, "Bo")  # no visible photos
+    asked = []
+
+    def question(parent, title, text, *rest):
+        asked.append(text)
+        return QMessageBox.StandardButton.Cancel
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(question))
+    group = group_of(window, "person-1")
+
+    window.face_groups.name_groups([group.id], "ana")
+    window.face_groups.name_groups([group.id], "BO")
+
+    assert asked == ["Join this group to “Anna”?", "Join this group to “Bo”?"]
+    assert len(groups(window)) == 2 and person_names(window) == ["Anna"]
+
+
+def test_a_group_step_refreshes_the_pages_when_its_results_are_written(faced):
+    window = faced
+    seen = []
+    window.faces.changed.connect(lambda: seen.append(window.faces.applying))
+
+    window.faces._on_applying(True)
+    assert seen == []
+    window.faces._on_applying(False)
+    assert seen == [False]
+
+
 def test_name_these_names_every_selected_group(faced):
     window = faced
     page = open_page(window)

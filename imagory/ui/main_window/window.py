@@ -529,14 +529,15 @@ class MainWindow(QMainWindow):
         if self.sources and not self.scanning:
             count = len(self.sources)
             photos = self.grid_source.count()
+            photos_text = f"{photos:,} photo{'s' if photos != 1 else ''}"
             if self.album is not None:
-                text = f"Album “{self.album.name}”: {photos:,} photos"
+                text = f"Album “{self.album.name}”: {photos_text}"
                 if not self.filter_bar.filter().is_empty:
-                    text += " match the filter"
+                    text += f" match{'es' if photos == 1 else ''} the filter"
             elif not self.current_filter().is_empty:
-                text = f"{photos:,} photos match the filter"
+                text = f"{photos_text} match{'es' if photos == 1 else ''} the filter"
             else:
-                text = f"{photos:,} photos in {count} source{'s' if count != 1 else ''}"
+                text = f"{photos_text} in {count} source{'s' if count != 1 else ''}"
             selected = self.grid.selected_count()
             if selected:
                 text += f"  ·  {selected:,} selected"

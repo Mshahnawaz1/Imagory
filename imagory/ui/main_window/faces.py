@@ -49,7 +49,7 @@ def grouping_text(result: grouping.GroupingResult) -> str:
 class FacesController(QObject):
     """Runs one face thread at a time and shows it in the status bar."""
 
-    changed = Signal()  # a run started, ended, or was asked to pause
+    changed = Signal()  # a run started, ended, was asked to pause, or wrote its group results
     progressed = Signal(object)  # db.FaceCounts
 
     def __init__(self, window: MainWindow) -> None:
@@ -256,6 +256,8 @@ class FacesController(QObject):
     def _on_applying(self, applying: bool) -> None:
         self._applying = applying
         self.window.update_actions()  # people edits follow the lock
+        if not applying and not self.window.closing:
+            self.changed.emit()  # the results are written: show them now, not when the run ends
 
     def _on_grouped(self, result: grouping.GroupingResult) -> None:
         if not self.window.closing and self._then is None:
