@@ -21,6 +21,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QPainter  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
 
 from imagory import app as imagory_app  # noqa: E402
@@ -358,6 +359,37 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
     yield 500
     check(len(strip.tiles()) == 2, "a Yes in the review joins the face to Cy")
     shot("06-person-after-review")
+
+    # The viewer with face boxes on (F): Ana's confirmed face, then one made auto here so the
+    # lighter name shows, then an Unnamed group's face.
+    window.sidebar.allPhotosRequested.emit()
+    yield from until(lambda: window.grid_source.complete)
+    viewer = window.viewer
+
+    def open_photo(name: str) -> Iterator[int]:
+        index = next(i for i, p in enumerate(window.photos) if p.relative_path == name)
+        window.open_viewer(index)
+        yield from until(lambda: not viewer.canvas._image.isNull())
+
+    yield from open_photo("person-1.jpg")
+    QTest.keyClick(viewer, Qt.Key.Key_F)
+    yield 300
+    faces = viewer.canvas._faces
+    check([f.name for f in faces] == ["Ana"], f"the viewer shows Ana's face box: {faces}")
+    menu = [a.text() for a in window.face_groups.face_menu(faces[0].face_id).actions()]
+    check(menu == ["Name this face…", "Not Ana", "Hide this face"], f"the box menu: {menu}")
+    shot("07-viewer-face-confirmed")
+    conn.execute("UPDATE faces SET assignment = 'auto' WHERE id = ?", (faces[0].face_id,))
+    window.face_groups.refresh_viewer_faces()
+    viewer.canvas.zoom_by(3, viewer.canvas.face_rects()[0][1].center())
+    yield 300
+    shot("08-viewer-face-auto-zoomed")
+    yield from open_photo("person-4.jpg")
+    check(not viewer.canvas.faces_visible, "boxes start off each time the viewer opens")
+    QTest.keyClick(viewer, Qt.Key.Key_F)
+    yield 300
+    check([f.name for f in viewer.canvas._faces] == [None], "an Unnamed face box")
+    shot("09-viewer-face-unnamed")
 
 
 def info_scenario(window, takeout: Path) -> Iterator[int]:

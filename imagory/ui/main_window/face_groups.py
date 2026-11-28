@@ -1,5 +1,6 @@
 """The face pages in the main window: the Unnamed groups page, the Faces strip above a person's
-photos, Review suggestions and Choose cover face (docs/face-recognition.md, "People section").
+photos, Review suggestions, Choose cover face (docs/face-recognition.md, "People section"),
+and the face boxes in the viewer ("Viewer").
 
 Like people edits, every edit here is locked while a scan or a cleanup runs and while a group
 step writes its results (``window.people_locked``). The widgets get their data from this
@@ -8,9 +9,11 @@ controller; they never read the database.
 
 from __future__ import annotations
 
+import sqlite3
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtCore import QPoint
+from PySide6.QtWidgets import QInputDialog, QMenu, QMessageBox
 
 from imagory import db
 from imagory.faces import extension
@@ -92,6 +95,7 @@ class FaceGroupsController:
         if self.window.pages.currentWidget() is self.page:
             self.show_page(groups, model_id)
         self.refresh_strip()
+        self.refresh_viewer_faces()
 
     def show_page(
         self, groups: list[db.FaceGroup] | None = None, model_id: str | None = None
@@ -201,6 +205,86 @@ class FaceGroupsController:
             return
         self.use_as_cover(selected[0])
 
+    # --- the viewer -------------------------------------------------------------------
+
+    def show_viewer_faces(self, photo_id: int) -> None:
+        """Give the viewer the photo's faces (none without a model)."""
+        model_id = self.model_id()
+        faces = [] if model_id is None else db.photo_faces(self.window.conn, photo_id, model_id)
+        self.window.viewer.set_faces(faces)
+
+    def refresh_viewer_faces(self) -> None:
+        photo_id = self.window.viewer.current_photo_id()
+        if self.window.pages.currentWidget() is self.window.viewer and photo_id is not None:
+            self.show_viewer_faces(photo_id)
+
+    def face_menu(self, face_id: int) -> QMenu:
+        """The menu of a face box clicked in the viewer (empty if the face is gone)."""
+        menu = QMenu(self.window)
+        photo_id, model_id = self.window.viewer.current_photo_id(), self.model_id()
+        if photo_id is None or model_id is None:
+            return menu
+        faces = db.photo_faces(self.window.conn, photo_id, model_id)
+        face = next((f for f in faces if f.face_id == face_id), None)
+        if face is None:
+            return menu
+        actions = [("Name this face…", self.name_face)]
+        if face.person_id is not None:
+            not_them = f"Not {face.name}".replace("&", "&&")
+            actions.append((not_them, self.reject_face))
+        actions.append(("Hide this face", self.hide_face))
+        idle = not self.window.people_locked
+        for text, slot in actions:
+            action = menu.addAction(text)
+            action.setEnabled(idle)
+            action.triggered.connect(lambda _checked=False, s=slot: s(face))
+        return menu
+
+    def show_face_menu(self, face_id: int, pos: QPoint) -> None:
+        menu = self.face_menu(face_id)
+        if not menu.isEmpty():
+            menu.exec(pos)
+        menu.deleteLater()
+
+    def name_face(self, face: db.PhotoFace) -> None:
+        """Name this face…: a new person, or an existing one after a confirmation."""
+        window = self.window
+        if window.people_locked:
+            return
+        names = sorted((p.name for p in db.list_people(window.conn)), key=str.casefold)
+        name, ok = QInputDialog.getItem(window, "Name this face", "Name:", names, -1, True)
+        name = name.strip()
+        if window.people_locked or not ok or not name:
+            return
+        existing = _person_named(window.conn, name)
+        if existing is None:
+            person_id = db.find_or_create_person(window.conn, name)
+        elif existing.id == face.person_id or self._confirm_join(existing.name):
+            person_id = existing.id
+        else:
+            return
+        db.confirm_faces(window.conn, person_id, [face.face_id])
+        window.people.changed(f"Named 1 face “{existing.name if existing else name}”.")
+
+    def _confirm_join(self, name: str) -> bool:
+        answer = QMessageBox.question(
+            self.window, "Join face", f"Join this face to “{name}”?", _YES | _CANCEL, _CANCEL
+        )
+        return answer == _YES
+
+    def reject_face(self, face: db.PhotoFace) -> None:
+        """Not <name>: the face leaves its person."""
+        if self.window.people_locked or face.person_id is None:
+            return
+        db.reject_faces(self.window.conn, face.person_id, [face.face_id])
+        self.window.people.changed(f"Took 1 face off “{face.name}”.")
+
+    def hide_face(self, face: db.PhotoFace) -> None:
+        if self.window.people_locked:
+            return
+        db.hide_faces(self.window.conn, [face.face_id])
+        self.window.people.changed("Hid 1 face.")
+
     # --- Review suggestions -------------------------------------------------------------
 
     def review_suggestions(self) -> None:
@@ -278,3 +362,8 @@ class FaceGroupsController:
         if self.similar is not None:
             self.similar.kill()
             self.similar.wait()
+
+
+def _person_named(conn: sqlite3.Connection, name: str) -> db.Person | None:
+    """The person a typed name means: same name, ignoring case."""
+    return next((p for p in db.list_people(conn) if p.name.casefold() == name.casefold()), None)

@@ -164,6 +164,8 @@ class MainWindow(QMainWindow):
         viewer_palette.setColor(QPalette.ColorRole.Text, QColor(VIEWER_TEXT))
         self.viewer.setPalette(viewer_palette)
         self.viewer.closed.connect(self.close_viewer)
+        self.viewer.photoShown.connect(self.face_groups.show_viewer_faces)
+        self.viewer.faceClicked.connect(self.face_groups.show_face_menu)
         self.empty = EmptyPage(self.source_actions.add_source_interactive, self)
         # Covers are cropped from full-size thumbnails, so they stay sharp on large tiles.
         self.people_thumbnails = PhotoThumbnails(

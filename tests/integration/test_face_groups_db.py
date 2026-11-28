@@ -432,6 +432,53 @@ def test_review_faces_sends_references_and_unrejected_free_faces(conn):
     assert [(f.face_id, f.person_id) for f in sent] == [(ref, ana), (free, None)]
 
 
+# --- the viewer's faces -------------------------------------------------------------------
+
+
+def test_photo_faces_lists_unhidden_faces_left_to_right(conn):
+    ana, bo = person(conn, "Ana"), person(conn, "Bo")
+    photo, (right, left, middle, hidden, unnamed) = add_face_photo(conn, *[(E, 0.5)] * 5)
+    for face_id, x in ((right, 0.7), (left, 0.1), (middle, 0.4), (hidden, 0.2), (unnamed, 0.5)):
+        conn.execute("UPDATE faces SET box_x = ? WHERE id = ?", (x, face_id))
+    conn.execute("UPDATE faces SET hidden = 1 WHERE id = ?", (hidden,))
+    db.confirm_faces(conn, ana, [left])
+    group_step(conn, regroup=True, joins=((middle, ana),))
+    db.confirm_faces(conn, bo, [right])
+    db.set_person_hidden(conn, bo, True)  # a hidden person shows as Unnamed
+    add_face_photo(conn, (E, 0.5), model_id="other")
+
+    faces = db.photo_faces(conn, photo, FACE_MODEL)
+
+    assert faces == [
+        db.PhotoFace(left, (0.1, 0.1, 0.2, 0.2), ana, "Ana", "confirmed"),
+        db.PhotoFace(middle, (0.4, 0.1, 0.2, 0.2), ana, "Ana", "auto"),
+        db.PhotoFace(unnamed, (0.5, 0.1, 0.2, 0.2), None, None, None),
+        db.PhotoFace(right, (0.7, 0.1, 0.2, 0.2), None, None, None),
+    ]
+    assert db.photo_faces(conn, photo, "other") == []
+
+
+def test_hide_faces_takes_the_face_out_of_its_person_group_and_photo(conn):
+    ana = person(conn, "Ana")
+    photo, (named, other) = add_face_photo(conn, (E, 0.5), (E, 0.5))
+    grouped, kept = face_photos(conn, 2)
+    db.confirm_faces(conn, ana, [named])
+    group_step(conn, regroup=True, groups=((grouped, 0), (kept, 0)))
+    assert (photo, ana) in face_links(conn)
+
+    db.hide_faces(conn, [named, grouped])
+
+    assert face_state(conn, named) == (None, None, None)
+    assert face_state(conn, grouped) == (None, None, None)
+    assert (photo, ana) not in face_links(conn)
+    assert [f.face_id for f in db.photo_faces(conn, photo, FACE_MODEL)] == [other]
+    assert db.person_faces(conn, ana, FACE_MODEL) == []
+    assert [g.faces for g in db.list_face_groups(conn, FACE_MODEL)] == [1]
+    for regroup in (True, False):
+        sent = {f.face_id for f in db.grouping_faces(conn, FACE_MODEL, regroup)}
+        assert not sent & {named, grouped}
+
+
 # --- face links and delete all face data --------------------------------------------------
 
 
