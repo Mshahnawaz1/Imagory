@@ -154,14 +154,16 @@ class FaceGroupsController:
         conn = self.window.conn
         if self.window.people_locked:
             return
-        if all(p.id != person_id for p in db.list_people(conn)):  # deleted since the page drew
+        named = next((p for p in db.list_people(conn) if p.id == person_id), None)
+        if named is None:  # deleted since the page drew
             self.window.people.changed()
             return
         if yes:
             db.name_group(conn, group_id, person_id)
+            self.window.people.changed(f"Named 1 group “{named.name}”.")
         else:
             db.reject_group(conn, group_id, person_id)
-        self.window.people.changed()
+            self.window.people.changed()
 
     def hide_groups(self, group_ids: list[int], hidden: bool = True) -> None:
         """Not a person (hide) and Unhide."""
