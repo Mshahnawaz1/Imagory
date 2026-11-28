@@ -28,7 +28,7 @@ Ships in 0.4.0 (decided 2026-11-28). Built on branch `feat/faces`, which merges 
 - [x] Phase 2: extension format and install (manifest, install from file, Face recognition dialog, helper skeleton). Windows run still open
 - [x] Phase 3: detection runs (migration 8, real helper detect, pipeline, face thread, Find faces, Pause, Low impact, Delete all face data). Windows run and real-model run on a real library still open
 - [x] Phase 4: groups, naming and suggestions (helper `cluster`/`similar`, assignment rules, migration 9, Unnamed groups page, Takeout name chips, person Faces strip, Review suggestions, round face avatars, Re-group, people-edit lock while results are applied). Thresholds wait for the author's eval run; Windows run still open
-- [ ] Phase 5: viewer face boxes (`F`), info panel origins, performance pass at 100,000 photos (grouping 200k under 3 minutes), theme check by eye
+- [x] Phase 5: viewer face boxes (`F`), info panel origins, phase 4 polish, performance pass (grouping 200k faces in 90 s, `docs/archive/face-bench.md`), theme check by eye. Hover tooltips and the viewer on real Windows still open
 - [ ] Phase 6: extension builds in CI for Windows and Linux, `faces-v<version>` releases, docs, Windows checks
 
 ## Release 0.4.0
