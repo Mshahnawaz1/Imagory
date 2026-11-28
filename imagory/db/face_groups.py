@@ -336,10 +336,11 @@ def list_face_groups(conn: sqlite3.Connection, model_id: str) -> list[FaceGroup]
     rows = conn.execute(
         "SELECT id, faces, photos, hidden, cover FROM (SELECT g.id, g.hidden, fa.id AS cover, "
         "COUNT(*) OVER (PARTITION BY g.id) AS faces, "
-        "ROW_NUMBER() OVER (PARTITION BY g.id ORDER BY fa.quality DESC, fa.id) AS n, "
-        "(SELECT COUNT(DISTINCT o.photo_id) FROM faces o WHERE o.group_id = g.id "
-        "AND o.hidden = 0 AND o.person_id IS NULL) AS photos "
-        f"FROM {_GROUP_FACES}) WHERE n = 1 ORDER BY faces DESC, id",
+        "ROW_NUMBER() OVER (PARTITION BY g.id ORDER BY fa.quality DESC, fa.id) AS n "
+        f"FROM {_GROUP_FACES}) "
+        "JOIN (SELECT fa.group_id, COUNT(DISTINCT fa.photo_id) AS photos "
+        f"FROM {_GROUP_FACES} GROUP BY fa.group_id) ON group_id = id "
+        "WHERE n = 1 ORDER BY faces DESC, id",
         (model_id,),
     ).fetchall()
     crops = {c.face_id: c for c in face_crops(conn, [r["cover"] for r in rows])}
