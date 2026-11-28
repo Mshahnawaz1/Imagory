@@ -84,7 +84,7 @@ edits this file and ticks the **Merged** column.
 | 4a | E2 `faces/suggest.py` | Sonnet | `feat/faces-suggest` | L4 | [x] |
 | 4a | E3 assignment rules, `db/face_groups.py`, people edits with faces | **Opus** | `feat/faces-assign` | L4 | [ ] |
 | 4a | E4 Unnamed groups page | Sonnet | `feat/faces-groups-page` | L4 | [x] |
-| 4a | E5 person Faces strip, Review suggestions, round covers | Sonnet | `feat/faces-person-faces` | L4 | [ ] |
+| 4a | E5 person Faces strip, Review suggestions, round covers | Sonnet | `feat/faces-person-faces` | L4 | [x] |
 | 4b | E6a grouping step, Re-group, apply lock | **Opus** | `feat/faces-grouping` | E1f, E3 | [ ] |
 | 4c | E6b wiring the pages | Sonnet | `feat/faces-people-wiring` | E2, E4, E5, E6a | [ ] |
 
@@ -622,9 +622,9 @@ Owns `imagory/ui/face_groups_page.py` (new), `tests/ui/test_face_groups_page.py`
 ### E5 person Faces strip, Review suggestions, round covers (Sonnet, `feat/faces-person-faces`)
 Owns `imagory/ui/person_faces.py` (new), `imagory/ui/people_page.py`,
 `tests/ui/test_person_faces.py` (new), `tests/ui/test_people_page.py`.
-- [ ] `FacesStrip` and `ReviewSuggestionsDialog` as the contract says: multi-select crops, **Not <name>**, **Use as cover** in the right-click menu, auto faces marked subtly; the dialog pages 50 at a time, each face Yes / No / skip, **Done** emits one page
-- [ ] People page round avatars and the person bar's avatar (contract above); the window keeps passing `GridPhoto` covers until E6b, so nothing else changes. Keep `draw_cover`'s signature: E4 uses it
-- [ ] Tests with `qtbot`; screenshots in both themes from a test harness
+- [x] `FacesStrip` and `ReviewSuggestionsDialog` as the contract says: multi-select crops, **Not <name>**, **Use as cover** in the right-click menu, auto faces marked subtly; the dialog pages 50 at a time, each face Yes / No / skip, **Done** emits one page
+- [x] People page round avatars and the person bar's avatar (contract above); the window keeps passing `GridPhoto` covers until E6b, so nothing else changes. Keep `draw_cover`'s signature: E4 uses it
+- [x] Tests with `qtbot`; screenshots in both themes from a test harness
 
 ### E6a grouping step, Re-group and the apply lock (**Opus**, `feat/faces-grouping`, after E1f and E3)
 Owns `imagory/faces/grouping.py` (new), `imagory/ui/faces_thread.py`, `imagory/ui/faces_dialog.py`,
@@ -692,6 +692,7 @@ settled ones.
 | 2026-11-28 | E2 Takeout suggestions merged (agent's suite: 919 passed, 4 skipped); exact boundaries compared as whole percent points | `86a6ee5` |
 | 2026-11-28 | E1f fake helper `cluster`/`similar` merged (agent's suite: 913 passed, 4 skipped) | `f1b7921` |
 | 2026-11-28 | E4 Unnamed groups page merged (agent's suite: 919 passed, 4 skipped, 1 flaky face-run timing test that passed on rerun); screenshots checked in both themes. Lead fix: hidden groups can't be selected | `1d96bac`, `983c232` |
+| 2026-11-28 | E5 person Faces strip, Review suggestions dialog, round avatars merged (agent's suite: 929 passed, 4 skipped); screenshots checked. Lead fix: the dialog escapes the name; one `MENU_STYLE` for both pages | `9121354`, `c6ad9a0` |
 
 ## Decisions log (lead)
 
@@ -723,3 +724,4 @@ settled ones.
 | 2026-11-28 | L4 (lead): the apply step is one transaction that re-checks every face against edits made while the helper worked (never overrides a confirmed or hidden face, a rejection, or a deleted person), so people edits are locked only during apply. Naming a group confirms its faces and deletes the group row. Groups of one face get no row; groups of two wait under **Other faces**; hidden groups are listed closed for Unhide. Confirming a face clears that person's rejection of it and the photo's tombstone (the user said so, like Add to person). Merge moves faces, rejections and the cover; delete clears assignments; Remove from person writes face rejections |
 | 2026-11-28 | L4 (lead): Takeout suggestions count every name as a rival, rejected and hidden ones too, so a mixed group gets no chip. A person with no faces keeps their newest photo as a round cover, then their initial, so libraries without the extension keep their covers (lead's reading of "round face avatar"; the author may prefer initials) |
 | 2026-11-28 | E4: hidden groups show only Unhide (no name box or chip); every tile keeps the chip's space so rows line up; a plain click selects one tile (the Shift anchor). Lead: hidden groups can't be selected. `_MENU_STYLE` is duplicated from `people_page.py`: the lead merges the two after E5 |
+| 2026-11-28 | E5: `PeoplePage` and `PersonBar` take `face_crops=` as a keyword (the window passes `self` second today); tiles are 130–180 px avatars with the name and count under them; the Review dialog has **Close** besides **Done** (unanswered faces stay suggestions); `set_candidates([])` shows the empty state, so the window calls `set_busy` before ranking |
