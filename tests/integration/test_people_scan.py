@@ -78,10 +78,14 @@ def test_people_stored_merged_and_inherited(takeout_dir, lib):
 
     original = photo_id(conn, source, f"{A}/IMG_1.jpg")
     assert original == photo_id(conn, source, f"{B}/IMG_1.jpg")  # exact duplicates
-    assert db.people_for_photo(conn, original) == ["Anna", "Ben", "Chloé"]  # union, case folded
+    assert [p.name for p in db.people_for_photo(conn, original)] == [
+        "Anna",
+        "Ben",
+        "Chloé",
+    ]  # union, case folded
 
     info = db.photo_info(conn, original)
-    assert info.people == ("Anna", "Ben", "Chloé")
+    assert [p.name for p in info.people] == ["Anna", "Ben", "Chloé"]
     assert info.description in ("Beach day", "Trip")  # the first non-empty caption stays
     assert info.favorite is True
     assert info.uploaded_at_utc == "2018-06-26T08:00:00Z"
@@ -89,7 +93,7 @@ def test_people_stored_merged_and_inherited(takeout_dir, lib):
     # the edited copy is its own photo and takes the original's sidecar data
     edited = photo_id(conn, source, f"{A}/IMG_1-edited.jpg")
     assert edited != original
-    assert db.people_for_photo(conn, edited) == ["Anna", "Ben"]
+    assert [p.name for p in db.people_for_photo(conn, edited)] == ["Anna", "Ben"]
     assert db.photo_info(conn, edited).description == "Beach day"
 
     untagged = db.photo_info(conn, photo_id(conn, source, f"{A}/IMG_2.jpg"))
@@ -113,7 +117,7 @@ def test_rescan_never_removes_people(takeout_dir, lib):
     os.utime(image, (image.stat().st_atime, image.stat().st_mtime + 100))  # force a re-read
     summary = scan(conn, root, source)
     assert summary.counts.updated >= 1
-    assert db.people_for_photo(conn, original) == ["Anna", "Ben", "Chloé", "Dev"]
+    assert [p.name for p in db.people_for_photo(conn, original)] == ["Anna", "Ben", "Chloé", "Dev"]
 
 
 def test_people_edits_survive_a_rescan(takeout_dir, lib):
@@ -136,13 +140,13 @@ def test_people_edits_survive_a_rescan(takeout_dir, lib):
     assert snapshot(takeout_dir) == before
 
     new = photo_id(conn, source, f"{A}/IMG_3.jpg")
-    assert db.people_for_photo(conn, new) == ["Anna Smith"]
-    assert db.people_for_photo(conn, edited) == ["Anna Smith"]
-    assert db.people_for_photo(conn, original) == ["Anna Smith", "Ben"]
+    assert [p.name for p in db.people_for_photo(conn, new)] == ["Anna Smith"]
+    assert [p.name for p in db.people_for_photo(conn, edited)] == ["Anna Smith"]
+    assert [p.name for p in db.people_for_photo(conn, original)] == ["Anna Smith", "Ben"]
 
     db.reset_all_people(conn)
-    assert db.people_for_photo(conn, new) == ["Anna", "Chloé"]
-    assert db.people_for_photo(conn, edited) == ["Anna", "Ben"]
+    assert [p.name for p in db.people_for_photo(conn, new)] == ["Anna", "Chloé"]
+    assert [p.name for p in db.people_for_photo(conn, edited)] == ["Anna", "Ben"]
 
 
 def test_plain_source_reads_no_people(takeout_dir, lib):

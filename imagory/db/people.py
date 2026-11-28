@@ -119,14 +119,31 @@ def list_people(conn: sqlite3.Connection) -> list[Person]:
     return [Person(r[0], r[1], r[2], bool(r[3])) for r in rows]
 
 
-def people_for_photo(conn: sqlite3.Connection, photo_id: int) -> list[str]:
-    """Names of the photo's people that are not hidden."""
+ORIGINS = ("takeout", "manual", "face")
+
+
+@dataclass(frozen=True)
+class PhotoPerson:
+    """A visible person on one photo and every way they got there (``ORIGINS`` order)."""
+
+    name: str
+    origins: tuple[str, ...]
+
+
+def people_for_photo(conn: sqlite3.Connection, photo_id: int) -> list[PhotoPerson]:
+    """The photo's people that are not hidden, by name, one entry each."""
     rows = conn.execute(
-        "SELECT DISTINCT pe.name FROM people pe JOIN photo_people pp ON pp.person_id = pe.id "
-        "WHERE pp.photo_id = ? AND pe.hidden = 0 ORDER BY pe.name COLLATE NOCASE",
+        "SELECT pe.name, pp.origin FROM people pe JOIN photo_people pp ON pp.person_id = pe.id "
+        "WHERE pp.photo_id = ? AND pe.hidden = 0 ORDER BY pe.name COLLATE NOCASE, pe.id",
         (photo_id,),
     )
-    return [r[0] for r in rows]
+    origins: dict[str, set[str]] = {}
+    for name, origin in rows:
+        origins.setdefault(name, set()).add(origin)
+    return [
+        PhotoPerson(name, tuple(o for o in ORIGINS if o in found))
+        for name, found in origins.items()
+    ]
 
 
 # --- editing ------------------------------------------------------------------------------

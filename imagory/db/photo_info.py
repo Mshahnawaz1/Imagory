@@ -6,7 +6,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from imagory.db.files import CAMERA_COLUMNS
-from imagory.db.people import people_for_photo
+from imagory.db.people import PhotoPerson, people_for_photo
 from imagory.metadata import CameraInfo
 
 # Read-only queries behind the viewer's info panel (PRD §8.6).
@@ -36,7 +36,7 @@ class PhotoInfo:
     format: str | None
     primary: PhotoLocation | None  # None when the photo has no file rows at all
     others: tuple[PhotoLocation, ...]  # the other files ("Also found in...")
-    people: tuple[str, ...] = ()  # Takeout people names (PRD §8.9)
+    people: tuple[PhotoPerson, ...] = ()  # visible people, with their origins (PRD §8.9)
     description: str | None = None
     favorite: bool = False
     uploaded_at_utc: str | None = None
