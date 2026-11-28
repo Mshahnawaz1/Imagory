@@ -109,3 +109,13 @@ class node_database,node_library_paths,node_thumbnail_cache toneMint
 class node_grid_data,node_grid_query,node_grid_layout,node_photo_grid,node_filter,node_viewer,node_info_panel toneRose
 class node_sources,node_albums,node_sources_dialog toneIndigo
 ```
+### Face recognition (optional extension)
+
+The diagram above is the app without the extension. Face recognition (`docs/face-recognition.md`) adds one process, one thread and a few modules. Neither the app nor the helper uses the network.
+
+- **Helper program** (`extensions/faces/`): a separate frozen program, installed from a file into `<data folder>/extensions/faces/<version>/` by `faces/extension.py`, which checks the archive's hashes and paths first. That folder is the only record of what is installed. The app starts it with `faces/client.py` and talks to it in JSON lines over stdin and stdout (`faces/protocol.py`, one copy shared with the helper). It decodes photos read-only, detects faces, makes embeddings, groups them and ranks look-alikes. It never opens the database. A crash kills the helper, not the app.
+- **Face thread** (`ui/faces_thread.py`): one `QThread` that runs a detection run (`faces/pipeline.py`, batches of 32 photos, one commit per batch) and then a group step. During a run it is the only writer of face and people data. Pause finishes the batch in progress. A scan pauses the run and starts once the thread has stopped, then resumes the run. Cleanup needs the run paused. Review suggestions ranks on a second thread that writes nothing.
+- **Group step** (`faces/grouping.py`, rules in the pure `faces/assign.py`): streams the faces' embeddings to the helper, which joins faces to known people and groups the rest. The app then applies the answer.
+- **Apply lock:** the results go in one transaction that re-checks each face against edits made while the helper worked. People edits are locked (`MainWindow.people_locked`) only while that transaction runs, and album edits are never locked.
+- **Where the data lives:** `faces`, `face_groups`, rejections, `face_scans` and `face_runs` are in `imagory.db` (migrations 8 and 9; SQL only in `db/faces.py` and `db/face_groups.py`), with `photo_people` rows of origin `face` linking faces to People. Face crops are disposable files in `thumbs/faces/`, regenerated from the photo and the stored box. The helper's log is `logs/faces-helper.log`. **Delete all face data** removes the rows and `thumbs/faces/`.
+- **UI:** `ui/faces_dialog.py` (Help > Face recognition…), the Unnamed groups page `ui/face_groups_page.py`, the Faces strip and Review suggestions `ui/person_faces.py`, and the face boxes in `ui/viewer.py`. `window.faces` and `window.face_groups` wire them up.

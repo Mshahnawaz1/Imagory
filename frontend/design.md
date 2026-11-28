@@ -46,6 +46,7 @@ framework (no Starlight).
 | `/docs/sources` | Adding, renaming, relocating, rescanning and removing sources; missing files |
 | `/docs/takeout-import` | Using an extracted Takeout export: dates, places, people, Trash skipped |
 | `/docs/takeout-cleanup` | Clean up Takeout: what it makes, what it never touches, the report |
+| `/docs/face-recognition` | The optional face recognition extension: install, find faces, name people, privacy |
 | `/docs/windows-warnings` | SmartScreen and antivirus warnings on the unsigned `.exe`, and how to proceed |
 | `/docs/troubleshooting` | Common problems, including Linux `libxcb-cursor0`, where logs and the library live |
 | `/docs/faq` | Full FAQ (the home page shows a shorter version) |
@@ -61,7 +62,7 @@ Docs layout: a left sidebar with the groups below, the content in the middle, an
 page" list on wide screens. Each page has previous/next links and an "Edit on GitHub" link.
 
 - **Getting started:** Getting started, Windows warnings
-- **Using Imagory:** Sources, Takeout import, Takeout cleanup
+- **Using Imagory:** Sources, Takeout import, Takeout cleanup, Face recognition
 - **Guides:** View Takeout photos offline, Fix wrong dates, Remove duplicates, Back up your library, Merge several Takeouts
 - **Help:** Troubleshooting, FAQ, Privacy
 
@@ -179,7 +180,7 @@ no newsletter.
      `/docs/windows-warnings`).
 10. **FAQ** (6 to 8 `<details>` items): Is it really offline? Does it change my photos?
     Does it work with Takeout zips? (Not yet: extract them first.) Why does Windows warn me?
-    Where is my library stored? Does it find faces? (No.) Is it free? Then "More in the
+    Where is my library stored? Does it find faces? (Yes, with an optional extension.) Is it free? Then "More in the
     FAQ".
 11. **Footer:** logo and tagline, columns **Product** (Download, Features, Changelog),
     **Docs** (Getting started, Takeout cleanup, Troubleshooting), **Project** (GitHub,
@@ -300,8 +301,9 @@ site is plain static pages with clear text. What is in place, and where:
 
 Rules when changing the site:
 
-- Never claim a feature the app lacks. Faces: the app uses names from Google Photos metadata
-  and says face recognition is planned, not present. The schema text in `seo.ts` is public, so
+- Never claim a feature the app lacks. Faces: they ship in 0.4.0 as an optional extension
+  (about 90 MB, installed from a file, runs offline). Say "optional extension", never that
+  faces are built in or still planned. The app also uses names from Google Photos metadata. The schema text in `seo.ts` is public, so
   keep it in step with the PRD.
 - New page: pass a `description` of about 150 characters, add `jsonld`, and add the page to
   `public/llms.txt`.

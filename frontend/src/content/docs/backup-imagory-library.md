@@ -10,9 +10,10 @@ Imagory stores everything it knows about your photos in one library folder on yo
 
 ## What is in the folder
 
-- `imagory.db`: the database. This is the important file. It holds your photo index, albums, people and sources.
+- `imagory.db`: the database. This is the important file. It holds your photo index, albums, people and sources. If you use [face recognition](/docs/face-recognition), it holds the faces Imagory found and your answers about them too, so a backup of this file includes them.
 - `thumbs`: the thumbnail cache. It is **disposable**: Imagory makes the thumbnails again when it needs them, so you can leave it out of a backup to save space.
 - `logs`: Imagory's log files.
+- `extensions`, if you installed face recognition: the extension program. It is not your data. You can leave it out and install the extension again from its file.
 - `takeout-cleanup`, if you used [Takeout cleanup](/docs/takeout-cleanup) with the default output folder: one tidy, merged copy of all your Takeout exports.
 
 Where is it? It is the data folder you chose the first time you started Imagory, `Documents\Imagory` on Windows and `~/Imagory` on Linux unless you picked another. See [Getting started](/docs/getting-started#where-imagory-keeps-its-data).

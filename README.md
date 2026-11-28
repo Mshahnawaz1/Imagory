@@ -32,6 +32,8 @@ with dates, places, albums, and people, all without an internet connection.
 >   into your photo folders.
 > - **Local data only:** the database, thumbnails, and logs stay on your computer, in the one
 >   folder you choose the first time you start Imagory.
+> - **Face recognition is optional and local:** the extension runs on your computer, and no
+>   photo, face or name is ever uploaded.
 > - **Clean up Takeout:** writes copies into a folder inside your Imagory folder (or one you pick), removing duplicates and creating cleaner alternative of google photos takeout. Original folders deletion is left to users preferences.
 
 Website and user guide: [imagory.mshahnawaz.me](https://imagory.mshahnawaz.me)
@@ -65,7 +67,7 @@ Imagory reads them, so a Takeout export opens the way it looked in Google Photos
 - **Albums**, rebuilt in the sidebar from the album folders in the export.
 - **People's faces from Google Photos:** the face groups you named in Google Photos come
   across as people you can browse and filter by. Imagory uses Google's people data as it is
-  in the export; it doesn't run face recognition itself. You can rename, merge, hide and
+  in the export. (Finding faces yourself is an optional extension, see below.) You can rename, merge, hide and
   delete people, add or remove their photos, and reset them to what Takeout said. A People
   page shows everyone as a tile.
 - **Captions and favourites.**
@@ -84,6 +86,29 @@ turns it into a tidy folder you'd be happy to keep:
 - **Every copy is verified** against the original before it counts as done, and Imagory tells
   you when the original export is safe to delete. (Deleting it is up to you; Imagory never
   does it.)
+
+### 4. Finding the people in your photos (optional)
+
+Imagory 0.4.0 can find the faces in your photos and group the ones that look alike, so you
+can name them. It is an **optional extension**: Imagory works fully without it.
+
+- **A separate download of about 90 MB.** Get it from the
+  [releases page](https://github.com/Mshahnawaz1/Imagory/releases), then choose
+  **Help > Face recognition…** and **Install extension from file…**. Imagory never downloads
+  it for you.
+- **It runs on your computer only.** No photo, face or name is uploaded, and the extension
+  makes no network connections either. Your photos are only read.
+- **Your data stays in your library folder.** Face data lives in `imagory.db`, so a backup of
+  that folder includes it. **Delete all face data…** in the same dialog removes it.
+- **You decide the names.** Click **Find faces**, then name the groups under
+  **People > Unnamed groups**. Imagory can suggest a name from your Takeout export, and
+  nothing is named without you. It can be paused at any time, and carries on where it stopped.
+- **Antivirus may complain.** Like Imagory itself, the extension is not code-signed, so
+  Windows SmartScreen or an antivirus tool may flag it. See the
+  [Windows warnings](https://imagory.mshahnawaz.me/docs/windows-warnings) page.
+
+Step-by-step guide: [Face recognition](https://imagory.mshahnawaz.me/docs/face-recognition)
+on the website.
 
 ### It's fast
 
@@ -236,6 +261,8 @@ back up:
 - `imagory.db`: the database
 - `thumbs\`: a thumbnail cache you can delete or leave out of a backup at any time
 - `logs\`: open it with **Help > Open log folder**. Logs are never sent anywhere.
+- `extensions\`: the face recognition extension, if you installed it. Only the program, so it
+  can be left out of a backup and installed again from its file
 - `takeout-cleanup\`: where Takeout cleanup puts its clean copies by default. Every export
   is merged into this one folder, with each photo kept once (you can pick another folder, for
   example on a bigger drive)
@@ -281,6 +308,7 @@ Release builds are described in [docs/setup.md](docs/setup.md).
 - [GLOSSARY.md](GLOSSARY.md): the terms used in the code and docs
 - [docs/architecture.md](docs/architecture.md): a diagram of the components
 - [docs/takeout-cleanup.md](docs/takeout-cleanup.md): the Takeout cleanup design
+- [docs/face-recognition.md](docs/face-recognition.md): the face recognition design
 - [docs/setup.md](docs/setup.md): building on Windows and Linux
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report bugs and contribute changes
 
