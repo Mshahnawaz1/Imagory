@@ -18,16 +18,16 @@ Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end
 - [ ] A data folder on a removable drive: unplug it, start, check Retry and Choose another; plug it back in
 - [ ] A data folder inside OneDrive shows the warning; `C:\` and `C:\Windows` are refused
 - [ ] Takeout cleanup default output (`takeout-cleanup\`) on a long path, and a pick on another drive
-- [ ] Website docs (`frontend/`) updated after the version is complete, on request only
+- [x] Website docs (`frontend/`) updated after the version is complete, on request only
 
 ## Release 0.3.0
 
 Steps in order, on `release/v0.3.0`. Notes: `docs/changelog/v0.3.0.md`.
 
-- [ ] All Windows checks above done, or listed as known limits in the notes
-- [ ] Bump the version to 0.3.0 in `pyproject.toml` and `imagory/__init__.py`
-- [ ] Check every bullet in `docs/changelog/v0.3.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
-- [ ] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.3.0.md` entry (the notes without hashes), and the site docs
+- [x] All Windows checks above done, or listed as known limits in the notes (2026-11-28: listed as known limits)
+- [x] Bump the version to 0.3.0 in `pyproject.toml` and `imagory/__init__.py`
+- [x] Check every bullet in `docs/changelog/v0.3.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
+- [x] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.3.0.md` entry (the notes without hashes), and the site docs
 - [ ] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both
 - [ ] Merge into `main`, tag `v0.3.0`, push, publish the GitHub release with both files
 - [ ] Start the next release branch and point CLAUDE.md at it

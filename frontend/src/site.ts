@@ -4,9 +4,9 @@
 export const repo = "https://github.com/Mshahnawaz1/imagory";
 
 export const release = {
-  version: "0.2.1",
-  tag: "v0.2.1", // must match the GitHub release tag
-  date: "2026-11-13",
+  version: "0.3.0",
+  tag: "v0.3.0", // must match the GitHub release tag
+  date: "2026-11-28",
 };
 
 export type Os = "windows" | "linux";
@@ -17,7 +17,7 @@ export const downloads: Record<
 > = {
   windows: {
     label: "Windows",
-    file: "Imagory.exe",
+    file: `Imagory-${release.version}.exe`,
     requirements: "Windows 10 and 11, 64-bit",
     size: "about 50 MB",
   },

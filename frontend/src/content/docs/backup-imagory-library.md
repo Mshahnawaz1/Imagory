@@ -15,7 +15,7 @@ Imagory stores everything it knows about your photos in one library folder on yo
 - `logs`: Imagory's log files.
 - `takeout-cleanup`, if you used [Takeout cleanup](/docs/takeout-cleanup) with the default output folder: one tidy, merged copy of all your Takeout exports.
 
-Where is it? On Windows it is `%LOCALAPPDATA%\Imagory\`, and on Linux `~/.local/share/imagory/`. See [Getting started](/docs/getting-started).
+Where is it? It is the data folder you chose the first time you started Imagory, `Documents\Imagory` on Windows and `~/Imagory` on Linux unless you picked another. See [Getting started](/docs/getting-started#where-imagory-keeps-its-data).
 
 ## How to back it up
 
