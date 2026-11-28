@@ -93,7 +93,7 @@ edits this file and ticks the **Merged** column.
 | 5b | F4 performance pass (`scripts/bench_faces.py`), on a quiet machine | Sonnet | `feat/faces-bench` | F1, F2, F3 merged | [x] |
 | 5c | L6 theme check by eye (run-app, both themes), dialog spacing | Lead | `feat/faces` | F4 | [x] |
 | 6 | L7 phase 6 contracts; release checklist and Windows checks in `docs/tasks.md`; PRD §13 | Lead | `feat/faces` | phase 5 | [x] |
-| 6a | G1 `faces-build.yml`: build, smoke test, offline check, `SHA256SUMS` (Windows, Linux) | Sonnet | `feat/faces-ci` | L7 | [ ] |
+| 6a | G1 `faces-build.yml`: build, smoke test, offline check, `SHA256SUMS` (Windows, Linux) | Sonnet | `feat/faces-ci` | L7 | [x] |
 | 6a | G2 user docs: README, site docs, `frontend/design.md`, `docs/architecture.md` | Sonnet | `feat/faces-docs` | L7 | [x] |
 
 ## Wave 0 (lead, on `feat/faces`)
@@ -847,6 +847,7 @@ settled ones.
 | 2026-11-28 | L6 theme check (run-app `faces` in both themes, 14 checks each, plus the Face recognition dialog rendered installed and not installed): the viewer canvas was the light page colour in the light theme since 0.3.0 (the app stylesheet overrode the window's palette), now painted from the viewer colours, boxes lime in both themes (`9ac9c59`); dialog spacing (`85dd307`). Groups page, strip, avatars, Review dialog fine. One unexplained full-suite failure in one run, three clean runs after. Phase 5 done except the author's eval run | `85dd307` |
 | 2026-11-28 | Phase 5 extra (author asked): a Faces button next to Info in the viewer, shown while the photo has faces (`4fcc64f`). Phase 6 started: G1 CI build and G2 user docs (Sonnet); L7 faces Windows checks and the `faces-v0.1.0` release steps in `docs/tasks.md`, PRD §13 and §14 | `2bee52f` |
 | 2026-11-28 | G2 docs merged: README section 4, site page `/docs/face-recognition` and links, home/FAQ/compare copy, `frontend/design.md` rule, `docs/architecture.md` (site build: 22 pages). Open: the site deploys from the release branch, so its face copy goes live when `feat/faces` merges into `release/v0.4.0`, before the extension is downloadable | `bf0cfb1` |
+| 2026-11-28 | G1 CI merged (`55822e3`): `faces-build.yml` (Windows, Ubuntu 22.04), `smoke.py`, `offline_check.py`. The local Linux run found PyInstaller's library links (the app refuses them: now copied, archive 99 MB) and bundled network modules (`ssl`, `http`, `urllib.request`, … now excluded in the spec; `socket` stays for multiprocessing). Lead fixed the archive-finding step, which would have failed on both OSes (`2a724b7`). Never run on GitHub; Windows untested. Phase 6 code and docs done; left: the author's Actions run, Windows checks, eval run, `faces-v0.1.0` release | `2a724b7` |
 
 ## Decisions log (lead)
 

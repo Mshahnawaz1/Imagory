@@ -29,7 +29,7 @@ Ships in 0.4.0 (decided 2026-11-28). Built on branch `feat/faces`, which merges 
 - [x] Phase 3: detection runs (migration 8, real helper detect, pipeline, face thread, Find faces, Pause, Low impact, Delete all face data). Windows run and real-model run on a real library still open
 - [x] Phase 4: groups, naming and suggestions (helper `cluster`/`similar`, assignment rules, migration 9, Unnamed groups page, Takeout name chips, person Faces strip, Review suggestions, round face avatars, Re-group, people-edit lock while results are applied). Thresholds wait for the author's eval run; Windows run still open
 - [x] Phase 5: viewer face boxes (`F`), info panel origins, phase 4 polish, performance pass (grouping 200k faces in 90 s, `docs/archive/face-bench.md`), theme check by eye. Hover tooltips and the viewer on real Windows still open
-- [ ] Phase 6: extension builds in CI for Windows and Linux, `faces-v<version>` releases, docs, Windows checks
+- [x] Phase 6: extension build in CI for Windows and Linux (`.github/workflows/faces-build.yml`, smoke test, offline check, `SHA256SUMS`), user docs (README, site, architecture), release steps below. Never run on GitHub yet; the Windows checks and the release are below
 
 Before faces ship, by the author:
 
