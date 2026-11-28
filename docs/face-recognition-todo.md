@@ -88,7 +88,7 @@ edits this file and ticks the **Merged** column.
 | 4c | E6b wiring the pages | Sonnet | `feat/faces-people-wiring` | E2, E4, E5, E6a | [x] |
 | 5 | L5 phase 5 contracts (this file) | Lead | `feat/faces` | phase 4 | [x] |
 | 5a | F1 face boxes in the viewer, click menu, Hide this face | **Opus** | `feat/faces-viewer` | L5 | [ ] |
-| 5a | F2 info panel people origins | Sonnet | `feat/faces-origins` | L5 | [ ] |
+| 5a | F2 info panel people origins | Sonnet | `feat/faces-origins` | L5 | [x] |
 | 5a | F3 phase 4 polish list | Sonnet | `feat/faces-polish` | L5 | [ ] |
 | 5b | F4 performance pass (`scripts/bench_faces.py`), on a quiet machine | Sonnet | `feat/faces-bench` | F1, F2, F3 merged | [ ] |
 | 5c | L6 theme check by eye (run-app, both themes), dialog spacing | Lead | `feat/faces` | F4 | [ ] |
@@ -664,12 +664,14 @@ runs alone after 5a is merged.
 class PhotoFace:
     face_id: int
     box: tuple[float, float, float, float]  # fractions of the oriented photo, like FaceCrop.box
-    person_id: int | None                   # None: unnamed; hidden people count as unnamed
+    person_id: int | None  # None: unnamed; hidden people count as unnamed
     name: str | None
-    assignment: str | None                  # 'auto', 'confirmed' or None
+    assignment: str | None  # 'auto', 'confirmed' or None
+
 
 def photo_faces(conn, photo_id: int, model_id: str) -> list[PhotoFace]:
     """The photo's unhidden faces of the model, left to right."""
+
 
 def hide_faces(conn, face_ids: Iterable[int]) -> None:
     """Hide this face: hidden, out of its person and group, its photo's face links re-synced
@@ -789,6 +791,7 @@ settled ones.
 | 2026-11-28 | E6b wiring merged (agent's suite: 1066 passed, 4 skipped; `run-app` faces scenario in both themes, 0 failed checks; lead looked at the groups page and person strip). Safety and network greps clean | `2fb8dd8` |
 | 2026-11-28 | Phase 4 done: full suite 1066 passed, 4 skipped; `docs/tasks.md`, PRD §5, §6.2, §8.9, §16 and `GLOSSARY.md` (Person, Extension, Face model, Face, Face group, Face run) updated | `e977fae` |
 | 2026-11-28 | Lead: removed the phase 0-4 worktrees and branches (kept `spike/faces-eval`, whose eval script is not on `feat/faces`); merged `main` and `release/v0.4.0` (faces ship in 0.4.0); full suite and ruff pass; phase 5 contracts written | `ac3d8b0` |
+| 2026-11-28 | Wave 5a started (F1 Opus, F2 and F3 Sonnet). F2 origins merged: names are anchors whose hover shows the origins; explicit text colour because a styled QLabel ignores the palette link colour (agent's suite 1068 passed, 4 skipped, real-app check in both themes). Hover tooltip not seen offscreen: check by hand on Windows | `733d9e5` |
 
 ## Decisions log (lead)
 
