@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -73,13 +73,14 @@ def save_detected(
     face count, or 'error' with the message and no faces. Photos deleted since the batch
     was sent are skipped. The caller commits (one transaction per batch)."""
     now = utc_now()
+    saved = []
     for item in items:
         if not conn.execute("SELECT 1 FROM photos WHERE id = ?", (item.photo_id,)).fetchone():
             continue
+        saved.append(item.photo_id)
         conn.execute(
             "DELETE FROM faces WHERE photo_id = ? AND model_id = ?", (item.photo_id, model_id)
         )
-        _drop_faceless_links(conn, item.photo_id)
         faces = () if item.error is not None else item.faces
         conn.executemany(
             "INSERT INTO faces (photo_id, model_id, box_x, box_y, box_w, box_h, landmarks, "
@@ -111,14 +112,27 @@ def save_detected(
                 now,
             ),
         )
+    sync_face_links(conn, saved)
 
 
-def _drop_faceless_links(conn: sqlite3.Connection, photo_id: int) -> None:
-    """Remove the photo's face links to people none of its faces belong to any more."""
-    conn.execute(
-        "DELETE FROM photo_people WHERE photo_id = ?1 AND origin = 'face' AND NOT EXISTS "
-        "(SELECT 1 FROM faces fa WHERE fa.photo_id = ?1 AND fa.person_id = photo_people.person_id)",
-        (photo_id,),
+def sync_face_links(conn: sqlite3.Connection, photo_ids: Iterable[int]) -> None:
+    """Make the photos' ``face`` links match their faces: a photo is linked to a person
+    exactly when a face on it (of any model) has that person and the user has not removed
+    that person from the photo."""
+    rows = [(photo_id,) for photo_id in dict.fromkeys(photo_ids)]
+    conn.executemany(
+        "DELETE FROM photo_people WHERE photo_id = ?1 AND origin = 'face' AND (NOT EXISTS "
+        "(SELECT 1 FROM faces fa WHERE fa.photo_id = ?1 AND fa.person_id = photo_people.person_id)"
+        " OR EXISTS (SELECT 1 FROM photo_people_removed r WHERE r.photo_id = ?1 "
+        "AND r.person_id = photo_people.person_id))",
+        rows,
+    )
+    conn.executemany(
+        "INSERT OR IGNORE INTO photo_people (photo_id, person_id, origin) "
+        "SELECT DISTINCT ?1, fa.person_id, 'face' FROM faces fa WHERE fa.photo_id = ?1 "
+        "AND fa.person_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM photo_people_removed r "
+        "WHERE r.photo_id = ?1 AND r.person_id = fa.person_id)",
+        rows,
     )
 
 
