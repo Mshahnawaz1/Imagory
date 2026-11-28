@@ -3,7 +3,7 @@
 Work breakdown for `docs/face-recognition.md` (the plan holds the decisions; this file holds who
 does what, in which order, on which model). Phase 1 (editable people) is done and in 0.3.0. This
 file covers phases 0 and 2 to 5 (spikes, install, detection runs, groups and naming, viewer and
-polish). It stays live for phase 6 and moves to `docs/archive/` when phase 6 is merged.
+polish). It stays live until phase 6 is merged and moves to `docs/archive/` when phase 6 is merged.
 
 Tick a box only when the item is implemented, tested and committed on its branch. Only the lead
 edits this file and ticks the **Merged** column.
@@ -92,6 +92,9 @@ edits this file and ticks the **Merged** column.
 | 5a | F3 phase 4 polish list | Sonnet | `feat/faces-polish` | L5 | [x] |
 | 5b | F4 performance pass (`scripts/bench_faces.py`), on a quiet machine | Sonnet | `feat/faces-bench` | F1, F2, F3 merged | [x] |
 | 5c | L6 theme check by eye (run-app, both themes), dialog spacing | Lead | `feat/faces` | F4 | [x] |
+| 6 | L7 phase 6 contracts; release checklist and Windows checks in `docs/tasks.md`; PRD §13 | Lead | `feat/faces` | phase 5 | [ ] |
+| 6a | G1 `faces-build.yml`: build, smoke test, offline check, `SHA256SUMS` (Windows, Linux) | Sonnet | `feat/faces-ci` | L7 | [ ] |
+| 6a | G2 user docs: README, site docs, `frontend/design.md`, `docs/architecture.md` | Sonnet | `feat/faces-docs` | L7 | [ ] |
 
 ## Wave 0 (lead, on `feat/faces`)
 
@@ -732,6 +735,53 @@ From the phase 4 reviews (Decisions log, last row):
   misses on a quiet machine, tune the pass schedule in the helper's clustering and record the
   before and after numbers. Unnamed groups page first screen within 1 second at 100,000 faces.
 - Run nothing else at the same time (the lead holds other agents back).
+
+## Phase 6: builds, release and docs
+
+Plan: `docs/face-recognition.md`, "Phase 6", "Install and integrity", "Privacy". G1 and G2 run
+side by side (no shared files). The author pushes branches, runs Actions and publishes releases;
+agents never push.
+
+### G1 extension build in CI
+
+- `.github/workflows/faces-build.yml`, in the style of `windows-build.yml` and `linux-build.yml`:
+  `workflow_dispatch` and `push` to `build/faces-**`; a matrix of `windows-latest` and
+  `ubuntu-22.04` (the oldest glibc, like the app). Steps: `uv sync --all-packages --frozen`, the
+  helper tests (`extensions/faces/tests`, sockets blocked as they already are), `build_models.py`,
+  `package.py`, then the checks below, then upload the archive plus a `SHA256SUMS` line for it
+  as one artifact per platform (retention 14 days).
+- **Smoke test** (a small stdlib-only script, e.g. `extensions/faces/smoke.py`, using
+  `imagory/faces/protocol.py`): unpack the archive into a temp folder, run the app's own checks on
+  it (`imagory.faces.extension.inspect_archive`, then `install` into a temp data folder), start
+  the installed entry, `hello` (version = manifest), one `detect` on a generated image (any
+  well-formed reply, faces or none), then quit. Exit code non-zero on any failure.
+- **Offline check:** list the frozen helper's bundled modules (PyInstaller's TOC / `xref` or the
+  `_internal` folder) and fail if networking modules that the helper doesn't need are present
+  (`http`, `urllib.request`, `ssl`, `socket` unless only pulled in by the standard library's
+  internals: record what is found and decide a precise allow-list, don't guess).
+- Owns: the workflow, the smoke script, small fixes in `extensions/faces/package.py` or the spec if
+  the CI build needs them, tests for the smoke script's pure parts. Cannot run Actions: validate
+  the YAML (`uv run --with pyyaml` or `actionlint` if present) and run every step that can run on
+  Linux locally (build, package, smoke, offline check), and report the numbers (archive size).
+
+### G2 user docs
+
+- **README:** a short Face recognition section: optional, a separate download, runs on this
+  computer only, nothing uploaded, face data in the library folder and in its backups, Delete all
+  face data, antivirus may flag the unsigned helper. Keep the offline promise prominent (PRD §11).
+- **Site (`frontend/src/content/docs/`):** a new `face-recognition.md` page (install from file,
+  Find faces, Low impact, Unnamed groups, naming, Takeout suggestions, Faces strip, Review
+  suggestions, viewer boxes with F or the Faces button, Re-group, Delete all face data, privacy);
+  links from `getting-started.md`, `faq.md`, `troubleshooting.md` (helper blocked by antivirus,
+  "Database is locked" no longer expected), `windows-warnings.md`, `backup-imagory-library.md`
+  (face data is in the backup). Follow `frontend/design.md` and the existing pages' frontmatter;
+  run the site build if Node is available.
+- **`frontend/design.md`:** the "planned" rule for faces becomes "ships in 0.4.0 as an optional
+  extension"; any site copy that says faces are planned is updated to match.
+- **`docs/architecture.md`:** the helper program, the face thread, the group step and its apply
+  lock, and where face data lives.
+- Owns those files only. Wording: GLOSSARY terms (Face, Face group, Extension, Face model, Face
+  run, Person). No release links that don't exist yet: link the releases page.
 
 ## Lead review checklist (every branch)
 

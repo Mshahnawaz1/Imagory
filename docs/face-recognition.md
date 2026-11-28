@@ -119,7 +119,7 @@ On the People page each person is a **round face avatar** with the name under it
 - Actions: Rename, Merge with…, Hide, Delete person (confirm), Choose cover face.
 
 **Viewer**:
-- `F` toggles face boxes on the photo, with the name under each box (or "Unnamed"). Clicking a box opens a small menu: Name this face, Not this person, Hide this face.
+- `F` or the **Faces** button (shown while the photo has faces) toggles face boxes on the photo, with the name under each box (or "Unnamed"). Clicking a box opens a small menu: Name this face, Not this person, Hide this face.
 - The info panel lists the photo's people as today, labelled by origin only on hover (Takeout, added by hand, faces).
 
 **Search and filters:** unchanged. The person filter and text search already use `photo_people`, which faces will feed (see [Data model](#data-model)).
