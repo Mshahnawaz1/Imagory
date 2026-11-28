@@ -56,8 +56,10 @@ DARK = Colours(
     accent="#BFE24B",
 )
 
+# The viewer's canvas is the same dark stage in both themes, so photos and face boxes stand out.
 VIEWER_BACKGROUND = "#0B1A15"
 VIEWER_TEXT = "#F1EFE7"
+VIEWER_ACCENT = "#BFE24B"
 
 
 SYSTEM, LIGHT_MODE, DARK_MODE = "system", "light", "dark"

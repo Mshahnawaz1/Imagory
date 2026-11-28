@@ -19,10 +19,8 @@ from PySide6.QtGui import (
     QAction,
     QActionGroup,
     QCloseEvent,
-    QColor,
     QDesktopServices,
     QKeySequence,
-    QPalette,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -60,8 +58,6 @@ from imagory.ui.theme import (
     DARK_MODE,
     LIGHT_MODE,
     SYSTEM,
-    VIEWER_BACKGROUND,
-    VIEWER_TEXT,
     apply_theme,
     load_mode,
     save_mode,
@@ -158,11 +154,6 @@ class MainWindow(QMainWindow):
         self.grid.customContextMenuRequested.connect(self._show_grid_menu)
         self.viewer = PhotoViewer(self)
         self.viewer.set_connection(self.conn)
-        viewer_palette = self.viewer.palette()  # photos stand out on a dark ground
-        viewer_palette.setColor(QPalette.ColorRole.Window, QColor(VIEWER_BACKGROUND))
-        viewer_palette.setColor(QPalette.ColorRole.WindowText, QColor(VIEWER_TEXT))
-        viewer_palette.setColor(QPalette.ColorRole.Text, QColor(VIEWER_TEXT))
-        self.viewer.setPalette(viewer_palette)
         self.viewer.closed.connect(self.close_viewer)
         self.viewer.photoShown.connect(self.face_groups.show_viewer_faces)
         self.viewer.faceClicked.connect(self.face_groups.show_face_menu)
