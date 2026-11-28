@@ -95,8 +95,8 @@ def names(conn):
 # --- migration ----------------------------------------------------------------------------
 
 
-def test_new_library_gets_version_8(conn):
-    assert db.schema_version(conn) == db.SCHEMA_VERSION == 8
+def test_new_library_gets_version_9(conn):
+    assert db.schema_version(conn) == db.SCHEMA_VERSION == 9
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"faces", "face_groups", "face_rejections", "group_rejections"} <= tables
     assert {"face_scans", "face_runs"} <= tables
@@ -123,7 +123,7 @@ def test_baseline_7_library_migrates_and_keeps_its_data(tmp_path, monkeypatch):
     old.close()
 
     conn = db.open_database(path)
-    assert db.schema_version(conn) == 8
+    assert db.schema_version(conn) == 9
     assert sorted(rows(conn, "SELECT person_id, origin FROM photo_people")) == [
         (ana, "takeout"),
         (bo, "manual"),
@@ -135,6 +135,7 @@ def test_baseline_7_library_migrates_and_keeps_its_data(tmp_path, monkeypatch):
     indexes = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
     assert {"idx_photo_people_person_id", "idx_faces_photo_id", "idx_faces_person_id"} <= indexes
     assert {"idx_faces_model_group", "idx_face_rejections_person_id"} <= indexes
+    assert "idx_faces_group_id" in indexes
     assert rows(conn, "PRAGMA foreign_key_check") == []
     conn.close()
 

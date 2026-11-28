@@ -310,7 +310,7 @@ face_runs      id, model_id, started_at, finished_at, status,
                photos, faces, errors, kind ('detect' | 'group')
 ```
 
-- **Indexes:** `faces(photo_id)`, `faces(person_id)`, `faces(model_id, group_id)`, `face_rejections(person_id)`.
+- **Indexes:** `faces(photo_id)`, `faces(person_id)`, `faces(model_id, group_id)`, `face_rejections(person_id)`, and `faces(group_id)`, added by **migration 9** (2026-11-28): deleting emptied groups scanned every face twice per group without it, 390 s instead of 3 s for a re-group at 100,000 faces. It is a migration of its own because development libraries were already at version 8.
 - **Link to People:** whenever a face gets a person (auto or confirmed), the photo gets a `photo_people` row with origin `face`, unless a tombstone says otherwise. `auto` links count like confirmed ones in the grid, filter and search (agreed). It goes away when no face of that person remains on the photo. This one rule keeps every existing grid, filter and search query unchanged.
 - **Resume needs no saved state:** the work list is "photos with an ok primary file on a reachable source and no `face_scans` row for the active model", read in photo-id order with an `after_id` cursor so the next batch can be queued before the last one is saved. A stopped run simply runs again. A photo that fails is recorded as `error` and replaces any earlier faces of that model on it.
 - **Photo identity is the content hash,** so a face row survives moves, renames and rescans. A photo deleted by Remove source or Remove missing loses its faces by cascade; people stay.

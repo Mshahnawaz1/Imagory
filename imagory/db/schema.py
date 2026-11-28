@@ -340,8 +340,17 @@ def _migration_8_faces(conn: sqlite3.Connection) -> None:
     _execute_script(conn, _FACES_SCHEMA)
 
 
+def _migration_9_face_group_index(conn: sqlite3.Connection) -> None:
+    # Applying a group step deletes emptied groups; without this, each one scans every face
+    # twice (the query and ON DELETE SET NULL): minutes at 100,000 faces instead of seconds.
+    _execute_script(conn, "CREATE INDEX idx_faces_group_id ON faces(group_id);")
+
+
 # MIGRATIONS[i] moves the schema from BASELINE_VERSION + i to BASELINE_VERSION + i + 1.
-MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [_migration_8_faces]
+MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
+    _migration_8_faces,
+    _migration_9_face_group_index,
+]
 SCHEMA_VERSION = BASELINE_VERSION + len(MIGRATIONS)
 
 

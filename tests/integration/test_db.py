@@ -230,3 +230,19 @@ def test_grid_spans_sources_with_path_then_source_ties(conn):
         ("x.jpg", a.id),
         ("x.jpg", b.id),
     ]
+
+
+def test_a_transaction_holds_the_write_lock_from_its_start(tmp_path):
+    """So a transaction that reads before writing never fails on another's commit."""
+    path = tmp_path / "imagory.db"
+    first = db.open_database(path)
+    second = sqlite3.connect(path, timeout=0.1, isolation_level=None)
+    try:
+        with db.transaction(first):
+            first.execute("SELECT COUNT(*) FROM photos").fetchone()
+            with pytest.raises(sqlite3.OperationalError, match="locked"):
+                second.execute("INSERT INTO albums (name, created_at) VALUES ('x', 'now')")
+        second.execute("INSERT INTO albums (name, created_at) VALUES ('x', 'now')")
+    finally:
+        second.close()
+        first.close()

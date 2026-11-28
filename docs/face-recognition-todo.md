@@ -85,7 +85,7 @@ edits this file and ticks the **Merged** column.
 | 4a | E3 assignment rules, `db/face_groups.py`, people edits with faces | **Opus** | `feat/faces-assign` | L4 | [x] |
 | 4a | E4 Unnamed groups page | Sonnet | `feat/faces-groups-page` | L4 | [x] |
 | 4a | E5 person Faces strip, Review suggestions, round covers | Sonnet | `feat/faces-person-faces` | L4 | [x] |
-| 4b | E6a grouping step, Re-group, apply lock | **Opus** | `feat/faces-grouping` | E1f, E3 | [ ] |
+| 4b | E6a grouping step, Re-group, apply lock | **Opus** | `feat/faces-grouping` | E1f, E3 | [x] |
 | 4c | E6b wiring the pages | Sonnet | `feat/faces-people-wiring` | E2, E4, E5, E6a | [ ] |
 
 ## Wave 0 (lead, on `feat/faces`)
@@ -630,10 +630,10 @@ Owns `imagory/ui/person_faces.py` (new), `imagory/ui/people_page.py`,
 Owns `imagory/faces/grouping.py` (new), `imagory/ui/faces_thread.py`, `imagory/ui/faces_dialog.py`,
 `imagory/ui/main_window/faces.py`, `imagory/ui/main_window/people.py` (the lock check only),
 `tests/integration/test_faces_grouping.py` (new), `tests/ui/test_faces_run.py`, `tests/ui/test_faces_dialog.py`.
-- [ ] `grouping.py` as its contract, thresholds from the installed model entry
-- [ ] The face thread runs a group step after every detection run that wasn't paused (none after a pause, a failure or a kill), on the same helper; `applying` signal; `FacesThread(regroup=True)` for **Re-group** in the dialog (detection first if there is work)
-- [ ] People edits (the People menu, person menus, the person bar) are disabled only while results are applied; a `SimilarThread` (own connection, read-only, own helper) for Review suggestions returning `FaceCrop`s best first with their scores
-- [ ] Status text for the group step ("Grouping faces…"), failures as for detection; tests with the fake helper: a first run groups, an incremental run joins, a forced re-group, crash on cluster applies nothing, pause skips grouping, the lock is on only during apply, source unchanged
+- [x] `grouping.py` as its contract, thresholds from the installed model entry
+- [x] The face thread runs a group step after every detection run that wasn't paused (none after a pause, a failure or a kill), on the same helper; `applying` signal; `FacesThread(regroup=True)` for **Re-group** in the dialog (detection first if there is work)
+- [x] People edits (the People menu, person menus, the person bar) are disabled only while results are applied; a `SimilarThread` (own connection, read-only, own helper) for Review suggestions returning `FaceCrop`s best first with their scores
+- [x] Status text for the group step ("Grouping faces…"), failures as for detection; tests with the fake helper: a first run groups, an incremental run joins, a forced re-group, crash on cluster applies nothing, pause skips grouping, the lock is on only during apply, source unchanged
 
 ### E6b wiring the pages (Sonnet, `feat/faces-people-wiring`, after E2, E4, E5 and E6a)
 Owns `imagory/ui/main_window/window.py`, `imagory/ui/main_window/people.py`,
@@ -697,6 +697,7 @@ settled ones.
 | 2026-11-28 | E3 assignment rules, `db/face_groups.py`, people edits with faces merged (agent's suite: 963 passed, 4 skipped). Lead fix: a merge resyncs the target's face photos too (a target auto face the source rejected kept a stale link) | `ca66fcb`, `a71bd2f` |
 | 2026-11-28 | Wave 4a merged. Wave 4b started: E6a grouping step, Re-group, apply lock (Opus) | — |
 | 2026-11-28 | Full suite on `feat/faces` after E2, E1f, E4, E5: 958 passed, 4 skipped, 1 failed (`test_scan_after_the_user_paused_does_not_resume`). Lead diagnosis: a test race, not an app bug (the paused run stops and the tiny scan starts and ends within one `waitUntil` poll); reproduced 1 in 12. Handed to E6a, which owns that test file | `43af959` |
+| 2026-11-28 | E6a grouping step, Re-group, apply lock, `SimilarThread` merged (agent's suite: 1050 passed, 4 skipped); the scan test race fixed (20 runs each). Lead: migration 9 adds `faces(group_id)`; `db.transaction` uses `BEGIN IMMEDIATE` | `24bb96d`, LEADFIX |
 
 ## Decisions log (lead)
 
@@ -732,3 +733,6 @@ settled ones.
 | 2026-11-28 | E1: a full regroup of 100k synthetic faces took 74 s at 336 MB peak, 200k took 259 s at 628 MB, on a loaded machine (S2 measured about 95 s for 200k). Chinese Whispers now stops only when no face wants another label (the spike could stop early and leave stray one-face groups), which costs passes. **Phase 5 performance pass:** time 200k on a quiet machine against the 3-minute target and tune the pass schedule if needed. A mismatched chunk drops the request without a reply; the app never sends one |
 | 2026-11-28 | E3: the face-link rule holds everywhere (a `face` link exactly when a face has the person and no tombstone), so Add to person and both resets resync face links after clearing tombstones; face assignments themselves stay. Merge: a confirmed face beats a rejection, a rejection beats an auto face. Only face rejections go to the helper; group rejections only block chips. Stable-key ties go to the lowest old group id. Groups an edit leaves empty are deleted by the next group step (they don't list). `json_each` passes id lists (SQLite 3.38+, in Python 3.12's builds). SQLite reuses a deleted group's id, so `apply_grouping` reads existing ids before creating any |
 | 2026-11-28 | Lead (E3 questions): an incremental step places only new faces, so a grouped face or a face whose person was deleted joins a person named later only at the next full re-group (110% growth or **Re-group**). Accepted: incremental steps stay cheap, and naming a group confirms its own faces at once. Apply runs about three statements per placement: E6a measures it at 100k faces |
+| 2026-11-28 | E6a: thresholds come from the model's manifest entry (a missing one fails the step with "install the extension again"). Any pause, even during the last batch, skips the group step. Pause is ignored during a group step; a scan waits for it. Re-group runs detection first (an empty `detect` run when there's nothing new). The group run's finish is written in the apply transaction. `SimilarThread` uses its own helper (two helpers can run at once; ranking loads no models). Input dialogs check the lock only before opening; apply re-checks every face, so that stays safe |
+| 2026-11-28 | Lead (E6a findings): apply took 38 s for a first re-group and 390 s for a second at 100k faces, because deleting emptied groups scanned `faces` twice per group (query and `ON DELETE SET NULL`). **Migration 9** adds `faces(group_id)`: about 3 s. A new migration rather than an edit of 8, because development libraries are already at 8. And `db.transaction` now starts with `BEGIN IMMEDIATE`: a deferred transaction that reads first failed at once with "database is locked" when another connection committed in between (both the face thread and the main thread write); now it waits up to the busy timeout. Every `transaction` in the code writes, so taking the lock at the start costs nothing |
+| 2026-11-28 | Lead, open for the author: any schema bump refuses to continue a cleanup output made at an older version (`cleanup/checks.py`), so an unfinished 0.3.0 cleanup (version 7) can't be continued once faces ship (already true with migration 8). Decide before faces are released whether outputs should be migrated too |
