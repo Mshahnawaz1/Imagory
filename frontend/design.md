@@ -202,21 +202,15 @@ export const release = {
 export const repo = "https://github.com/Mshahnawaz1/imagory";
 ```
 
-- Download URL: `${repo}/releases/download/${tag}/${file}`. This is a direct link to the
-  file, so it always matches the version shown on the button.
+- Download URL: `${repo}/releases/latest` (`latestRelease` in `site.ts`), so the site never
+  points at an old file. The download page tells visitors to pick the file under Assets.
 - "All releases" link: `${repo}/releases`.
-- Each download button goes to `/download/windows` or `/download/linux`. That page says
-  "Thanks for downloading Imagory", starts the download after about 1 second (a meta refresh
-  plus a script, and a "Click here if it didn't start" link), and shows the next steps (the
+- Each download button goes to `/download/windows` or `/download/linux`. That page counts the
+  download, sends the visitor to the latest release after about 1 second (a meta refresh
+  plus a script, and an "Open the latest release" link), and shows the next steps (the
   SmartScreen note on Windows; unpack and `./Imagory` on Linux). This copies Themia's
   thank-you panel, and it lets the free analytics tier count downloads as page views.
 - To release: edit `site.ts`, add a changelog entry, and push. Vercel rebuilds the site.
-- **Before launch:** no GitHub release is published yet (the API returns "Not Found" for
-  `releases/latest`), so the download links will 404 until 0.2.0 is published with these
-  exact asset names and tag.
-
-## 7. Analytics
-
 - **Vercel Web Analytics** with the `<Analytics />` component in the base layout. It's
   cookieless and stores no personal data, so the site needs no cookie banner. It counts page
   views, referrers, countries and devices.
@@ -251,7 +245,7 @@ frontend/
                             ThemeToggle, Screenshot
     content.config.ts       docs and changelog collections
     content/docs/*.md
-    content/changelog/*.md  one file per release (0.2.0 from docs/release-notes-0.2.0.md)
+    content/changelog/*.md  one file per release, copied from docs/changelog/v<version>.md
     assets/screenshots/
     pages/index.astro, docs/index.astro, docs/[...slug].astro, changelog.astro,
           about.astro, compare.astro, privacy.astro, download/[os].astro, 404.astro

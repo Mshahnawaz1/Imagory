@@ -88,7 +88,8 @@ def display_name(photo: GridPhoto) -> str:
 
 
 def format_date(taken_at_local: str | None) -> str:
-    return taken_at_local.replace("T", " ") if taken_at_local else "Unknown date"
+    """Date and time to the second; the milliseconds kept for sorting are not shown."""
+    return taken_at_local[:19].replace("T", " ") if taken_at_local else "Unknown date"
 
 
 def sorts_before(a: GridPhoto, b: GridPhoto) -> bool:
@@ -367,11 +368,12 @@ class PhotoThumbnails(PooledThumbnailProvider):
         sources: Mapping[int, Source],
         *,
         device_pixel_ratio: float = 1.0,
+        icon_size: int = ICON_SIZE,
         cache_items: int | None = None,
         parent: QObject | None = None,
     ) -> None:
         self.thumbs_root = thumbs_root
-        self.pixel_size = round(ICON_SIZE * device_pixel_ratio)
+        self.pixel_size = round(icon_size * device_pixel_ratio)
         extra = {} if cache_items is None else {"cache_items": cache_items}
         super().__init__(
             self._load_item,

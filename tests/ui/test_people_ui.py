@@ -59,7 +59,7 @@ def wait_loaded(qtbot, window):
 
 def test_people_section_hidden_without_people(window):
     assert person_items(window) == []
-    assert not window.filter_bar._person.isVisible()
+    assert window.filter_bar._person.isHidden()
 
 
 def test_sidebar_lists_people_and_click_filters_grid(window, qtbot):
@@ -70,7 +70,7 @@ def test_sidebar_lists_people_and_click_filters_grid(window, qtbot):
     items = person_items(window)
     assert [i.text().split("   ")[0] for i in items] == ["Anna", "Ben"]  # most photos first
     assert items[0].text().endswith("2")
-    assert window.filter_bar._person.isVisible()
+    assert not window.filter_bar._person.isHidden()
 
     window.sidebar._on_clicked(items[0])
     wait_loaded(qtbot, window)
@@ -157,6 +157,7 @@ def test_people_section_is_collapsible_and_starts_closed(window):
     assert not sidebar.is_section_expanded("people")
     assert "person" not in kinds()
 
+    sidebar._on_arrow = True  # the People header opens the People page, its arrow collapses
     sidebar._on_clicked(section_header(window, "people"))
     assert "person" in kinds()
     sidebar._on_clicked(section_header(window, "people"))

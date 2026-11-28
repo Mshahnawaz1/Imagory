@@ -4,7 +4,8 @@ Pure functions with no Qt, database or file access, so they run anywhere (worker
 the scan coordinator, tests). "Now" and the computer's time zone are injectable.
 
 Conventions (PRD §9): ``taken_at_local`` is ISO 8601 with no offset
-(``2019-01-31T23:59:59``); ``taken_at_utc`` is ISO 8601 ending in ``Z`` or None.
+(``2019-01-31T23:59:59``, with ``.120`` milliseconds only from EXIF SubSecTimeOriginal);
+``taken_at_utc`` is ISO 8601 ending in ``Z`` or None.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from typing import Literal
 
-from imagory.metadata import mtime_to_local, parse_exif_datetime
+from imagory.metadata import format_local, mtime_to_local, parse_exif_datetime
 
 DateSource = Literal["takeout_json", "exif", "filename", "mtime"]
 SourceType = Literal["plain", "takeout"]
@@ -28,6 +29,10 @@ MIN_FILENAME_YEAR = 1990
 
 # EXIF wall-clock and Takeout JSON UTC closer than this are treated as a time zone offset.
 TZ_OFFSET_WINDOW = timedelta(hours=24)
+
+# A GPS fix can lag the shot a little, so an offset derived from the GPS time is rounded
+# to the step real time zones use.
+GPS_OFFSET_STEP = timedelta(minutes=15)
 
 # Each pattern is matched at the start of the filename, case-insensitively, and must
 # capture year, month, day and optionally hour, minute, second. The trailing
@@ -102,6 +107,20 @@ def parse_exif_offset(value: object) -> timezone | None:
     return timezone(-delta if sign == "-" else delta)
 
 
+def choose_exif_offset(
+    offset: str | None, exif_local: str | None, gps_utc: datetime | None
+) -> str | None:
+    """The offset to store for an EXIF date: ``OffsetTimeOriginal`` when usable, otherwise
+    ``+HH:MM`` from the wall-clock time minus the GPS UTC time (rounded to 15 minutes) when
+    that is a valid offset, otherwise the raw value."""
+    if parse_exif_offset(offset) is not None or exif_local is None or gps_utc is None:
+        return offset
+    steps = round((datetime.fromisoformat(exif_local) - gps_utc) / GPS_OFFSET_STEP)
+    minutes = abs(steps) * GPS_OFFSET_STEP // timedelta(minutes=1)
+    derived = f"{'-' if steps < 0 else '+'}{minutes // 60:02d}:{minutes % 60:02d}"
+    return derived if parse_exif_offset(derived) is not None else offset
+
+
 def to_utc_iso(moment: datetime) -> str:
     """Format an aware datetime as ISO 8601 UTC ending in ``Z``."""
     return moment.astimezone(UTC).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
@@ -138,8 +157,8 @@ def resolve_date(
     - ``plain``: EXIF, then filename, then modified time (``takeout_timestamp`` ignored).
 
     ``takeout_timestamp`` is the JSON ``photoTakenTime.timestamp`` (Unix seconds, UTC).
-    ``exif_datetime`` is the raw or ISO ``DateTimeOriginal``; ``exif_offset`` the raw
-    ``OffsetTimeOriginal``. ``tz`` is the computer's time zone (None: system zone),
+    ``exif_datetime`` is the raw or ISO ``DateTimeOriginal``; ``exif_offset`` the stored
+    offset (see ``choose_exif_offset``). ``tz`` is the computer's time zone (None: system zone),
     used for JSON-to-local and modified-time conversion. ``now`` bounds filename dates.
     """
     if source_type not in ("plain", "takeout"):
@@ -198,7 +217,7 @@ def _exif_local(value: object) -> str | None:
     """Accept an already-parsed ISO value or a raw EXIF value."""
     if isinstance(value, str):
         try:
-            return datetime.fromisoformat(value).replace(tzinfo=None).isoformat(timespec="seconds")
+            return format_local(datetime.fromisoformat(value).replace(tzinfo=None))
         except ValueError:
             pass
     return parse_exif_datetime(value)

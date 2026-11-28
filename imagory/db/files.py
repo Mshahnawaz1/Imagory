@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass, fields
 from typing import NamedTuple
 
 from imagory.db.connection import transaction, utc_now
@@ -16,6 +16,7 @@ from imagory.db.photos import (
     _refresh_primaries,
     refresh_photos,
 )
+from imagory.metadata import CameraInfo
 
 
 @dataclass(frozen=True)
@@ -86,7 +87,7 @@ class FileRecord:
     date_source: str
     content_hash: str | None = None
     taken_at_utc: str | None = None
-    exif_taken_at: str | None = None  # raw date inputs, kept so dates can be recomputed
+    exif_taken_at: str | None = None  # EXIF date inputs, kept so dates can be recomputed
     exif_offset: str | None = None
     sidecar_relative_path: str | None = None  # Takeout only (wave 2)
 
@@ -214,6 +215,33 @@ def set_photo_location(
         "UPDATE photos SET latitude = ?, longitude = ? "
         "WHERE id = (SELECT photo_id FROM files WHERE id = ?)",
         (latitude, longitude, file_id),
+    )
+
+
+def fill_photo_location(
+    conn: sqlite3.Connection, file_id: int, latitude: float | None, longitude: float | None
+) -> None:
+    """Store an EXIF location on the photo of a file only if it has none yet, so a
+    Takeout location (what Google Photos shows) is never replaced by the file's own."""
+    if latitude is None or longitude is None:
+        return
+    conn.execute(
+        "UPDATE photos SET latitude = ?, longitude = ? "
+        "WHERE id = (SELECT photo_id FROM files WHERE id = ?) AND latitude IS NULL",
+        (latitude, longitude, file_id),
+    )
+
+
+CAMERA_COLUMNS = tuple(f.name for f in fields(CameraInfo))
+
+
+def fill_photo_camera(conn: sqlite3.Connection, file_id: int, camera: CameraInfo) -> None:
+    """Store EXIF camera details on the photo of a file, filling only the columns that
+    are still empty. Files with the same contents share a photo and the same EXIF."""
+    assignments = ", ".join(f"{c} = COALESCE({c}, ?)" for c in CAMERA_COLUMNS)
+    conn.execute(
+        f"UPDATE photos SET {assignments} WHERE id = (SELECT photo_id FROM files WHERE id = ?)",
+        (*astuple(camera), file_id),
     )
 
 

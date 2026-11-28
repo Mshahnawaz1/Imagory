@@ -1,4 +1,4 @@
-"""The left sidebar: All photos, Duplicates, people, albums, and sources. No database access.
+"""The left sidebar: All photos, people, albums, and sources. No database access.
 
 The window feeds it albums, people and sources through setters and listens to its signals.
 """
@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QLabel,
@@ -23,14 +23,17 @@ VALUE_ROLE = Qt.ItemDataRole.UserRole + 1
 SECTION_ROLE = Qt.ItemDataRole.UserRole + 2
 
 # Collapsible sections and whether each starts open. People starts closed; it can be long.
-SECTION_DEFAULTS = {"people": False, "albums": True, "sources": True}
+# "hidden" is the hidden people inside People.
+SECTION_DEFAULTS = {"people": False, "hidden": False, "albums": True, "sources": True}
+ARROW_WIDTH = 24  # a click this close to a header's left edge only opens or closes it
 
 
 class Sidebar(QFrame):
     allPhotosRequested = Signal()
-    duplicatesRequested = Signal()
     albumRequested = Signal(int)  # album id
+    peopleRequested = Signal()  # the People page
     personRequested = Signal(int)  # person id
+    personMenuRequested = Signal(int, QPoint)  # person id, global position of a right-click
     sourceRequested = Signal(int)  # source id
     manageAlbumsRequested = Signal()
     manageSourcesRequested = Signal()
@@ -46,8 +49,13 @@ class Sidebar(QFrame):
         self._list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._list.itemClicked.connect(self._on_clicked)
+        self._list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._list.customContextMenuRequested.connect(self._on_context_menu)
+        self._list.viewport().installEventFilter(self)
+        self._on_arrow = False  # the last press was on a header's arrow
         self._albums: list[tuple[int, str, int]] = []
         self._people: list[tuple[int, str, int]] = []
+        self._hidden_people: list[tuple[int, str, int]] = []
         self._people_enabled = True
         self._sources: list[tuple[int, str]] = []
         self._current: tuple[str, int | None] = ("all", None)
@@ -73,13 +81,19 @@ class Sidebar(QFrame):
         self._albums = list(albums)
         self._rebuild()
 
-    def set_people(self, people: Iterable[tuple[int, str, int]]) -> None:
-        """``(person id, name, photo count)`` rows. The People label is always shown."""
+    def set_people(
+        self,
+        people: Iterable[tuple[int, str, int]],
+        hidden: Iterable[tuple[int, str, int]] = (),
+    ) -> None:
+        """``(person id, name, photo count)`` rows, and the hidden people listed after them
+        in a closed sub-section. The People label is always shown."""
         self._people = list(people)
+        self._hidden_people = list(hidden)
         self._rebuild()
 
     def set_people_enabled(self, enabled: bool) -> None:
-        """People are read-only data, but like albums they are locked while a scan runs."""
+        """Like albums, people are locked while a scan runs."""
         if enabled != self._people_enabled:
             self._people_enabled = enabled
             self._rebuild()
@@ -99,12 +113,13 @@ class Sidebar(QFrame):
         return self._expanded.get(section, True)
 
     def set_current(self, kind: str, value: int | None = None) -> None:
-        """Highlight ``"all"``, ``"duplicates"``, or a kind (``"album"``, ``"person"``,
-        ``"source"``) with its id."""
+        """Highlight ``"all"``, ``"people"`` (the People page), or a kind
+        (``"album"``, ``"person"``, ``"source"``) with its id."""
         self._current = (kind, value)
         self._pinned_section = None
-        if kind == "person" and not self._expanded["people"]:  # never hide the highlighted row
+        if kind == "person" and not self._is_listed(value):  # never hide the highlighted row
             self._expanded["people"] = True
+            self._expanded["hidden"] |= any(p[0] == value for p in self._hidden_people)
             self._rebuild()
         else:
             self._select_current()
@@ -132,7 +147,11 @@ class Sidebar(QFrame):
         item.setFont(font)
         item.setForeground(self.palette().placeholderText())
         item.setSizeHint(QSize(0, 30))
-        item.setToolTip("Click to collapse" if self._expanded[key] else "Click to expand")
+        verb = "collapse" if self._expanded[key] else "expand"
+        if key == "people":
+            item.setToolTip(f"Click to show all people; click the arrow to {verb}")
+        else:
+            item.setToolTip(f"Click to {verb}")
         self._list.addItem(item)
 
     def _add(
@@ -157,13 +176,24 @@ class Sidebar(QFrame):
         self._list.clear()
         self._heading("Library")
         self._add("All photos", "all")
-        self._add("Duplicates", "duplicates")
         self._section("People", "people")
         if self._expanded["people"]:
             for person_id, name, count in self._people:
                 self._add(f"{name}   {count:,}", "person", person_id, enabled=self._people_enabled)
-            if not self._people:
+            if not self._people and not self._hidden_people:
                 self._add("No people yet", "none", muted=True)
+            if self._hidden_people:
+                arrow = "▾" if self._expanded["hidden"] else "▸"
+                self._add(f"{arrow} Hidden   {len(self._hidden_people):,}", "hidden", muted=True)
+            if self._expanded["hidden"]:
+                for person_id, name, count in self._hidden_people:
+                    self._add(
+                        f"   {name}   {count:,}",
+                        "person",
+                        person_id,
+                        muted=True,
+                        enabled=self._people_enabled,
+                    )
         self._section("Albums", "albums")
         if self._expanded["albums"]:
             for album_id, name, count in self._albums:
@@ -177,6 +207,23 @@ class Sidebar(QFrame):
         self._list.blockSignals(False)
         self._select_current()
 
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.MouseButtonPress:
+            self._on_arrow = event.position().x() < ARROW_WIDTH
+        return super().eventFilter(watched, event)
+
+    def _is_listed(self, person_id: int | None) -> bool:
+        if not self._expanded["people"]:
+            return False
+        return self._expanded["hidden"] or all(p[0] != person_id for p in self._hidden_people)
+
+    def _on_context_menu(self, pos: QPoint) -> None:
+        item = self._list.itemAt(pos)
+        if item is not None and item.data(KIND_ROLE) == "person" and self._people_enabled:
+            self.personMenuRequested.emit(
+                item.data(VALUE_ROLE), self._list.viewport().mapToGlobal(pos)
+            )
+
     def _select_current(self) -> None:
         kind, value = self._current
         self._list.blockSignals(True)
@@ -185,6 +232,8 @@ class Sidebar(QFrame):
             item = self._list.item(i)
             if self._pinned_section is not None:
                 match = item.data(SECTION_ROLE) == self._pinned_section
+            elif kind == "people":
+                match = item.data(SECTION_ROLE) == "people"
             else:
                 match = item.data(KIND_ROLE) == kind and item.data(VALUE_ROLE) == value
             if match:
@@ -198,14 +247,20 @@ class Sidebar(QFrame):
             self._pinned_section = None
         if kind == "all":
             self.allPhotosRequested.emit()
-        elif kind == "duplicates":
-            self.duplicatesRequested.emit()
         elif kind == "album":
             self.albumRequested.emit(value)
+        elif kind == "section" and item.data(SECTION_ROLE) == "people" and not self._on_arrow:
+            self._expanded["people"] = True
+            self._current = ("people", None)
+            self._rebuild()
+            self.peopleRequested.emit()
         elif kind == "section":
             key = item.data(SECTION_ROLE)
             self._pinned_section = key  # the highlight stays on the header just clicked
             self._expanded[key] = not self._expanded[key]
+            self._rebuild()
+        elif kind == "hidden":
+            self._expanded["hidden"] = not self._expanded["hidden"]
             self._rebuild()
         elif kind == "person":
             self.personRequested.emit(value)

@@ -127,6 +127,12 @@ def _existing_output_state(conn: sqlite3.Connection, input_root: Path) -> Folder
         )
     if version < db.OUTPUT_MIN_VERSION:
         return FolderCheck("refused", "This folder is not an Imagory cleanup output.")
+    if version < db.SCHEMA_VERSION:
+        return FolderCheck(
+            "refused",
+            "This cleanup was made by an older version of Imagory and can't be continued. "
+            "Choose an empty folder for a new cleanup.",
+        )
     runs = db.list_runs(conn)
     mine = unfinished_run(runs, input_root)
     if mine is not None:

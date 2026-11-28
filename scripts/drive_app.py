@@ -1,0 +1,291 @@
+"""Drive the real app (``imagory.app.run``) through a scenario, with checks and screenshots.
+
+    IMAGORY_LIBRARY=<scratch> uv run python scripts/drive_app.py people <takeout> --shots <dir>
+
+Runs offscreen (no display needed). Screenshots are widget grabs: the main window with any
+open dialog drawn over it. A scenario is a generator: ``yield ms`` waits while the app runs,
+``check`` records a pass or fail, and the exit code is the number of failed checks. See
+``.claude/skills/run-app/SKILL.md``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import traceback
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import Qt, QTimer  # noqa: E402
+from PySide6.QtGui import QColor, QPainter  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
+
+from imagory import app as imagory_app  # noqa: E402
+from imagory import db  # noqa: E402
+
+SHOTS = Path(".")
+FAILED: list[str] = []
+YES, OK = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Ok
+
+
+def log(message: str) -> None:
+    print(f"DRIVE: {message}", flush=True)
+
+
+def check(ok: bool, what: str) -> None:
+    log(f"{'PASS' if ok else 'FAIL'} {what}")
+    if not ok:
+        FAILED.append(what)
+
+
+def main_window():
+    return next(
+        (w for w in QApplication.topLevelWidgets() if type(w).__name__ == "MainWindow"), None
+    )
+
+
+def shot(name: str) -> None:
+    """Save ``<name>.png``: the main window, with the open dialog centred over it."""
+    QApplication.processEvents()
+    window = main_window()
+    dialog = QApplication.activeModalWidget() or next(
+        (w for w in QApplication.topLevelWidgets() if isinstance(w, QDialog) and w.isVisible()),
+        None,
+    )
+    image = window.grab() if window is not None else dialog.grab()
+    if window is not None and dialog is not None:
+        top = dialog.grab()
+        painter = QPainter(image)
+        painter.fillRect(image.rect(), QColor(0, 0, 0, 90))
+        painter.drawPixmap((image.width() - top.width()) // 2, image.height() // 4, top)
+        painter.end()
+    image.save(str(SHOTS / f"{name}.png"))
+    log(f"screenshot {SHOTS / name}.png")
+
+
+def on_modal(handler: Callable, delay: int = 300) -> None:
+    """Call ``handler(dialog)`` on the next modal dialog, while its ``exec()`` blocks.
+    Schedule it just before the call that opens the dialog."""
+
+    def poll() -> None:
+        dialog = QApplication.activeModalWidget()
+        if dialog is None:
+            QTimer.singleShot(100, poll)
+            return
+        try:
+            handler(dialog)
+        except Exception:
+            check(False, "dialog handler:\n" + traceback.format_exc())
+            dialog.close()
+
+    QTimer.singleShot(delay, poll)
+
+
+def answer(name: str, button=YES) -> Callable:
+    """A handler that screenshots a message box and presses ``button``."""
+
+    def handler(box: QMessageBox) -> None:
+        log(f"dialog {box.windowTitle()!r}: {box.text().splitlines()[0]}")
+        shot(name)
+        box.button(button).click()
+
+    return handler
+
+
+def type_text(name: str, text: str) -> Callable:
+    """A handler that types ``text`` into a QInputDialog, screenshots it and accepts."""
+
+    def handler(dialog) -> None:
+        dialog.setTextValue(text)
+        shot(name)
+        dialog.accept()
+
+    return handler
+
+
+def until(condition: Callable[[], bool], timeout_ms: int = 120_000) -> Iterator[int]:
+    """``yield from until(...)``: wait for ``condition`` while the app runs."""
+    waited = 0
+    while not condition():
+        if waited > timeout_ms:
+            raise TimeoutError("condition not met in time")
+        waited += 200
+        yield 200
+
+
+def scan_done(window) -> Iterator[int]:
+    """Wait for a scan to end and the grid to load, then close the scan summary box."""
+    yield from until(lambda: not window.scanning and window.grid_source.complete)
+    yield 300
+    for w in QApplication.topLevelWidgets():
+        if isinstance(w, QMessageBox) and w.isVisible():
+            log(f"scan summary: {w.text().replace(chr(10), ' | ')}")
+            w.close()
+
+
+# --- scenarios ----------------------------------------------------------------------------
+
+
+def people_scenario(window, takeout: Path) -> Iterator[int]:
+    """Editing people (PRD §8.9) on a Takeout source: every edit, a rescan, both resets."""
+
+    def people():
+        return [(p.name, p.photo_count, p.hidden) for p in db.list_people(window.conn)]
+
+    def by_name(name):
+        return next(p for p in db.list_people(window.conn) if p.name == name)
+
+    window.source_actions.add_source(takeout, "Fake Takeout")
+    yield from scan_done(window)
+    original = people()
+    check(len(original) >= 4, f"Takeout people found: {original}")
+    window.sidebar.set_section_expanded("people", True)
+    shot("01-people")
+    a, b, c, d = db.list_people(window.conn)[:4]
+
+    window.show_person(a.id)
+    yield from until(lambda: window.grid_source.complete)
+    check(len(window.photos) == a.photo_count, f"person view shows {a.name}'s photos")
+
+    on_modal(type_text("02-rename", "Renamed"))
+    window.people.rename_interactive(a)
+    check(by_name("Renamed").id == a.id, "rename keeps the person")
+
+    on_modal(type_text("03-rename-clash", "renamed"))
+    on_modal(answer("04-merge-confirm"), delay=1000)
+    window.people.rename_interactive(b)
+    yield 300
+    check(b.name not in [p[0] for p in people()], "renaming onto a name merges")
+    check(window.filter_bar.filter().person_id == a.id, "the view follows the merged person")
+
+    window.filter_bar.clear()
+    yield from until(lambda: window.grid_source.complete)
+    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.click(1, Qt.KeyboardModifier.ShiftModifier)
+    on_modal(type_text("05-add-to-person", "Zed"))
+    window.people.add_action.trigger()
+    check(by_name("Zed").photo_count == 2, "Add to person creates Zed with 2 photos")
+
+    window.people.toggle_hidden(c)
+    window.sidebar.set_section_expanded("hidden", True)
+    yield 300
+    shot("06-hidden")
+
+    window.show_person(a.id)
+    yield from until(lambda: window.grid_source.complete)
+    before = len(window.photos)
+    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.people.remove_action.trigger()
+    yield from until(lambda: window.grid_source.complete)
+    check(len(window.photos) == before - 1, "Remove from person drops one photo")
+
+    on_modal(answer("07-delete-confirm"))
+    window.people.delete_interactive(d)
+    edited = people()
+
+    window.scan.rescan()
+    yield from scan_done(window)
+    check(people() == edited, "edits survive Rescan all")
+
+    from imagory.ui.sources_dialog import SourcesDialog
+
+    dialog = SourcesDialog(window)
+    dialog.show()
+    dialog.table.selectRow(0)
+    yield 300
+    dialog.grab().save(str(SHOTS / "08-sources.png"))
+    on_modal(answer("09-reset-source-confirm"))
+    dialog.reset_people_button.click()
+    dialog.close()
+    check(by_name("Renamed").photo_count == before, "Reset people restores the removed photo")
+
+    on_modal(answer("10-reset-all-confirm"))
+    window.people.reset_all_action.trigger()
+    yield 300
+    check(sorted(p for p in people() if p[0] != "Zed") == sorted(original), "Reset all")
+    check(by_name("Zed").photo_count == 2, "people added by hand survive Reset all")
+    shot("11-after-reset-all")
+
+
+def people_page_scenario(window, takeout: Path) -> Iterator[int]:
+    """The People page (PRD §8.9): tiles, a person's photos with the person bar, hidden people."""
+    window.source_actions.add_source(takeout, "Fake Takeout")
+    yield from scan_done(window)
+    people = db.list_people(window.conn)
+    db.set_person_hidden(window.conn, people[-1].id, True)
+    window.people.show_all_action.trigger()
+    window.grab()  # paints the tiles, which asks for their covers
+    yield 1500
+    page = window.people_page
+    check(len(page.shown.tiles) == len(people) - 1, "a tile for every shown person")
+    check(len(page.hidden.tiles) == 1, "the hidden person waits in Hidden people")
+    shot("01-people-page")
+    page.hidden_toggle.click()
+    yield 500
+    shot("02-hidden-open")
+    page.personRequested.emit(people[0].id)
+    yield from until(lambda: window.grid_source.complete)
+    yield 800
+    check(window.person_bar.isVisible(), "the person bar shows above the grid")
+    shot("03-person")
+    window.person_bar.backRequested.emit()
+    yield 300
+    check(window.pages.currentIndex() == 3, "‹ People goes back to the page")
+
+
+SCENARIOS = {"people": people_scenario, "people-page": people_page_scenario}
+
+
+# --- runner -------------------------------------------------------------------------------
+
+
+def run(scenario: str, takeout: Path, theme: str) -> int:
+    def drive() -> Iterator[int]:
+        yield from until(lambda: main_window() is not None)
+        window = main_window()
+        window.resize(1300, 850)
+        window.set_theme(theme)
+        yield from SCENARIOS[scenario](window, takeout)
+        window.close()
+
+    steps = drive()
+
+    def tick() -> None:
+        try:
+            QTimer.singleShot(next(steps), tick)
+        except StopIteration:
+            pass
+        except Exception:
+            check(False, "scenario crashed:\n" + traceback.format_exc())
+            QApplication.quit()
+
+    start_app = imagory_app.ensure_data_folder
+
+    def start_driver_then_app() -> bool:
+        QTimer.singleShot(0, tick)  # the QApplication exists by now
+        return start_app()
+
+    imagory_app.ensure_data_folder = start_driver_then_app
+    imagory_app.run([sys.argv[0]])
+    log(f"{len(FAILED)} failed check(s)" if FAILED else "all checks passed")
+    return len(FAILED)
+
+
+if __name__ == "__main__":  # scan workers re-import this module: never start a second app
+    import multiprocessing
+
+    multiprocessing.freeze_support()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("scenario", choices=SCENARIOS)
+    parser.add_argument("takeout", type=Path, help="a Takeout folder (make_fake_library.py)")
+    parser.add_argument("--shots", type=Path, required=True, help="folder for screenshots")
+    parser.add_argument("--theme", choices=("light", "dark"), default="light")
+    args = parser.parse_args()
+    if not os.environ.get("IMAGORY_LIBRARY"):
+        sys.exit("Set IMAGORY_LIBRARY to a scratch folder: this never touches the real library.")
+    args.shots.mkdir(parents=True, exist_ok=True)
+    SHOTS = args.shots
+    sys.exit(run(args.scenario, args.takeout.resolve(), args.theme))

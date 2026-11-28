@@ -75,8 +75,11 @@ _Avoid_: Edited copy
 A named set of Photos made by the user. It references Photos, not Files, so moves and renames never break it.
 
 **Person**:
-A name attached to Photos, read from Takeout Sidecars. A Photo has the union of the people on all its Files.
+Someone attached to Photos: from a name in Takeout Sidecars, or added by the user. A Photo has the union of the people on all its Files. The user can rename, merge, hide and delete people; a renamed or merged Takeout name keeps finding its Person.
 _Avoid_: Face, tag
+
+**Takeout name**:
+A person's name exactly as a Takeout Sidecar gives it for a Photo. Never edited, so the user's people edits can be reset to it.
 
 ## Takeout cleanup
 

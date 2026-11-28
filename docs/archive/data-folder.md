@@ -26,7 +26,7 @@ On first run the user picks one folder that holds all Imagory data. It is one pl
 3. UI: first-run dialog and missing-folder dialog (`ui/`). UI tests.
 4. `sources.py` and `cleanup/checks.py`: the two exemptions. Unit and integration tests, including that source folders stay unchanged.
 5. Cleanup dialog: default output under `takeout-cleanup/`, keep the folder picker.
-6. Docs: PRD §6.4, §7 (V0 note), §8.10, decisions log §16; README; `GLOSSARY.md` (Data folder); `docs/architecture.md`, `docs/takeout-cleanup.md`; site docs in `frontend/src/content/docs/`; `CHANGELOG.md`; add a 0.3.0 site changelog entry at release.
+6. Docs: PRD §6.4, §7 (V0 note), §8.10, decisions log §16; README; `GLOSSARY.md` (Data folder); `docs/architecture.md`, `docs/takeout-cleanup.md`; site docs in `frontend/src/content/docs/`; `docs/changelog/v0.3.0.md`; add a 0.3.0 site changelog entry at release.
 7. Windows checks (real Windows, not WSL): first-run flow, unplugged-drive case, OneDrive warning, `.exe` start with no `config.json`.
 
 ## Risks

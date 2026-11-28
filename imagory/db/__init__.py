@@ -81,6 +81,8 @@ from imagory.db.files import (
     ScanCounts,
     apply_recomputed_dates,
     date_inputs,
+    fill_photo_camera,
+    fill_photo_location,
     find_moved_file,
     finish_scan_run,
     insert_file,
@@ -105,7 +107,23 @@ from imagory.db.grid import (
     grid_photos_for_files,
     month_counts,
 )
-from imagory.db.people import Person, list_people, people_for_photo, set_photo_takeout_metadata
+from imagory.db.people import (
+    Person,
+    PersonExistsError,
+    PersonNameError,
+    add_photos_to_person,
+    delete_person,
+    find_or_create_person,
+    list_people,
+    merge_people,
+    people_for_photo,
+    remove_photos_from_person,
+    rename_person,
+    reset_all_people,
+    reset_source_people,
+    set_person_hidden,
+    set_photo_takeout_metadata,
+)
 from imagory.db.photo_info import PhotoInfo, PhotoLocation, photo_info
 from imagory.db.photos import refresh_photos
 from imagory.db.schema import (
@@ -115,6 +133,7 @@ from imagory.db.schema import (
     migrate,
     open_database,
     schema_version,
+    set_aside_old_database,
 )
 from imagory.db.settings import delete_setting, get_setting, set_setting
 from imagory.db.sources import (
@@ -148,6 +167,7 @@ __all__ = [
     "schema_version",
     "migrate",
     "open_database",
+    "set_aside_old_database",
     "SOURCE_TYPES",
     "ALL_SOURCE_TYPES",
     "Source",
@@ -176,6 +196,8 @@ __all__ = [
     "find_moved_file",
     "insert_file",
     "update_file",
+    "fill_photo_camera",
+    "fill_photo_location",
     "set_photo_location",
     "DateInputs",
     "RecomputedDate",
@@ -198,6 +220,17 @@ __all__ = [
     "set_photo_takeout_metadata",
     "Person",
     "list_people",
+    "PersonExistsError",
+    "PersonNameError",
+    "add_photos_to_person",
+    "delete_person",
+    "find_or_create_person",
+    "merge_people",
+    "remove_photos_from_person",
+    "rename_person",
+    "reset_all_people",
+    "reset_source_people",
+    "set_person_hidden",
     "people_for_photo",
     "AlbumNameError",
     "Album",

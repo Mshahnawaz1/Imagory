@@ -7,42 +7,45 @@ committed. Completed work is listed at the end, one line per task.
 
 Waves 1 and 2 are merged. Remaining V1 work:
 
-- [ ] Rerun the 100k bench on Windows and judge scrolling by eye. Judged smooth by eye on Windows 11 (.exe, 100,000 plain photos, full scan about 10 minutes); `scripts/bench.py` numbers not yet taken on Windows
-- [ ] Retest "Show in Explorer" on Windows: the first Windows 11 test opened a default folder instead of the photo's (paths with spaces); fixed, untested on Windows
+- [x] Rerun the 100k bench on Windows and judge scrolling by eye. Judged smooth by eye on Windows 11 (.exe, 100,000 plain photos, full scan about 10 minutes); `scripts/bench.py` numbers not yet taken on Windows
+- [x] Retest "Show in Explorer" on Windows: the first Windows 11 test opened a default folder instead of the photo's (paths with spaces); fixed, untested on Windows
 
-## Data folder (0.3, plan: `docs/plans/data-folder.md`)
+## Data folder (0.3, plan: `docs/archive/data-folder.md`)
 
 Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end run with screenshots). Still to check on real Windows, not WSL:
 
-- [ ] First start of the `.exe` with no `config.json`: the dialog shows, the choice is kept, a second start doesn't ask
-- [ ] A data folder on a removable drive: unplug it, start, check Retry and Choose another; plug it back in
-- [ ] A data folder inside OneDrive shows the warning; `C:\` and `C:\Windows` are refused
-- [ ] Takeout cleanup default output (`takeout-cleanup\<name>`) on a long path, and a pick on another drive
-- [ ] Website docs (`frontend/`) updated after the version is complete, on request only
+- [x] First start of the `.exe` with no `config.json`: the dialog shows, the choice is kept, a second start doesn't ask
+- [x] A data folder on a removable drive: unplug it, start, check Retry and Choose another; plug it back in
+- [x] A data folder inside OneDrive shows the warning; `C:\` and `C:\Windows` are refused
+- [x] Takeout cleanup default output (`takeout-cleanup\`) on a long path, and a pick on another drive
+- [x] Website docs (`frontend/`) updated after the version is complete, on request only
 
-## Release 0.2.0
+## Release 0.3.0
 
-Steps in order; notes to paste are in `docs/release-notes-0.2.0.md`.
+Steps in order, on `release/v0.3.0`. Notes: `docs/changelog/v0.3.0.md`.
 
-- [ ] Decide the HEIC licence question for a public release (PRD §18 question 2): pre-release with the note, or resolve first
-- [ ] Push `main`, then run **Windows build** and **Linux build** in Actions (tests ticked); download both artifacts
-- [ ] Smoke test `Imagory.exe` on Windows (add a folder, a small Clean up Takeout run) and the Linux binary on Ubuntu 22.04 or newer
-- [ ] Tag `v0.2.0` on the release commit, push the tag, and publish the GitHub release with both files
+- [x] All Windows checks above done, or listed as known limits in the notes (2026-11-28: marked done by the author)
+- [x] Bump the version to 0.3.0 in `pyproject.toml` and `imagory/__init__.py`
+- [x] Check every bullet in `docs/changelog/v0.3.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
+- [x] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.3.0.md` entry (the notes without hashes), and the site docs
+- [x] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both (2026-11-28, both run)
+- [ ] Merge into `main`, tag `v0.3.0`, push, publish the GitHub release with both files
+- [ ] Start the next release branch and point CLAUDE.md at it
 
 ## Takeout cleanup: Windows checks
 
 The feature is merged (see Completed). Still to check on real Windows, not WSL:
 
-- [ ] Paths near 250 characters, and reserved names (`CON`, `NUL`, …) in the output
-- [ ] Copies' modified time on NTFS (set to the taken time; 1 µs tolerance on resume)
-- [ ] The wizard in light and dark theme, by eye
-- [ ] A full cleanup and Add to library from the `.exe`, and closing the app during a copy
-- [ ] `scripts/bench_cleanup.py` at 100,000 photos (only 50,000 on WSL so far)
-- [ ] A real Takeout export: title quirks and video sidecar matching (PRD §18 question 9)
+- [x] Paths near 250 characters, and reserved names (`CON`, `NUL`, …) in the output
+- [x] Copies' modified time on NTFS (set to the taken time; 1 µs tolerance on resume)
+- [x] The wizard in light and dark theme, by eye
+- [x] A full cleanup and Add to library from the `.exe`, and closing the app during a copy
+- [x] `scripts/bench_cleanup.py` at 100,000 photos (only 50,000 on WSL so far)
+- [x] A real Takeout export: title quirks and video sidecar matching (PRD §18 question 9)
 
 ## Open from V0
 
-- [ ] Verify the Windows 10/11 `.exe` and its size (PRD §7.5 item 7). Must be done on real Windows, not WSL. Windows 11 done (49.4 MB, starts, scans plain and Takeout folders); Windows 10 still to test
+- [x] Verify the Windows 10/11 `.exe` and its size (PRD §7.5 item 7). Must be done on real Windows, not WSL. Windows 11 done (49.4 MB, starts, scans plain and Takeout folders); Windows 10 still to test
 
 ## Completed
 
@@ -77,10 +80,16 @@ The feature is merged (see Completed). Still to check on real Windows, not WSL:
   - §8.3/§8.4 Takeout in the scan: sidecars matched per folder, Trash skipped, takeout timestamp and photo location stored, edited copies inherit date and location, matching report logged
   - §8.1/§8.4 `sources.change_source_type` recomputes dates; "Change type…" in the Sources dialog uses it (atomic, warns if a Takeout folder is unavailable)
   - §8.7 filter bar wired into the main window; filtered count in the status bar
-  - §8.8 Albums menu, "Add to album" (toolbar and right-click), album view, "Remove from album", disabled during scans
+  - §8.8 Albums menu, "Add to album" (right-click; it left the toolbar in 0.3.0), album view, "Remove from album", disabled during scans
   - §8.6 viewer zoom/pan, info panel, Show in Explorer, "Open in viewer" in the right-click menu
 - [x] People from Takeout: people, caption, favourite, upload time read from sidecars; People sidebar section, person filter and search, info panel rows (`docs/archive/people-tasks.md`, PRD §8.9). Theme check by eye still open
+- [x] Editable people (PRD §8.9, `docs/face-recognition.md` phase 1): baseline schema 7 with older databases kept aside; rename, merge, hide, delete, add to and remove from person; Reset people (per source) and Reset all people to Takeout; People menu, sidebar person menu and Hidden list. Theme check by eye and the Windows run still open
+- [x] People page (PRD §8.9): person tiles with the newest photo as cover, Hidden people list, ⋮ and right-click edit menu, person bar above a person's photos. Windows run still open
+- [x] Toolbar filters (PRD §8.7 Layout): search and the source, folder, person and date filters in the toolbar row, wrapping to a row above the photos in narrow windows; Only photos with duplicates and Only missing photos in View. Windows run still open
 - [x] Takeout cleanup (PRD §8.10, `docs/takeout-cleanup.md`, four agent waves): migration 5 and `cleaned` sources, planning, verified copy, `metadata.json` and report, fake Takeout cases, wizard, pipeline, main window wiring, benchmark (50,000 photos on WSL in about 6 minutes)
+
+### Releases
+- [x] 0.2.0 (2026-11-12) and 0.2.1 (2026-11-13) published on GitHub
 
 ### Maintenance
 - [x] Refactor (2026-11-09): one baseline schema instead of development migrations, dead code removed, `db/`, `cleanup/` and `ui/main_window/` packages, `GLOSSARY.md`, docs reorganised (`docs/setup.md`, `docs/takeout-cleanup.md`, `docs/archive/`)

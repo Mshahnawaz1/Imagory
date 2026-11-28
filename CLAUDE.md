@@ -13,6 +13,7 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 ## Current focus: V1
 - V0 (PRD §7) is implemented. Its Windows `.exe` checks in §7.5 are still pending.
 - V1 is PRD §8, broken into tasks in `docs/tasks.md`. Work section by section, and tick a box only once the item is implemented, tested and committed.
+- **Release branch: `release/v0.3.0`** (the only place this name is set). Until 0.3.0 is released, all work branches from and merges into it, not `main`. At release it merges into `main` and is tagged; `docs/tasks.md` has the release checklist.
 - Out of scope (PRD §3, §14): faces, Takeout zips (V1.5), portable mode, a settings screen.
 
 ## Project structure
@@ -22,22 +23,22 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 |---|---|
 | `__main__.py` | Entry point. Calls `multiprocessing.freeze_support()` first |
 | `app.py` | Application start-up: data folder, logging, database, main window |
-| `paths.py` | Library folder resolution and the bundled-resource helper (`sys._MEIPASS`) |
+| `paths.py` | Data folder resolution (`config.json`, `IMAGORY_LIBRARY`) and the bundled-resource helper (`sys._MEIPASS`) |
 | `data_folder.py` | The user-chosen data folder: first-run choice, validation, start-up state |
 | `logs.py` | Rotating log file in `logs/` |
 | `db/` | **All SQL**, one module per area (`connection`, `schema`, `sources`, `files`, `photos`, `grid`, `albums`, `people`, `photo_info`, `cleanup`, `cleaned`, `settings`). `db/__init__.py` re-exports every public name, so callers write `from imagory import db` and `db.<name>` |
 | `scanner.py` | Walk, diff, queue work, apply results |
-| `metadata.py` | Dimensions, format, EXIF date and orientation |
+| `metadata.py` | Dimensions, format, and EXIF date, orientation, GPS and camera details |
 | `thumbs.py` | Generating and locating cached thumbnails |
 | `sources.py` | Source checks, relocation, removal |
 | `takeout.py` | Takeout detection, sidecar matching and reading (PRD §8.3) |
 | `dates.py` | Date rules (PRD §8.4), pure functions |
 | `cleanup/` | Takeout cleanup (PRD §8.10): `types`, `checks`, `inventory`, `planning` (pure rules), `hashing`, `copying`, `export` and `pipeline` (the stages, run by `ui/cleanup_thread.py`). Its `__init__.py` imports nothing, so `db` can import `cleanup.types` without a cycle |
-| `ui/` | Main window, grid, viewer, dialogs. `ui/main_window/` holds `MainWindow` (layout, menus, grid, viewer, sidebar, albums) and the three controllers it owns: `window.source_actions`, `window.scan` and `window.cleanup` |
+| `ui/` | Main window, grid, viewer, dialogs. `ui/main_window/` holds `MainWindow` (layout, menus, grid, viewer, sidebar, albums) and the four controllers it owns: `window.source_actions`, `window.scan`, `window.cleanup` and `window.people` |
 
 Outside the package:
 - `tests/`: pytest, in `unit/` (pure logic, no database or Qt), `integration/` (database, scans and cleanup runs, no Qt) and `ui/` (Qt widgets and window wiring). Shared helpers (`conftest.py`, `db_helpers.py`, `fs_snapshot.py`, `imaging.py`) stay in `tests/`.
-- `scripts/`: dev tools, such as the fake library generator `make_fake_library.py` (PRD §10) and `test.sh`.
+- `scripts/`: dev tools, such as the fake library generator `make_fake_library.py` (PRD §10), `test.sh`, and `drive_app.py` (the real-app check, see the `run-app` skill).
 - `frontend/`: the project website (static Astro, deployed on Vercel to `imagory.mshahnawaz.me`). Separate from the app, with its own `package.json` and no Python. Plan and design in `frontend/design.md`.
 - `pyproject.toml`, the committed `uv.lock`, and `LICENSE` (MIT).
 
@@ -45,18 +46,19 @@ Outside the package:
 - **Threads (PRD §6.2):** the main thread runs the Qt UI only. One scan coordinator `QThread` is the **only database writer** during a scan, committing about 200 files per transaction. Worker processes (`ProcessPoolExecutor`, CPU count minus one) read metadata and make thumbnails in one pass, return plain picklable results, and **never touch the database**. Grid thumbnails load through a `QThreadPool` with a size-limited memory cache.
 - **Layers:** SQL lives only in `db/`. The UI never touches files or the database directly during a scan.
 - **Scan pipeline (PRD §6.3):** walk (`os.scandir`, no file opens), diff against `files`, process new and changed files, apply, mark missing, record `scan_runs`. Cancel and resume need no saved state; keep it that way.
-- **Walk rules (PRD §7.2):** don't follow symlinks or junctions. Skip folders starting with `.` or `$`, `System Volume Information`, and the library folder if it sits inside the source. Match extensions case-insensitively: `.jpg .jpeg .png .gif .heic .heif`.
+- **Walk rules (PRD §7.2):** don't follow symlinks or junctions. Skip folders starting with `.` or `$`, `System Volume Information`, and the data folder if it sits inside the source. Match extensions case-insensitively: `.jpg .jpeg .png .gif .heic .heif`.
 - **Errors:** one bad image must never stop a scan. Log it, count it as an error and move on.
 
 ## Data conventions (PRD §9)
 - **Paths** are relative to the source root, use `/` separators, keep on-disk case and use `COLLATE NOCASE`.
-- **Times:** `modified_time` is integer nanoseconds (`st_mtime_ns`). `taken_at_local` is ISO 8601 with no offset (`2019-01-31T23:59:59`). UTC timestamps are ISO 8601 ending in `Z`.
-- **Schema:** the version lives in `PRAGMA user_version`. A new database is created from one baseline schema (version 5). Each later change is a numbered migration that runs in a transaction, after `imagory.db` is copied to `imagory.db.bak`. Never edit a released migration; add a new one.
+- **Times:** `modified_time` is integer nanoseconds (`st_mtime_ns`). `taken_at_local` is ISO 8601 with no offset (`2019-01-31T23:59:59`), plus milliseconds (`.120`) only from EXIF `SubSecTimeOriginal`. UTC timestamps are ISO 8601 ending in `Z`.
+- **Schema:** the version lives in `PRAGMA user_version`. A new database is created from one baseline schema (version 7); an older one is renamed to `imagory.db.old-v<N>`, never deleted. Each later change is a numbered migration that runs in a transaction, after `imagory.db` is copied to `imagory.db.bak`. Never edit a released migration; add a new one.
 - **Thumbnails:** `thumbs/ab/cd/<content_hash>.jpg` (BLAKE2b, 16 bytes, shared across sources), 320 px longest edge, JPEG quality 85, EXIF orientation applied, Pillow draft mode for JPEGs.
 
-## Library folder
-- Windows uses `%LOCALAPPDATA%\Imagory\`; other platforms use `$XDG_DATA_HOME/imagory` (default `~/.local/share/imagory`).
-- `IMAGORY_LIBRARY` overrides it. **Always set it in tests and dev runs** so the real library is never touched.
+## Data folder (PRD §6.4)
+- The user picks it on first run. It holds `imagory.db`, `thumbs/`, `logs/` and `takeout-cleanup/`.
+- Only `config.json`, which points to it, lives in app data: `%LOCALAPPDATA%\Imagory\` on Windows, `$XDG_DATA_HOME/imagory` (default `~/.local/share/imagory`) elsewhere.
+- `IMAGORY_LIBRARY` overrides it and skips `config.json`. **Always set it in tests and dev runs** so the real library is never touched.
 - Never write data next to the executable.
 
 ## Development environment
@@ -102,22 +104,24 @@ The codebase must stay small enough for one person to maintain. Every change sho
 - Every scan integration test also asserts that the **source folder is unchanged**: same files, sizes and mtimes, and no new files.
 - Generate test images and folders in code. Never commit real photos or image files.
 - After a change, run the relevant tests and ruff. Report failures with their output instead of glossing over them.
+- For a UI change, also run the real-app check before reporting it done: the `run-app` skill (`scripts/drive_app.py`, offscreen, fake Takeout, screenshots in both themes). Open and look at the screenshots.
 
 ## Commits and pull requests
 - Conventional Commits: `type(scope): summary`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `chore`. Scopes are module or area names (`db`, `scanner`, `metadata`, `thumbs`, `takeout`, `dates`, `paths`, `sources`, `cleanup`, `ui`, `scripts`, `site`) or `prd`. Example: `feat(scanner): add incremental scan diff`.
-- Keep commits focused, and only commit when asked.
+- One task, one commit when it's small; a long task gets several commits, one per step, made as you go. For short changes made back and forth with the user, ask when the task is done, then commit once. Don't amend or squash pushed commits.
 - A PR includes a short summary, test results and any PRD impact.
 
 ## Parallel agents
 A branch alone does not isolate agents: one folder shares its files, checked-out branch and staging area with every agent working in it.
 - **Alone:** an agent works in the main checkout (`/home/frontier/projects/imagory`) as usual.
 - **Check first:** before editing, check whether another agent is already working here: another Claude session open in this project, the checkout not on the branch you expect, or uncommitted changes you didn't make (`git status`). If any of these is true, don't edit, switch branches or commit in the main checkout.
-- **Busy:** work in your own git worktree instead, on your own branch from the local `main`: `git worktree add ../imagory-<task> -b <type>/<task> main`, then `uv sync` there and use an `IMAGORY_LIBRARY` of its own. Tell the user you did.
+- **Busy:** work in your own git worktree instead, on your own branch from the local release branch (see Current focus): `git worktree add ../imagory-<task> -b <type>/<task> <release branch>`, then `uv sync` there and use an `IMAGORY_LIBRARY` of its own. Tell the user you did.
 - **During work:** commit only your own changes. If files you didn't touch change under you, stop and tell the user.
-- **Done:** commit on your branch and stop. The user merges one branch at a time (`git merge <branch>`, then the tests) and removes the worktree (`git worktree remove`, `git branch -d`).
+- **Done:** commit on your branch and stop. The user merges one branch at a time into the release branch (`git merge <branch>`, then the tests) and removes the worktree (`git worktree remove`, `git branch -d`).
 
 ## Keeping docs in sync
-- **Live docs:** `PRD.md`, `GLOSSARY.md`, `README.md`, `docs/` (`tasks.md`, `setup.md`, `takeout-cleanup.md`, `architecture.md`) and `frontend/design.md`. Finished plans, agent notes and work logs go to `docs/archive/` and are not kept up to date.
+- **Live docs:** `PRD.md`, `GLOSSARY.md`, `README.md`, `docs/` (`CHANGELOG.md`, `changelog/`, `tasks.md`, `setup.md`, `takeout-cleanup.md`, `face-recognition.md`, `architecture.md`) and `frontend/design.md`. Finished plans, agent notes and work logs go to `docs/archive/` and are not kept up to date.
+- **Changelog:** every user-visible change, and every schema migration, adds a bullet, written for users, to the release in progress (`docs/changelog/v<version>.md`) in the same commit. Rules, including commit hashes, are at the top of `docs/CHANGELOG.md`.
 - **PRD:** if a change alters scope, architecture, the schema or a decision, update `PRD.md` (including the §16 decisions log) in the same change, or flag the mismatch.
 - **README and site:** when user-facing behaviour, setup or build steps change, update `README.md` and the site docs in `frontend/src/content/docs/`. The README must state the offline and privacy promise prominently (PRD §11).
 - **Glossary:** use its terms (File, Photo, Primary file, Copy, …). When a new domain term settles, add it there. It holds definitions only, no implementation details.

@@ -23,7 +23,7 @@ For a Takeout export, Imagory offers two choices:
 
 Imagory shows what it thinks the folder is, and you can change it.
 
-- **Plain folder:** any folder of photos. Dates come from the photo itself (EXIF) or the file name.
+- **Plain folder:** any folder of photos. Dates come from the photo itself (EXIF) or the file name, and the location from the photo's GPS data. The viewer's info panel also shows the camera, lens and exposure settings saved in the photo, when there are any. Photos scanned before this was added show them after you remove the folder and add it again.
 - **Takeout:** a Google Takeout export. Dates, places, captions and people also come from the JSON files Google puts next to your photos.
 - **Cleaned:** a folder made by [Clean up Takeout](/docs/takeout-cleanup). Imagory detects it by itself, and its type cannot be changed.
 
@@ -42,10 +42,10 @@ Removing only affects Imagory's own database. **Your photos are never touched.**
 
 ## Missing files
 
-If a file disappears from a source, Imagory hides it but does not forget it. It comes back if the file returns. This matters because an unplugged drive looks the same as deleted photos. If a whole source's folder is unavailable, Imagory tells you and still scans your other sources.
+If a file disappears from a source, Imagory hides it but does not forget it. **View > Only missing photos** shows them. It comes back if the file returns. This matters because an unplugged drive looks the same as deleted photos. If a whole source's folder is unavailable, Imagory tells you and still scans your other sources.
 
 If you move a file to another folder inside the same source, Imagory recognises it, and the photo keeps its place and its albums.
 
 ## Duplicates
 
-Identical files, with exactly the same contents, show **once** in the grid, even when they sit in different folders or sources. Imagory hides the extra copies and never deletes them. The viewer lists every place the photo was found.
+Identical files, with exactly the same contents, show **once** in the grid, even when they sit in different folders or sources. Imagory hides the extra copies and never deletes them. The viewer lists every place the photo was found. To see only photos that have copies, use **View > Only photos with duplicates**.

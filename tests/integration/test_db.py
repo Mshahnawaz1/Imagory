@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 
 from imagory import db
+from imagory.db.connection import connect
 
 
 @pytest.fixture
@@ -85,18 +86,43 @@ def test_newer_schema_is_refused(tmp_path):
         db.migrate(conn)
 
 
-def test_development_database_is_replaced(tmp_path):
+def test_older_database_is_set_aside_not_deleted(tmp_path):
     path = tmp_path / "imagory.db"
     conn = db.open_database(path)
     db.create_source(conn, "/photos", "Photos")
-    conn.execute(f"PRAGMA user_version = {db.BASELINE_VERSION - 1}")
+    conn.execute("PRAGMA user_version = 5")
     conn.close()
 
+    old = db.set_aside_old_database(path)
+    assert old == tmp_path / "imagory.db.old-v5"
     conn = db.open_database(path)
     assert db.schema_version(conn) == db.SCHEMA_VERSION
     assert db.list_sources(conn) == []
-    assert not (tmp_path / "imagory.db.bak").exists()
     conn.close()
+    kept = connect(old)
+    assert [r["label"] for r in kept.execute("SELECT label FROM sources")] == ["Photos"]
+    kept.close()
+
+
+def test_set_aside_never_overwrites_an_earlier_copy(tmp_path):
+    path = tmp_path / "imagory.db"
+    for _ in range(2):
+        conn = db.open_database(path)
+        conn.execute("PRAGMA user_version = 6")
+        conn.close()
+        db.open_database(path).close()  # sets it aside itself
+    names = sorted(p.name for p in tmp_path.iterdir() if ".old-" in p.name)
+    assert [n for n in names if not n.endswith(("-wal", "-shm"))] == [
+        "imagory.db.old-v6",
+        "imagory.db.old-v6-2",
+    ]
+
+
+def test_current_database_is_not_set_aside(tmp_path):
+    path = tmp_path / "imagory.db"
+    db.open_database(path).close()
+    assert db.set_aside_old_database(path) is None
+    assert db.set_aside_old_database(tmp_path / "missing.db") is None
 
 
 def test_migrate_refuses_a_database_below_the_baseline(tmp_path):

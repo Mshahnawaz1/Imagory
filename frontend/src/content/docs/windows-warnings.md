@@ -6,7 +6,7 @@ group: Getting started
 order: 2
 ---
 
-Imagory releases are **not code-signed**. Code-signing certificates cost money each year, and this is a free, open source project. Because of this, Windows may be cautious about `Imagory.exe`.
+Imagory releases are **not code-signed**. Code-signing certificates cost money each year, and this is a free, open source project. Because of this, Windows may be cautious about `Imagory-<version>.exe`.
 
 ## SmartScreen: "Windows protected your PC"
 
@@ -17,7 +17,7 @@ You only need to do this the first time you run a new version.
 
 ## Antivirus warnings
 
-Some antivirus tools flag unsigned single-file programs made with PyInstaller, which is the tool used to build `Imagory.exe`. This is a false alarm that many small programs run into. If yours blocks it, you can allow the file in your antivirus settings.
+Some antivirus tools flag unsigned single-file programs made with PyInstaller, which is the tool used to build `Imagory-<version>.exe`. This is a false alarm that many small programs run into. If yours blocks it, you can allow the file in your antivirus settings.
 
 ## How to check the download
 

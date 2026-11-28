@@ -61,9 +61,9 @@ Imagory is a free, open source, fully offline Windows application that helps non
 | **V1** | Multiple sources, Takeout folder import, exact duplicate detection, month-grouped thumbnail grid, photo viewer, search and filters, manual albums | Confirmed |
 | **V1.x** | Zipped folder build published alongside the single .exe | Confirmed, timing flexible |
 | **V1.x** | Takeout cleanup: a deduplicated, metadata-preserving copy of an extracted Takeout (section 8.10) | Confirmed, planned |
-| **V1.x** | Editable people: rename, merge, add or remove photos, delete (section 14) | Proposed, **needs planning** |
+| **0.3.0** | Editable people: rename, merge, hide, delete, add or remove photos, reset to Takeout (section 8.9) | Confirmed, done |
 | **V1.5** | Takeout import from .zip files, including multi-part exports | Confirmed as after V1 |
-| **V2** | Face detection and recognition as a separate downloadable extension | Proposed, details not confirmed |
+| **V2** | Face detection and recognition as a separate downloadable extension (`docs/face-recognition.md`) | Confirmed, planned |
 
 ## 6. Architecture
 
@@ -75,7 +75,7 @@ The code is split into small modules with one job each. The UI never touches fil
 | --- | --- |
 | `db` | A package holding connection setup (WAL, foreign keys), the schema and migrations, and all SQL queries, one module per area; `imagory.db` re-exports every public name |
 | `scanner` | Walks a source, compares it to the database, queues work, applies results |
-| `metadata` | Reads dimensions, format, EXIF date, GPS, orientation; parses dates from filenames |
+| `metadata` | Reads dimensions, format, EXIF date, GPS, camera and exposure, orientation; parses dates from filenames |
 | `takeout` | Detects Takeout sources, finds and parses JSON sidecars |
 | `thumbs` | Generates and locates cached thumbnails |
 | `cleanup` | Takeout cleanup (section 8.10), a package: folder checks, inventory, pure planning, hashing, verified copy, export, and the pipeline that runs the stages |
@@ -107,7 +107,7 @@ The code is split into small modules with one job each. The UI never touches fil
 - **First-run dialog:** shown before the main window, pre-filled with `Documents\Imagory` (`~/Imagory` on Linux). Cancel quits. A non-empty folder that is not an Imagory library gets an `Imagory` subfolder, so data never mixes with the user's files. A folder with an `imagory.db` is adopted as it is. Refused: a root or system folder, a folder that can't be written, and one inside or containing a photo source. Warn (but allow) a folder inside OneDrive, Dropbox, Google Drive, or on a network share, because syncing can corrupt SQLite databases.
 - **Missing folder:** if the saved folder isn't there at launch (an unplugged drive, a moved folder), the app offers Retry, Choose another folder and Quit, and never creates an empty library at the old path. Choosing the moved folder adopts it.
 - **Changing it later:** first run only, plus the missing-folder recovery. There is no settings screen and the app does not move data. To relocate, copy the folder and choose the copy when the app can't find the old one.
-- **No migration:** libraries created in the old app-data location by earlier development builds are not carried over.
+- **No migration:** libraries created in the old app-data location by earlier builds, including 0.2.x, are not carried over (0.2.x had no users to migrate, decided 2026-11-26).
 
 ### 6.5 Thumbnails
 
@@ -218,7 +218,8 @@ Each file gets one best date and a `date_source` recording where it came from (`
 **Time zones.** Takeout JSON gives an exact UTC moment, while EXIF gives local wall-clock time with no offset. Sorting mixed sources needs one consistent value, so:
 
 - `taken_at_local` (wall-clock time as the photographer saw it) is used for sorting, grouping, and display.
-- `taken_at_utc` is stored when known (from the JSON, or EXIF with `OffsetTimeOriginal`).
+- `taken_at_utc` is stored when known (from the JSON, or EXIF with `OffsetTimeOriginal`). When `OffsetTimeOriginal` is missing or unusable, the offset is derived from the EXIF GPS date and time (UTC): the wall-clock time minus the GPS time, rounded to the nearest 15 minutes because a GPS fix can lag the shot, and used only within ±14:00.
+- EXIF `SubSecTimeOriginal` adds milliseconds to the EXIF time, so burst shots taken in the same second sort in shooting order. They are shown to the second.
 - For Takeout files with both values: if the EXIF time and the JSON time differ by less than 24 hours, the difference is assumed to be a time zone offset, and the EXIF wall-clock time is used as `taken_at_local` with the JSON UTC time kept. Otherwise the JSON time wins, converted with the computer's time zone.
 
 **Filename patterns** recognized in V1: `IMG_20190131_235959`, `VID_20190131_235959` (Android video), `PXL_20190131_235959123`, `IMG-20190131-WA0001` (WhatsApp, date only), `Screenshot_20190131-235959`, and `2019-01-31 23.59.59`. Dates before 1990 or in the future are rejected.
@@ -237,14 +238,15 @@ Each file gets one best date and a `date_source` recording where it came from (`
 
 - **Grid:** sorted newest first by `taken_at_local`, with month section headers ("October 2026"). Photos with no date at all sort into an "Unknown date" section at the end.
 - The grid is a custom virtualized view (based on QAbstractScrollArea). It computes row positions from per-month photo counts and only paints and loads the visible rows. This keeps scrolling smooth at 100,000 photos with headers, which a standard QListView does not handle well. Prototype this early in V1 (risk in section 17).
-- **Selection:** click, Ctrl-click, Shift-click, and Ctrl+A. The right-click menu and toolbar offer "Add to album" and "Open in viewer".
-- **Viewer:** fit-to-window view, zoom and pan, next and previous (arrow keys), and an info panel with date and its source, location coordinates if known, source label, full path, size, dimensions, duplicate locations, and, for Takeout photos, the people, caption, favourite flag, and Google Photos upload date. "Show in Explorer" opens the folder containing the file (read-only, allowed by principle 1).
+- **Selection:** click, Ctrl-click, Shift-click, and Ctrl+A. The right-click menu offers "Add to album" and "Open in viewer"; "Add to album" is also in the Albums menu.
+- **Viewer:** fit-to-window view, zoom and pan, next and previous (arrow keys), and an info panel with date and its source, location coordinates if known, camera, lens and exposure (from EXIF) when present, source label, full path, size, dimensions, duplicate locations, and, for Takeout photos, the people, caption, favourite flag, and Google Photos upload date. "Show in Explorer" opens the folder containing the file (read-only, allowed by principle 1).
 
 ### 8.7 Search and filters
 
 - **Text search** on filename, relative folder path, person names, and the caption (SQL `LIKE`, which is fast enough at this scale). Every word must match at least one of these.
 - **Filters:** date range, source, folder, album, person, "Has duplicates", and "Missing".
 - Filters combine with AND, and the grid and month headers update to the filtered set.
+- **Layout (0.3.0):** the search box and the source, folder, person and date controls sit in the toolbar row after the Add source, Clean up Takeout, Rescan all and Sources buttons. When the window is too narrow for one row, they move to a row above the grid. Below them, a chip row (shown only while a filter is on) lists each active filter with a ✕, and Clear all. "Has duplicates" and "Missing" are checkable View menu items (Only photos with duplicates, Only missing photos), not controls in the row.
 - No object or content search, and no face-based search, in V1. Person search and filtering use only the names from Takeout sidecars.
 
 ### 8.8 Albums
@@ -258,14 +260,24 @@ Each file gets one best date and a `date_source` recording where it came from (`
 Google Photos stores the names you tagged in a photo in its Takeout sidecar (`people`). Imagory keeps them. This is not face recognition: Imagory only copies text that is already in the sidecar.
 
 - **Reading:** `takeout.parse_sidecar` also returns the people names, caption, favourite flag, and upload time. Names are trimmed, blank ones dropped, and duplicates (ignoring case) collapsed.
-- **Storing:** a `people` table and a `photo_people` link table (section 9). People are linked to photos, not files, so a photo that exists in several folders or sources has the **union** of the names from all its sidecars. Edited files take the original's people, as they do for dates and location.
+- **Storing:** the names are kept exactly as read in `takeout_names` (per photo), and each one reaches a person in `people` through a `photo_people` link with origin `takeout` (section 9). People are linked to photos, not files, so a photo that exists in several folders or sources has the **union** of the names from all its sidecars. Edited files take the original's people, as they do for dates and location.
 - **Never removed automatically** (principle 4): a rescan only adds names. If a name was removed in Google Photos before the export, a photo scanned earlier keeps the old name; this is accepted for now.
 - **Caption and favourite:** the first non-empty caption is kept; a photo is a favourite if any of its files is.
 - **Existing libraries:** no backfill. A normal scan skips unchanged files, so photos scanned before this feature get names only when they are scanned again. While Imagory is in development, remove the Takeout source (or delete the library folder) and add it again.
 - **People section:** the sidebar gets a "People" section of its own (like Albums and Sources, with a clickable header that collapses it; closed by default) listing each person with their photo count, most photos first. Clicking a person opens the usual grid and month headers filtered to that person (combined with AND with the other filters, like an album). Only people with at least one visible photo are listed. With none, the open section shows "No people yet". Albums and Sources collapse the same way. Disabled during scans, like albums.
+- **People page (0.3.0):** clicking the People header (not its arrow, which only opens or closes the section), or People > Show all people, opens a page in the main area with a square tile per person, most photos first: a cover, the name and the photo count. Until faces exist (V2) the cover is the person's newest photo, cropped to a square from its thumbnail, so in a group photo the person may be small or off-centre. Hidden people are in a closed **Hidden people** list below. Clicking a tile opens the person's photos; a right-click or the tile's ⋮ button opens the same edit menu as the sidebar. While the grid shows one person, a **person bar** above it shows the cover, name and count, with ‹ People and the edit buttons (Rename, Merge with, Hide, Delete). The page is read from the database each time it opens; disabled during scans.
 - **Filter bar:** a person control sets the same filter and shows as a chip.
 - **Search:** the text box also matches person names and captions.
-- **Out of scope:** renaming, merging, or deleting people, adding or removing a person's photos by hand (planned for V1.x, section 14), a Favourites filter, and anything face-based (V2).
+- **Editing (0.3.0):** from the People menu, the sidebar's right-click menu on a person, the person bar and the grid's right-click menu. All of it is disabled during scans and cleanup, like albums, and changes only `imagory.db`: the sidecars and cleanup output databases stay the untouched originals.
+  - **Rename.** The old name becomes an alias, so a later scan that reads it finds the same person. Renaming onto another person's name offers to merge.
+  - **Merge with…** (confirmed): every photo and name of one person moves to the other, which keeps its name.
+  - **Hide / Unhide:** a hidden person is listed in a closed **Hidden** list at the bottom of People and is left out of the info panel and text search. The person filter still works.
+  - **Delete…** (confirmed): removes the person and their links, never photos. The name is kept as deleted, so no scan recreates it; typing it again by hand (Add to person, Rename) brings it back.
+  - **Add to person…** (selection; pick a name or type a new one) adds `manual` links. **Remove from person** (selection, while a person is shown) removes every link of those photos to that person and records it, so no scan links them again. Adding a photo by hand clears that record.
+  - **Reset people…** (Sources dialog, Takeout and cleaned sources, confirmed): puts back the Takeout links of that source's photos the user removed. Renames, merges, hides and deletions act on whole people, so they stay.
+  - **Reset all people to Takeout** (People menu, confirmed): undoes every edit of the people Takeout named. A renamed person gets the Takeout name back (same person), merged people are separated (the merge target keeps its id), hidden and deleted ones return, removed links come back. People and links added by hand stay. Both resets work from `takeout_names` and need no rescan.
+  - No undo: confirmations instead, and merges kept as aliases so no name is lost (`docs/face-recognition.md`).
+- **Out of scope:** a Favourites filter and anything face-based (V2, `docs/face-recognition.md`).
 - **Privacy:** names are personal data stored only in the local database. Nothing is sent anywhere.
 
 ### 8.10 Takeout cleanup
@@ -298,18 +310,25 @@ photos       id, content_hash UNIQUE (NULL in V0), primary_file_id,
              width, height, format,
              taken_at_local, taken_at_utc, date_source,
              latitude, longitude,
-             description, favorite (0 | 1), uploaded_at_utc     -- Takeout only
+             description, favorite (0 | 1), uploaded_at_utc,    -- Takeout only
+             camera_make, camera_model, lens_model,             -- EXIF (PRD §8.6)
+             f_number, exposure_time (seconds), iso, focal_length, focal_length_35mm
 
 files        id, source_id, photo_id, relative_path, size, modified_time,
              content_hash, status ('ok' | 'missing'),
-             exif_taken_at, exif_offset,                   -- raw EXIF inputs, for recomputing dates
+             exif_taken_at, exif_offset,                   -- EXIF inputs, for recomputing dates
              taken_at_local, taken_at_utc, date_source,    -- this file's best date
              sidecar_relative_path,                        -- Takeout only
              first_seen_at, last_seen_at
              UNIQUE (source_id, relative_path)
 
-people       id, name UNIQUE COLLATE NOCASE
-photo_people photo_id, person_id    PRIMARY KEY (photo_id, person_id)
+people       id, name UNIQUE COLLATE NOCASE, hidden
+photo_people photo_id, person_id, origin ('takeout' | 'manual')
+             PRIMARY KEY (photo_id, person_id, origin)
+takeout_names        photo_id, name COLLATE NOCASE   PRIMARY KEY (photo_id, name)  -- as read
+person_aliases       name PRIMARY KEY COLLATE NOCASE, person_id NULL,
+                     kind ('renamed' | 'merged' | 'deleted')
+photo_people_removed photo_id, person_id             PRIMARY KEY (photo_id, person_id)
 
 albums       id, name, created_at
 album_photos album_id, photo_id, added_at    PRIMARY KEY (album_id, photo_id)
@@ -343,13 +362,14 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 - Per-file dates are stored, and each photo's date is derived from its files' dates by the priority rules. Changing a rule only requires recomputing, not rescanning.
 - Paths are stored relative to the source root, with `/` as the separator and the case as found on disk. `relative_path` uses `COLLATE NOCASE` because Windows paths are case-insensitive. NOCASE only folds ASCII letters, which is an accepted limitation.
 - `modified_time` is stored as integer nanoseconds (`st_mtime_ns`), so the scan diff compares exact values.
-- `taken_at_local` is stored as ISO 8601 text with no offset (`2019-01-31T23:59:59`). `taken_at_utc` and the other timestamps (`added_at`, `first_seen_at`, and so on) are stored as UTC ISO 8601 text ending in `Z`. Both sort correctly as text.
+- `taken_at_local` is stored as ISO 8601 text with no offset (`2019-01-31T23:59:59`), with milliseconds (`2019-01-31T23:59:59.120`) only when EXIF `SubSecTimeOriginal` gives them; the shorter form sorts first, so text order stays time order. `files.exif_offset` holds `OffsetTimeOriginal`, or the offset derived from the GPS time when that is missing (section 8.4). `taken_at_utc` and the other timestamps (`added_at`, `first_seen_at`, and so on) are stored as UTC ISO 8601 text ending in `Z`. Both sort correctly as text.
 - `photos.primary_file_id` is nullable and is set after the file row is inserted, which breaks the circular reference with `files.photo_id`.
-- **One baseline schema.** No version has been released yet, so the schema is created directly at version 5 (the baseline) instead of by replaying development migrations. A database below the baseline comes from a development build and is deleted and recreated empty when Imagory starts; the user adds their folders again.
+- **One baseline schema.** Imagory has no users who need an upgrade path yet, so the schema is created directly at version 7 (the baseline, from 0.3.0) instead of by replaying migrations. A database below the baseline (0.2.x at 5, a development build at 6) is never deleted: Imagory renames it to `imagory.db.old-v<N>` (with its `-wal` and `-shm`), starts an empty one and tells the user, who adds their folders again. A cleanup output below the baseline can still be read as a source, but a new cleanup can't continue in it.
 - Connection settings: `journal_mode=WAL`, `foreign_keys=ON`, `synchronous=NORMAL`.
 - Schema version lives in `PRAGMA user_version`. Every change after the baseline is a numbered migration (6, 7, …) that runs inside a transaction, and the database file is copied to `imagory.db.bak` before migrating.
 - `file_origins` rows always point at the kept file or extra-file row (the one that survives in the `cleaned` source); each input file's own path is in `original_relative_path`, so removing the temporary input source never loses provenance.
-- Face data (V2) will be added by migration: a `faces` table with photo_id, bounding box, embedding BLOB, model name, and model version, plus a `people` table. The `people` table from section 8.9 is reused: V2 adds a face-to-person link rather than a second table.
+- People (section 8.9): `takeout_names` keeps every Takeout name as read and is never edited. A name reaches its person by name, else through `person_aliases` (left by a rename or merge; `deleted` with no person keeps a scan from recreating it). `photo_people_removed` records links the user removed, so no scan adds them again.
+- Face data (V2) will be added by migration 8 (`docs/face-recognition.md`): a `faces` table with photo_id, bounding box, embedding BLOB and model id. The `people` table is reused: V2 adds a face-to-person link (origin `face`) rather than a second table.
 
 ## 10. Performance targets
 
@@ -393,23 +413,7 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 
 **V1.5, Takeout zips.** Support multi-part zip exports, where a photo and its JSON sidecar can land in different parts. The approach (read inside zips, or extract into an app-managed folder) is undecided.
 
-**V1.x, editable people (needs planning).** V1 shows the people names read from Takeout and cannot change them (section 8.9). A later V1.x release should let the user correct them by hand. This is flagged as needing planning because the design below is only a first sketch, and nothing is decided.
-
-- Wanted actions: rename a person, merge people who were wrongly split (for example "Ana" and "Anna"), add photos to or remove photos from a person, and delete a person.
-- Manual edits must survive rescans. Today a scan only adds names from sidecars, so it would re-add a photo the user removed and recreate a name the user merged away.
-- First sketch: mark each person-to-photo link as `takeout` or `manual`, record manually removed links so the scanner skips them, and keep an alias table (old name to person) so a merged name is not recreated. This needs a new numbered migration.
-- The UI keeps the People sidebar section. Opening a person works like an album view, with add, remove, and merge actions. Albums stay a separate feature: storing people inside the albums tables was considered and rejected, because scans never touch albums, while they do touch people.
-- Open questions: how a manual edit is undone, whether a merge can be reversed, and how this joins up with the merge, split, and rename UI that V2 needs (so it is built once).
-- Deleting a person removes only the link rows, never photos, and needs a confirmation (principle 4).
-
-**V2, faces as an extension.**
-
-- Face detection and recognition ship as a separate helper program, downloaded on demand, so the main app stays small. A frozen app cannot easily load new Python packages at runtime.
-- The main app launches the helper once per scan and passes file paths, never once per photo. Results return in batches through the shared database or a pipe.
-- Candidate models: YuNet (detection) and SFace (recognition), run through OpenCV. Check model licences before bundling or hosting them.
-- Each face is stored as an embedding (a list of numbers produced by a trained neural network), so faces can be clustered into people without re-running the slow model. Store the model name and version, because embeddings from different models are not compatible.
-- The UI needs merge, split, and rename for people, because clustering is never perfect.
-- A first full scan of tens of thousands of photos may take hours. Support pause and resume.
+**V2, faces as an extension.** Planned in `docs/face-recognition.md`: a separate helper program installed from a file, YuNet + SFace, face groups that join the People section (built on the editing in section 8.9), and Takeout name suggestions the user confirms.
 
 **Later:** portable mode (marker file next to the .exe), near-duplicate detection with perceptual hashing (suggest, never hide automatically), Takeout album import, hiding originals behind edited files, an installer, additional formats.
 
@@ -434,6 +438,9 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | V0 | Directory scan, preview, SQLite storage, using the V1 core schema |
 | V0 behaviour | Reopen from database, manual incremental rescan; changing the folder replaces the source after confirmation; newest first by EXIF date, falling back to modified time |
 | People from Takeout | Names in Takeout sidecars are stored per photo (union across files, never removed by a rescan; no backfill for photos scanned earlier), shown in the info panel, searchable, filterable, and listed in a People sidebar section. Caption, favourite, and upload time are read too. Not face recognition. Extends V1 scope (section 8.9) |
+| Editable people (2026-11-26) | In 0.3.0 rather than a later V1.x, built before the face spikes (`docs/face-recognition.md` phase 1). Takeout names are kept as read and the originals (sidecars, cleanup output databases) are never edited; edits live in `imagory.db` as links with an origin, aliases and removal records. Reset to Takeout per source restores links only, through the current aliases; Reset all people to Takeout undoes name-level edits too. No undo; confirmations instead. Removing a photo from a person will also reject that person's faces on it once faces exist |
+| People page (2026-11-27) | A page of person tiles and a person bar above a person's photos, like Google Photos' People page, in 0.3.0. No schema change: the cover is the newest photo, not a stored choice; a chosen cover waits for faces (`cover_face_id`, migration 8). The sidebar list stays for quick jumps. Considered and left out: "Share as album" (saving a person as an album) |
+| Face recognition plan (2026-11-26) | V2 as a separate helper installed from a file into the data folder; YuNet + SFace; the face thread is the only writer of face and people data, album edits stay allowed during a face run, and Scan pauses it. Faces the model joins automatically count in a person's photos. Cleanup outputs never carry face data. Details and open questions in `docs/face-recognition.md` |
 | V1 | Sources, Takeout folders, exact duplicates, grid, viewer, search and filters, albums |
 | Takeout zips | V1.5 |
 | Architecture | One database writer thread, worker processes for CPU work, commit per batch |
@@ -469,7 +476,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Thumbnail layout (V1) | Thumbnails live at `thumbs/ab/cd/<content_hash>.jpg`, shared by all sources and keyed by content hash (section 6.5); a cache written with another layout is cleared once on startup (tracked by the `thumbs_layout` setting). Removing a source or missing items deletes only the thumbnails of photos that are deleted. (Replaced the interim `thumbs/source-<id>/` layout from section 8.1.) |
 | Takeout detection | Folder names only, no file opens: a "Google Photos" folder (or localized name) at or directly under the root, or sidecar names next to at least half of a sample of images |
 | Adding a source | Refused if the folder is already a source or is inside the library folder (except the cleanup output `takeout-cleanup\` that the cleanup adds itself); an overlapping folder is allowed after a warning |
-| Data folder (0.3) | Chosen on first run, saved in `config.json` in app data; `IMAGORY_LIBRARY` wins. Missing folder: retry, choose another or quit, never auto-created. No migration of old app-data libraries, no change-folder setting, no data move. `thumbs\` stays at the top level. Cleanup outputs default to `takeout-cleanup\<name>` inside it, with the folder picker kept; only that subfolder is exempt from the "not inside the library folder" rules (cleanup output check and Add source). See `docs/plans/data-folder.md` |
+| Data folder (0.3) | Chosen on first run, saved in `config.json` in app data; `IMAGORY_LIBRARY` wins. Missing folder: retry, choose another or quit, never auto-created. No migration of old app-data libraries, no change-folder setting, no data move. `thumbs\` stays at the top level. Cleanup outputs default to `takeout-cleanup\` inside it (one shared folder since 2026-11-25, see One default cleanup output), with the folder picker kept; only that subfolder is exempt from the "not inside the library folder" rules (cleanup output check and Add source). See `docs/archive/data-folder.md` |
 | Relocate check | A sample of 50 known relative paths is checked under the new folder, and the user confirms if few are found |
 | Remove source | Thumbnails are deleted first (they regenerate if removal stops halfway), then the rows; photos left with no files go too, with their album memberships. Albums that had photos and are left with none are deleted in the same transaction and named in the confirmation (also the swap's), so a cleaned source removed and added again does not leave empty albums that push the re-import to `<name> (Takeout)`. Remove missing items does not delete albums |
 | Content hash | BLAKE2b, 16-byte digest (32 hex characters), computed in the worker from the single read of the file |
@@ -479,9 +486,14 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Changed hash | A sole file edited in place re-keys its photo (keeping its id and albums); otherwise the file moves to the photo with the new hash, and a photo left with no files is deleted, its album memberships moving with the file |
 | Thumbnail cleanup | Removing a source or missing items deletes only thumbnails of photos being deleted; shared thumbnails stay |
 | Schema baseline | No version has been released publicly, so the development migrations 1–5 were folded into one baseline schema at version 5 (same tables, columns and column order). Databases below 5 are replaced, not migrated, and no backup is kept for them. Later changes are numbered migrations from 6 on, with the pre-migration backup |
+| Schema baseline 7 (2026-11-26) | 0.3.0 has no users to upgrade, so its unreleased migration 6 (camera columns) and the editable-people tables were folded into baseline 7. Older databases are renamed to `imagory.db.old-v<N>` instead of deleted (hide, never destroy). Later changes are numbered migrations from 8 on |
 | Takeout sidecar matching | Case-insensitive; image name plus an optional prefix of `.supplemental-metadata`, then an optional `(n)`; a numbered image `X(n).ext` takes `X.ext(n).json` first; the counter must match; long names match by prefix of at least 30 characters. Ties: title match, exact before truncated, original before edited, then name; greedy, so the result does not depend on order |
 | Edited files | Use their own sidecar if any, otherwise share the original's. `-edited` is confirmed; localized suffixes are unconfirmed guesses |
+| EXIF GPS offset (2026-11-26) | With no usable `OffsetTimeOriginal`, the offset is the EXIF wall-clock time minus GPSDateStamp/GPSTimeStamp (UTC), rounded to 15 minutes and accepted only within ±14:00; it is stored in `files.exif_offset`, so recomputing dates needs no re-read and no schema change. A real `OffsetTimeOriginal` always wins, and with Takeout JSON the JSON UTC still wins. No backfill: unchanged files are not re-read, so an existing source gets these offsets only after it is removed and added again |
+| EXIF sub-seconds (2026-11-26) | `SubSecTimeOriginal` is kept as milliseconds in `exif_taken_at` and `taken_at_local` (`…T23:59:59.120`) only when present, so burst shots sort in shooting order with no new column or sort key; month grouping, date filters and cleanup folders read only the date prefix, the UI shows the time to the second, `taken_at_utc` stays to the second, and cleanup copies' mtime gets the milliseconds. No backfill, as for the GPS offset |
 | Takeout location | `geoData` only (ignored when both coordinates are 0); no fallback to `geoDataExif`, so a location removed in Google Photos does not return |
+| EXIF location | Added 2026-11-25. Plain and cleaned sources (files not in the output database) read the EXIF GPS position; 0/0 and out-of-range values are ignored, as for `geoData`. It fills a photo's location only when it has none, so a Takeout location always wins whatever the scan order. Takeout sources never use EXIF GPS (see Takeout location). No backfill: unchanged files are not re-read, so an existing source gets EXIF locations only after it is removed and added again |
+| EXIF camera info | Added 2026-11-26, the first numbered migration (schema version 6, with the `.bak` backup). Make, model, lens, f-number, exposure time, ISO and focal length (also the 35 mm equivalent) are read from EXIF with Pillow, for every source type (Takeout has no equivalent, unlike GPS). Plain typed columns on `photos` rather than on `files` or a JSON blob: identical contents share one photo and one EXIF, nothing recomputes from them, and the info panel then reads one row. Each column is filled only while empty, so a rescan or a second copy never changes it. Zero, NaN and non-numeric values are dropped. The info panel shows Camera, Lens and Exposure rows, each hidden when empty. No backfill: unchanged files are not re-read, so an existing source gets camera info only after it is removed and added again |
 | Takeout Trash | Skipped only directly under the root or a "Google Photos" folder; deeper folders named Trash are imported. Localized names unconfirmed |
 | Albums during a scan | Album actions (create, rename, delete, add, remove) are disabled while a scan runs, so the scan thread stays the only database writer |
 | Albums | Names unique, case-insensitive, trimmed. `ON DELETE CASCADE` on both album_photos keys covers album, photo, and source deletion. Album counts exclude missing photos; memberships of missing photos are kept |
@@ -520,6 +532,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Grid query thread | The grid's background query runs on a one-thread `QThreadPool` (`GridQuery`), not a new `QThread` per reload: deleting finished `QThread`s intermittently crashed the UI tests ("pure virtual method called"). Root cause in C++ still unknown; details in `docs/archive/issues.md` |
 | `db` package (2026-11-09) | `db.py` (2,700 lines) split into `imagory/db/`, one module per area, for readability. `imagory.db` re-exports every public name, so call sites are unchanged and "all SQL in one place" now means the package. Helpers shared between modules keep their leading underscore and are imported explicitly |
 | HEIC decoder (2026-11-13) | Decode HEIC with `pi-heif` (decode-only, LGPL wheels) instead of `pillow-heif`, whose wheels bundle the GPLv2 x265 encoder. Imagory only reads photos, so it needs no encoder, and the app stays MIT. `pillow-heif` stays a dev dependency for test fixtures and is excluded from the build. Rejected: relicensing to GPL, a custom libheif build, dropping HEIC. The 0.2.0 binaries still contain x265 |
+| Toolbar filters (2026-11-27) | The filter row is gone to keep the window clean: search and the source, folder, person and date controls moved into the toolbar row (wrapping to a row above the grid in narrow windows), Add to album and Add to person left the toolbar (still in the Albums and People menus and the right-click menu), and "Has duplicates" and "Missing" became View menu toggles, replacing the sidebar's Duplicates item. The source control reads "All sources" so it doesn't clash with the Sources button |
 | Website (2026-11-12) | Static Astro site in `frontend/` on Vercel (`imagory.mshahnawaz.me`), no Starlight; layout modelled on themia.app with Imagory's colours. Version typed by hand in `src/site.ts`; downloads link to GitHub release files. The **website** uses cookieless Vercel Web Analytics (page views, downloads through `/download/<os>` pages); this does not change section 11, which covers the **app**. The site must not claim "no tracking" |
 
 ## 17. Risks
@@ -539,7 +552,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 2. **pillow-heif licences:** resolved 2026-11-13 by switching to pi-heif (see the HEIC decoder decision in section 16).
 3. **Competitor check:** test digiKam and Immich on a real Takeout export before building V1.
 4. **Zip handling (V1.5):** read inside zips or extract to an app-managed folder.
-5. **V2 details:** confirm faces as a downloadable extension and its position on the roadmap.
+5. **V2 details:** answered by `docs/face-recognition.md`; its own open questions (runtime, thresholds, a higher-accuracy model, embedding precision) are listed there.
 6. **Localized Takeout folder names (V1):** collect the localized names of "Google Photos" that type detection should recognize.
 7. **Takeout JSON within 24 h of EXIF:** the date is stored with `date_source = takeout_json` so it keeps the top rank across files; `exif` is the alternative. Confirm.
 8. **Future EXIF dates:** the 1990 and future limits apply only to filename dates. Decide whether EXIF dates in the future (wrong camera clock) should be rejected too.

@@ -161,6 +161,9 @@ class FileResult:
     taken_at_utc: str | None = None
     exif_taken_at: str | None = None
     exif_offset: str | None = None
+    latitude: float | None = None  # EXIF GPS location
+    longitude: float | None = None
+    camera: metadata.CameraInfo = metadata.CameraInfo()  # EXIF camera, lens and exposure
 
 
 def process_file(
@@ -185,12 +188,13 @@ def process_file(
             dest = thumb_path(Path(thumbs_root), content_hash)
             if not dest.exists():
                 make_thumbnail(img, dest)
+        offset = dates.choose_exif_offset(exif.offset, exif.taken, exif.gps_utc)
         date = dates.resolve_date(
             source_type,
             mtime_ns=job.modified_time,
             takeout_timestamp=job.takeout_timestamp,
             exif_datetime=exif.taken,
-            exif_offset=exif.offset,
+            exif_offset=offset,
             filename=job.relative_path.rsplit("/", 1)[-1],
         )
     except Exception as exc:  # one bad image must never stop a scan
@@ -209,7 +213,10 @@ def process_file(
         content_hash=content_hash,
         taken_at_utc=date.taken_at_utc,
         exif_taken_at=exif.taken,
-        exif_offset=exif.offset,
+        exif_offset=offset,
+        latitude=exif.latitude,
+        longitude=exif.longitude,
+        camera=exif.camera,
     )
 
 

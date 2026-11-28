@@ -46,6 +46,8 @@ each photo was actually taken.
 
 - **Real dates:** from the photo's EXIF data, then the file name (such as
   `IMG_20190131_235959`), then the file's modified time.
+- **Locations** from the photo's GPS data, shown in the photo's info panel, along with the
+  camera, lens and exposure settings when the photo has them.
 - **Duplicates shown once:** the same photo in three backup folders appears a single time.
 - **Search and filter:** by file name, folder, person, or caption, and by date, source,
   folder, or person.
@@ -63,7 +65,9 @@ Imagory reads them, so a Takeout export opens the way it looked in Google Photos
 - **Albums**, rebuilt in the sidebar from the album folders in the export.
 - **People's faces from Google Photos:** the face groups you named in Google Photos come
   across as people you can browse and filter by. Imagory uses Google's people data as it is
-  in the export; it doesn't run face recognition itself.
+  in the export; it doesn't run face recognition itself. You can rename, merge, hide and
+  delete people, add or remove their photos, and reset them to what Takeout said. A People
+  page shows everyone as a tile.
 - **Captions and favourites.**
 
 ### 3. Cleaning up a Google Takeout export
@@ -123,7 +127,7 @@ There are two ways to get Imagory on Windows. Pick one.
 
 ### Option A: download the `.exe` (Windows)
 
-1. Download `Imagory.exe` from the [releases page](https://github.com/Mshahnawaz1/Imagory/releases).
+1. Download `Imagory-<version>.exe` from the [releases page](https://github.com/Mshahnawaz1/Imagory/releases).
 2. Double-click it. There is no installer.
 3. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**.
 
@@ -152,7 +156,7 @@ uv sync
 uv run pyinstaller --noconfirm --clean imagory.spec
 ```
 
-The result is `dist\Imagory.exe`. Move it anywhere and double-click it.
+The result is `dist\Imagory-<version>.exe`. Move it anywhere and double-click it.
 
 - uv downloads Python 3.12 for you if it isn't installed.
 - Build on real Windows, in a Windows folder. A WSL build makes a Linux program, not an `.exe`.
@@ -166,8 +170,8 @@ Download `Imagory-<version>-linux-x86_64.tar.gz` from the
 [releases page](https://github.com/Mshahnawaz1/Imagory/releases), then:
 
 ```sh
-tar -xzf Imagory-0.2.1-linux-x86_64.tar.gz
-./Imagory-0.2.1-linux-x86_64/Imagory
+tar -xzf Imagory-0.3.0-linux-x86_64.tar.gz
+./Imagory-0.3.0-linux-x86_64/Imagory-0.3.0
 ```
 
 - Runs on Ubuntu 22.04 or newer (x86_64) and other distros of the same age.
@@ -186,11 +190,13 @@ tar -xzf Imagory-0.2.1-linux-x86_64.tar.gz
    backup". Imagory detects whether it is a Takeout export; you can change the type.
 2. **Browse:** photos appear in the grid, newest first with month headers, while the scan runs
    in the background. You can cancel at any time.
-3. **Find photos:** use the search box and filters, or pick an album or a person in the
-   sidebar.
+3. **Find photos:** use the search box and filters in the toolbar, or pick an album or a
+   person in the sidebar. The View menu shows only photos with duplicates, or only missing
+   ones. Right-click a person to rename, merge, hide or delete them; **Add to person…**
+   tags the selected photos.
 4. **View:** double-click a thumbnail or press Enter. **Left** and **Right** move between
-   photos. Esc returns to the grid. The info panel shows the date, place, people, and file
-   details.
+   photos. Esc returns to the grid. The info panel shows the date, place, camera and exposure,
+   people, and file details.
 5. **Rescan all:** finds new, changed, and missing photos in every source, and carries on
    where a cancelled scan stopped.
 

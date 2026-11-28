@@ -6,6 +6,7 @@ from imagory.ui.main_window.source_actions import SourceActions
 from imagory.ui.main_window.window import (
     PAGE_EMPTY,
     PAGE_GRID,
+    PAGE_PEOPLE,
     PAGE_VIEWER,
     SIDEBAR_SETTING,
     THUMBNAIL_LEVELS,
@@ -16,6 +17,7 @@ from imagory.ui.main_window.window import (
 __all__ = [
     "PAGE_EMPTY",
     "PAGE_GRID",
+    "PAGE_PEOPLE",
     "PAGE_VIEWER",
     "SIDEBAR_SETTING",
     "THUMBNAIL_LEVELS",

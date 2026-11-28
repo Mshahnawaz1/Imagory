@@ -2,8 +2,10 @@ import os
 import subprocess
 import sys
 import textwrap
+from datetime import datetime
 
 from PIL import Image
+from PIL.TiffImagePlugin import IFDRational
 
 from imagory import metadata, thumbs
 from tests.imaging import make_image
@@ -15,6 +17,64 @@ def test_parse_exif_datetime():
     assert metadata.parse_exif_datetime("0000:00:00 00:00:00") is None
     assert metadata.parse_exif_datetime("    :  :     :  :  ") is None
     assert metadata.parse_exif_datetime(None) is None
+
+
+def _exif_of(path):
+    with Image.open(path) as img:
+        return metadata.read_exif(img)
+
+
+def test_read_exif_gps_location(tmp_path):
+    south_east = _exif_of(make_image(tmp_path / "a.jpg", gps=(-33.8568, 151.2153)))
+    assert round(south_east.latitude, 4) == -33.8568
+    assert round(south_east.longitude, 4) == 151.2153
+    north_west = _exif_of(make_image(tmp_path / "b.heic", gps=(48.5, -2.25)))
+    assert (north_west.latitude, north_west.longitude) == (48.5, -2.25)
+
+
+def test_read_exif_without_usable_gps(tmp_path):
+    assert _exif_of(make_image(tmp_path / "none.jpg")).latitude is None
+    assert _exif_of(make_image(tmp_path / "zero.jpg", gps=(0.0, 0.0))).latitude is None
+    path = tmp_path / "bad.jpg"
+    exif = Image.Exif()
+    exif.get_ifd(metadata.GPS_IFD)[metadata.TAG_GPS_LATITUDE] = (1.0, 2.0)  # not D, M, S
+    Image.new("RGB", (8, 8)).save(path, exif=exif.tobytes())
+    assert _exif_of(path).latitude is None
+
+
+CAMERA = metadata.CameraInfo("Canon", "Canon EOS 80D", "EF 50mm f/1.8", 1.8, 0.008, 400, 50.0, 80)
+
+
+def test_read_exif_camera(tmp_path):
+    assert _exif_of(make_image(tmp_path / "a.jpg", camera=CAMERA)).camera == CAMERA
+    assert _exif_of(make_image(tmp_path / "b.heic", camera=CAMERA)).camera == CAMERA
+    assert _exif_of(make_image(tmp_path / "none.jpg", taken="2020:01:01 10:00:00")).camera == (
+        metadata.CameraInfo()
+    )
+
+
+def test_read_exif_camera_ignores_bad_values(tmp_path):
+    path = tmp_path / "bad.jpg"
+    exif = Image.Exif()
+    exif[metadata.TAG_MAKE] = "  Sony\x00 \x00"
+    exif[metadata.TAG_MODEL] = "\x00"
+    ifd = exif.get_ifd(metadata.EXIF_IFD)
+    ifd[metadata.TAG_F_NUMBER] = IFDRational(0, 0)  # NaN
+    ifd[metadata.TAG_EXPOSURE_TIME] = IFDRational(0, 1)
+    ifd[metadata.TAG_FOCAL_LENGTH] = "wide"
+    ifd[metadata.TAG_ISO] = (200, 400)
+    ifd[metadata.TAG_FOCAL_LENGTH_35MM] = 0  # "unknown"
+    Image.new("RGB", (8, 8)).save(path, exif=exif.tobytes())
+    assert _exif_of(path) == metadata.ExifInfo(
+        None, None, 1, camera=metadata.CameraInfo(camera_make="Sony", iso=200)
+    )
+
+
+def test_valid_location():
+    assert metadata.valid_location(48.5, 2.25) == (48.5, 2.25)
+    assert metadata.valid_location(0, 0) == (None, None)
+    assert metadata.valid_location(91, 0) == (None, None)
+    assert metadata.valid_location(10, None) == (None, None)
 
 
 def _job(path, root):
@@ -160,3 +220,56 @@ def test_large_jpeg_thumbnail_uses_draft(tmp_path):
     assert (result.width, result.height) == (4000, 3000)  # original size, not draft size
     with Image.open(thumbs.thumb_path(tmp_path / "thumbs", result.content_hash)) as t:
         assert t.size == (320, 240)
+
+
+def test_parse_exif_datetime_with_subsec():
+    parse = metadata.parse_exif_datetime
+    assert parse("2019:01:31 23:59:59", "120") == "2019-01-31T23:59:59.120"
+    assert parse("2019:01:31 23:59:59", b"5\x00") == "2019-01-31T23:59:59.500"
+    assert parse("2019:01:31 23:59:59", "123456") == "2019-01-31T23:59:59.123"
+    for unusable in (None, "", "   ", "1a", "-1", "000"):
+        assert parse("2019:01:31 23:59:59", unusable) == "2019-01-31T23:59:59"
+
+
+def test_subsec_keeps_burst_shots_in_order():
+    shots = [metadata.parse_exif_datetime("2019:01:31 23:59:59", s) for s in ("95", None, "1")]
+    assert sorted(shots) == [
+        "2019-01-31T23:59:59",
+        "2019-01-31T23:59:59.100",
+        "2019-01-31T23:59:59.950",
+    ]
+    assert sorted([*shots, "2019-01-31T23:59:58", "2019-02-01T00:00:00"])[1:4] == sorted(shots)
+
+
+def test_read_exif_subsec_and_gps_time(tmp_path):
+    info = _exif_of(
+        make_image(
+            tmp_path / "a.jpg",
+            taken="2019:01:31 23:59:59",
+            subsec="250",
+            gps_utc="2019:01:31 22:59:30",
+        )
+    )
+    assert info.taken == "2019-01-31T23:59:59.250"
+    assert info.gps_utc == datetime(2019, 1, 31, 22, 59, 30)
+    assert _exif_of(make_image(tmp_path / "b.jpg", gps_utc="2019:01:31 22:59:30")).gps_utc is None
+
+
+def test_read_exif_rejects_garbage_gps_time(tmp_path):
+    def gps_utc_of(name, datestamp, timestamp):
+        exif = Image.Exif()
+        exif.get_ifd(metadata.EXIF_IFD)[metadata.TAG_DATETIME_ORIGINAL] = "2019:01:31 23:59:59"
+        gps = exif.get_ifd(metadata.GPS_IFD)
+        if datestamp is not None:
+            gps[metadata.TAG_GPS_DATESTAMP] = datestamp
+        if timestamp is not None:
+            gps[metadata.TAG_GPS_TIMESTAMP] = timestamp
+        Image.new("RGB", (8, 8)).save(tmp_path / name, exif=exif.tobytes())
+        return _exif_of(tmp_path / name).gps_utc
+
+    assert gps_utc_of("ok.jpg", "2019:01:31", (22.0, 59.0, 30.0)) is not None
+    assert gps_utc_of("no-date.jpg", None, (22.0, 59.0, 30.0)) is None
+    assert gps_utc_of("no-time.jpg", "2019:01:31", None) is None
+    assert gps_utc_of("bad-date.jpg", "    :  :  ", (22.0, 59.0, 30.0)) is None
+    assert gps_utc_of("bad-hour.jpg", "2019:01:31", (25.0, 0.0, 0.0)) is None
+    assert gps_utc_of("two-parts.jpg", "2019:01:31", (22.0, 59.0)) is None

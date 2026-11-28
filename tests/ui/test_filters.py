@@ -272,9 +272,9 @@ def test_bar_text_is_debounced(bar, qtbot):
 def test_bar_toggles_emit_at_once_and_flush_text(bar):
     seen = collect(bar)
     bar._text.setText("abc")
-    bar._duplicates.setChecked(True)
+    bar.duplicates_action.setChecked(True)
     assert seen == [PhotoFilter(text="abc", has_duplicates=True)]
-    bar._missing.setChecked(True)
+    bar.missing_action.setChecked(True)
     assert seen[-1] == PhotoFilter(text="abc", has_duplicates=True, missing=True)
     assert len(seen) == 2
 
@@ -402,10 +402,11 @@ def test_calendar_of_unset_date_opens_on_start_day(bar, qtbot):
 def test_chips_show_and_remove_active_filters(bar, qtbot):
     from PySide6.QtWidgets import QPushButton
 
-    assert bar._chips.isHidden()
-    bar._missing.setChecked(True)
-    assert not bar._chips.isHidden()
-    chips = [b for b in bar._chips.findChildren(QPushButton) if b.objectName() == "chip"]
+    bar.set_shown(True)
+    assert bar.isHidden()  # no filter, no chip row
+    bar.missing_action.setChecked(True)
+    assert not bar.isHidden()
+    chips = [b for b in bar.findChildren(QPushButton) if b.objectName() == "chip"]
     assert [c.text() for c in chips] == ["Missing  ✕"]
     chips[0].click()
-    assert not bar._missing.isChecked() and bar._chips.isHidden()
+    assert not bar.missing_action.isChecked() and bar.isHidden()

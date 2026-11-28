@@ -1,16 +1,19 @@
-"""The search and filter bar (PRD 8.7). It owns no database access.
+"""The search and filter controls (PRD 8.7). They own no database access.
 
-The window feeds it the available sources and folders through setters or callables, listens to
-``filterChanged``, and runs the filtered queries from ``imagory.db`` itself.
+The window puts ``toolbar_slot`` (which holds the search, source, folder, person and date
+``controls`` while they fit) in its toolbar, the ``duplicates_action`` and ``missing_action``
+toggles in its View menu, and the bar itself (the active-filter chips, plus the controls when
+the window is too narrow) above the grid. It feeds the available sources and folders through
+setters or callables, listens to ``filterChanged``, and runs the filtered queries itself.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from PySide6.QtCore import QDate, QEvent, QObject, QSignalBlocker, Qt, QTimer, Signal
+from PySide6.QtCore import QDate, QEvent, QObject, QSignalBlocker, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QDateEdit,
     QHBoxLayout,
@@ -18,6 +21,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMenu,
     QPushButton,
+    QSizePolicy,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -25,7 +29,7 @@ from PySide6.QtWidgets import (
 
 from imagory.db import PhotoFilter
 
-SOURCE_LABEL = "Sources"
+SOURCE_LABEL = "All sources"
 ALL_FOLDERS = "All folders"
 ANY_PERSON = "Any person"
 NO_DATE = QDate(1900, 1, 1)  # the minimum date stands for "not set" and shows "Any"
@@ -37,7 +41,8 @@ PersonOptions = Iterable[tuple[int, str, int]]  # (person id, name, photo count)
 
 
 class FilterBar(QWidget):
-    """Text, date range, source, folder, person, "Has duplicates" and "Missing" controls."""
+    """Text, date range, source, folder and person controls, the duplicates and missing
+    toggles, and the chips that show and remove the active filters."""
 
     filterChanged = Signal(PhotoFilter)
 
@@ -67,12 +72,15 @@ class FilterBar(QWidget):
         self._debounce.timeout.connect(self._emit_if_changed)
 
         self._text = QLineEdit()
-        self._text.setPlaceholderText("Search file names, folders, people and captions")
+        self._text.setPlaceholderText("Search")
+        self._text.setToolTip("Search file names, folders, people and captions")
+        self._text.setMinimumWidth(80)
+        self._text.setMaximumWidth(220)
         self._text.setClearButtonEnabled(True)
         self._text.textChanged.connect(lambda _text: self._debounce.start())
 
-        self._date_from = self._make_date_edit("From date")
-        self._date_to = self._make_date_edit("To date")
+        self._date_from = self._make_date_edit("From date", "Any date")
+        self._date_to = self._make_date_edit("To date", "Any")
 
         self._source_menu = QMenu(self)
         self._source_button = QToolButton()
@@ -84,7 +92,7 @@ class FilterBar(QWidget):
 
         self._folder = QComboBox()
         self._folder.setToolTip("Only photos in this folder and its subfolders")
-        self._folder.setMinimumContentsLength(16)
+        self._folder.setMinimumContentsLength(8)
         self._folder.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
@@ -92,7 +100,7 @@ class FilterBar(QWidget):
 
         self._person = QComboBox()
         self._person.setToolTip("Only photos tagged with this person (from Google Takeout)")
-        self._person.setMinimumContentsLength(12)
+        self._person.setMinimumContentsLength(8)
         self._person.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
@@ -100,42 +108,48 @@ class FilterBar(QWidget):
         self._person.setVisible(False)  # shown once there are people
         self._person.currentIndexChanged.connect(self._on_changed)
 
-        self._duplicates = QCheckBox("Has duplicates")
-        self._duplicates.toggled.connect(self._on_changed)
-        self._missing = QCheckBox("Missing")
-        self._missing.setToolTip("Show only photos whose files are all missing")
-        self._missing.toggled.connect(self._on_changed)
+        self.duplicates_action = QAction("Only photos with duplicates", self)
+        self.duplicates_action.setStatusTip("Show only photos found in more than one file")
+        self.duplicates_action.setCheckable(True)
+        self.duplicates_action.toggled.connect(self._on_changed)
+        self.missing_action = QAction("Only missing photos", self)
+        self.missing_action.setStatusTip("Show only photos whose files are all missing")
+        self.missing_action.setCheckable(True)
+        self.missing_action.toggled.connect(self._on_changed)
 
         self._clear = QPushButton("Clear all")
         self._clear.setFlat(True)
         self._clear.clicked.connect(self.clear)
 
-        top = QHBoxLayout()
-        top.setContentsMargins(10, 8, 10, 8)
-        top.setSpacing(8)
+        self.controls = QWidget()
+        self.controls.setObjectName("filter-controls")
+        top = QHBoxLayout(self.controls)
+        top.setSpacing(6)
         top.addWidget(self._text, 1)
         top.addWidget(self._source_button)
         top.addWidget(self._folder)
         top.addWidget(self._person)
-        top.addWidget(QLabel("Date"))
         top.addWidget(self._date_from)
         top.addWidget(QLabel("to"))
         top.addWidget(self._date_to)
-        top.addWidget(self._duplicates)
-        top.addWidget(self._missing)
+        top.addStretch(1)  # keep the controls together when there is room to spare
+        self.toolbar_slot = _Shrinking()
+        QHBoxLayout(self.toolbar_slot).setContentsMargins(0, 0, 0, 0)
+        self._shown = True
+        self._wrapped = True  # fit() below moves the controls into the toolbar slot
         self._chips = QWidget()
         self._chip_row = QHBoxLayout(self._chips)
-        self._chip_row.setContentsMargins(10, 0, 10, 8)
+        self._chip_row.setContentsMargins(10, 8, 10, 8)
         self._chip_row.setSpacing(6)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        layout.addLayout(top)
-        layout.addWidget(self._chips)
+        self._rows = QVBoxLayout(self)
+        self._rows.setContentsMargins(0, 0, 0, 0)
+        self._rows.setSpacing(0)
+        self._rows.addWidget(self._chips)
         self.setObjectName("filter-bar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
         self.refresh_options()
+        self.fit(10_000)
         self._update_widgets()
 
     # --- public API ----------------------------------------------------------------------
@@ -150,8 +164,8 @@ class FilterBar(QWidget):
             date_to=self._date_value(self._date_to),
             source_ids=frozenset(source_ids),
             folder=(source_ids[0], folder) if folder and len(source_ids) == 1 else None,
-            has_duplicates=self._duplicates.isChecked(),
-            missing=self._missing.isChecked(),
+            has_duplicates=self.duplicates_action.isChecked(),
+            missing=self.missing_action.isChecked(),
             person_id=self._person.currentData(),
         )
 
@@ -172,14 +186,40 @@ class FilterBar(QWidget):
                 action.setChecked(action.data() in source_ids)
         with QSignalBlocker(self._person):
             self._person.setCurrentIndex(max(self._person.findData(f.person_id), 0))
-        with QSignalBlocker(self._duplicates):
-            self._duplicates.setChecked(f.has_duplicates)
-        with QSignalBlocker(self._missing):
-            self._missing.setChecked(f.missing)
+        with QSignalBlocker(self.duplicates_action):
+            self.duplicates_action.setChecked(f.has_duplicates)
+        with QSignalBlocker(self.missing_action):
+            self.missing_action.setChecked(f.missing)
         self._pending_folder = f.folder[1] if f.folder else None
         self._reload_folders()
         self._update_widgets()
         self._emit_if_changed()
+
+    def set_shown(self, shown: bool) -> None:
+        """Show this bar when ``shown`` and it has something in it: a chip for an active
+        filter, or the controls when they don't fit in the toolbar."""
+        self._shown = shown
+        self._rebuild_chips()
+
+    def in_toolbar(self) -> bool:
+        """Whether the controls show in ``toolbar_slot``, so its toolbar action should."""
+        return self._shown and not self._wrapped
+
+    def fit(self, width: int) -> None:
+        """Put the controls in ``toolbar_slot`` if ``width`` pixels of toolbar hold them, or
+        else in a row of this bar above the chips, so they stay on screen in narrow windows."""
+        wrap = width < self.controls.minimumSizeHint().width()
+        if wrap == self._wrapped:
+            return
+        self._wrapped = wrap
+        self._chip_row.setContentsMargins(10, 0 if wrap else 8, 10, 8)
+        if wrap:
+            self.controls.layout().setContentsMargins(10, 8, 10, 8)
+            self._rows.insertWidget(0, self.controls)
+        else:
+            self.controls.layout().setContentsMargins(4, 0, 4, 0)
+            self.toolbar_slot.layout().addWidget(self.controls)
+        self._rebuild_chips()
 
     def clear(self) -> None:
         self.set_filter(PhotoFilter())
@@ -245,13 +285,13 @@ class FilterBar(QWidget):
 
     # --- internals -----------------------------------------------------------------------
 
-    def _make_date_edit(self, tooltip: str) -> QDateEdit:
+    def _make_date_edit(self, tooltip: str, unset: str) -> QDateEdit:
         edit = QDateEdit()
         edit.setCalendarPopup(True)
-        edit.setFixedWidth(116)
+        edit.setFixedWidth(96)
         edit.setDisplayFormat("yyyy-MM-dd")
         edit.setMinimumDate(NO_DATE)
-        edit.setSpecialValueText("Any")
+        edit.setSpecialValueText(unset)
         edit.setDate(NO_DATE)
         edit.setToolTip(f"{tooltip} (inclusive). Choose the earliest date to clear it.")
         edit.dateChanged.connect(self._on_changed)
@@ -321,7 +361,9 @@ class FilterBar(QWidget):
             self._chip_row.addWidget(chip)
         self._chip_row.addStretch(1)
         self._chip_row.addWidget(self._clear)
-        self._chips.setVisible(self._chip_row.count() > 2)
+        has_chips = self._chip_row.count() > 2
+        self._chips.setVisible(has_chips)
+        self.setVisible(self._shown and (has_chips or self._wrapped))
 
     def _active_chips(self) -> list[tuple[str, Callable[[], None]]]:
         chips: list[tuple[str, Callable[[], None]]] = []
@@ -341,10 +383,10 @@ class FilterBar(QWidget):
             chips.append(
                 (self.person_name(person_id) or "Person", lambda: self._person.setCurrentIndex(0))
             )
-        if self._duplicates.isChecked():
-            chips.append(("Has duplicates", lambda: self._duplicates.setChecked(False)))
-        if self._missing.isChecked():
-            chips.append(("Missing", lambda: self._missing.setChecked(False)))
+        if self.duplicates_action.isChecked():
+            chips.append(("Has duplicates", lambda: self.duplicates_action.setChecked(False)))
+        if self.missing_action.isChecked():
+            chips.append(("Missing", lambda: self.missing_action.setChecked(False)))
         return chips
 
     def _clear_dates(self) -> None:
@@ -375,6 +417,20 @@ class FilterBar(QWidget):
         if current != self._last:
             self._last = current
             self.filterChanged.emit(current)
+
+
+class _Shrinking(QWidget):
+    """A toolbar widget that asks only for its minimum width and takes whatever is left.
+
+    A toolbar hides a widget that doesn't fit at its size hint, so asking for the minimum
+    keeps the controls on screen down to the width where ``FilterBar.fit`` wraps them."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+
+    def sizeHint(self) -> QSize:
+        return self.minimumSizeHint()
 
 
 class _CalendarStart(QObject):

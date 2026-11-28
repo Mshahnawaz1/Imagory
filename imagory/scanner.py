@@ -578,6 +578,7 @@ class Scanner:
                 outcome, stored = "moved", moved
             else:
                 outcome, stored = "added", db.insert_file(self.conn, self.source.id, record, now)
+        db.fill_photo_camera(self.conn, stored, res.camera)  # EXIF, for every source type
         if sidecar is not None:
             db.set_photo_location(self.conn, stored, sidecar.latitude, sidecar.longitude)
             db.set_photo_takeout_metadata(
@@ -598,6 +599,10 @@ class Scanner:
                 meta.favorite,
                 meta.uploaded_at_utc,
             )
+        elif self.source.type != "takeout":
+            # A Takeout source uses only its sidecars' geoData (PRD §16), so a location
+            # removed in Google Photos does not come back from the file's EXIF.
+            db.fill_photo_location(self.conn, stored, res.latitude, res.longitude)
         return outcome, stored
 
     def _batches(self, files: list[WalkedFile]) -> Iterator[list[FileJob]]:
