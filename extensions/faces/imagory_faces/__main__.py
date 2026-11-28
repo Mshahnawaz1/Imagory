@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import logging
 import os
 import sys
+from dataclasses import dataclass, field
 
 from imagory.faces import protocol
 from imagory_faces import __version__, models
@@ -44,6 +46,36 @@ def hello_reply(threads: int) -> protocol.HelloReply:
     )
 
 
+@dataclass
+class Waiting:
+    """A ``Cluster`` or ``Similar`` collecting its faces until ``FacesEnd``."""
+
+    request: protocol.Cluster | protocol.Similar
+    faces: list[protocol.FaceVector] = field(default_factory=list)
+    done: bool = False
+
+
+def collect(waiting: Waiting | None, message: protocol.FaceChunk | protocol.FacesEnd):
+    """Add a chunk to the request being collected, or mark it complete. A message that
+    doesn't belong to it is logged and the request dropped (returns None)."""
+    if waiting is None or waiting.request.request_id != message.request_id:
+        log.warning("dropped a request: unexpected %s", type(message).__name__)
+        return None
+    if isinstance(message, protocol.FacesEnd):
+        waiting.done = True
+    else:
+        waiting.faces.extend(message.faces)
+    return waiting
+
+
+def answer(waiting: Waiting) -> protocol.Clustered | protocol.Ranked:
+    from imagory_faces import cluster  # loads numpy
+
+    if isinstance(waiting.request, protocol.Cluster):
+        return cluster.cluster(waiting.request, waiting.faces)
+    return cluster.rank(waiting.request, waiting.faces)
+
+
 def main(argv: list[str] | None = None) -> int:
     threads = worker_threads(argv)
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(message)s")
@@ -52,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as exc:
         log.warning("could not lower priority: %s", exc)
     detector = None
+    waiting: Waiting | None = None
     for line in sys.stdin:
         try:
             request = protocol.decode_request(line)
@@ -60,16 +93,27 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if isinstance(request, protocol.Bye):
             return 0
+        reply = None
         if isinstance(request, protocol.Detect):
             if detector is None:  # numpy and ONNX Runtime load only when there is work for them
                 from imagory_faces.detect import Detector
 
                 detector = Detector(threads)
             reply = detector.run(request)
+        elif isinstance(request, protocol.Cluster | protocol.Similar):
+            waiting = Waiting(request)
+        elif isinstance(request, protocol.FaceChunk | protocol.FacesEnd):
+            waiting = collect(waiting, request)
+            if waiting and waiting.done:
+                detector = None  # let go of the models: grouping needs the memory
+                gc.collect()
+                reply = answer(waiting)
+                waiting = None
         else:
             reply = hello_reply(threads)
-        sys.stdout.write(protocol.encode(reply))
-        sys.stdout.flush()
+        if reply is not None:
+            sys.stdout.write(protocol.encode(reply))
+            sys.stdout.flush()
     return 0
 
 
