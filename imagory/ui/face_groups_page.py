@@ -143,7 +143,8 @@ class _GroupTile(QWidget):
             widget.setEnabled(enabled)
 
     def set_selected(self, selected: bool) -> None:
-        self.selected = selected
+        # A hidden group is never selected, so Name these… can't name it by accident.
+        self.selected = selected and not self.group.hidden
         self.update()
 
     def _name_entered(self) -> None:

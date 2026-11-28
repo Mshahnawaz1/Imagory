@@ -147,6 +147,15 @@ def test_shift_click_selects_a_range_and_ctrl_click_toggles(page, qtbot):
     assert not page.name_these.isVisible()
 
 
+def test_hidden_groups_are_never_selected(page, qtbot):
+    fill(page)
+    click(tile(page, 1), qtbot=qtbot)
+    click(tile(page, 4), Qt.KeyboardModifier.ShiftModifier, qtbot)
+    assert page.selected_ids() == [1, 2, 3]
+    click(tile(page, 4), Qt.KeyboardModifier.ControlModifier, qtbot)
+    assert page.selected_ids() == [1, 2, 3]
+
+
 def test_hide_in_a_selected_tile_hides_the_selection(page, qtbot):
     fill(page)
     click(tile(page, 1), qtbot=qtbot)
