@@ -21,6 +21,7 @@ The results join the existing **People** section (PRD §8.9). They add to the pe
 | Auto-joined faces | **(agreed)** Faces joined by the model (`auto`, at or above the join threshold) count in the person's grid, filter and search without confirmation |
 | Undo | **(agreed)** None in the first version: confirm dialogs for merge, delete and reset; merges kept in `person_aliases` so names are never lost |
 | Cleanup output | **(agreed)** Takeout cleanup output databases never carry face data |
+| Unfinished cleanups across a schema bump | **(agreed 2026-11-28)** A cleanup output made at an older schema version still can't be continued (`cleanup/checks.py`); outputs are not migrated. The user starts that cleanup again (the originals are untouched), and the release notes say so |
 | Getting the extension | **(agreed)** Manual install from a file. The user downloads a zip from GitHub releases or the website, then uses **Install extension from file…**. An **Open download page** button opens the system browser. The app itself never makes a network call (principle 2 holds) |
 | Model licences | **(agreed)** Only models we may redistribute alongside an MIT app. First model: **YuNet** (detection, MIT) + **SFace** (recognition, Apache-2.0). Non-commercial models (InsightFace `buffalo_*`, `antelopev2`, most ArcFace weights) are out |
 | Number of models | **(agreed)** One model in the first version. The design supports several, chosen by the user per device |
