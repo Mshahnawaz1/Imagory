@@ -64,9 +64,10 @@ def _is_empty(folder: Path) -> bool:
 
 def resolve_choice(folder: Path) -> Path:
     """The folder to really use for a pick. A missing, empty or existing-library folder is used
-    as it is; any other folder gets an ``Imagory`` subfolder so data never mixes with files."""
+    as it is; any other folder gets an ``Imagory`` subfolder so data never mixes with files.
+    A drive root is kept as it is too, so the check refuses it (not ``C:\\Imagory``)."""
     folder = Path(folder)
-    if not folder.exists() or is_library(folder) or _is_empty(folder):
+    if folder.parent == folder or not folder.exists() or is_library(folder) or _is_empty(folder):
         return folder
     return folder / SUBFOLDER
 
