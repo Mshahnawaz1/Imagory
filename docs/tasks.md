@@ -22,7 +22,7 @@ Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end
 
 ## Face recognition (V2, `docs/face-recognition.md`)
 
-On branch `feat/faces`, kept out of 0.3.0. Agent breakdown and status: `docs/face-recognition-todo.md`.
+Ships in 0.4.0 (decided 2026-11-28). Built on branch `feat/faces`, which merges into `release/v0.4.0` after phase 6. Agent breakdown and status: `docs/face-recognition-todo.md`.
 
 - [x] Phase 0: spikes (runtime, clustering, licences). Thresholds and detection size still wait for the author's labelled photos (`docs/archive/face-spike-eval.md`)
 - [x] Phase 2: extension format and install (manifest, install from file, Face recognition dialog, helper skeleton). Windows run still open
@@ -30,18 +30,17 @@ On branch `feat/faces`, kept out of 0.3.0. Agent breakdown and status: `docs/fac
 - [x] Phase 4: groups, naming and suggestions (helper `cluster`/`similar`, assignment rules, migration 9, Unnamed groups page, Takeout name chips, person Faces strip, Review suggestions, round face avatars, Re-group, people-edit lock while results are applied). Thresholds wait for the author's eval run; Windows run still open
 - [ ] Phase 5: viewer face boxes (`F`), info panel origins, performance pass at 100,000 photos (grouping 200k under 3 minutes), theme check by eye
 - [ ] Phase 6: extension builds in CI for Windows and Linux, `faces-v<version>` releases, docs, Windows checks
-- [ ] Phase 4: groups, naming and suggestions
 
-## Release 0.3.0
+## Release 0.4.0
 
-Steps in order, on `release/v0.3.0`. Notes: `docs/changelog/v0.3.0.md`.
+Steps in order, on `release/v0.4.0`. Notes: `docs/changelog/v0.4.0.md`.
 
-- [x] All Windows checks above done, or listed as known limits in the notes (2026-11-28: marked done by the author)
-- [x] Bump the version to 0.3.0 in `pyproject.toml` and `imagory/__init__.py`
-- [x] Check every bullet in `docs/changelog/v0.3.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
-- [x] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.3.0.md` entry (the notes without hashes), and the site docs
-- [x] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both (2026-11-28, both run)
-- [ ] Merge into `main`, tag `v0.3.0`, push, publish the GitHub release with both files
+- [ ] All Windows checks above done, or listed as known limits in the notes
+- [ ] Bump the version to 0.4.0 in `pyproject.toml` and `imagory/__init__.py`
+- [ ] Check every bullet in `docs/changelog/v0.4.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
+- [ ] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.4.0.md` entry (the notes without hashes), and the site docs
+- [ ] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both
+- [ ] Merge into `main`, tag `v0.4.0`, push, publish the GitHub release with both files
 - [ ] Start the next release branch and point CLAUDE.md at it
 
 ## Takeout cleanup: Windows checks
@@ -102,6 +101,7 @@ The feature is merged (see Completed). Still to check on real Windows, not WSL:
 
 ### Releases
 - [x] 0.2.0 (2026-11-12) and 0.2.1 (2026-11-13) published on GitHub
+- [ ] 0.3.0 (2026-11-28): merged into `main` and tagged `v0.3.0`; publish the GitHub release with `Imagory-0.3.0.exe` and `Imagory-0.3.0-linux-x86_64.tar.gz`
 
 ### Maintenance
 - [x] Refactor (2026-11-09): one baseline schema instead of development migrations, dead code removed, `db/`, `cleanup/` and `ui/main_window/` packages, `GLOSSARY.md`, docs reorganised (`docs/setup.md`, `docs/takeout-cleanup.md`, `docs/archive/`)

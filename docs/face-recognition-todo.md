@@ -11,9 +11,9 @@ edits this file and ticks the **Merged** column.
 
 ## Branches
 
-- **`feat/faces`** is the integration branch, made from `release/v0.3.0` on 2026-11-28. Faces are
-  V2, so it does **not** merge into `release/v0.3.0`. After 0.3.0 ships it is brought up to date
-  with `main` and keeps going.
+- **`feat/faces`** is the integration branch, made from `release/v0.3.0` on 2026-11-28. Faces ship
+  in **0.4.0** (author, 2026-11-28): `main` and `release/v0.4.0` were merged in on 2026-11-28, and
+  `feat/faces` merges into `release/v0.4.0` after phase 6.
 - Each agent works in its own git worktree on its own branch from `feat/faces`, named in the task
   table. The lead reviews every branch, runs the full tests and ruff, and merges it into
   `feat/faces` (`git merge --no-ff`). Nothing is pushed.

@@ -15,6 +15,12 @@ How to keep it up to date:
 - At release, date the version, and copy the version file without hashes to the site
   entry `frontend/src/content/changelog/<version>.md`.
 
+## 0.4.0 (unreleased, branch `release/v0.4.0`)
+
+- Optional on-device face recognition: find faces, name face groups, Takeout name suggestions, round face avatars.
+
+[Details](changelog/v0.4.0.md)
+
 ## 0.3.0 (2026-11-28)
 
 [Details](changelog/v0.3.0.md)
