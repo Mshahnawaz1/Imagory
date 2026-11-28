@@ -63,7 +63,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 | **V1.x** | Takeout cleanup: a deduplicated, metadata-preserving copy of an extracted Takeout (section 8.10) | Confirmed, planned |
 | **0.3.0** | Editable people: rename, merge, hide, delete, add or remove photos, reset to Takeout (section 8.9) | Confirmed, done |
 | **V1.5** | Takeout import from .zip files, including multi-part exports | Confirmed as after V1 |
-| **V2** | Face detection and recognition as a separate downloadable extension (`docs/face-recognition.md`) | Confirmed, ships in 0.4.0; in progress on branch `feat/faces` (spikes, install, detection runs, and groups and naming built; viewer, builds and release left) |
+| **V2** | Face detection and recognition as a separate downloadable extension (`docs/face-recognition.md`) | Confirmed, ships in 0.4.0; in progress on branch `feat/faces` (spikes, install, detection runs, groups and naming, and the viewer built; builds and release left) |
 
 ## 6. Architecture
 
