@@ -4,12 +4,16 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from pathlib import Path  # noqa: E402
+
 from PySide6.QtCore import QPoint, Qt  # noqa: E402
-from PySide6.QtGui import QMouseEvent  # noqa: E402
+from PySide6.QtGui import QColor, QMouseEvent, QPixmap  # noqa: E402
 from PySide6.QtWidgets import QInputDialog, QMessageBox  # noqa: E402
 
 from imagory import db  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
+from imagory.ui.people_page import PeoplePage, PersonBar  # noqa: E402
+from imagory.ui.photo_grid import ThumbnailProvider  # noqa: E402
 from imagory.ui.sidebar import SECTION_ROLE  # noqa: E402
 from tests.ui import test_people_ui as people_ui  # noqa: E402
 
@@ -175,3 +179,87 @@ def test_tiles_fill_rows():
     assert columns == (1000 + GAP) // (TILE_MIN + GAP)
     assert TILE_MIN <= side <= TILE_MAX
     assert columns * side + (columns - 1) * GAP <= 1000
+
+
+class ColourProvider(ThumbnailProvider):
+    """Hands out one flat colour pixmap and records which items it was asked for."""
+
+    def __init__(self, colour: str) -> None:
+        super().__init__()
+        self.pixmap = QPixmap(64, 64)
+        self.pixmap.fill(QColor(colour))
+        self.asked: list[object] = []
+
+    def thumbnail(self, index, item):
+        self.asked.append(item)
+        return self.pixmap
+
+
+FACE = db.FaceCrop(1, 10, "m", "ab" * 8, 0, Path("p.jpg"), (0.2, 0.2, 0.6, 0.6))
+PHOTO = db.GridPhoto(10, 1, "p.jpg", 64, 64, "JPEG", None, None, "cd" * 8)
+
+
+def test_covers_use_the_matching_provider_and_fall_back(qtbot):
+    photos, faces = ColourProvider("#0000FF"), ColourProvider("#FF0000")
+    page = PeoplePage(photos, face_crops=faces)
+    qtbot.addWidget(page)
+    page.resize(500, 400)
+    page.set_people(
+        [
+            (db.Person(1, "Ana", 3), FACE),
+            (db.Person(2, "Bo", 2), PHOTO),
+            (db.Person(3, "Cy", 1), None),
+        ]
+    )
+    page.show()
+    ana, bo, cy = page.shown.tiles
+    assert ana.grab().toImage().pixelColor(ana.width() // 2, 30).red() > 200
+    assert bo.grab().toImage().pixelColor(bo.width() // 2, 30).blue() > 200
+    assert faces.asked and all(item is FACE for item in faces.asked)
+    assert photos.asked and all(item is PHOTO for item in photos.asked)
+
+
+def test_avatars_are_round(qtbot):
+    photos = ColourProvider("#0000FF")
+    page = PeoplePage(photos)
+    qtbot.addWidget(page)
+    page.resize(500, 400)
+    page.set_people([(db.Person(2, "Bo", 2), PHOTO)])
+    page.show()
+    tile = page.shown.tiles[0]
+    image = tile.grab().toImage()
+    corner = image.pixelColor(2, 2)
+    assert corner.blue() - corner.red() < 50  # the square's corner is outside the circle
+    assert image.pixelColor(image.width() // 2, 30).blue() > 200
+
+
+def test_face_cover_without_a_face_provider_shows_the_initial(qtbot):
+    page = PeoplePage(ColourProvider("#0000FF"))
+    qtbot.addWidget(page)
+    page.set_people([(db.Person(1, "Ana", 3), FACE)])
+    assert page.cover_pixmap(FACE) is None
+
+
+def test_person_bar_avatar_uses_a_face_crop_then_a_photo(qtbot):
+    photos, faces = ColourProvider("#0000FF"), ColourProvider("#FF0000")
+    bar = PersonBar(photos, face_crops=faces)
+    qtbot.addWidget(bar)
+    bar.show()
+    bar.set_person(db.Person(1, "Ana", 3), FACE, [])
+    assert bar.avatar.grab().toImage().pixelColor(20, 20).red() > 200
+    bar.set_person(db.Person(1, "Ana", 3), PHOTO, [])
+    assert bar.avatar.grab().toImage().pixelColor(20, 20).blue() > 200
+    bar.set_person(db.Person(1, "Ana", 3), None, [])  # the initial: neither picture
+    pixel = bar.avatar.grab().toImage().pixelColor(20, 3)
+    assert abs(pixel.red() - pixel.blue()) < 50  # a grey tile with a letter, no picture
+
+
+def test_late_face_crops_repaint_the_tiles(qtbot):
+    faces = ColourProvider("#FF0000")
+    page = PeoplePage(ColourProvider("#0000FF"), face_crops=faces)
+    qtbot.addWidget(page)
+    page.set_people([(db.Person(1, "Ana", 3), FACE)])
+    page.show()
+    before = len(faces.asked)
+    faces.ready.emit(0)
+    qtbot.waitUntil(lambda: len(faces.asked) > before)
