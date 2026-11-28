@@ -1,6 +1,6 @@
 """Help > Face recognition: what the optional extension is; installing, verifying and removing
-it; and the face run controls (Find faces, Pause, Retry failed, Low impact, Delete all face
-data), which the window's face controller carries out. Slow steps run on a worker thread.
+it; and the face run controls (Find faces, Pause, Retry failed, Low impact, Re-group, Delete all
+face data), which the window's face controller carries out. Slow steps run on a worker thread.
 This dialog makes no network calls: it only hands the release page's address to the system
 browser when the user clicks."""
 
@@ -52,6 +52,7 @@ LOW_IMPACT_TIP = (
     "Use half the processor threads, so the computer stays responsive. "
     "Takes longer. Applies from the next run."
 )
+REGROUP_NOTE = "Re-group sorts all unnamed faces into groups afresh. Names you gave stay."
 
 
 class _Job(QThread):
@@ -148,9 +149,12 @@ class FacesDialog(QDialog):
         self.low_impact = QCheckBox("Low impact", self)
         self.low_impact.setToolTip(LOW_IMPACT_TIP)
         self.low_impact.setChecked(faces.low_impact)
+        self.regroup_button = QPushButton("Re-group", self)
+        self.regroup_note = self._label(REGROUP_NOTE)
         self.delete_button = QPushButton("Delete all face data…", self)
         self.find_button.clicked.connect(self.find_or_pause)
         self.retry_button.clicked.connect(faces.retry_failed)
+        self.regroup_button.clicked.connect(lambda: faces.start(regroup=True))
         self.low_impact.toggled.connect(faces.set_low_impact)
         self.delete_button.clicked.connect(self.delete_face_data)
         faces.changed.connect(self._on_run_changed)
@@ -158,7 +162,7 @@ class FacesDialog(QDialog):
         faces.window.scan_state_changed.connect(self._set_busy_state)
 
         run_row = QHBoxLayout()
-        for widget in (self.find_button, self.retry_button, self.low_impact):
+        for widget in (self.find_button, self.retry_button, self.regroup_button, self.low_impact):
             run_row.addWidget(widget)
         run_row.addStretch(1)
         run_row.addWidget(self.delete_button)
@@ -171,6 +175,7 @@ class FacesDialog(QDialog):
         for widget in (self.heading, self.intro, self.details, self.counts):
             layout.addWidget(widget)
         layout.addLayout(run_row)
+        layout.addWidget(self.regroup_note)
         for widget in (self.status, self.error):
             layout.addWidget(widget)
         layout.addLayout(row)
@@ -220,6 +225,9 @@ class FacesDialog(QDialog):
         runnable = self.faces.ready() is not None
         self.find_button.setVisible(runnable)
         self.low_impact.setVisible(runnable)
+        regroup = runnable and self.faces.first_run_done
+        self.regroup_button.setVisible(regroup)
+        self.regroup_note.setVisible(regroup)
         self._set_busy_state()
 
     def _installed_text(self, inst: extension.Installed, missing: bool) -> str:
@@ -238,12 +246,19 @@ class FacesDialog(QDialog):
         self.uninstall_button.setEnabled(idle and not running)  # its program is in use
         blocked = self.faces.blocked_reason()
         pausing = running and self.faces.thread.pause_requested
-        self.find_button.setText("Pausing…" if pausing else "Pause" if running else "Find faces")
-        self.find_button.setEnabled(idle and not pausing and (running or blocked is None))
+        grouping = running and self.faces.grouping  # a group step can't be paused
+        text = "Pause" if running else "Find faces"
+        if grouping or pausing:
+            text = "Grouping…" if grouping else "Pausing…"
+        self.find_button.setText(text)
+        self.find_button.setEnabled(
+            idle and not pausing and not grouping and (running or blocked is None)
+        )
         can_change = idle and not running and blocked is None
         errors = self._counts.errors if self._counts is not None else 0
         self.retry_button.setVisible(self.find_button.isVisibleTo(self) and errors > 0)
         self.retry_button.setEnabled(can_change)
+        self.regroup_button.setEnabled(can_change)
         self.low_impact.setEnabled(not running)  # a run keeps its thread count
         self.delete_button.setEnabled(can_change)
         self._show_counts_text(blocked)

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from imagory import db, paths  # noqa: E402
 from imagory.faces import extension  # noqa: E402
-from imagory.ui import faces_dialog  # noqa: E402
+from imagory.ui import faces_dialog, faces_thread  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("qapp")
@@ -205,3 +205,38 @@ def test_help_menu_opens_the_dialog(window, fake, monkeypatch):
     window.faces_action.trigger()
     assert len(opened) == 1 and opened[0].library_root == window.library_root
     assert opened[0].faces is window.faces
+
+
+def test_re_group_is_offered_once_a_first_run_is_done(qtbot, dialog, fake, window):
+    fake.installed = fake.target
+    dialog.refresh()
+    idle(qtbot, dialog)
+    assert dialog.find_button.isVisible()
+    assert not dialog.regroup_button.isVisible() and not dialog.regroup_note.isVisible()
+
+    db.set_setting(window.conn, faces_thread.FIRST_RUN_DONE, "1")
+    dialog.refresh()
+    assert dialog.regroup_button.isVisible() and dialog.regroup_button.isEnabled()
+    assert dialog.regroup_note.text() == faces_dialog.REGROUP_NOTE
+
+    window.cleanup.thread = object()  # as if a cleanup were running
+    try:
+        dialog.refresh()
+        assert not dialog.regroup_button.isEnabled()
+    finally:
+        window.cleanup.thread = None
+
+    fake.installed = None  # uninstalled: nothing to re-group with
+    dialog.refresh()
+    assert not dialog.regroup_button.isVisible()
+
+
+def test_re_group_starts_a_run_that_re_groups(qtbot, dialog, fake, window, monkeypatch):
+    fake.installed = fake.target
+    db.set_setting(window.conn, faces_thread.FIRST_RUN_DONE, "1")
+    dialog.refresh()
+    idle(qtbot, dialog)
+    started = []
+    monkeypatch.setattr(window.faces, "start", lambda **kw: started.append(kw))
+    dialog.regroup_button.click()
+    assert started == [{"regroup": True}]

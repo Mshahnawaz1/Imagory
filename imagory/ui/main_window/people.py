@@ -1,5 +1,6 @@
 """Editing people (PRD §8.9): the People menu, the sidebar's person menu, and the per-source
-reset. Like albums, every edit is locked while a scan or a cleanup runs."""
+reset. Like albums, every edit is locked while a scan or a cleanup runs, and also while a group
+step writes its results (``window.people_locked``)."""
 
 from __future__ import annotations
 
@@ -57,12 +58,13 @@ class PeopleController:
         return [(p, self.cover(p.id)) for p in db.list_people(self.window.conn)]
 
     def update_actions(self) -> None:
-        idle = not self.window.busy
+        idle = not self.window.people_locked
         selected = idle and self.window.grid.selected_count() > 0
         self.add_action.setEnabled(selected)
         self.remove_action.setEnabled(selected and self.shown_person() is not None)
         self.reset_all_action.setEnabled(idle)
         self.show_all_action.setEnabled(not self.window.scanning)
+        self.window.person_bar.set_actions_enabled(idle)
 
     # --- menus --------------------------------------------------------------------------
 
@@ -101,7 +103,7 @@ class PeopleController:
         ]
 
     def _add_person_actions(self, menu: QMenu, person: db.Person) -> None:
-        idle = not self.window.busy
+        idle = not self.window.people_locked
         for text, slot in self.person_actions(person):
             action = menu.addAction(text)
             action.setEnabled(idle)
@@ -112,7 +114,7 @@ class PeopleController:
     def add_selection_interactive(self) -> None:
         window = self.window
         ids = window.selected_photo_ids()
-        if window.busy or not ids:
+        if window.people_locked or not ids:
             return
         names = sorted((p.name for p in db.list_people(window.conn)), key=str.casefold)
         name, ok = QInputDialog.getItem(
@@ -127,7 +129,7 @@ class PeopleController:
     def remove_selection(self) -> None:
         window = self.window
         ids, person = window.selected_photo_ids(), self.shown_person()
-        if window.busy or not ids or person is None:
+        if window.people_locked or not ids or person is None:
             return
         removed = db.remove_photos_from_person(window.conn, person.id, ids)
         self._changed(f"Removed {_plural(removed)} from “{person.name}”.")
@@ -136,7 +138,7 @@ class PeopleController:
 
     def rename_interactive(self, person: db.Person) -> None:
         window = self.window
-        if window.busy:
+        if window.people_locked:
             return
         name, ok = QInputDialog.getText(window, "Rename person", "Name:", text=person.name)
         if not ok or not name.strip() or name.strip() == person.name:
@@ -152,7 +154,7 @@ class PeopleController:
 
     def merge_interactive(self, person: db.Person) -> None:
         window = self.window
-        if window.busy:
+        if window.people_locked:
             return
         others = sorted(
             (p for p in db.list_people(window.conn) if p.id != person.id),
@@ -190,14 +192,14 @@ class PeopleController:
         self._changed()
 
     def toggle_hidden(self, person: db.Person) -> None:
-        if self.window.busy:
+        if self.window.people_locked:
             return
         db.set_person_hidden(self.window.conn, person.id, not person.hidden)
         self._changed()
 
     def delete_interactive(self, person: db.Person) -> None:
         window = self.window
-        if window.busy:
+        if window.people_locked:
             return
         answer = QMessageBox.question(
             window,
@@ -217,7 +219,7 @@ class PeopleController:
 
     def reset_source_interactive(self, source: db.Source) -> None:
         window = self.window
-        if window.busy:
+        if window.people_locked:
             return
         answer = QMessageBox.question(
             window,
@@ -235,7 +237,7 @@ class PeopleController:
 
     def reset_all_interactive(self) -> None:
         window = self.window
-        if window.busy:
+        if window.people_locked:
             return
         answer = QMessageBox.question(
             window,
