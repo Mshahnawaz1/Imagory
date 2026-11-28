@@ -149,12 +149,19 @@ class FacesStrip(QWidget):
         crops.ready.connect(lambda _i: [t.update() for t in self._tiles])
 
     def set_person(self, name: str, faces: Sequence[PersonFace]) -> None:
+        """Show the faces; those still present stay selected (the strip is rebuilt after every
+        edit and grid reload)."""
+        kept = {t.crop.face_id for t in self._tiles if t.selected}
+        anchor = self._tiles[self._anchor].crop.face_id if self._anchor is not None else None
         for tile in self._tiles:
             tile.deleteLater()
         self._tiles = []
         self._anchor = None
         for i, face in enumerate(faces):
             tile = _StripCrop(face, i, self.crops)
+            tile.selected = face.crop.face_id in kept
+            if face.crop.face_id == anchor:
+                self._anchor = i
             tile.clicked.connect(lambda mods, t=tile: self._on_click(t, mods))
             self._row.insertWidget(i, tile)
             self._tiles.append(tile)
@@ -288,6 +295,7 @@ class ReviewSuggestionsDialog(QDialog):
         self.done_button.setDefault(True)
         self.done_button.clicked.connect(self._done)
         close = QPushButton("Close", self)
+        close.setAutoDefault(False)  # only Done is the default, even when Close has focus
         close.clicked.connect(self.reject)
         footer = QHBoxLayout()
         footer.addWidget(self.page_label, 1)

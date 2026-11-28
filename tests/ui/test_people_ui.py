@@ -85,6 +85,14 @@ def test_sidebar_lists_people_and_click_filters_grid(window, qtbot):
     assert len(window.photos) == 6
 
 
+def test_status_text_is_singular_for_one_photo(window, qtbot):
+    tag(window.conn, "0.jpg", "Cleo")
+    window.refresh_sidebar()
+    window.sidebar._on_clicked(person_items(window)[0])
+    wait_loaded(qtbot, window)
+    assert window.status_label.text().startswith("1 photo matches the filter")
+
+
 def test_filter_bar_person_combo_chip_and_clear(window, qtbot):
     tag(window.conn, "2.jpg", "Cleo")
     window.refresh_sidebar()

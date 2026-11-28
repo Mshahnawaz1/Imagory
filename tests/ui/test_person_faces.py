@@ -89,10 +89,21 @@ def test_not_button_follows_the_selection_and_emits_ids(qtbot):
 def test_new_person_clears_the_selection(qtbot):
     strip = make_strip(qtbot, "confirmed", "confirmed")
     click(strip.tiles()[0])
-    strip.set_person("Bo", faces("confirmed"))
+    strip.set_person("Bo", [db.PersonFace(crop(9), "confirmed")])
     assert strip.selected_ids() == []
     assert strip.reject_button.text() == "Not Bo"
     assert not strip.reject_button.isEnabled()
+
+
+def test_a_refresh_keeps_the_selected_faces_that_are_still_there(qtbot):
+    strip = make_strip(qtbot, "confirmed", "confirmed", "confirmed")
+    click(strip.tiles()[2])
+    click(strip.tiles()[0], CTRL)
+    strip.set_person("Ana", faces("confirmed", "confirmed"))  # face 3 is gone
+    assert strip.selected_ids() == [1]
+    assert strip.reject_button.isEnabled()
+    click(strip.tiles()[1], SHIFT)  # the anchor survived too
+    assert strip.selected_ids() == [1, 2]
 
 
 def test_use_as_cover_from_the_context_menu(qtbot):
@@ -232,3 +243,17 @@ def test_review_dialog_shows_a_name_with_markup_as_text(qtbot, tmp_path):
     dialog = ReviewSuggestionsDialog("<i>Bo</i> & Co", FaceCrops(tmp_path))
     qtbot.addWidget(dialog)
     assert "&lt;i&gt;Bo&lt;/i&gt; &amp; Co" in dialog.intro.text()
+
+
+def test_only_done_is_the_default_button_of_the_review_dialog(qtbot, tmp_path):
+    from PySide6.QtWidgets import QPushButton
+
+    from imagory.ui.face_crops import FaceCrops
+
+    dialog = ReviewSuggestionsDialog("Bo", FaceCrops(tmp_path))
+    qtbot.addWidget(dialog)
+    dialog.set_candidates([crop(1)])
+    dialog.show()
+    buttons = {b.text(): b for b in dialog.findChildren(QPushButton)}
+    assert buttons["Done"].isDefault()
+    assert not buttons["Close"].autoDefault() and not buttons["Close"].isDefault()

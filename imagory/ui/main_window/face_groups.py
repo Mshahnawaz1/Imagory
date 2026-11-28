@@ -128,12 +128,11 @@ class FaceGroupsController:
         name = name.strip()
         if self.window.people_locked or not name or not group_ids:
             return
-        existing = next(
-            (p for p in db.list_people(conn) if p.name.casefold() == name.casefold()), None
-        )
+        existing = db.person_meant_by(conn, name)
         if existing is None:
             person_id = db.find_or_create_person(conn, name)
         else:
+            name = existing.name
             these = "this group" if len(group_ids) == 1 else f"these {len(group_ids)} groups"
             answer = QMessageBox.question(
                 self.window,

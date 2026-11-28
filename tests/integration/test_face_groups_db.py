@@ -465,3 +465,19 @@ def test_delete_all_face_data_after_grouping_keeps_takeout_and_manual_people(con
 
     links = {tuple(r) for r in conn.execute("SELECT photo_id, person_id, origin FROM photo_people")}
     assert links == {(photo, ana, "takeout"), (other, bo, "manual")}
+
+
+def test_person_meant_by_finds_a_name_an_alias_and_people_without_photos(conn):
+    ana = person(conn, "Ana")
+    db.rename_person(conn, ana, "Anna")
+    bo = person(conn, "Bo")
+    db.set_person_hidden(conn, bo, True)
+    gone = person(conn, "Cy")
+    db.delete_person(conn, gone)
+
+    assert db.person_meant_by(conn, " anna ").id == ana  # own name, any case, trimmed
+    assert db.person_meant_by(conn, "ANA").id == ana  # alias of the old name
+    found = db.person_meant_by(conn, "bo")  # hidden and no visible photos
+    assert (found.id, found.hidden, found.photo_count) == (bo, True, 0)
+    assert db.person_meant_by(conn, "Cy") is None  # a deleted person's alias means nobody
+    assert db.person_meant_by(conn, "Dee") is None
