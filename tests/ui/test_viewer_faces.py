@@ -57,6 +57,19 @@ def test_f_toggles_the_boxes_across_photos_and_they_start_off(qtbot, conn, tmp_p
     assert not viewer.canvas.faces_visible  # opening the viewer again starts with boxes off
 
 
+def test_the_faces_button_shows_only_with_faces_and_follows_f(qtbot, conn, tmp_path):
+    viewer, _ = make_viewer(qtbot, conn, tmp_path)
+    assert viewer.faces_button.isHidden()  # no faces, no button
+    viewer.set_faces([ANA])
+    assert not viewer.faces_button.isHidden() and not viewer.faces_button.isChecked()
+    viewer.faces_button.click()
+    assert viewer.canvas.faces_visible
+    qtbot.keyClick(viewer, Qt.Key.Key_F)
+    assert not viewer.canvas.faces_visible and not viewer.faces_button.isChecked()
+    viewer.set_faces([])
+    assert viewer.faces_button.isHidden()
+
+
 def test_boxes_paint_and_follow_zoom_and_pan(qtbot, conn, tmp_path):
     viewer, _ = make_viewer(qtbot, conn, tmp_path)
     canvas = viewer.canvas

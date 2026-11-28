@@ -1,7 +1,8 @@
 """Photo viewer: fit to window, zoom and pan, info panel, Left/Right to move.
 
 Zoom with the wheel, double-click or +/-; drag to pan; 0 returns to fit; I toggles the
-info panel; F toggles face boxes (click a box for its menu). EXIF orientation is applied.
+info panel; F or the Faces button toggles face boxes (click a box for its menu). EXIF
+orientation is applied.
 The viewer only ever reads photo files and never reads face data itself.
 
 Back (button, Esc, Backspace, or the mouse back button) returns to the grid.
@@ -367,15 +368,25 @@ class PhotoViewer(QWidget):
         self.info_button.setToolTip("Show or hide the photo details (I)")
         self.info_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.info_button.toggled.connect(self.set_info_visible)
+        self.faces_button = QPushButton("Faces", self)
+        self.faces_button.setCheckable(True)
+        self.faces_button.setToolTip("Show or hide face boxes (F)")
+        self.faces_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.faces_button.toggled.connect(self.set_faces_visible)
+        self.faces_button.hide()  # only while the photo has faces
         self.info_panel = InfoPanel(self)
         self.info_panel.hide()
         self.info_panel.reveal_requested.connect(lambda loc: show_in_explorer(full_path(loc)))
         self.status = QLabel(self)
         self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        # A long file name is cut off rather than making the window wider.
+        self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         top = QHBoxLayout()
         top.setContentsMargins(8, 4, 8, 4)
+        top.setSpacing(6)
         top.addWidget(self.back_button)
         top.addWidget(self.status, 1)
+        top.addWidget(self.faces_button)
         top.addWidget(self.info_button)
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
@@ -438,8 +449,14 @@ class PhotoViewer(QWidget):
         self._refresh_info()
 
     def set_faces(self, faces: list[PhotoFace]) -> None:
-        """The showing photo's face boxes, drawn while F has them on."""
+        """The showing photo's face boxes, drawn while F or the Faces button has them on."""
         self.canvas.set_faces(faces)
+        self.faces_button.setVisible(bool(faces))
+
+    def set_faces_visible(self, visible: bool) -> None:
+        self.canvas.set_faces_visible(visible)
+        if self.faces_button.isChecked() != visible:
+            self.faces_button.setChecked(visible)
 
     def close_viewer(self) -> None:
         self.closed.emit(self._row)
@@ -447,7 +464,7 @@ class PhotoViewer(QWidget):
     def show_photo(self, photos: list[GridPhoto], sources: dict[int, Source], row: int) -> None:
         self._photos = photos
         self._sources = sources
-        self.canvas.set_faces_visible(False)  # boxes start off each time the viewer opens
+        self.set_faces_visible(False)  # boxes start off each time the viewer opens
         self._go(row)
         self.setFocus()
 
@@ -458,7 +475,7 @@ class PhotoViewer(QWidget):
         photo = self._photos[self._row]
         self._update_status(photo)
         self._refresh_info()
-        self.canvas.set_faces([])
+        self.set_faces([])
         self.photoShown.emit(photo.photo_id)
         self._token += 1
         self._pool.clear()
@@ -525,7 +542,7 @@ class PhotoViewer(QWidget):
         elif key == Qt.Key.Key_I:
             self.set_info_visible(self.info_panel.isHidden())
         elif key == Qt.Key.Key_F:
-            self.canvas.set_faces_visible(not self.canvas.faces_visible)
+            self.set_faces_visible(not self.canvas.faces_visible)
         else:
             super().keyPressEvent(event)
 

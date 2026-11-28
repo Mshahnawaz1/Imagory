@@ -376,6 +376,7 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
     yield 300
     faces = viewer.canvas._faces
     check([f.name for f in faces] == ["Ana"], f"the viewer shows Ana's face box: {faces}")
+    check(viewer.faces_button.isChecked(), "the Faces button follows F")
     menu = [a.text() for a in window.face_groups.face_menu(faces[0].face_id).actions()]
     check(menu == ["Name this face…", "Not Ana", "Hide this face"], f"the box menu: {menu}")
     shot("07-viewer-face-confirmed")
