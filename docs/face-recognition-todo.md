@@ -697,7 +697,7 @@ settled ones.
 | 2026-11-28 | E3 assignment rules, `db/face_groups.py`, people edits with faces merged (agent's suite: 963 passed, 4 skipped). Lead fix: a merge resyncs the target's face photos too (a target auto face the source rejected kept a stale link) | `ca66fcb`, `a71bd2f` |
 | 2026-11-28 | Wave 4a merged. Wave 4b started: E6a grouping step, Re-group, apply lock (Opus) | — |
 | 2026-11-28 | Full suite on `feat/faces` after E2, E1f, E4, E5: 958 passed, 4 skipped, 1 failed (`test_scan_after_the_user_paused_does_not_resume`). Lead diagnosis: a test race, not an app bug (the paused run stops and the tiny scan starts and ends within one `waitUntil` poll); reproduced 1 in 12. Handed to E6a, which owns that test file | `43af959` |
-| 2026-11-28 | E6a grouping step, Re-group, apply lock, `SimilarThread` merged (agent's suite: 1050 passed, 4 skipped); the scan test race fixed (20 runs each). Lead: migration 9 adds `faces(group_id)`; `db.transaction` uses `BEGIN IMMEDIATE` | `24bb96d`, LEADFIX |
+| 2026-11-28 | E6a grouping step, Re-group, apply lock, `SimilarThread` merged (agent's suite: 1050 passed, 4 skipped); the scan test race fixed (20 runs each). Lead: migration 9 adds `faces(group_id)`; `db.transaction` uses `BEGIN IMMEDIATE` | `24bb96d`, `e27e1ac` |
 
 ## Decisions log (lead)
 
