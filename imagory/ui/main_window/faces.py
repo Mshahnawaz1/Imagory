@@ -208,7 +208,11 @@ class FacesController(QObject):
         self._resume = False
         if self.window.closing:
             return
-        self.window.status_label.setText("Finding faces stopped with a problem.")
+        self.window.status_label.setText(
+            "Finding faces stopped with a problem. Details are in the log (Help > Open log folder)."
+        )
+        if self._auto:  # a run the user didn't start reports only in the status bar
+            return
         QMessageBox.warning(
             self.window,
             "Finding faces stopped",

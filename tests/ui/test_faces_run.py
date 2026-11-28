@@ -344,3 +344,13 @@ def test_a_helper_that_fails_is_reported(window, qtbot, boxes, monkeypatch):
     wait_run(window, qtbot)
     assert boxes["warning"] and "stopped" in boxes["warning"][0][1]
     assert "problem" in window.status_label.text()
+
+
+def test_an_automatic_run_that_fails_reports_only_in_the_status_bar(
+    window, qtbot, boxes, monkeypatch
+):
+    monkeypatch.setattr(extension, "helper_command", lambda i: command("crash-after-1"))
+    window.faces.start(auto=True)
+    wait_run(window, qtbot)
+    assert boxes["warning"] == []
+    assert "problem" in window.status_label.text()
