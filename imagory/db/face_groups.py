@@ -49,6 +49,17 @@ class FaceGroup:
 
 
 @dataclass(frozen=True)
+class PhotoFace:
+    """One face box on the photo the viewer shows."""
+
+    face_id: int
+    box: tuple[float, float, float, float]  # fractions of the oriented photo, like FaceCrop.box
+    person_id: int | None  # None: unnamed; hidden people count as unnamed
+    name: str | None
+    assignment: str | None  # 'auto', 'confirmed' or None
+
+
+@dataclass(frozen=True)
 class PersonFace:
     crop: FaceCrop
     assignment: str  # 'auto' or 'confirmed'
@@ -268,6 +279,19 @@ def set_group_hidden(conn: sqlite3.Connection, group_id: int, hidden: bool) -> N
         conn.execute("UPDATE face_groups SET hidden = ? WHERE id = ?", (int(hidden), group_id))
 
 
+def hide_faces(conn: sqlite3.Connection, face_ids: Iterable[int]) -> None:
+    """Hide this face: hidden, out of its person and group, its photo's face links re-synced.
+    Grouping skips hidden faces."""
+    ids = list(face_ids)
+    with transaction(conn):
+        conn.executemany(
+            "UPDATE faces SET hidden = 1, person_id = NULL, assignment = NULL, group_id = NULL "
+            "WHERE id = ?",
+            [(face_id,) for face_id in ids],
+        )
+        sync_face_links(conn, _photos_of(conn, ids))
+
+
 def set_cover_face(conn: sqlite3.Connection, person_id: int, face_id: int | None) -> None:
     """Use a face as the person's cover, or None for the automatic choice."""
     with transaction(conn):
@@ -353,6 +377,20 @@ def group_rejected_people(conn: sqlite3.Connection, model_id: str) -> dict[int, 
     ):
         rejected.setdefault(group_id, set()).add(person_id)
     return rejected
+
+
+def photo_faces(conn: sqlite3.Connection, photo_id: int, model_id: str) -> list[PhotoFace]:
+    """The photo's unhidden faces of the model, left to right."""
+    rows = conn.execute(
+        "SELECT fa.id, fa.box_x, fa.box_y, fa.box_w, fa.box_h, pe.id, pe.name, fa.assignment "
+        "FROM faces fa LEFT JOIN people pe ON pe.id = fa.person_id AND pe.hidden = 0 "
+        "WHERE fa.photo_id = ? AND fa.model_id = ? AND fa.hidden = 0 ORDER BY fa.box_x, fa.id",
+        (photo_id, model_id),
+    )
+    return [
+        PhotoFace(r[0], (r[1], r[2], r[3], r[4]), r[5], r[6], r[7] if r[5] is not None else None)
+        for r in rows
+    ]
 
 
 def person_faces(conn: sqlite3.Connection, person_id: int, model_id: str) -> list[PersonFace]:

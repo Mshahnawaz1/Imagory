@@ -1,7 +1,8 @@
 """Photo viewer: fit to window, zoom and pan, info panel, Left/Right to move.
 
 Zoom with the wheel, double-click or +/-; drag to pan; 0 returns to fit; I toggles the
-info panel. EXIF orientation is applied. The viewer only ever reads photo files.
+info panel; F toggles face boxes (click a box for its menu). EXIF orientation is applied.
+The viewer only ever reads photo files and never reads face data itself.
 
 Back (button, Esc, Backspace, or the mouse back button) returns to the grid.
 """
@@ -14,8 +15,10 @@ from pathlib import Path
 
 from PySide6.QtCore import (
     QObject,
+    QPoint,
     QPointF,
     QRect,
+    QRectF,
     QRunnable,
     QSize,
     Qt,
@@ -23,11 +26,13 @@ from PySide6.QtCore import (
     Signal,
 )
 from PySide6.QtGui import (
+    QColor,
     QImage,
     QKeyEvent,
     QMouseEvent,
     QPainter,
     QPalette,
+    QPen,
     QPixmap,
     QWheelEvent,
 )
@@ -41,7 +46,7 @@ from PySide6.QtWidgets import (
 )
 
 from imagory import db
-from imagory.db import GridPhoto, Source
+from imagory.db import GridPhoto, PhotoFace, Source
 from imagory.ui.grid import display_name, format_date
 from imagory.ui.images import load_qimage
 from imagory.ui.info_panel import InfoPanel, full_path, show_in_explorer
@@ -69,6 +74,32 @@ class _LoadTask(QRunnable):
 
 
 MAX_ZOOM = 16.0
+CLICK_SLOP = 4  # points a press may move and still count as a click, not a drag
+_SHADE = QColor(0, 0, 0, 140)  # under face boxes and lighter names, whatever the photo
+_LIGHT_INK = QColor(255, 255, 255, 190)
+
+Box = tuple[float, float, float, float]  # left, top, width, height
+
+
+def image_rect(
+    image_size: tuple[int, int],
+    widget_size: tuple[int, int],
+    scale: float,
+    offset: tuple[float, float],
+) -> Box:
+    """Where an image drawn at ``scale`` points per pixel, its centre ``offset`` from the
+    widget's centre, lies in the widget, in widget points."""
+    width, height = image_size[0] * scale, image_size[1] * scale
+    left = widget_size[0] / 2 + offset[0] - width / 2
+    top = widget_size[1] / 2 + offset[1] - height / 2
+    return (left, top, width, height)
+
+
+def face_rect(box: Box, image: Box) -> Box:
+    """A face box in fractions of the image, in widget points, given the image's rect."""
+    x, y, w, h = box
+    left, top, width, height = image
+    return (left + x * width, top + y * height, w * width, h * height)
 
 
 class ImageCanvas(QWidget):
@@ -79,6 +110,7 @@ class ImageCanvas(QWidget):
     """
 
     zoomed_in = Signal()  # the view went past fit: a full-resolution image is useful now
+    faceClicked = Signal(int, QPoint)  # face id, global position of the click
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -88,6 +120,9 @@ class ImageCanvas(QWidget):
         self._zoom = 1.0
         self._offset = QPointF(0, 0)  # of the image centre from the widget centre
         self._drag_from: QPointF | None = None
+        self._press_at: QPointF | None = None
+        self._faces: list[PhotoFace] = []
+        self._faces_visible = False
         self.message = ""
 
     @property
@@ -97,6 +132,37 @@ class ImageCanvas(QWidget):
     @property
     def offset(self) -> QPointF:
         return QPointF(self._offset)
+
+    @property
+    def faces_visible(self) -> bool:
+        return self._faces_visible
+
+    def set_faces(self, faces: list[PhotoFace]) -> None:
+        self._faces = list(faces)
+        self.update()
+
+    def set_faces_visible(self, visible: bool) -> None:
+        self._faces_visible = visible
+        self.update()
+
+    def face_rects(self) -> list[tuple[PhotoFace, QRectF]]:
+        """The faces drawn, each with its box in widget points (none while boxes are off)."""
+        if not self._faces_visible or self._image.isNull():
+            return []
+        image = image_rect(
+            (self._image.width(), self._image.height()),
+            (self.width(), self.height()),
+            self._fit_scale() * self._zoom,
+            (self._offset.x(), self._offset.y()),
+        )
+        return [(face, QRectF(*face_rect(face.box, image))) for face in self._faces]
+
+    def face_at(self, pos: QPointF) -> int | None:
+        """The id of the drawn face box under ``pos``, if any."""
+        for face, rect in reversed(self.face_rects()):
+            if rect.contains(pos):
+                return face.face_id
+        return None
 
     def set_image(self, image: QImage, message: str = "", keep_view: bool = False) -> None:
         self._image = image
@@ -168,6 +234,8 @@ class ImageCanvas(QWidget):
         event.accept()
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._press_at = event.position()
         if event.button() == Qt.MouseButton.LeftButton and self._zoom > 1.0:
             self._drag_from = event.position()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
@@ -184,6 +252,12 @@ class ImageCanvas(QWidget):
             super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            press, self._press_at = self._press_at, None
+            if press is not None and (event.position() - press).manhattanLength() <= CLICK_SLOP:
+                face_id = self.face_at(event.position())
+                if face_id is not None:
+                    self.faceClicked.emit(face_id, event.globalPosition().toPoint())
         if self._drag_from is not None and event.button() == Qt.MouseButton.LeftButton:
             self._drag_from = None
             self.unsetCursor()
@@ -218,7 +292,12 @@ class ImageCanvas(QWidget):
             painter.drawImage(
                 QPointF(-self._image.width() / 2, -self._image.height() / 2), self._image
             )
-            return
+            painter.resetTransform()
+        else:
+            self._paint_fitted(painter)
+        self._paint_faces(painter)
+
+    def _paint_fitted(self, painter: QPainter) -> None:
         dpr = self.devicePixelRatioF()
         if self._scaled is None:
             target = QSize(round(self.width() * dpr), round(self.height() * dpr))
@@ -239,9 +318,41 @@ class ImageCanvas(QWidget):
         )
         painter.drawPixmap(rect, self._scaled)
 
+    def _paint_faces(self, painter: QPainter) -> None:
+        """Each face's box, with its name (or "Unnamed") under it: confirmed names solid in
+        the theme's highlight, auto names and Unnamed lighter on a translucent shade."""
+        palette = self.palette()
+        accent = palette.color(QPalette.ColorRole.Highlight)
+        metrics = painter.fontMetrics()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for face, rect in self.face_rects():
+            confirmed = face.assignment == "confirmed"
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(_SHADE, 4))  # keeps the box visible on light and dark photos
+            painter.drawRoundedRect(rect, 3, 3)
+            painter.setPen(QPen(accent, 2))
+            painter.drawRoundedRect(rect, 3, 3)
+            text = metrics.elidedText(
+                face.name or "Unnamed", Qt.TextElideMode.ElideRight, max(120, round(rect.width()))
+            )
+            label = QRectF(0, 0, metrics.horizontalAdvance(text) + 12, metrics.height() + 4)
+            label.moveCenter(QPointF(rect.center().x(), 0))
+            label.moveTop(min(rect.bottom() + 4, self.height() - label.height()))
+            if confirmed:
+                fill, ink = accent, palette.color(QPalette.ColorRole.HighlightedText)
+            else:
+                fill, ink = _SHADE, _LIGHT_INK
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(fill)
+            painter.drawRoundedRect(label, label.height() / 2, label.height() / 2)
+            painter.setPen(ink)
+            painter.drawText(label, Qt.AlignmentFlag.AlignCenter, text)
+
 
 class PhotoViewer(QWidget):
     closed = Signal(int)  # row that was showing
+    photoShown = Signal(int)  # photo id: a new photo is showing, its faces are wanted
+    faceClicked = Signal(int, QPoint)  # face id, global position of the click
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -280,6 +391,7 @@ class PhotoViewer(QWidget):
         self._full_loaded = False
         self._path: Path | None = None
         self.canvas.zoomed_in.connect(self._load_full_resolution)
+        self.canvas.faceClicked.connect(self.faceClicked)
         self._photos: list[GridPhoto] = []
         self._sources: dict[int, Source] = {}
         self._row = -1
@@ -325,12 +437,17 @@ class PhotoViewer(QWidget):
         self._update_status(photos[row])
         self._refresh_info()
 
+    def set_faces(self, faces: list[PhotoFace]) -> None:
+        """The showing photo's face boxes, drawn while F has them on."""
+        self.canvas.set_faces(faces)
+
     def close_viewer(self) -> None:
         self.closed.emit(self._row)
 
     def show_photo(self, photos: list[GridPhoto], sources: dict[int, Source], row: int) -> None:
         self._photos = photos
         self._sources = sources
+        self.canvas.set_faces_visible(False)  # boxes start off each time the viewer opens
         self._go(row)
         self.setFocus()
 
@@ -341,6 +458,8 @@ class PhotoViewer(QWidget):
         photo = self._photos[self._row]
         self._update_status(photo)
         self._refresh_info()
+        self.canvas.set_faces([])
+        self.photoShown.emit(photo.photo_id)
         self._token += 1
         self._pool.clear()
         self._full_loaded = False
@@ -405,6 +524,8 @@ class PhotoViewer(QWidget):
             self.canvas.reset_view()
         elif key == Qt.Key.Key_I:
             self.set_info_visible(self.info_panel.isHidden())
+        elif key == Qt.Key.Key_F:
+            self.canvas.set_faces_visible(not self.canvas.faces_visible)
         else:
             super().keyPressEvent(event)
 
