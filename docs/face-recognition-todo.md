@@ -81,7 +81,7 @@ edits this file and ticks the **Merged** column.
 | 4 | L4 phase 4 contracts (protocol grouping messages, dataclasses, `ui/face_crops.py`) | Lead | `feat/faces` | wave 3 | [x] |
 | 4a | E1 helper `cluster` and `similar` | Sonnet | `feat/faces-helper-cluster` | L4 | [ ] |
 | 4a | E1f fake helper `cluster` and `similar` | Haiku | `feat/faces-fake-cluster` | L4 | [ ] |
-| 4a | E2 `faces/suggest.py` | Sonnet | `feat/faces-suggest` | L4 | [ ] |
+| 4a | E2 `faces/suggest.py` | Sonnet | `feat/faces-suggest` | L4 | [x] |
 | 4a | E3 assignment rules, `db/face_groups.py`, people edits with faces | **Opus** | `feat/faces-assign` | L4 | [ ] |
 | 4a | E4 Unnamed groups page | Sonnet | `feat/faces-groups-page` | L4 | [ ] |
 | 4a | E5 person Faces strip, Review suggestions, round covers | Sonnet | `feat/faces-person-faces` | L4 | [ ] |
@@ -601,8 +601,8 @@ Owns `tests/fake_faces_helper.py`, `tests/integration/test_faces_client.py`.
 
 ### E2 `faces/suggest.py` (Sonnet, `feat/faces-suggest`)
 Owns `imagory/faces/suggest.py` (keep the dataclasses), `tests/unit/test_faces_suggest.py`.
-- [ ] `suggest_person` and the three constants as the contract says
-- [ ] Tests: each rule at its boundary (exactly 60%, 3 photos, a 20-point lead), single-face photos count double, excluded people never suggested but still rivals, no photos, ties
+- [x] `suggest_person` and the three constants as the contract says
+- [x] Tests: each rule at its boundary (exactly 60%, 3 photos, a 20-point lead), single-face photos count double, excluded people never suggested but still rivals, no photos, ties
 
 ### E3 assignment rules and `db/face_groups.py` (**Opus**, `feat/faces-assign`)
 Owns `imagory/faces/assign.py` (new), `imagory/db/face_groups.py`, `imagory/db/faces.py`,
@@ -689,6 +689,7 @@ settled ones.
 | 2026-11-28 | Phase 4 lead session: full suite on `feat/faces` 894 passed, 4 skipped | `cda6e13` |
 | 2026-11-28 | L4 phase 4 contracts (grouping protocol messages, `FaceCrop`/`FaceGroup`/`PersonFace`, `GroupPhoto`/`Suggestion`, `ui/face_crops.py`); phase 4 split into tasks; plan and PRD §16 updated | `6404d58` |
 | 2026-11-28 | Wave 4a started: E1 (Sonnet), E1f (Haiku), E2 (Sonnet), E3 (Opus), E4 (Sonnet), E5 (Sonnet) | — |
+| 2026-11-28 | E2 Takeout suggestions merged (agent's suite: 919 passed, 4 skipped); exact boundaries compared as whole percent points | `86a6ee5` |
 
 ## Decisions log (lead)
 
