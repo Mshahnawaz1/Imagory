@@ -162,10 +162,13 @@ class FacesDialog(QDialog):
         faces.window.scan_state_changed.connect(self._set_busy_state)
 
         run_row = QHBoxLayout()
-        for widget in (self.find_button, self.retry_button, self.regroup_button, self.low_impact):
+        for widget in (self.find_button, self.retry_button, self.low_impact):
             run_row.addWidget(widget)
         run_row.addStretch(1)
         run_row.addWidget(self.delete_button)
+        regroup_row = QHBoxLayout()
+        regroup_row.addWidget(self.regroup_button)
+        regroup_row.addWidget(self.regroup_note, 1)
         row = QHBoxLayout()
         for button in self.action_buttons:
             row.addWidget(button)
@@ -175,7 +178,7 @@ class FacesDialog(QDialog):
         for widget in (self.heading, self.intro, self.details, self.counts):
             layout.addWidget(widget)
         layout.addLayout(run_row)
-        layout.addWidget(self.regroup_note)
+        layout.addLayout(regroup_row)
         for widget in (self.status, self.error):
             layout.addWidget(widget)
         layout.addLayout(row)
