@@ -688,6 +688,7 @@ settled ones.
 | 2026-11-28 | Phase 3 done. Phase 4 to start in a new lead session (prompt given to the author) | — |
 | 2026-11-28 | Phase 4 lead session: full suite on `feat/faces` 894 passed, 4 skipped | `cda6e13` |
 | 2026-11-28 | L4 phase 4 contracts (grouping protocol messages, `FaceCrop`/`FaceGroup`/`PersonFace`, `GroupPhoto`/`Suggestion`, `ui/face_crops.py`); phase 4 split into tasks; plan and PRD §16 updated | `6404d58` |
+| 2026-11-28 | Wave 4a started: E1 (Sonnet), E1f (Haiku), E2 (Sonnet), E3 (Opus), E4 (Sonnet), E5 (Sonnet) | — |
 
 ## Decisions log (lead)
 
