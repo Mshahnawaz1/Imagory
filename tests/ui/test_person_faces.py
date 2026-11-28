@@ -223,3 +223,12 @@ def test_busy_line_replaces_the_empty_state_while_ranking(qtbot):
     assert not dialog.busy.isVisible()
     assert dialog.done_button.isVisible()
     assert len(dialog.tiles()) == 1
+
+
+def test_review_dialog_shows_a_name_with_markup_as_text(qtbot, tmp_path):
+    from imagory.ui.face_crops import FaceCrops
+    from imagory.ui.person_faces import ReviewSuggestionsDialog
+
+    dialog = ReviewSuggestionsDialog("<i>Bo</i> & Co", FaceCrops(tmp_path))
+    qtbot.addWidget(dialog)
+    assert "&lt;i&gt;Bo&lt;/i&gt; &amp; Co" in dialog.intro.text()

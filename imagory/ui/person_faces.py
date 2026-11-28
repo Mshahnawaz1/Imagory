@@ -5,6 +5,7 @@ listens for what the user decided."""
 from __future__ import annotations
 
 from collections.abc import Sequence
+from html import escape
 
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import (
@@ -264,8 +265,8 @@ class ReviewSuggestionsDialog(QDialog):
         self._tiles: list[_ReviewCrop] = []
         self._busy = False
         self.intro = QLabel(
-            f"Are these <b>{name}</b>? Click a face once for Yes, again for No, a third time "
-            "to skip it. Faces you skip stay as suggestions.",
+            f"Are these <b>{escape(name)}</b>? Click a face once for Yes, again for No, a third "
+            "time to skip it. Faces you skip stay as suggestions.",
             self,
         )
         self.intro.setWordWrap(True)

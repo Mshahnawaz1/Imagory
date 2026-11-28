@@ -41,8 +41,8 @@ from imagory.ui.photo_grid import ThumbnailProvider
 
 TILE_MIN, TILE_MAX, GAP, LABEL = 130, 180, 8, 44
 AVATAR = 40
-# The menu button sits on the avatar, so it uses the same colours in both themes.
-_MENU_STYLE = (
+# A menu button sitting on a picture uses the same colours in both themes (also face groups).
+MENU_STYLE = (
     "QToolButton { background: rgba(0, 0, 0, 140); color: white; border: 0;"
     " border-radius: 14px; font-size: 14pt; font-weight: bold; padding: 0; }"
     "QToolButton:hover { background: rgba(0, 0, 0, 200); }"
@@ -103,7 +103,7 @@ class PersonTile(QWidget):
         self.menu_button.setText("⋮")
         self.menu_button.setToolTip("Edit person")
         self.menu_button.setFixedSize(28, 28)
-        self.menu_button.setStyleSheet(_MENU_STYLE)
+        self.menu_button.setStyleSheet(MENU_STYLE)
         self.menu_button.setCursor(Qt.CursorShape.ArrowCursor)
         self.menu_button.clicked.connect(
             lambda: self._menu(self.menu_button.mapToGlobal(self.menu_button.rect().bottomLeft()))

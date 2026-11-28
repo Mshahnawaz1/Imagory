@@ -34,18 +34,12 @@ from PySide6.QtWidgets import (
 )
 
 from imagory.db import FaceGroup
-from imagory.ui.people_page import draw_cover
+from imagory.ui.people_page import MENU_STYLE, draw_cover
 from imagory.ui.photo_grid import ThumbnailProvider
 
 GroupTile = tuple[FaceGroup, tuple[int, str] | None]  # the group and its suggestion (id, name)
 
 TILE_WIDTH, AVATAR, GAP = 168, 128, 8
-# The menu button sits on the face crop, so it uses the same colours in both themes.
-_MENU_STYLE = (
-    "QToolButton { background: rgba(0, 0, 0, 140); color: white; border: 0;"
-    " border-radius: 14px; font-size: 14pt; font-weight: bold; padding: 0; }"
-    "QToolButton:hover { background: rgba(0, 0, 0, 200); }"
-)
 
 
 def _faces(n: int) -> str:
@@ -97,7 +91,7 @@ class _GroupTile(QWidget):
         self.menu_button.setText("⋮")
         self.menu_button.setToolTip("Group actions")
         self.menu_button.setFixedSize(28, 28)
-        self.menu_button.setStyleSheet(_MENU_STYLE)
+        self.menu_button.setStyleSheet(MENU_STYLE)
         self.menu_button.setCursor(Qt.CursorShape.ArrowCursor)
         self.menu_button.move(TILE_WIDTH - 28 - 12, 12)
         self.menu_button.clicked.connect(
