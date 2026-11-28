@@ -44,7 +44,7 @@ sudo apt install libxcb-cursor0 libxkbcommon-x11-0 libegl1
 3. Imagory scans the folder and its subfolders in the background. Photos appear in the grid as they are processed. You can cancel at any time.
 4. Double-click a photo (or press Enter) to open it. Use the **Left** and **Right** arrow keys to move between photos, and **Back to photos** (or Esc) to return.
 
-Read on in [Sources](/docs/sources) to add more folders.
+Read on in [Sources](/docs/sources) to add more folders. Want to name the people in your photos? Imagory 0.4.0 has an optional extension for that: see [Face recognition](/docs/face-recognition).
 
 ## Where Imagory keeps its data
 

@@ -27,7 +27,7 @@ Next to each photo, Google stores a small JSON file. Imagory reads these from it
 - the **people** you tagged in Google Photos;
 - when the photo was added to Google Photos.
 
-Imagory only copies names that are already in the export. It does **no face recognition** yet (planned for a future version). You can search and filter by person, and the sidebar has a People section.
+Imagory only copies names that are already in the export. It does no face recognition on its own: that is an optional extension, see [Face recognition](/docs/face-recognition). You can search and filter by person, and the sidebar has a People section.
 
 ## Editing people
 

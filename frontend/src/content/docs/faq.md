@@ -36,7 +36,7 @@ Not yet. Extract them first, then add the folder. See [Takeout import](/docs/tak
 
 ## Does it recognise faces?
 
-Not yet. If you tagged people in Google Photos, Imagory copies those names from the Takeout metadata and lets you search by them. It does no face recognition today. Face recognition is planned for a future version.
+Yes, from version 0.4.0, with an optional extension of about 90 MB. You download it from the GitHub releases page and install it from a file in **Help > Face recognition…**. It finds the faces on your computer, groups the ones that look alike and lets you name them. Nothing is uploaded: your photos, faces and names stay on your computer. Without the extension, Imagory still copies the names you tagged in Google Photos from the Takeout metadata. See [Face recognition](/docs/face-recognition).
 
 ## What happens to duplicates?
 

@@ -22,11 +22,11 @@ export const homeFaqs: { q: string; a: string }[] = [
   },
   {
     q: "Does it find faces?",
-    a: "Not yet. Imagory does no face recognition today. The People section uses the names already tagged in Google Photos, read from the metadata in your Takeout export. Face recognition is planned for a future version.",
+    a: "Yes, from version 0.4.0, with an optional extension of about 90 MB that you install from a file. It runs on your computer only and nothing is uploaded. Without it, the People section uses the names already tagged in Google Photos, read from your Takeout export.",
   },
   {
     q: "How is Imagory different from Immich, PhotoPrism or digiKam?",
-    a: "Imagory is a simple desktop app: no server, no Docker and no account, and it reads Google Takeout metadata when you add an export. Those tools do more, including face recognition today, but they need more setup. See the comparison page for details.",
+    a: "Imagory is a simple desktop app: no server, no Docker and no account, and it reads Google Takeout metadata when you add an export. Those tools do more, such as phone access and smart search, but they need more setup. See the comparison page for details.",
   },
   {
     q: "Can I combine several Google Takeout exports?",
