@@ -175,12 +175,15 @@ class FacesDialog(QDialog):
         row.addStretch(1)
         row.addWidget(self.close_button)
         layout = QVBoxLayout(self)
+        layout.setSpacing(8)
         for widget in (self.heading, self.intro, self.details, self.counts):
             layout.addWidget(widget)
+        layout.addSpacing(8)  # the text, then the face run, then the extension's own buttons
         layout.addLayout(run_row)
         layout.addLayout(regroup_row)
         for widget in (self.status, self.error):
             layout.addWidget(widget)
+        layout.addSpacing(8)
         layout.addLayout(row)
         self.setMinimumWidth(540)
         for button in self.findChildren(QPushButton):
