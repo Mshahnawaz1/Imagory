@@ -46,7 +46,7 @@ def photos(tmp_path):
 @pytest.fixture
 def faced(window, qtbot):
     """The window after a face run and its group step: two groups of three faces."""
-    window.faces.start()
+    window.faces.start(run.source(window))
     run.wait_run(window, qtbot)
     assert [g.faces for g in groups(window)] == [3, 3]
     return window
@@ -106,7 +106,7 @@ def show_person(window, qtbot, person_id: int) -> None:
 
 def test_the_sidebar_entry_shows_with_groups_and_opens_the_page(window, qtbot):
     assert groups_item(window) is None
-    window.faces.start()
+    window.faces.start(run.source(window))
     run.wait_run(window, qtbot)
 
     assert groups_item(window) is not None

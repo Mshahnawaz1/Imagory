@@ -31,7 +31,7 @@ HELPER_LOG = "faces-helper.log"
 
 # Settings
 ACTIVE_MODEL = "faces.active_model"  # the model the library's face data comes from
-FIRST_RUN_DONE = "faces.first_run_done"  # once set, a run follows every completed scan
+FIRST_RUN_DONE = "faces.first_run_done"  # once set, Re-group is offered
 LOW_IMPACT = "faces.low_impact"
 
 
@@ -41,11 +41,12 @@ def helper_threads(low_impact: bool) -> int:
     return max(1, threads // 2) if low_impact else threads
 
 
-def read_counts(library_root: Path, model_id: str) -> db.FaceCounts:
-    """The model's counts, on a connection of its own (slow on a large library)."""
+def read_counts(library_root: Path, model_id: str, source_id: int) -> db.FaceCounts:
+    """The model's counts for one source, on a connection of its own (slow on a large
+    library)."""
     conn = db.connect(paths.db_path(library_root))
     try:
-        return db.face_counts(conn, model_id)
+        return db.face_counts(conn, model_id, source_id)
     finally:
         conn.close()
 
@@ -88,16 +89,19 @@ class FacesThread(QThread):
         library_root: Path,
         command: list[str],
         model_id: str,
+        source_id: int,
         threads: int,
         thresholds: Mapping[str, float],
         regroup: bool = False,
         parent=None,
     ) -> None:
-        """``regroup`` makes the group step a full re-group."""
+        """Detection covers one source; the group step covers the whole library.
+        ``regroup`` makes the group step a full re-group."""
         super().__init__(parent)
         self._root = library_root
         self.command = [*command, "--threads", str(threads)]
         self.model_id = model_id
+        self.source_id = source_id
         self.thresholds = thresholds
         self.regroup = regroup
         self._stop = threading.Event()
@@ -149,6 +153,7 @@ class FacesThread(QThread):
             MAX_EDGE,
             self._stop.is_set,
             self.progressed.emit,
+            self.source_id,
         )
         self.succeeded.emit(result)
         # A pause asked for during the last batch counts too: the user (or a scan) is waiting.

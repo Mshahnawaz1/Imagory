@@ -355,3 +355,20 @@ def test_delete_all_face_data_keeps_takeout_and_manual_people(conn, tmp_path):
 
 def test_delete_all_face_data_on_an_empty_library(conn):
     assert db.delete_all_face_data(conn) == []
+
+
+def test_work_counts_and_retry_can_be_limited_to_one_source(conn, tmp_path):
+    one, two = add_source(conn, tmp_path / "one"), add_source(conn, tmp_path / "two")
+    a = add_photo(conn, one, ("a.jpg", "ok"))
+    b = add_photo(conn, one, ("b.jpg", "ok"))
+    c = add_photo(conn, two, ("c.jpg", "ok"))
+    save(conn, DetectedItem(a, (face(),)), DetectedItem(b, (), error="bad"), DetectedItem(c, ()))
+
+    assert [w.photo_id for w in db.face_work(conn, "other", 100, source_id=two)] == [c]
+    assert db.face_counts(conn, MODEL, one) == db.FaceCounts(photos=2, done=1, errors=1, faces=1)
+    assert db.face_counts(conn, MODEL, two) == db.FaceCounts(photos=1, done=1, errors=0, faces=0)
+
+    save(conn, DetectedItem(c, (), error="bad too"))
+    assert db.clear_face_errors(conn, MODEL, one) == 1  # the other source's error stays
+    assert work_ids(conn) == [b]
+    assert db.face_counts(conn, MODEL, two).errors == 1

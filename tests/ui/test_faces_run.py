@@ -1,6 +1,6 @@
 """Face runs in the main window with the fake helper on a scanned library: Find faces from the
 dialog, Pause and resume, Retry failed, Low impact, Scan during a run, cleanup exclusion, the
-automatic run after a scan, the group step and its people lock, Re-group, Review suggestions'
+the group step and its people lock, Re-group, Review suggestions'
 ranking, Delete all face data, and closing mid-run (offscreen Qt)."""
 
 import os
@@ -131,6 +131,11 @@ def run_statuses(win, kind: str) -> list[str]:
     return [r[0] for r in rows]
 
 
+def source(win) -> int:
+    """The id of the library's first source."""
+    return db.list_sources(win.conn)[0].id
+
+
 def counts(win) -> db.FaceCounts:
     return db.face_counts(win.conn, MODEL)
 
@@ -190,7 +195,7 @@ def test_find_faces_from_the_dialog_runs_to_the_end(window, dialog, qtbot):
 
 
 def test_pause_then_find_faces_resumes(window, qtbot):
-    window.faces.start()
+    window.faces.start(source(window))
     pause_when_done(window, 2)
     wait_run(window, qtbot)
     paused = counts(window)
@@ -200,7 +205,7 @@ def test_pause_then_find_faces_resumes(window, qtbot):
 
     assert run_statuses(window, "group") == []  # a paused run skips the group step
 
-    window.faces.start()
+    window.faces.start(source(window))
     wait_run(window, qtbot)
     assert counts(window).done + counts(window).errors == PHOTOS
     assert run_statuses(window, "detect") == ["stopped", "done"]
@@ -208,7 +213,7 @@ def test_pause_then_find_faces_resumes(window, qtbot):
 
 
 def test_pause_button_in_the_status_bar(window, qtbot):
-    window.faces.start()
+    window.faces.start(source(window))
     window.faces_pause_button.click()
     assert not window.faces_pause_button.isEnabled()
     assert "pausing" in window.faces_label.text()
@@ -217,7 +222,7 @@ def test_pause_button_in_the_status_bar(window, qtbot):
 
 
 def test_retry_failed_tries_the_failed_photos_again(window, dialog, qtbot):
-    window.faces.start()
+    window.faces.start(source(window))
     wait_run(window, qtbot)
     qtbot.waitUntil(lambda: not dialog.busy and dialog.retry_button.isVisible())
     dialog.retry_button.click()
@@ -240,7 +245,7 @@ def test_low_impact_passes_half_the_threads(window, dialog, qtbot, monkeypatch):
     assert not dialog.low_impact.isEnabled()
     wait_run(window, qtbot)
     assert dialog.low_impact.isEnabled()
-    window.faces.start()
+    window.faces.start(source(window))
     assert window.faces.thread.command[-2:] == ["--threads", "4"]
     wait_run(window, qtbot)
 
@@ -254,11 +259,7 @@ def test_low_impact_is_remembered(window, qtbot):
 
 def test_scan_during_a_run_pauses_and_resumes_it(window, photos, before, qtbot):
     starts = record_scan_starts(window)
-    titles: list[str] = []  # the title of each run that starts
-    window.faces.changed.connect(
-        lambda: titles.append(window.faces._title()) if window.faces.running else None
-    )
-    window.faces.start()
+    window.faces.start(source(window))
     add_photo(photos, before, "person-9.jpg", (1, 2, 3))
     window.scan.rescan()
     assert window.scan.waiting and window.scanning
@@ -267,8 +268,7 @@ def test_scan_during_a_run_pauses_and_resumes_it(window, photos, before, qtbot):
     wait_scans(window, qtbot, starts)
     assert starts == [False]  # the scan ran alone
     wait_run(window, qtbot)
-    # Resumed by itself (a second run), as the run the user started.
-    assert len(set(titles)) == 1 and titles[0] == "Finding faces"
+    # Resumed by itself (a second run), for the same source.
     assert len(run_statuses(window, "detect")) == 2
     assert counts(window).photos == PHOTOS + 1
     assert counts(window).done + counts(window).errors == PHOTOS + 1
@@ -276,7 +276,7 @@ def test_scan_during_a_run_pauses_and_resumes_it(window, photos, before, qtbot):
 
 def test_scan_after_the_user_paused_does_not_resume(window, qtbot):
     starts = record_scan_starts(window)
-    window.faces.start()
+    window.faces.start(source(window))
     window.faces.pause()
     window.scan.rescan()
     assert window.scan.waiting
@@ -287,7 +287,7 @@ def test_scan_after_the_user_paused_does_not_resume(window, qtbot):
 
 
 def test_cleanup_and_face_runs_exclude_each_other(window, qtbot, boxes):
-    window.faces.start()
+    window.faces.start(source(window))
     assert not window.cleanup_action.isEnabled()
     window.cleanup.open_wizard()
     assert window.cleanup.wizard is None
@@ -299,43 +299,32 @@ def test_cleanup_and_face_runs_exclude_each_other(window, qtbot, boxes):
     window.cleanup.thread = object()  # as if a cleanup were running
     try:
         assert "cleanup" in window.faces.blocked_reason()
-        window.faces.start()
+        window.faces.start(source(window))
         assert not window.faces.running
     finally:
         window.cleanup.thread = None
 
 
 def test_people_and_albums_stay_editable_during_a_run(window, qtbot):
-    window.faces.start()
+    window.faces.start(source(window))
     assert not window.busy and not window.people_locked
     assert window.manage_albums_action.isEnabled()
     assert window.people_page.isEnabled()
     wait_run(window, qtbot)
 
 
-def test_automatic_run_after_a_scan_once_a_first_run_finished(window, photos, before, qtbot):
-    window.scan.rescan()
-    wait_scan(window, qtbot)
-    assert not window.faces.running  # no first run yet
-    assert counts(window).done == 0
-
-    window.faces.start()
+def test_no_run_follows_a_scan(window, photos, before, qtbot):
+    window.faces.start(source(window))
     wait_run(window, qtbot)
-    window.scan.rescan()  # nothing new: no run
-    wait_scan(window, qtbot)
-    assert not window.faces.running
-
     add_photo(photos, before, "person-8.jpg", (5, 6, 7))
     window.scan.rescan()
     wait_scan(window, qtbot)
-    assert window.faces.running
-    assert window.faces_label.text().startswith("Finding faces in new photos")
-    wait_run(window, qtbot)
-    assert counts(window).done == PHOTOS  # the good ones and person-8
+    assert not window.faces.running
+    assert counts(window).done == PHOTOS - 1  # person-8 waits for the next Find faces
 
 
 def test_delete_all_face_data(window, dialog, qtbot, boxes):
-    window.faces.start()
+    window.faces.start(source(window))
     wait_run(window, qtbot)
     conn = window.conn
     with db.transaction(conn):
@@ -370,7 +359,7 @@ def test_delete_is_not_offered_during_a_run(window, dialog, qtbot):
 
 
 def test_closing_mid_run_stops_cleanly(window, qtbot, boxes):
-    window.faces.start()
+    window.faces.start(source(window))
     thread = window.faces.thread
     window.close()
     assert thread.isFinished()
@@ -383,25 +372,15 @@ def test_closing_mid_run_stops_cleanly(window, qtbot, boxes):
 
 def test_a_helper_that_fails_is_reported(window, qtbot, boxes, monkeypatch):
     monkeypatch.setattr(extension, "helper_command", lambda i: command("crash-after-1"))
-    window.faces.start()
+    window.faces.start(source(window))
     wait_run(window, qtbot)
     assert boxes["warning"] and "stopped" in boxes["warning"][0][1]
     assert "problem" in window.status_label.text()
 
 
-def test_an_automatic_run_that_fails_reports_only_in_the_status_bar(
-    window, qtbot, boxes, monkeypatch
-):
-    monkeypatch.setattr(extension, "helper_command", lambda i: command("crash-after-1"))
-    window.faces.start(auto=True)
-    wait_run(window, qtbot)
-    assert boxes["warning"] == []
-    assert "problem" in window.status_label.text()
-
-
 def test_people_edits_are_locked_only_while_results_are_applied(window, qtbot):
     seen = []
-    window.faces.start()
+    window.faces.start(source(window))
     assert not window.people_locked  # detection leaves people editable
     # Connected after the controller, so this sees the state the controller has just set.
     window.faces.thread.applying.connect(
@@ -437,7 +416,7 @@ def test_the_lock_disables_the_person_menus_and_bar(window, qtbot):
 
 def test_re_group_from_the_dialog(window, dialog, qtbot):
     assert not dialog.regroup_button.isVisible()  # no first run yet
-    window.faces.start()
+    window.faces.start(source(window))
     wait_run(window, qtbot)
     qtbot.waitUntil(lambda: not dialog.busy and dialog.regroup_button.isVisible())
     assert dialog.regroup_button.isEnabled() and dialog.regroup_note.isVisible()
@@ -451,9 +430,9 @@ def test_re_group_from_the_dialog(window, dialog, qtbot):
     assert [g.id for g in db.list_face_groups(window.conn, MODEL)] == [group.id]
 
 
-def test_an_automatic_run_after_a_scan_joins_new_faces(window, photos, before, qtbot):
+def test_a_later_run_joins_new_faces(window, photos, before, qtbot):
     starts = record_scan_starts(window)
-    window.faces.start()
+    window.faces.start(source(window))
     wait_run(window, qtbot)
     (group,) = db.list_face_groups(window.conn, MODEL)
     ana = db.find_or_create_person(window.conn, "Ana")
@@ -462,6 +441,7 @@ def test_an_automatic_run_after_a_scan_joins_new_faces(window, photos, before, q
     add_photo(photos, before, "person-1-d.jpg", (30, 200, 10))
     window.scan.rescan()
     wait_scans(window, qtbot, starts)
+    window.faces.start(source(window))
     wait_run(window, qtbot)
     # 6 unassigned faces after 8 at the first step: an incremental step.
     assert run_statuses(window, "group") == ["done", "joined"]
@@ -474,7 +454,7 @@ def test_an_automatic_run_after_a_scan_joins_new_faces(window, photos, before, q
 
 def test_a_group_step_that_fails_applies_nothing_and_is_reported(window, qtbot, boxes, monkeypatch):
     monkeypatch.setattr(extension, "helper_command", lambda i: command("crash-on-cluster"))
-    window.faces.start()
+    window.faces.start(source(window))
     wait_run(window, qtbot)
     assert boxes["warning"] and boxes["warning"][0][0] == "Grouping faces stopped"
     assert window.status_label.text().startswith("Grouping faces stopped with a problem")
@@ -482,16 +462,6 @@ def test_a_group_step_that_fails_applies_nothing_and_is_reported(window, qtbot, 
     assert run_statuses(window, "group") == ["failed"]
     assert db.list_face_groups(window.conn, MODEL) == []
     assert not window.people_locked
-
-
-def test_an_automatic_group_step_that_fails_reports_only_in_the_status_bar(
-    window, qtbot, boxes, monkeypatch
-):
-    monkeypatch.setattr(extension, "helper_command", lambda i: command("crash-on-cluster"))
-    window.faces.start(auto=True)
-    wait_run(window, qtbot)
-    assert boxes["warning"] == []
-    assert window.status_label.text().startswith("Grouping faces stopped with a problem")
 
 
 def run_similar(window, qtbot, cmd, person_id):
@@ -509,7 +479,7 @@ def run_similar(window, qtbot, cmd, person_id):
 
 
 def test_similar_thread_ranks_crops_best_first(window, qtbot):
-    window.faces.start()
+    window.faces.start(source(window))
     wait_run(window, qtbot)
     conn = window.conn
     ana = db.find_or_create_person(conn, "Ana")

@@ -86,6 +86,8 @@ def window(qtbot):
 
 @pytest.fixture
 def dialog(qtbot, window, fake):
+    for label in ("Phone", "Camera"):
+        db.create_source(window.conn, f"/x/{label}", label, "plain")
     d = faces_dialog.FacesDialog(window.library_root, window.faces)
     qtbot.addWidget(d)
     d.show()
@@ -237,9 +239,28 @@ def test_re_group_starts_a_run_that_re_groups(qtbot, dialog, fake, window, monke
     dialog.refresh()
     idle(qtbot, dialog)
     started = []
-    monkeypatch.setattr(window.faces, "start", lambda **kw: started.append(kw))
+    monkeypatch.setattr(window.faces, "start", lambda *a, **kw: started.append((a, kw)))
     dialog.regroup_button.click()
-    assert started == [{"regroup": True}]
+    assert started == [((dialog.source_id,), {"regroup": True})]
+
+
+def test_find_faces_runs_on_the_picked_source(qtbot, dialog, fake, window, monkeypatch):
+    fake.installed = fake.target
+    dialog.refresh()
+    idle(qtbot, dialog)
+    assert [dialog.source_box.itemText(i) for i in range(dialog.source_box.count())] == [
+        "Phone",
+        "Camera",
+    ]
+    started = []
+    monkeypatch.setattr(window.faces, "start", lambda *a, **kw: started.append(a))
+    dialog.source_box.setCurrentIndex(1)
+    idle(qtbot, dialog)
+    dialog.find_button.click()
+    camera = dialog.source_box.itemData(1)
+    assert started == [(camera,)] and dialog.source_id == camera
+    dialog.refresh()  # the pick survives a refresh
+    assert dialog.source_id == camera
 
 
 def test_no_button_looks_highlighted_by_default(dialog):

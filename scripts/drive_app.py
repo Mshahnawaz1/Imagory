@@ -300,7 +300,7 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
         return [r[0] for r in rows]
 
     check(window.sidebar._list.count() > 0, "the window is up")
-    window.faces.start()
+    window.faces.start(db.list_sources(window.conn)[0].id)
     yield from until(lambda: not window.faces.running, 600_000)
     log(f"status: {window.status_label.text()}")
     check(len(db.list_face_groups(conn, model)) == 4, "four groups made (a single face has none)")

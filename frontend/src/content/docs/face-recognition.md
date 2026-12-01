@@ -30,17 +30,17 @@ In the same dialog, **Verify** checks that every installed file is as it was. **
 
 ## Find faces
 
-1. In **Help > Face recognition…**, click **Find faces**.
-2. Imagory shows how many photos it will look at and about how long that may take. The status bar shows progress, and the button changes to **Pause**.
+1. In **Help > Face recognition…**, pick a **Source**, then click **Find faces**. Imagory looks at one source at a time, so pick another source and run again to cover it.
+2. Imagory shows how many photos of that source it will look at and about how long that may take. The status bar shows progress, and the button changes to **Pause**.
 3. Click **Pause** to stop. **Find faces** carries on where it stopped. If you close Imagory during a run, the photos it was working on are done again next time.
-4. When all photos are done, Imagory sorts the faces into groups. This takes a short while.
+4. When all of the source's photos are done, Imagory sorts the faces of the whole library into groups. This takes a short while.
 
 Some things to know:
 
 - **Low impact** uses half of your processor, so the computer stays responsive. It takes longer, and it applies from the next run.
 - **Scanning** a source pauses finding faces, then lets it carry on when the scan has finished. A **Takeout cleanup** needs finding faces to be paused first, and Imagory tells you so.
-- After the first run has finished, Imagory looks at new photos by itself after each scan. A note in the status bar says so, and you can pause it.
-- A photo that can't be read is counted and skipped. **Retry failed** tries those again.
+- Imagory never finds faces by itself. After a scan adds photos, click **Find faces** again for that source.
+- A photo that can't be read is counted and skipped. **Retry failed** tries those of the chosen source again.
 
 ## Name the people
 

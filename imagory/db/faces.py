@@ -43,15 +43,22 @@ _VISIBLE_PHOTOS = "photos p CROSS JOIN files f ON f.id = p.primary_file_id"
 
 
 def face_work(
-    conn: sqlite3.Connection, model_id: str, limit: int, after_id: int = 0
+    conn: sqlite3.Connection,
+    model_id: str,
+    limit: int,
+    after_id: int = 0,
+    source_id: int | None = None,
 ) -> list[FaceWork]:
     """Up to ``limit`` photos, by photo id and after ``after_id``, with an ok primary file on
-    a source whose folder is reachable now, that ``model_id`` has not looked at yet.
+    a source whose folder is reachable now, that ``model_id`` has not looked at yet. With a
+    ``source_id``, only that source's photos.
 
     A run passes the last photo id it was given, so it can queue a batch before the previous
     one is saved and each call reads only its batch; a new run starts from 0.
     """
-    online = [s.id for s in list_sources(conn) if Path(s.root_path).is_dir()]
+    online = [
+        s.id for s in list_sources(conn) if Path(s.root_path).is_dir() and source_id in (None, s.id)
+    ]
     if not online:
         return []
     placeholders = ",".join("?" * len(online))
@@ -136,23 +143,28 @@ def sync_face_links(conn: sqlite3.Connection, photo_ids: Iterable[int]) -> None:
     )
 
 
-def clear_face_errors(conn: sqlite3.Connection, model_id: str) -> int:
-    """Forget the model's failed photos so the next run tries them again (Retry failed).
-    Returns how many."""
+def clear_face_errors(conn: sqlite3.Connection, model_id: str, source_id: int | None = None) -> int:
+    """Forget the model's failed photos (of one source, if given) so the next run tries them
+    again (Retry failed). Returns how many."""
     return conn.execute(
-        "DELETE FROM face_scans WHERE model_id = ? AND status = 'error'", (model_id,)
+        "DELETE FROM face_scans WHERE model_id = ?1 AND status = 'error' AND (?2 IS NULL OR "
+        f"photo_id IN (SELECT p.id FROM {_VISIBLE_PHOTOS} WHERE f.source_id = ?2))",
+        (model_id, source_id),
     ).rowcount
 
 
-def face_counts(conn: sqlite3.Connection, model_id: str) -> FaceCounts:
-    """Progress of the model over the photos with an ok file."""
+def face_counts(
+    conn: sqlite3.Connection, model_id: str, source_id: int | None = None
+) -> FaceCounts:
+    """Progress of the model over the photos with an ok file (of one source, if given)."""
     row = conn.execute(
         "SELECT COUNT(*), COUNT(fs.photo_id) FILTER (WHERE fs.status = 'ok'), "
         "COUNT(fs.photo_id) FILTER (WHERE fs.status = 'error'), "
         "COALESCE(SUM(fs.face_count), 0) "
         f"FROM {_VISIBLE_PHOTOS} "
-        "LEFT JOIN face_scans fs ON fs.photo_id = p.id AND fs.model_id = ? WHERE f.status = 'ok'",
-        (model_id,),
+        "LEFT JOIN face_scans fs ON fs.photo_id = p.id AND fs.model_id = ?1 "
+        "WHERE f.status = 'ok' AND (?2 IS NULL OR f.source_id = ?2)",
+        (model_id, source_id),
     ).fetchone()
     return FaceCounts(photos=row[0], done=row[1], errors=row[2], faces=row[3])
 

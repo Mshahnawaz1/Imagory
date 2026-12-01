@@ -27,7 +27,7 @@ The results join the existing **People** section (PRD §8.9). They add to the pe
 | Number of models | **(agreed)** One model in the first version. The design supports several, chosen by the user per device |
 | Takeout names | **(agreed)** Face groups start unnamed. When most of a group's photos carry the same Takeout name, the app suggests that name. The user accepts or rejects; nothing is named automatically |
 | Editable people | **(agreed)** Phase 1 of this plan: rename, merge, add and remove photos, hide and delete people, for Takeout names too. Faces build on it, so the merge and rename UI is built once (PRD §14 open question) |
-| When it runs | **(agreed)** The first run starts from **Find faces**. After that, new photos are processed automatically after each completed scan. Pause and resume work at any time |
+| When it runs | **(agreed)** **(changed 2026-12-01)** A run starts only from **Find faces**, on the **source** picked in the dialog. Nothing runs by itself, not even after a scan: the user picks the source again to cover new photos. Pause and resume work at any time |
 | Platforms | **(agreed)** Windows x64 (main) and Linux x86_64 (best effort), like the app |
 | Uninstall | **(agreed)** Removes only the extension program. Face data and names stay and remain browsable. **Delete all face data** is a separate action that asks for confirmation (principle 4) |
 | Process model | **(agreed 2026-11-28)** The extension is a separate helper program, launched once per run, talking JSON lines over stdin/stdout. It never opens the database. The app's face thread is the only database writer. One helper process (about 500 MB with both models loaded) with a decode thread pool, not several worker processes, so it fits 8 GB laptops |
@@ -89,7 +89,7 @@ Phase 1 adds editing to the existing People section (see [Phase 1](#phase-1-edit
 
 ### Afterwards
 
-- After each completed scan, if the extension is installed and the first run has finished once, a face run starts by itself for photos that have no face data yet. A status-bar note says so and offers Pause. **(agreed)** If such an automatic run fails, it says so in the status bar only, with no warning box.
+- **Per source (2026-12-01):** the dialog has a **Source** box. **Find faces**, **Retry failed**, the counts and the estimate cover that source only; the group step still covers every face in the library. There is no automatic run after a scan: the user starts a run for each source.
 - Settings: `faces.active_model` (the model the face data comes from, set on the first run), `faces.first_run_done` (set when a run ends without being paused), `faces.low_impact`. **Delete all face data** clears the first two.
 - A photo is processed once per model, by content hash, so duplicates and moved files are never redone.
 - Edited files (`-edited`) are separate photos and are processed separately (their faces usually match the original's).
@@ -163,7 +163,7 @@ ui/people_view.py    unnamed groups, person faces
 - **What stays usable during a face run (agreed):**
   - Album edits: allowed. They are tiny transactions on `album_photos` and `albums`; SQLite serialises them against the face thread's batch commits.
   - People edits: allowed during detection, which writes only `faces` and `face_scans`. Blocked only during the short apply step after clustering, when assignments and `photo_people` face links are written.
-  - **Scan:** clicking it pauses the face run (the current batch finishes and commits), starts the scan once the face thread has stopped (so the two never write at the same time), and then resumes the face run by itself, now including the new photos. The user never has to press Pause first; a run the user had paused stays paused.
+  - **Scan:** clicking it pauses the face run (the current batch finishes and commits), starts the scan once the face thread has stopped (so the two never write at the same time), and then resumes the face run by itself (same source), now including the new photos. The user never has to press Pause first; a run the user had paused stays paused.
   - Cleanup: needs the face run paused, and a face run can't start during cleanup.
 - **Helper:** one process. Inside, a small decode thread pool (Pillow decoding releases the GIL) feeds the model; ONNX Runtime uses its own intra-op threads. Decoding is the largest single cost per photo, so the pool matters more than model threads. One process uses about 500 MB. Default thread count is CPU count minus one, or half with **Low impact** chosen in the dialog, passed as the helper's `--threads N` option when a run starts. The helper sets its own priority to below normal.
 - The helper **never opens the database.** It receives absolute file paths and, for clustering, embeddings over the pipe, and returns plain results.
@@ -313,7 +313,7 @@ face_runs      id, model_id, started_at, finished_at, status,
 
 - **Indexes:** `faces(photo_id)`, `faces(person_id)`, `faces(model_id, group_id)`, `face_rejections(person_id)`, and `faces(group_id)`, added by **migration 9** (2026-11-28): deleting emptied groups scanned every face twice per group without it, 390 s instead of 3 s for a re-group at 100,000 faces. It is a migration of its own because development libraries were already at version 8.
 - **Link to People:** whenever a face gets a person (auto or confirmed), the photo gets a `photo_people` row with origin `face`, unless a tombstone says otherwise. `auto` links count like confirmed ones in the grid, filter and search (agreed). It goes away when no face of that person remains on the photo. This one rule keeps every existing grid, filter and search query unchanged.
-- **Resume needs no saved state:** the work list is "photos with an ok primary file on a reachable source and no `face_scans` row for the active model", read in photo-id order with an `after_id` cursor so the next batch can be queued before the last one is saved. A stopped run simply runs again. A photo that fails is recorded as `error` and replaces any earlier faces of that model on it.
+- **Resume needs no saved state:** the work list is "photos with an ok primary file on the chosen source (when reachable) and no `face_scans` row for the active model", read in photo-id order with an `after_id` cursor so the next batch can be queued before the last one is saved. A stopped run simply runs again. A photo that fails is recorded as `error` and replaces any earlier faces of that model on it.
 - **Photo identity is the content hash,** so a face row survives moves, renames and rescans. A photo deleted by Remove source or Remove missing loses its faces by cascade; people stay.
 - **Size (measured):** about 573 bytes per face with indexes in float16 (881 in float32). 200,000 faces is about 115 MB in `imagory.db`.
 - **Delete all face data** (confirmed) deletes `faces`, `face_groups`, rejections, `face_scans`, `face_runs` and `photo_people` rows with origin `face`, plus `thumbs/faces/`. People created only through faces and left with no photos are deleted in the same transaction and named in the confirmation. Takeout and manual links are untouched. Nothing records how a person was created, so "only through faces" means: the person had a face or a face link, and has no other link, no removed link (`photo_people_removed`) and no Takeout name (their own or an alias's). When in doubt the person is kept (decided 2026-11-28).
@@ -357,7 +357,7 @@ Branch `feat/editable-people` from `release/v0.3.0`, after this plan is merged t
 ### Phase 3: detection runs
 
 - Migration 8, `db/faces.py`, `faces/pipeline.py`, `ui/faces_thread.py`, the real helper's `detect`.
-- Find faces, progress, Pause, resume, Retry failed, Low impact, the automatic run after a completed scan, Scan pausing and resuming the run, exclusion with cleanup and with people edits during apply, closing during a run.
+- Find faces, progress, Pause, resume, Retry failed, Low impact, Scan pausing and resuming the run, exclusion with cleanup and with people edits during apply, closing during a run.
 - Face crops written by the helper and regenerated on demand by the app.
 - Tests with the fake helper: batching, commit per batch, cancel and resume, one bad image, helper crash mid-batch, duplicates processed once, moved files keep faces, source unchanged. Real-model tests are opt-in (see [Testing](#testing)).
 

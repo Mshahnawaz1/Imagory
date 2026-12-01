@@ -42,15 +42,17 @@ def run_detection(
     max_edge: int,
     should_stop: Callable[[], bool],
     on_progress: Callable[[db.FaceCounts], None],
+    source_id: int | None = None,
 ) -> RunResult:
-    """Look for faces in every photo ``model_id`` hasn't looked at, committing each batch,
+    """Look for faces in every photo ``model_id`` hasn't looked at (in one source, if given),
+    committing each batch,
     and record the run in ``face_runs``. When ``should_stop`` turns true, stop sending,
     save the batch in flight and return ``stopped=True``. A ``HelperError`` propagates with
     the batch in flight unsaved; the next run does it again."""
     run_id = db.start_face_run(conn, model_id, "detect")
-    counts = db.face_counts(conn, model_id)
+    counts = db.face_counts(conn, model_id, source_id)
     on_progress(counts)
-    batches = _batches(conn, model_id, crops_dir, max_edge)
+    batches = _batches(conn, model_id, crops_dir, max_edge, source_id)
     in_flight: deque[Detect] = deque()
     photos = faces = errors = 0
     stopped = False
@@ -99,13 +101,17 @@ def run_detection(
 
 
 def _batches(
-    conn: sqlite3.Connection, model_id: str, crops_dir: Path, max_edge: int
+    conn: sqlite3.Connection,
+    model_id: str,
+    crops_dir: Path,
+    max_edge: int,
+    source_id: int | None,
 ) -> Iterator[Detect]:
     """The run's batches, each read only when it is about to be sent, so it starts after the
     photos already handed out but not yet saved."""
     after_id = 0
     batch_id = 0
-    while work := db.face_work(conn, model_id, BATCH_SIZE, after_id):
+    while work := db.face_work(conn, model_id, BATCH_SIZE, after_id, source_id):
         after_id = work[-1].photo_id
         batch_id += 1
         items = tuple(DetectItem(w.photo_id, str(w.path), w.content_hash) for w in work)

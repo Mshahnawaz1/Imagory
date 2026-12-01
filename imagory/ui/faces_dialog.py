@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt, QThread, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QFileDialog,
     QHBoxLayout,
@@ -52,6 +53,7 @@ LOW_IMPACT_TIP = (
     "Use half the processor threads, so the computer stays responsive. "
     "Takes longer. Applies from the next run."
 )
+SOURCE_TIP = "Faces are found in one source at a time. Pick another source and run again."
 REGROUP_NOTE = "Re-group sorts all unnamed faces into groups afresh. Names you gave stay."
 
 
@@ -144,6 +146,10 @@ class FacesDialog(QDialog):
             self.uninstall_button,
         )
 
+        self.source_label = QLabel("Source:", self)
+        self.source_box = QComboBox(self)
+        self.source_box.setToolTip(SOURCE_TIP)
+        self.source_box.currentIndexChanged.connect(self._load_counts)
         self.find_button = QPushButton("Find faces", self)
         self.retry_button = QPushButton("Retry failed", self)
         self.low_impact = QCheckBox("Low impact", self)
@@ -153,14 +159,17 @@ class FacesDialog(QDialog):
         self.regroup_note = self._label(REGROUP_NOTE)
         self.delete_button = QPushButton("Delete all face data…", self)
         self.find_button.clicked.connect(self.find_or_pause)
-        self.retry_button.clicked.connect(faces.retry_failed)
-        self.regroup_button.clicked.connect(lambda: faces.start(regroup=True))
+        self.retry_button.clicked.connect(lambda: faces.retry_failed(self.source_id))
+        self.regroup_button.clicked.connect(lambda: faces.start(self.source_id, regroup=True))
         self.low_impact.toggled.connect(faces.set_low_impact)
         self.delete_button.clicked.connect(self.delete_face_data)
         faces.changed.connect(self._on_run_changed)
         faces.progressed.connect(self._show_counts)
         faces.window.scan_state_changed.connect(self._set_busy_state)
 
+        source_row = QHBoxLayout()
+        source_row.addWidget(self.source_label)
+        source_row.addWidget(self.source_box, 1)
         run_row = QHBoxLayout()
         for widget in (self.find_button, self.retry_button, self.low_impact):
             run_row.addWidget(widget)
@@ -179,6 +188,7 @@ class FacesDialog(QDialog):
         for widget in (self.heading, self.intro, self.details, self.counts):
             layout.addWidget(widget)
         layout.addSpacing(8)  # the text, then the face run, then the extension's own buttons
+        layout.addLayout(source_row)
         layout.addLayout(run_row)
         layout.addLayout(regroup_row)
         for widget in (self.status, self.error):
@@ -231,12 +241,30 @@ class FacesDialog(QDialog):
         self.verify_button.setVisible(inst is not None and not missing)
         self.uninstall_button.setVisible(inst is not None)
         runnable = self.faces.ready() is not None
+        self._fill_sources()
+        self.source_label.setVisible(runnable)
+        self.source_box.setVisible(runnable)
         self.find_button.setVisible(runnable)
         self.low_impact.setVisible(runnable)
         regroup = runnable and self.faces.first_run_done
         self.regroup_button.setVisible(regroup)
         self.regroup_note.setVisible(regroup)
         self._set_busy_state()
+
+    @property
+    def source_id(self) -> int | None:
+        """The source the next run covers: the one picked in the box."""
+        return self.source_box.currentData()
+
+    def _fill_sources(self) -> None:
+        """List the library's sources, keeping the pick, else the source of the last run."""
+        keep = self.source_id if self.source_id is not None else self.faces.source_id
+        self.source_box.blockSignals(True)  # the counts are read by the caller
+        self.source_box.clear()
+        for source in db.list_sources(self.faces.window.conn):
+            self.source_box.addItem(source.label, source.id)
+        self.source_box.setCurrentIndex(max(0, self.source_box.findData(keep)))
+        self.source_box.blockSignals(False)
 
     def _installed_text(self, inst: extension.Installed, missing: bool) -> str:
         text = f"Installed: version {inst.manifest.version}\n{describe_models(inst.manifest)}"
@@ -255,14 +283,16 @@ class FacesDialog(QDialog):
         blocked = self.faces.blocked_reason()
         pausing = running and self.faces.thread.pause_requested
         grouping = running and self.faces.grouping  # a group step can't be paused
+        has_source = self.source_id is not None
+        self.source_box.setEnabled(idle and not running)
         text = "Pause" if running else "Find faces"
         if grouping or pausing:
             text = "Grouping…" if grouping else "Pausing…"
         self.find_button.setText(text)
         self.find_button.setEnabled(
-            idle and not pausing and not grouping and (running or blocked is None)
+            idle and not pausing and not grouping and (running or (blocked is None and has_source))
         )
-        can_change = idle and not running and blocked is None
+        can_change = idle and not running and blocked is None and has_source
         errors = self._counts.errors if self._counts is not None else 0
         self.retry_button.setVisible(self.find_button.isVisibleTo(self) and errors > 0)
         self.retry_button.setEnabled(can_change)
@@ -367,11 +397,13 @@ class FacesDialog(QDialog):
     def _load_counts(self) -> None:
         """Read the counts off the main thread (slow on a large library), unless a run is
         reporting them."""
-        ready = self.faces.ready()
-        if ready is None or self.busy or self.faces.running:
+        ready, source_id = self.faces.ready(), self.source_id
+        if ready is None or source_id is None or self.busy or self.faces.running:
             return
         model_id = ready[1]
-        self._start(lambda: read_counts(self.library_root, model_id), "", self._show_counts)
+        self._start(
+            lambda: read_counts(self.library_root, model_id, source_id), "", self._show_counts
+        )
 
     def _show_counts(self, counts: db.FaceCounts) -> None:
         self._counts = counts
@@ -402,7 +434,7 @@ class FacesDialog(QDialog):
         if self.faces.running:
             self.faces.pause()
         else:
-            self.faces.start()
+            self.faces.start(self.source_id)
 
     def delete_face_data(self) -> None:
         text = (
