@@ -143,7 +143,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     yield from scan_done(window)
     original = people()
     check(len(original) >= 4, f"Takeout people found: {original}")
-    window.sidebar.set_section_expanded("people", True)
+    window.show_people_page()
     shot("01-people")
     a, b, c, d = db.list_people(window.conn)[:4]
 
@@ -171,7 +171,8 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     check(by_name("Zed").photo_count == 2, "Add to person creates Zed with 2 photos")
 
     window.people.toggle_hidden(c)
-    window.sidebar.set_section_expanded("hidden", True)
+    window.show_people_page()
+    window.people_page.hidden_toggle.click()
     yield 300
     shot("06-hidden")
 
@@ -299,13 +300,12 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
         rows = conn.execute("SELECT id FROM faces WHERE group_id = ? ORDER BY id", (group.id,))
         return [r[0] for r in rows]
 
-    check(window.sidebar._list.count() > 0, "the window is up")
+    check(window.sidebar.isVisible(), "the window is up")
     window.faces.start(db.list_sources(window.conn)[0].id)
     yield from until(lambda: not window.faces.running, 600_000)
-    log(f"status: {window.status_label.text()}")
+    log(f"status: {window.activity.message()}")
     check(len(db.list_face_groups(conn, model)) == 4, "four groups made (a single face has none)")
 
-    window.sidebar.set_section_expanded("people", True)
     window.show_face_groups_page()
     window.grab()  # paints the tiles, which asks for their crops
     yield 1500
@@ -362,7 +362,7 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
 
     # The viewer with face boxes on (F): Ana's confirmed face, then one made auto here so the
     # lighter name shows, then an Unnamed group's face.
-    window.sidebar.allPhotosRequested.emit()
+    window.sidebar.rows["photos"].click()
     yield from until(lambda: window.grid_source.complete)
     viewer = window.viewer
 
