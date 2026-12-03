@@ -1,0 +1,308 @@
+# UI revamp: agent todo
+
+How the work in `docs/ui-revamp.md` is split up. The plan holds the decisions; this file holds
+who does what, in which order and on which model. It stays live until wave 5 is merged, then
+moves to `docs/archive/`.
+
+Tick a box only when the item is implemented, tested and committed on its branch. Only the lead
+edits this file and ticks the **Merged** column.
+
+## Sessions
+
+Each wave runs in a **fresh lead session**, so one session's context isn't filled with another
+wave's work. At the end of a wave the lead:
+1. updates this file (boxes, log, open questions)
+2. commits
+3. tells the author to start a new session (`/clear`) and say "continue the UI revamp"
+
+A new lead session reads only `docs/ui-revamp.md`, this file and the files of the wave it
+starts. The log at the bottom is the hand-off.
+
+## Branches
+
+- **`feat/ui-revamp`** is the integration branch, made from `release/v0.4.0`. It merges into
+  `release/v0.4.0` after wave 5.
+- **Agreed fallback (2026-12-03):** if 0.4.0 must ship first, merge after wave 2 or 3 and move
+  the grid and page work (waves 3b, 4) to the next release.
+- **Worktrees:** each agent works in its own git worktree, on a branch from `feat/ui-revamp`
+  named in the table. The lead reviews every branch, runs the full tests, ruff and the `run-app`
+  check, and merges it with `git merge --no-ff`. Nothing is pushed.
+
+## Roles and models
+
+| Role | Model | Use it for |
+| --- | --- | --- |
+| **Lead** | Opus 5.5, the main session | The HTML mock-up, contracts, this file, spawning, reviewing, merging, `window.py` wiring after wave 2, docs/PRD, screenshot review with the author |
+| **Opus agents** | Opus 5.5 | Central or risky code: the window shell, the justified grid and its performance, the preferences file and moving the theme setting |
+| **Sonnet agents** | Sonnet 5.5 | A well-defined widget or page with a clear contract: theme stylesheet, Settings, filter popover, pages, viewer, dialogs |
+| **Haiku agents** | Haiku 5.5 | Small mechanical jobs with an exact spec: fetching assets and licences, test-scenario updates, screenshot runs |
+
+## Rules for every agent
+
+1. **Setup:** you start in your own worktree. First `git branch -m <branch from the table>`. If
+   `feat/ui-revamp` is not an ancestor of `HEAD`, `git merge --ff-only feat/ui-revamp`. Then
+   `uv sync`. Use a scratch `IMAGORY_LIBRARY` of your own.
+2. **Stay in your files** (the task's "Owns" line).
+   - From wave 3 on, **only the lead edits `ui/main_window/window.py`**. Put your wiring in your
+     own widget or controller, and list the hooks you need from the window in your report.
+   - Never edit `PRD.md`, `README.md`, `CLAUDE.md`, `docs/tasks.md`, `docs/ui-revamp.md` or this
+     file.
+3. **Colours:** every colour comes from the theme tokens (`docs/ui-revamp.md` §4). No hex values
+   outside `ui/theme.py`. Use the icon helper, not raw SVG paths.
+4. **Keep behaviour:** every existing action stays reachable (plan §3, "Where today's actions
+   go"), shortcuts keep working, and the existing tests pass. Do not change a test's assertions
+   just to make it pass: report the conflict instead.
+5. **Principles:** read-only photos, no network in app code, nothing written next to the
+   executable. Follow CLAUDE.md "Writing code" and "Testing".
+6. **Machine:** 8 CPUs and about 2 GB of free RAM, shared. While working, run only the tests you
+   touch; run `scripts/test.sh all` once at the end.
+7. **Finish:**
+   - Run `uv run ruff check .` and `uv run ruff format --check .`, then the full tests.
+   - For a UI task, also run the `run-app` check in both themes and look at the screenshots.
+   - Commit (Conventional Commits, scope `ui` or `scripts`, ending with the `Co-Authored-By`
+     line) and stop.
+   - Final report: what you did, test results, screenshot paths, files changed, decisions,
+     window hooks you need, open questions.
+
+## Waves at a glance
+
+| Wave | Task | Model | Branch | Needs | Merged |
+| --- | --- | --- | --- | --- | --- |
+| 0 | L0 plan, this file, `docs/tasks.md` entry | Lead | `feat/ui-revamp` | — | [x] |
+| 0 | L1 clickable HTML mock-up, both themes; author review | Lead | (artifact) | L0 | [x] |
+| 1 | A1 assets: eight font families, Lucide subset, licences | Sonnet | `feat/ui-assets` | L1 | [ ] |
+| 1 | T1 tokens, stylesheet, contrast test | Sonnet | `feat/ui-tokens` | L1 | [ ] |
+| 1 | P1 `ui.json` preferences, theme moved out of the database | **Opus** | `feat/ui-prefs` | L1 | [ ] |
+| 1 | G1 justified layout (pure) and its 100k benchmark | **Opus** | `feat/ui-grid-layout` | L1 | [ ] |
+| 1 | L2 merge wave 1: fonts and icons registered, QtSvg in the spec | Lead | `feat/ui-revamp` | A1, T1, P1 | [ ] |
+| 2 | S1 shell: sidebar and strip, page header, activity footer, no menu or status bar | **Opus** | `feat/ui-shell` | L2 | [ ] |
+| 2 | S2 Settings page: Appearance, Library, About | Sonnet | `feat/ui-settings` | L2 | [ ] |
+| 2 | L3 merge, wire Settings, `run-app` screenshots, **author review** | Lead | `feat/ui-revamp` | S1, S2 | [ ] |
+| 3a | F1 Filter popover, header chips, selection action bar | Sonnet | `feat/ui-filters` | L3 | [ ] |
+| 3a | V1 viewer: overlay bar, hover arrows, info panel restyle | Sonnet | `feat/ui-viewer` | L3 | [ ] |
+| 3a | K1 Faces dialog becomes the Settings › Face recognition section | Sonnet | `feat/ui-faces-settings` | L3 | [ ] |
+| 3b | G2 grid: justified layout in the grid, day groups, sticky month, scrubber, hover check, Ctrl+scroll, info panel in the grid | **Opus** | `feat/ui-grid` | L3, G1 | [ ] |
+| 3 | L4 merge wave 3, window wiring | Lead | `feat/ui-revamp` | F1, V1, K1, G2 | [ ] |
+| 4 | N1 People: tabs, round tiles, breadcrumb, Faces section | Sonnet | `feat/ui-people` | L4 | [ ] |
+| 4 | N2 Albums page | Sonnet | `feat/ui-albums` | L4 | [ ] |
+| 4 | N3 Sources page | Sonnet | `feat/ui-sources` | L4 | [ ] |
+| 4 | D1 dialogs, cleanup wizard step indicator, empty and error states | Sonnet | `feat/ui-dialogs` | L4 | [ ] |
+| 4 | L5 merge wave 4, window wiring | Lead | `feat/ui-revamp` | N1, N2, N3, D1 | [ ] |
+| 5 | R1 `drive_app.py` scenarios for the new navigation; screenshots at three sizes, both themes | Haiku | `feat/ui-drive` | L5 | [ ] |
+| 5 | Q1 keyboard and focus pass, accessible names, shortcut tests | Sonnet | `feat/ui-a11y` | L5 | [ ] |
+| 5 | L6 docs: PRD (§11 of the plan), README, site docs, changelog, `docs/tasks.md` Windows checks; 100k performance check; merge into `release/v0.4.0` | Lead | `feat/ui-revamp` | R1, Q1 | [ ] |
+
+Parallel groups (each in its own worktree): wave 1 runs A1, T1, P1 and G1 at once. Wave 3 runs
+F1, V1, K1 and G2 at once. Wave 4 runs N1, N2, N3 and D1 at once. G1 only touches the pure
+`grid_layout.py` module and the benchmark, so it starts in wave 1 to get the riskiest piece
+measured early.
+
+## Wave 0 (lead)
+
+### L0 plan and docs
+- [x] `docs/ui-revamp.md` (draft, decisions from 2026-12-03)
+- [x] This file
+- [x] A "UI revamp" entry in `docs/tasks.md` pointing here
+
+### L1 HTML mock-up
+- [x] A private Design canvas, https://claude.ai/artifact/MficeJSt18u4sBuTxFFdYf. It has Photos (grid,
+  filters, selection), a person (breadcrumb), People, Albums, Sources, Settings, and the viewer
+  with info, built with the real tokens. It has a theme switch and a narrow-window toggle (icon
+  strip). The photos are flat two-colour placeholders
+- [x] Author review (2026-12-03). The changes are recorded in the plan
+
+## Wave 1
+
+### A1 assets (Haiku, `feat/ui-assets`)
+Owns `assets/fonts/`, `assets/icons/` and `THIRD_PARTY_LICENSES.txt`.
+- [ ] The eight families in plan §5: Source Sans 3, Inter, IBM Plex Sans, DM Sans, Figtree,
+  Manrope, Nunito Sans and Noto Sans.
+  - Get each from its official upstream release (for example adobe-fonts/source-sans,
+    rsms/inter, IBM/plex), not a mirror.
+  - Put each in `assets/fonts/<family>/` with its `OFL.txt`. Use static Regular, Medium and
+    SemiBold where upstream ships them, otherwise its one variable TTF.
+  - Check with a few lines of PySide6 that each registers and that its 400/500/600 weights look
+    different. Report any that don't.
+  - Record each family's version, URL, SHA-256 and size in `assets/fonts/README.md`, with the
+    total size.
+- [ ] Lucide SVGs, only these: `image`, `users`, `book-image`, `folder`, `sparkles`, `settings`,
+  `search`, `filter`, `info`, `ellipsis`, `x`, `check`, `circle`, `circle-check`,
+  `chevron-left`, `chevron-right`, `arrow-left`, `plus`, `minus`, `pencil`, `refresh-cw`,
+  `trash-2`, `eye-off`, `scan-face`, `panel-left-close`, `panel-left-open`, `folder-open`,
+  `triangle-alert`, `loader`, `maximize`, `user-plus`, `square-dashed`. Put them in
+  `assets/icons/` with Lucide's `LICENSE`, and record the version in `assets/icons/README.md`
+- [ ] Add the eight families (OFL 1.1) and Lucide (ISC) to `THIRD_PARTY_LICENSES.txt`
+
+### T1 tokens and stylesheet (Sonnet, `feat/ui-tokens`)
+Owns `ui/theme.py` and `tests/unit/test_theme_tokens.py`.
+- [ ] Replace `Colours` with a frozen `Tokens` dataclass holding the keys in plan §4, in two
+  instances (`DARK`, `LIGHT`). Use `photo_*` tokens for the viewer instead of the
+  `VIEWER_*` constants (update their callers)
+- [ ] `make_palette` maps the QPalette roles from the tokens, disabled roles included
+- [ ] Rewrite `stylesheet()` for the new component states (plan §7), using object-name and
+  dynamic-property selectors (`QPushButton[variant="primary"]` and so on). Keep the selectors
+  existing widgets use until their own task replaces them. Sizes in `px`
+- [ ] Unit tests: both themes have the same keys, and every pair in plan §4's list meets its
+  contrast ratio (including `photo_accent` on `photo_canvas`)
+
+### P1 preferences file (Opus, `feat/ui-prefs`)
+Owns `paths.py` (a new `ui_prefs_path()`), a new `imagory/preferences.py`, theme load/save in
+`ui/theme.py` (coordinate: T1 owns the rest of that file; keep the change to `load_mode` and
+`save_mode`), and tests.
+- [ ] `ui_prefs_path()`: next to `config.json`, or inside the `IMAGORY_LIBRARY` folder when that
+  is set
+- [ ] `preferences.py`: `load() -> Prefs` and `save(Prefs)`, written atomically. The keys are
+  `theme`, `font` (default `Source Sans 3`), `sidebar_collapsed`, `thumb_size`, `info_open` and `people_hint_dismissed`, each
+  with a default. A missing or broken file gives the defaults and logs a warning
+- [ ] The theme comes from `ui.json`. If the file has no theme, it falls back once to the
+  database `theme` setting, which is never deleted
+- [ ] Tests: defaults, round trip, broken file, the `IMAGORY_LIBRARY` location, the database
+  fallback
+
+### G1 justified layout (Opus, `feat/ui-grid-layout`)
+Owns `ui/grid_layout.py` (new classes next to the current ones; `GridLayout` stays until G2
+switches over), `tests/unit/test_grid_layout*.py` and `scripts/bench_grid_layout.py`.
+- [ ] A pure `JustifiedLayout`:
+  - input: sections, one per day inside each month, and each photo's aspect ratio (`None` →
+    4:3, clamped to 0.5–2.5)
+  - parameters: target row height, gap, month and day header heights, viewport width
+  - output: the same lookups as `GridLayout` today (visible range, item rect, item at point,
+    anchor and restore), plus month and year y positions for the sticky header and the
+    scrubber
+- [ ] An estimated layout from per-day counts and an average aspect ratio, for the first screen
+  before all rows have loaded
+- [ ] Benchmark at 100,000 photos and about 3,000 days: build, reflow on width change, and
+  lookups. Write the numbers in the report. Target: reflow under 50 ms
+- [ ] Unit tests for row fill, the last-row rule (not stretched), aspect clamping, and lookup
+  correctness
+
+### L2 merge wave 1 (lead)
+- [ ] Merge A1, T1, P1 and G1
+- [ ] Font helper: register the saved family at start-up and a newly chosen one when it is picked, with a logged fallback to the system font, applied live
+- [ ] A tinted, cached icon helper in `ui/icons.py`
+- [ ] Remove `QtSvg`/`QtSvgWidgets` from the spec's excludes
+- [ ] `run-app` in both themes
+
+## Wave 2
+
+### S1 shell (Opus, `feat/ui-shell`)
+Owns `ui/sidebar.py`, `ui/main_window/window.py`, a new `ui/page_header.py`, a new
+`ui/activity.py`, and the UI tests for them.
+- [ ] The sidebar becomes page navigation (plan §3): groups with headings, the selected-row
+  style, a Photos count, collapse to a 56 px strip (Ctrl+B and narrow windows), remembered in
+  preferences
+- [ ] Remove the menu bar and status bar. Window shortcuts (plan §3) stay as window actions. Collapsing moves nothing vertically (plan §3)
+- [ ] A `PageHeader` widget: title, count, optional breadcrumb, a slot for search, a Filter
+  button, ⓘ and ⋯. A selection mode for the action bar (F1 fills in the actions)
+- [ ] The activity footer: the job, its percentage, a bar and cancel, driven by the existing
+  scan, cleanup and face signals
+- [ ] Each action from today's menus is reachable from its new home (plan §3 table). Add a UI
+  test that walks that table
+
+### S2 Settings page (Sonnet, `feat/ui-settings`)
+Owns a new `ui/settings_page.py` and its tests.
+- [ ] One scrolling page with Appearance (theme radios and a Font dropdown, both saved through preferences and applied live), Library
+  (data folder, read-only, Copy, Open folder, Manage sources ›), and About (version, privacy
+  promise, Open log folder, third-party licences). Leave an empty Face recognition card for K1
+- [ ] Signals for the window to wire. No database access
+
+### L3 merge wave 2 (lead)
+- [ ] Merge, wire Settings, take `run-app` screenshots in both themes at 1280×800
+- [ ] **Author review** of the screenshots. Record the changes in the plan before wave 3
+
+## Wave 3
+
+### F1 filters and action bar (Sonnet, `feat/ui-filters`)
+Owns `ui/filter_bar.py` (rewritten as a popover plus chips) and its tests.
+- [ ] The Filter popover: source, folder, person, date range, Only duplicates, Only missing.
+  Same `filterChanged(PhotoFilter)` contract; the debounce stays
+- [ ] Chips under the header title with ✕ and Clear, and the count on the Filter button
+- [ ] The selection action bar's actions (+ Album, + Person, ⓘ, ⋯) as `QAction`s from the
+  window's existing actions
+- [ ] Remove the toolbar slot and the narrow-window wrapping code
+
+### V1 viewer (Sonnet, `feat/ui-viewer`)
+Owns `ui/viewer.py` and `ui/info_panel.py`.
+- [ ] An overlay top bar (Back, name and date, Faces toggle, zoom, ⓘ, ⋯) that fades after 2 s
+  without input. Hover ‹ › buttons. `photo_*` tokens
+- [ ] Info panel: a label above each value, a path that can be selected, Show in folder. The
+  same widget works in the grid (G2 hosts it)
+- [ ] Keys and image drawing unchanged
+
+### K1 face recognition in Settings (Sonnet, `feat/ui-faces-settings`)
+Owns `ui/faces_dialog.py` (becomes a section widget) and `ui/main_window/faces.py`.
+- [ ] Today's dialog becomes the Face recognition card on the Settings page: install, verify,
+  status, remove, Find faces and progress. No change to behaviour
+- [ ] Remove the Help menu entry (already gone with S1) and the dialog class
+
+### G2 grid (Opus, `feat/ui-grid`)
+Owns `ui/photo_grid.py`, `ui/grid.py`, `db/grid.py` (only if a per-day aspect query is needed)
+and their tests.
+- [ ] Switch to `JustifiedLayout`, remove `GridLayout` and captions
+- [ ] Day headers, a sticky month header and the year scrubber, all painted
+- [ ] Hover ◯, selection mode, the new selected and focus rings, fade-in on load
+- [ ] Ctrl+scroll, Ctrl+= / − / 0 for the thumbnail size, saved through preferences
+- [ ] Host the info panel (V1's widget) on the right, toggled with ⓘ and `I`
+- [ ] Measure 100k open and scroll against the current build (`make_fake_library.py`), and
+  report the numbers
+
+## Wave 4
+
+### N1 People (Sonnet, `feat/ui-people`)
+Owns `ui/people_page.py`, `ui/face_groups_page.py` and `ui/person_faces.py`.
+- [ ] Tabs (People, Unnamed groups, Hidden), round 120 px tiles, ⋯ on hover, the hint linking to
+  Settings
+- [ ] A person's photos: breadcrumb and Rename in the header. The Faces strip becomes a
+  collapsible section at the top of the scrolling content
+
+### N2 Albums (Sonnet, `feat/ui-albums`)
+Owns `ui/albums.py` and a new `ui/albums_page.py`.
+- [ ] Cover tiles, + New album, a ⋯ on each tile, the album breadcrumb. Remove the Manage
+  albums dialog
+
+### N3 Sources (Sonnet, `feat/ui-sources`)
+Owns `ui/sources_dialog.py` (becomes `ui/sources_page.py`) and
+`ui/main_window/source_actions.py`.
+- [ ] Source cards (plan §6.5), Add source, Rescan all, a ⋯ on each card with every action
+  today's dialog has, a warning line for an unreachable source
+
+### D1 dialogs and states (Sonnet, `feat/ui-dialogs`)
+Owns `ui/cleanup_wizard.py`, `ui/data_folder_dialog.py` and the empty-state widget in
+`window.py` (hand that change to the lead as a patch).
+- [ ] A step indicator in the wizard, the button order, the destructive style
+- [ ] The empty library, no results and error states (plan §6.1)
+
+## Wave 5
+
+### R1 drive_app (Haiku, `feat/ui-drive`)
+Owns `scripts/drive_app.py`.
+- [ ] Update the scenarios to the new navigation (sidebar pages, Settings, Sources page)
+- [ ] A `--size WxH` option; screenshots at 1024×720, 1280×800 and 1920×1080 in both themes
+
+### Q1 keyboard and focus (Sonnet, `feat/ui-a11y`)
+Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (list them).
+- [ ] Tab order, visible focus, accessible names on icon buttons, tooltips with shortcuts
+- [ ] A test that every old shortcut still fires its action
+
+### L6 finish (lead)
+- [ ] PRD changes from plan §11, the §16 decisions, CLAUDE.md, README, site docs and
+  screenshots, the `docs/changelog/v0.4.0.md` bullets
+- [ ] `docs/tasks.md`: Windows checks (rendering, scaling at 125–200 %, packaged fonts and
+  icons) for the author
+- [ ] Merge into `release/v0.4.0`. Move this file to `docs/archive/`
+
+## Open questions
+
+
+- Should the Faces section on a person's page start collapsed? (Decide at the L1 mock-up review.)
+
+## Log
+
+| Date | Step | Commit |
+| --- | --- | --- |
+| 2026-12-03 | Design question rounds with the author; `docs/ui-revamp.md` drafted | — |
+| 2026-12-03 | Preferences in `ui.json` (not the library); phases 4–5 may move past 0.4.0 | — |
+| 2026-12-03 | This file; `docs/tasks.md` entry | — |
+| 2026-12-03 | L1 mock-up published (waiting for the author's review) | — |
+| 2026-12-03 | Review round 1: compact Sources cards, ☰ menu removed, collapsing moves nothing vertically, font tweak added | — |
+| 2026-12-03 | Font: Source Sans 3 by default, with a Font setting offering the eight families. Mock-up approved; wave 0 done | (this commit) |
