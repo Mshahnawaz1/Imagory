@@ -18,10 +18,6 @@ FONT_CHOICES = (
     "Source Sans 3",
     "Inter",
     "IBM Plex Sans",
-    "DM Sans",
-    "Figtree",
-    "Manrope",
-    "Nunito Sans",
     "Noto Sans",
     SYSTEM_FONT,
 )

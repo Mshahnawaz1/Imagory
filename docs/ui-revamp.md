@@ -52,7 +52,7 @@ only new browsing features), a custom title bar, and editing.
 | Theme | System, Light or Dark; new installs start on System |
 | Palette | The neutral tokens in §4, from the starting brief with one addition |
 | Icons | Lucide (ISC) SVGs bundled with the app |
-| Font | **Source Sans 3 by default, with a Font choice in Settings › Appearance** (author, 2026-12-03): Source Sans 3 (default), Inter, IBM Plex Sans, DM Sans, Figtree, Manrope, Nunito Sans, Noto Sans, and System (Segoe UI on Windows, not bundled). Every family ships with the app (OFL), weights 400/500/600. The system font is the fallback |
+| Font | **Source Sans 3 by default, with a Font choice in Settings › Appearance** (author, 2026-12-03): Source Sans 3 (default), Inter, IBM Plex Sans, Noto Sans, and System (Segoe UI on Windows, not bundled). DM Sans, Figtree, Manrope and Nunito Sans were dropped (author, 2026-12-04): they ship only as variable fonts, whose weights Qt ignores. Every family ships with the app (OFL), weights 400/500/600. The system font is the fallback |
 | Motion | Short 120–180 ms fades. Nothing delays input |
 | Release | 0.4.0 |
 
@@ -172,10 +172,9 @@ stylesheet uses.
 
 The interface font is a user setting (Settings › Appearance › Font), saved in `ui.json`.
 - **Default:** Source Sans 3.
-- **Choices:** Source Sans 3 (default), Inter, IBM Plex Sans, DM Sans, Figtree, Manrope, Nunito Sans, Noto Sans, and System (Segoe UI on Windows, not bundled).
+- **Choices:** Source Sans 3 (default), Inter, IBM Plex Sans, Noto Sans, and System (Segoe UI on Windows, not bundled).
 - **Bundling:** each family is bundled in `assets/fonts/<family>/` with its `OFL.txt`, as
-  Regular, Medium and SemiBold. Static files are preferred; a family that ships only a variable
-  font is bundled as that one variable file, if Qt renders its 400/500/600 instances correctly.
+  static Regular, Medium and SemiBold. Variable fonts are not used: Qt ignores their weight.
 - **Loading:** a family is registered with `QFontDatabase.addApplicationFont` when it is chosen
   (and at start-up for the saved one), not all at once.
 - **Fallback:** if registration fails, the app logs it and uses the system UI font.
@@ -342,7 +341,7 @@ order runs sidebar → header → content → info panel.
 - **Packaging:** `imagory.spec` currently *excludes* `QtSvg`/`QtSvgWidgets`. Phase 1 removes them
   from the excludes (QtSvg is needed to draw SVG icons) and checks the size increase. Fonts and
   icons ship under the existing `assets` entry in the spec's bundled files, and
-  `THIRD_PARTY_LICENSES.txt` gains the eight font families (OFL 1.1) and Lucide (ISC). The fonts add a few MB to the build; record the size.
+  `THIRD_PARTY_LICENSES.txt` gains the four font families (OFL 1.1) and Lucide (ISC). The fonts add a few MB to the build; record the size.
 - **Justified grid:** `grid_layout.py` (pure, unit-tested) becomes a justified layout over days.
   Its input is each photo's aspect ratio, grouped by day, instead of month counts. Stored
   `width`/`height` already have EXIF orientation applied. A missing size counts as 4:3, and
