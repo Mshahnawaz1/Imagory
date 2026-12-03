@@ -179,7 +179,7 @@ class PersonTile(QWidget):
         )
         painter.drawText(below, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, name)
         font.setBold(False)
-        font.setPointSizeF(font.pointSizeF() - 1)
+        font.setPixelSize(12)
         painter.setFont(font)
         painter.setPen(palette.color(QPalette.ColorRole.PlaceholderText))
         painter.drawText(

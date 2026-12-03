@@ -246,7 +246,7 @@ class PhotoGrid(QAbstractScrollArea):
         self._anchor = -1  # where Shift-selection starts
         self._header_font = QFont(self.font())
         self._header_font.setBold(True)
-        self._header_font.setPointSizeF(self._header_font.pointSizeF() * 1.25)
+        self._header_font.setPixelSize(18)
         self._placeholder = QColor(128, 128, 128, 40)
         self._empty_text = ""
         # Always on, so showing or hiding the bar never changes the width and reflows.

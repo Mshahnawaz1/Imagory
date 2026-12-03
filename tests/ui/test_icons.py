@@ -20,3 +20,23 @@ def test_app_icon_not_null():
 def test_svgs_are_well_formed(name):
     root = ET.parse(asset_path(name)).getroot()
     assert root.tag.endswith("svg")
+
+
+def test_every_bundled_lucide_icon_draws_in_the_given_colour():
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QApplication
+
+    from imagory.ui.icons import icon
+
+    QApplication.instance() or QApplication([])
+    names = sorted(p.stem for p in asset_path("icons").glob("*.svg"))
+    assert len(names) == 32
+    for name in names:
+        image = icon(name, "#ff0000", 24).pixmap(24, 24).toImage()
+        pixels = [
+            image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height())
+        ]
+        darkest = max(pixels, key=lambda c: c.alpha())
+        assert darkest.alpha() > 128, name
+        assert darkest.rgb() == QColor("#ff0000").rgb(), name
+    assert icon("x", "#ff0000", 24) is icon("x", "#ff0000", 24)

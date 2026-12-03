@@ -145,7 +145,7 @@ class CleanupWizard(QWidget):
         heading = _label(title, wrap=False)
         font = heading.font()
         font.setBold(True)
-        font.setPointSizeF(font.pointSizeF() * 1.3)
+        font.setPixelSize(16)
         heading.setFont(font)
         box.addWidget(heading)
         self._stack.addWidget(page)

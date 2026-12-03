@@ -23,7 +23,6 @@ QT_EXCLUDES = [
         "QtSql",
         "QtTest",
         "QtXml",
-        "QtSvg",
         "QtSvgWidgets",
         "QtPdf",
         "QtPdfWidgets",

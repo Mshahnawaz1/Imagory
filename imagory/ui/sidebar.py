@@ -151,7 +151,7 @@ class Sidebar(QFrame):
         item.setData(SECTION_ROLE, key)
         font = item.font()
         font.setBold(True)
-        font.setPointSizeF(max(font.pointSizeF() - 1.5, 7.0))
+        font.setPixelSize(12)
         item.setFont(font)
         item.setForeground(self.palette().placeholderText())
         item.setSizeHint(QSize(0, 30))

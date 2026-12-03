@@ -59,6 +59,8 @@ def ensure_data_folder() -> bool:
 def run(argv: list[str] | None = None) -> int:
     from PySide6.QtWidgets import QApplication, QMessageBox
 
+    from imagory import preferences
+    from imagory.ui.fonts import apply_font
     from imagory.ui.icons import app_icon
     from imagory.ui.main_window import MainWindow
     from imagory.ui.theme import apply_theme, load_mode, on_os_scheme_changed
@@ -68,6 +70,7 @@ def run(argv: list[str] | None = None) -> int:
     app.setApplicationVersion(__version__)
     app.setWindowIcon(app_icon())
     apply_theme(app)  # System until the saved choice is read below
+    apply_font(app, preferences.load().font)
     app.styleHints().colorSchemeChanged.connect(lambda _scheme: on_os_scheme_changed(app))
 
     if not ensure_data_folder():

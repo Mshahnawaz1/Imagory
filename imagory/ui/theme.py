@@ -388,8 +388,4 @@ def apply_theme(app: QApplication, mode: str | None = None) -> None:
     global _active
     _active = DARK if is_dark(app, mode) else LIGHT
     app.setPalette(make_palette(_active))
-    font = app.font()
-    if font.pointSizeF() < 9.5:
-        font.setPointSizeF(9.5)
-    app.setFont(font)
     app.setStyleSheet(stylesheet(_active))
