@@ -70,10 +70,10 @@ starts. The log at the bottom is the hand-off.
 | --- | --- | --- | --- | --- | --- |
 | 0 | L0 plan, this file, `docs/tasks.md` entry | Lead | `feat/ui-revamp` | — | [x] |
 | 0 | L1 clickable HTML mock-up, both themes; author review | Lead | (artifact) | L0 | [x] |
-| 1 | A1 assets: eight font families, Lucide subset, licences | Sonnet | `feat/ui-assets` | L1 | [ ] |
-| 1 | T1 tokens, stylesheet, contrast test | Sonnet | `feat/ui-tokens` | L1 | [ ] |
-| 1 | P1 `ui.json` preferences, theme moved out of the database | **Opus** | `feat/ui-prefs` | L1 | [ ] |
-| 1 | G1 justified layout (pure) and its 100k benchmark | **Opus** | `feat/ui-grid-layout` | L1 | [ ] |
+| 1 | A1 assets: eight font families, Lucide subset, licences | Sonnet | `feat/ui-assets` | L1 | [x] |
+| 1 | T1 tokens, stylesheet, contrast test | Sonnet | `feat/ui-tokens` | L1 | [x] |
+| 1 | P1 `ui.json` preferences, theme moved out of the database | **Opus** | `feat/ui-prefs` | L1 | [x] |
+| 1 | G1 justified layout (pure) and its 100k benchmark | **Opus** | `feat/ui-grid-layout` | L1 | [x] |
 | 1 | L2 merge wave 1: fonts and icons registered, QtSvg in the spec | Lead | `feat/ui-revamp` | A1, T1, P1 | [ ] |
 | 2 | S1 shell: sidebar and strip, page header, activity footer, no menu or status bar | **Opus** | `feat/ui-shell` | L2 | [ ] |
 | 2 | S2 Settings page: Appearance, Library, About | Sonnet | `feat/ui-settings` | L2 | [ ] |
@@ -115,7 +115,7 @@ measured early.
 
 ### A1 assets (Sonnet, `feat/ui-assets`)
 Owns `assets/fonts/`, `assets/icons/` and `THIRD_PARTY_LICENSES.txt`.
-- [ ] The eight families in plan §5: Source Sans 3, Inter, IBM Plex Sans, DM Sans, Figtree,
+- [x] The eight families in plan §5: Source Sans 3, Inter, IBM Plex Sans, DM Sans, Figtree,
   Manrope, Nunito Sans and Noto Sans.
   - Get each from its official upstream release (for example adobe-fonts/source-sans,
     rsms/inter, IBM/plex), not a mirror.
@@ -125,63 +125,71 @@ Owns `assets/fonts/`, `assets/icons/` and `THIRD_PARTY_LICENSES.txt`.
     different. Report any that don't.
   - Record each family's version, URL, SHA-256 and size in `assets/fonts/README.md`, with the
     total size.
-- [ ] Lucide SVGs, only these: `image`, `users`, `book-image`, `folder`, `sparkles`, `settings`,
+- [x] Lucide SVGs, only these: `image`, `users`, `book-image`, `folder`, `sparkles`, `settings`,
   `search`, `filter`, `info`, `ellipsis`, `x`, `check`, `circle`, `circle-check`,
   `chevron-left`, `chevron-right`, `arrow-left`, `plus`, `minus`, `pencil`, `refresh-cw`,
   `trash-2`, `eye-off`, `scan-face`, `panel-left-close`, `panel-left-open`, `folder-open`,
   `triangle-alert`, `loader`, `maximize`, `user-plus`, `square-dashed`. Put them in
   `assets/icons/` with Lucide's `LICENSE`, and record the version in `assets/icons/README.md`
-- [ ] Add the eight families (OFL 1.1) and Lucide (ISC) to `THIRD_PARTY_LICENSES.txt`
+- [x] Add the eight families (OFL 1.1) and Lucide (ISC) to `THIRD_PARTY_LICENSES.txt`
 
 ### T1 tokens and stylesheet (Sonnet, `feat/ui-tokens`)
 Owns `ui/theme.py` and `tests/unit/test_theme_tokens.py`.
-- [ ] Replace `Colours` with a frozen `Tokens` dataclass holding the keys in plan §4, in two
+- [x] Replace `Colours` with a frozen `Tokens` dataclass holding the keys in plan §4, in two
   instances (`DARK`, `LIGHT`). Use `photo_*` tokens for the viewer instead of the
   `VIEWER_*` constants (update their callers)
-- [ ] `make_palette` maps the QPalette roles from the tokens, disabled roles included
-- [ ] Rewrite `stylesheet()` for the new component states (plan §7), using object-name and
+- [x] `make_palette` maps the QPalette roles from the tokens, disabled roles included
+- [x] Rewrite `stylesheet()` for the new component states (plan §7), using object-name and
   dynamic-property selectors (`QPushButton[variant="primary"]` and so on). Keep the selectors
   existing widgets use until their own task replaces them. Sizes in `px`
-- [ ] Unit tests: both themes have the same keys, and every pair in plan §4's list meets its
+- [x] Unit tests: both themes have the same keys, and every pair in plan §4's list meets its
   contrast ratio (including `photo_accent` on `photo_canvas`)
 
 ### P1 preferences file (Opus, `feat/ui-prefs`)
 Owns `paths.py` (a new `ui_prefs_path()`), a new `imagory/preferences.py`, theme load/save in
 `ui/theme.py` (coordinate: T1 owns the rest of that file; keep the change to `load_mode` and
 `save_mode`), and tests.
-- [ ] `ui_prefs_path()`: next to `config.json`, or inside the `IMAGORY_LIBRARY` folder when that
+- [x] `ui_prefs_path()`: next to `config.json`, or inside the `IMAGORY_LIBRARY` folder when that
   is set
-- [ ] `preferences.py`: `load() -> Prefs` and `save(Prefs)`, written atomically. The keys are
+- [x] `preferences.py`: `load() -> Prefs` and `save(Prefs)`, written atomically. The keys are
   `theme`, `font` (default `Source Sans 3`), `sidebar_collapsed`, `thumb_size`, `info_open` and `people_hint_dismissed`, each
   with a default. A missing or broken file gives the defaults and logs a warning
-- [ ] The theme comes from `ui.json`. If the file has no theme, it falls back once to the
+- [x] The theme comes from `ui.json`. If the file has no theme, it falls back once to the
   database `theme` setting, which is never deleted
-- [ ] Tests: defaults, round trip, broken file, the `IMAGORY_LIBRARY` location, the database
+- [x] Tests: defaults, round trip, broken file, the `IMAGORY_LIBRARY` location, the database
   fallback
 
 ### G1 justified layout (Opus, `feat/ui-grid-layout`)
 Owns `ui/grid_layout.py` (new classes next to the current ones; `GridLayout` stays until G2
 switches over), `tests/unit/test_grid_layout*.py` and `scripts/bench_grid_layout.py`.
-- [ ] A pure `JustifiedLayout`:
+- [x] A pure `JustifiedLayout`:
   - input: sections, one per day inside each month, and each photo's aspect ratio (`None` →
     4:3, clamped to 0.5–2.5)
   - parameters: target row height, gap, month and day header heights, viewport width
   - output: the same lookups as `GridLayout` today (visible range, item rect, item at point,
     anchor and restore), plus month and year y positions for the sticky header and the
     scrubber
-- [ ] An estimated layout from per-day counts and an average aspect ratio, for the first screen
+- [x] An estimated layout from per-day counts and an average aspect ratio, for the first screen
   before all rows have loaded
-- [ ] Benchmark at 100,000 photos and about 3,000 days: build, reflow on width change, and
+- [x] Benchmark at 100,000 photos and about 3,000 days: build, reflow on width change, and
   lookups. Write the numbers in the report. Target: reflow under 50 ms
-- [ ] Unit tests for row fill, the last-row rule (not stretched), aspect clamping, and lookup
+- [x] Unit tests for row fill, the last-row rule (not stretched), aspect clamping, and lookup
   correctness
 
 ### L2 merge wave 1 (lead)
-- [ ] Merge A1, T1, P1 and G1
-- [ ] Font helper: register the saved family at start-up and a newly chosen one when it is picked, with a logged fallback to the system font, applied live
-- [ ] A tinted, cached icon helper in `ui/icons.py`
-- [ ] Remove `QtSvg`/`QtSvgWidgets` from the spec's excludes
-- [ ] `run-app` in both themes
+- [x] Merge A1, T1, P1 and G1
+- [x] Font helper (`ui/fonts.py`, `apply_font`): register the saved family at start-up and a newly chosen one when it is picked, with a logged fallback to the system font, applied live
+- [ ] **Static instances for the four variable-only families** (DM Sans, Figtree, Manrope, Nunito
+  Sans): Qt ignores the weight on them, so they draw at their default instance (Light or
+  ExtraLight). Make Regular/Medium/SemiBold with `fonttools varLib.instancer` (no Reserved Font
+  Names, so OFL allows it; pin DM Sans opsz=14, Nunito Sans opsz=12 wdth=100 YTLC=500), replace
+  the variable files, update `assets/fonts/README.md`. Blocked on the author (running fontTools
+  via `uvx` needs their permission)
+- [x] A tinted, cached icon helper in `ui/icons.py` (`icon(name, colour, size)`)
+- [x] Remove `QtSvg` from the spec's excludes (`QtSvgWidgets` stays excluded: nothing uses it)
+- [x] `run-app` in both themes
+- [ ] Light `text_muted` on `selected` is 4.42:1 (needs 4.5; xfail in `test_theme_tokens.py`).
+  Proposed: light `text_muted` `#626D60` → `#5F6A5D` (4.62). Waiting for the author
 
 ## Wave 2
 
@@ -291,9 +299,31 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
   icons) for the author
 - [ ] Merge into `release/v0.4.0`. Move this file to `docs/archive/`
 
+## Notes for later tasks (from wave 1)
+
+- **S1:** the sidebar collapse is still the database `SIDEBAR_SETTING`; move it to
+  `Prefs.sidebar_collapsed`. `save_mode(mode)` no longer takes `conn`. Nav rows can use
+  `QAbstractButton[nav="true"]`. Headings are still upper case in `sidebar.py` (plan §5: sentence
+  case). Fonts are pixel-sized now: use `setPixelSize`, never `pointSizeF()` (it is -1).
+- **S2:** Font choices and `apply_font` are in `ui/fonts.py` (`FONT_CHOICES`, `SYSTEM_FONT`);
+  save through `preferences.save(replace(preferences.load(), font=...))`.
+- **G2:** use `JustifiedLayout.estimated(days, first_aspects, ...)` (first page's real aspects,
+  not an average; within ~1 % of the exact height), then the exact layout with
+  `anchor`/`anchor_y`. Needs per-day counts (a day-level `month_counts`/`filtered_month_counts`).
+  Pass header heights and gap from plan §5. Reflow at most once per event-loop turn while
+  resizing. `Prefs.thumb_size` is pixels (default 160 = `photo_grid.ICON_SIZE`); keep them in
+  step. Benchmark: `scripts/bench_grid_layout.py`.
+- **N1:** `person_faces.py` has two hex colours (`_NO`, `_YES`) to move to tokens. `PersonBar.set_person`
+  removes old buttons with `deleteLater()`, so while a modal is open they show twice or more
+  (seen in the run-app merge screenshot); the breadcrumb header replaces it.
+- **Checkbox and menu ticks:** QSS can't draw them; only an accent fill for now. Use the `check`
+  icon when a task restyles those controls.
+
 ## Open questions
 
-
+- Large thumbnails (240 px) in a narrow window reflow in ~65–95 ms at 100k photos (target 50).
+  Lead's view: accept, batch resizes in G2, re-measure on Windows; a lazy per-month layout only
+  if that proves too slow.
 - Should the Faces section on a person's page start collapsed? (Decide at the L1 mock-up review.)
 
 ## Log
@@ -306,4 +336,9 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-03 | L1 mock-up published (waiting for the author's review) | — |
 | 2026-12-03 | Review round 1: compact Sources cards, ☰ menu removed, collapsing moves nothing vertically, font tweak added | — |
 | 2026-12-03 | Font: Source Sans 3 by default, with a Font setting offering the eight families. Mock-up approved; wave 0 done | 3acb84a |
-| 2026-12-03 | Wave 1 started: A1 (Sonnet), T1 (Sonnet), P1 (Opus), G1 (Opus) spawned in their own worktrees | — |
+| 2026-12-03 | Wave 1 started: A1 (Sonnet), T1 (Sonnet), P1 (Opus), G1 (Opus) spawned in their own worktrees | 8d7f2b1 |
+| 2026-12-04 | P1 merged; tests no longer write the real `config.json` (fixture sets XDG_DATA_HOME/LOCALAPPDATA) | 5a1cab9 |
+| 2026-12-04 | T1 and A1 merged (Lucide 1.87.0; three icons renamed upstream, kept under the plan's names) | 8263948 |
+| 2026-12-04 | L2: font and icon helpers, QtSvg in the spec, fonts in px; 1198 passed; run-app both themes OK | 5786c20 |
+| 2026-12-04 | G1 merged: reflow 6–34 ms at 100k (medium size), estimate within 1 % | f4eea31 |
+| 2026-12-04 | L2 open: static instances of four variable fonts, one contrast value (both wait for the author) | — |
