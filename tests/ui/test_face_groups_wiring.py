@@ -14,7 +14,6 @@ from imagory import db  # noqa: E402
 from imagory.faces import extension  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.person_faces import ReviewSuggestionsDialog  # noqa: E402
-from imagory.ui.sidebar import KIND_ROLE  # noqa: E402
 from tests.fake_faces_helper import FAKE_MODEL, command  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
 from tests.ui import test_faces_run as run  # noqa: E402
@@ -75,14 +74,15 @@ def group_faces(window, group: db.FaceGroup) -> list[int]:
 
 
 def groups_item(window):
-    window.sidebar.set_section_expanded("people", True)
-    lst = window.sidebar._list
-    items = [lst.item(i) for i in range(lst.count())]
-    return next((i for i in items if i.data(KIND_ROLE) == "groups"), None)
+    """The People page ⋯ menu's "Unnamed groups" (it was the sidebar's), while it is enabled."""
+    window.fill_people_menu()
+    action = window.groups_action
+    assert action in window.people_menu.actions()
+    return action if action.isEnabled() else None
 
 
 def open_page(window):
-    window.sidebar._on_clicked(groups_item(window))
+    groups_item(window).trigger()
     return window.face_groups.page
 
 
@@ -114,8 +114,8 @@ def test_the_sidebar_entry_shows_with_groups_and_opens_the_page(window, qtbot):
     assert window.pages.currentWidget() is page and window.pages.currentIndex() == mw.PAGE_GROUPS
     assert sorted(t.group.faces for t in page.tiles()) == [3, 3]
     assert not window.person_bar.isVisible() and not window.face_groups.strip.isVisible()
-    assert window.sidebar._list.selectedItems()[0].data(KIND_ROLE) == "groups"
-    window.sidebar.allPhotosRequested.emit()  # leaving the page shows the grid again
+    assert window.sidebar.rows["people"].isChecked()
+    window.sidebar.rows["photos"].click()  # leaving the page shows the grid again
     assert window.pages.currentWidget() is window.grid
 
 
@@ -131,7 +131,7 @@ def test_naming_a_group_with_a_new_name(faced, boxes):
     assert [g.id for g in groups(window)] == [group_of(window, "person-2").id]
     assert [f.assignment for f in db.person_faces(window.conn, ana.id, MODEL)] == ["confirmed"] * 3
     assert [t.group.faces for t in window.face_groups.page.tiles()] == [3]
-    assert window.statusBar().currentMessage() == "Named 1 group “Ana”."
+    assert window.activity.message() == "Named 1 group “Ana”."
     assert groups_item(window) is not None
 
 
@@ -293,7 +293,7 @@ def test_choose_cover_face_uses_the_selected_face(faced, qtbot):
     labels = [text for text, _slot in window.people.person_actions(person(window, "Ana"))]
     assert "Choose cover face…" in labels
     window.face_groups.choose_cover(person(window, "Ana"))  # nothing selected
-    assert "click one face" in window.statusBar().currentMessage()
+    assert "click one face" in window.activity.message()
 
     select_tile(strip, 1)
     window.face_groups.choose_cover(person(window, "Ana"))

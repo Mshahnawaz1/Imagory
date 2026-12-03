@@ -17,6 +17,7 @@ from imagory.cleanup import checks as cleanup_checks
 from imagory.cleanup.types import DoneResult
 from imagory.ui.cleanup_thread import CleanupThread
 from imagory.ui.cleanup_wizard import CleanupWizard, added_message
+from imagory.ui.cleanup_wizard import _confirm_cancel as confirm_cancel
 from imagory.ui.info_panel import show_in_explorer
 from imagory.ui.main_window.source_actions import emptied_albums_note
 
@@ -62,7 +63,7 @@ class CleanupController:
         """Cancel a running cleanup job and wait for it (the window is closing)."""
         self._queued = None
         if self.thread is not None:
-            self.window.status_label.setText("Stopping cleanup…")
+            self.window.activity.update("cleanup", detail="Stopping cleanup…")
             self.thread.cancel()
             self.thread.wait()
 
@@ -114,7 +115,7 @@ class CleanupController:
             QMessageBox.information(
                 self.window,
                 "Clean up Takeout",
-                "Pause finding faces (Help > Face recognition), then add this folder again.",
+                "Pause finding faces (Settings > Face recognition), then add this folder again.",
             )
             return
         if self.wizard is not None and (self.window.cleaning or self.wizard.working):
@@ -159,7 +160,7 @@ class CleanupController:
                 wizard.show_error(
                     "Wait for the scan to finish, then try again."
                     if self.window.scanning
-                    else "Pause finding faces (Help > Face recognition), then try again."
+                    else "Pause finding faces (Settings > Face recognition), then try again."
                 )
             return
         if wizard is None or not shiboken6.isValid(wizard):
@@ -177,6 +178,11 @@ class CleanupController:
         )
         # Results go only to the wizard that started this job, and only while it exists.
         thread.progressed.connect(lambda *a: self._to_wizard(wizard, "set_progress", *a))
+        thread.progressed.connect(
+            lambda stage, done, total: self.window.activity.update(
+                "cleanup", done, total, detail=stage
+            )
+        )
         thread.preview_ready.connect(lambda c: self._to_wizard(wizard, "show_preview", c))
         thread.cancelled.connect(lambda: self._to_wizard(wizard, "show_cancelled"))
         thread.failed.connect(lambda m: self._to_wizard(wizard, "show_error", m))
@@ -185,6 +191,13 @@ class CleanupController:
         )
         thread.finished.connect(self._on_thread_finished)
         self.thread = thread
+        self.window.activity.start(
+            "cleanup",
+            "Copying" if job == "copy" else "Analysing",
+            cancel=self._cancel_from_activity,
+            cancel_tip="Cancel the cleanup",
+            summary=self.open_wizard,
+        )
         self.window.update_actions()
         self.window.scan_state_changed.emit()
         thread.start()
@@ -203,6 +216,11 @@ class CleanupController:
     def _start_copy(self) -> None:
         if self._input is not None and self._output is not None:
             self._start_thread("copy", self._input, self._output, self.wizard)
+
+    def _cancel_from_activity(self) -> None:
+        """✕ in the activity item asks first, as closing the wizard does."""
+        if confirm_cancel(self.window):
+            self.cancel()
 
     def cancel(self) -> None:
         self._queued = None
@@ -229,6 +247,7 @@ class CleanupController:
         if self.thread is not None:
             self.thread.deleteLater()
         self.thread = None
+        self.window.activity.end("cleanup")
         queued, self._queued = self._queued, None
         if queued is not None and not self.window.closing:
             job, input_root, output_root, wizard = queued

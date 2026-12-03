@@ -67,7 +67,7 @@ class ScanController:
     def stop(self) -> None:
         """Cancel a running scan and wait for it (the window is closing)."""
         if self.thread is not None:
-            self.window.status_label.setText("Stopping scan…")
+            self.window.activity.update("scan", detail="Stopping scan…")
             self.thread.cancel()
             self.thread.wait()  # in-flight results are committed before it exits
 
@@ -85,7 +85,9 @@ class ScanController:
         if self.window.faces.running:
             self.waiting = True
             self.window.faces.pause_for_scan(lambda: self._start_now(to_scan, quiet))
-            self.window.status_label.setText("Waiting for face finding to pause…")
+            self.window.activity.start(
+                "scan", "Waiting to scan", "Waiting for face finding to pause…"
+            )
             self.window.update_actions()
             self.window.scan_state_changed.emit()
             return
@@ -110,19 +112,22 @@ class ScanController:
         self._prefix = ""
         self.window.update_actions()
         self.window.scan_state_changed.emit()
-        self.window.progress.setRange(0, 0)
-        self.window.progress.setVisible(True)
-        self.window.cancel_button.setEnabled(True)
-        self.window.cancel_button.setVisible(True)
-        self.window.status_label.setText("Looking for photos…")
+        self.window.activity.start(
+            "scan",
+            "Scanning",
+            "Looking for photos…",
+            cancel=self.cancel,
+            cancel_tip="Cancel the scan",
+            summary=self.window.show_sources,
+        )
         self.window.update_empty_text()
         thread.start()
 
     def cancel(self) -> None:
         if self.thread is not None:
             self.thread.cancel()
-            self.window.cancel_button.setEnabled(False)
-            self.window.status_label.setText("Stopping after the current files…")
+            self.window.activity.set_cancel_enabled("scan", False)
+            self.window.activity.update("scan", detail="Stopping after the current files…")
 
     def _on_source_started(self, source: db.Source, position: int, total: int) -> None:
         self._prefix = f"{source.label} ({position} of {total}): " if total > 1 else ""
@@ -130,15 +135,16 @@ class ScanController:
     def _on_progress(self, progress: Progress) -> None:
         if self.thread is None or self.thread.cancel_requested:
             return
+        activity = self.window.activity
         if progress.phase == "walking":
-            self.window.progress.setRange(0, 0)
-            self.window.status_label.setText(f"{self._prefix}Looking for photos…")
+            activity.update("scan", 0, 0, detail=f"{self._prefix}Looking for photos…")
         elif progress.phase == "processing":
-            self.window.progress.setRange(0, max(1, progress.to_process))
-            self.window.progress.setValue(progress.processed)
-            self.window.status_label.setText(
-                f"{self._prefix}Processing {progress.processed:,} of "
-                f"{progress.to_process:,} new or changed files ({progress.found:,} found)"
+            activity.update(
+                "scan",
+                progress.processed,
+                max(1, progress.to_process),
+                detail=f"{self._prefix}Processing {progress.processed:,} of "
+                f"{progress.to_process:,} new or changed files ({progress.found:,} found)",
             )
 
     def _on_succeeded(self, results: list[SourceScanResult]) -> None:
@@ -154,7 +160,7 @@ class ScanController:
             QMessageBox.warning(
                 self.window,
                 "Scan finished with problems",
-                text + "\n\nDetails are in the log (Help > Open log folder).",
+                text + "\n\nDetails are in the log (Settings > Open log folder).",
             )
             return
         if self._quiet:
@@ -170,8 +176,7 @@ class ScanController:
         if self.thread is not None:
             self.thread.deleteLater()
         self.thread = None
-        self.window.progress.setVisible(False)
-        self.window.cancel_button.setVisible(False)
+        self.window.activity.end("scan")
         self.window.update_actions()
         self.window.scan_state_changed.emit()
         self.window.update_empty_text()

@@ -1,4 +1,4 @@
-"""Editing people from the window (PRD §8.9): the People menu, the sidebar's person menu, the
+"""Editing people from the window (PRD §8.9): the People page's ⋯ menu, a person's menu, the
 grid's photo actions, and the resets."""
 
 import os
@@ -12,14 +12,13 @@ from PySide6.QtWidgets import QInputDialog, QMessageBox  # noqa: E402
 
 from imagory import db  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
-from imagory.ui.sidebar import KIND_ROLE  # noqa: E402
 from imagory.ui.sources_dialog import SourcesDialog  # noqa: E402
 from tests.ui import test_people_ui as people_ui  # noqa: E402
 
 # The window with six photos, and no stray dialogs, from the People view tests.
 window = people_ui.window
 no_dialogs = people_ui.no_dialogs
-person_items, tag, wait_loaded = people_ui.person_items, people_ui.tag, people_ui.wait_loaded
+person_tiles, tag, wait_loaded = people_ui.person_tiles, people_ui.tag, people_ui.wait_loaded
 
 
 @pytest.fixture
@@ -49,7 +48,7 @@ def test_add_selection_to_a_new_person(window, qtbot, answers):
     answers["name"] = " Dana "
     window.people.add_action.trigger()
     assert [(p.name, p.photo_count) for p in db.list_people(window.conn)] == [("Dana", 2)]
-    assert [i.text() for i in person_items(window)] == ["Dana   2"]
+    assert [(t.person.name, t.person.photo_count) for t in person_tiles(window)] == [("Dana", 2)]
 
 
 def test_remove_selection_from_the_shown_person(window, qtbot, answers):
@@ -86,9 +85,8 @@ def test_person_menu_hide_and_delete(window, qtbot, answers):
     menu = window.people.person_menu(bo.id)
     assert [a.text() for a in menu.actions()] == ["Rename…", "Merge with…", "Hide", "Delete…"]
     menu.actions()[2].trigger()
-    assert [i.text() for i in person_items(window)] == ["Anna   1"]
-    lst = window.sidebar._list
-    assert "hidden" in [lst.item(i).data(KIND_ROLE) for i in range(lst.count())]
+    assert [(t.person.name, t.person.photo_count) for t in person_tiles(window)] == [("Anna", 1)]
+    assert [t.person.name for t in window.people_page.hidden.tiles] == ["Bo"]
     shown(window, qtbot, "Anna")
     window.people.delete_interactive(db.list_people(window.conn)[0])
     assert window.filter_bar.filter().person_id is None

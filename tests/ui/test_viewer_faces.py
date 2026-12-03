@@ -149,7 +149,7 @@ def test_name_not_and_hide_from_the_box_menu(faced, qtbot, boxes, monkeypatch):
     (named,) = window.viewer.canvas._faces
     assert (named.name, named.assignment) == ("Ana", "confirmed")
     assert boxes["question"] == []  # a new name needs no confirmation
-    assert window.statusBar().currentMessage() == "Named 1 face “Ana”."
+    assert window.activity.message() == "Named 1 face “Ana”."
     assert menu_texts(window, face.face_id)[1] == ("Not Ana", True)
 
     trigger(window, face.face_id, "Not Ana")
@@ -179,7 +179,7 @@ def test_naming_a_face_with_an_existing_name_asks_first(faced, qtbot, monkeypatc
         face.face_id
     ]
     assert window.viewer.canvas._faces[0].name == "Ana"
-    assert window.statusBar().currentMessage() == "Named 1 face “Ana”."
+    assert window.activity.message() == "Named 1 face “Ana”."
 
 
 def test_the_box_menu_is_off_while_results_are_applied(faced, qtbot, monkeypatch):

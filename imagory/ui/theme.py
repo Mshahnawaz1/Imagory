@@ -212,17 +212,12 @@ def stylesheet(t: Tokens) -> str:
     return f"""
 QMainWindow {{ background: {t.canvas}; }}
 QDialog {{ background: {t.surface_raised}; }}
-QMenuBar {{ background: {t.surface}; border-bottom: 1px solid {t.border_subtle}; }}
-QMenuBar::item {{ padding: 5px 10px; background: transparent; border-radius: 6px; }}
-QMenuBar::item:selected {{ background: {t.hover}; }}
 QMenu {{ background: {t.surface_raised}; border: 1px solid {t.border_subtle};
     border-radius: 8px; padding: 4px; }}
 QMenu::item {{ padding: 6px 22px; border-radius: 6px; color: {t.text}; }}
 QMenu::item:selected {{ background: {t.hover}; }}
 QMenu::item:disabled {{ color: {t.text_disabled}; background: transparent; }}
 QMenu::separator {{ height: 1px; background: {t.border_subtle}; margin: 4px 6px; }}
-QToolBar {{ background: {t.surface}; border: 0; border-bottom: 1px solid {t.border_subtle};
-    padding: 4px 8px; spacing: 6px; }}
 
 QToolButton {{ border: 1px solid transparent; border-radius: 6px; padding: 5px 10px;
     color: {t.text_secondary}; background: transparent; }}
@@ -328,9 +323,6 @@ QCheckBox::indicator:focus, QRadioButton::indicator:focus {{ border: 2px solid {
 QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {{
     border-color: {t.border_subtle}; background: {t.surface}; }}
 
-QStatusBar {{ background: {t.surface}; border-top: 1px solid {t.border_subtle};
-    color: {t.text_muted}; }}
-QStatusBar::item {{ border: 0; }}
 QProgressBar {{ border: 1px solid {t.border_subtle}; border-radius: 4px;
     background: {t.surface_inset}; text-align: center; height: 14px; color: {t.text}; }}
 QProgressBar::chunk {{ background: {t.accent}; border-radius: 3px; }}
@@ -364,13 +356,17 @@ QSlider::handle:horizontal {{ background: {t.accent}; width: 14px; margin: -5px 
 QSlider::handle:horizontal:focus {{ border: 2px solid {t.focus}; }}
 
 QFrame#sidebar {{ background: {t.surface}; border: 0; border-right: 1px solid {t.border_subtle}; }}
-QFrame#sidebar QListWidget {{ background: transparent; border: 0; }}
-QFrame#sidebar QListWidget::item {{ min-height: 24px; color: {t.text_secondary};
-    border-left: 3px solid transparent; }}
-QFrame#sidebar QListWidget::item:selected {{ background: {t.selected};
-    color: {t.selected_text}; border-left: 3px solid {t.accent}; }}
-QLabel#sidebar-heading {{ color: {t.text_muted}; font-size: 12px; font-weight: 600;
-    padding: 10px 10px 2px 10px; }}
+QFrame#sidebar QPushButton[nav="true"] {{ padding: 0 8px; }}
+QFrame#sidebar QPushButton[nav="true"]:focus {{ padding: 0 8px 0 9px; }}
+QLabel#sidebar-heading, QLabel#muted {{ color: {t.text_muted}; }}
+QFrame#hairline {{ background: {t.border_subtle}; border: 0; }}
+QFrame#activity {{ border-radius: 6px; }}
+QFrame#activity:hover {{ background: {t.hover}; }}
+QProgressBar#activity-bar {{ border: 0; border-radius: 2px; background: {t.surface_inset}; }}
+QProgressBar#activity-bar::chunk {{ background: {t.accent}; border-radius: 2px; }}
+QWidget#page-header {{ background: {t.surface}; border-bottom: 1px solid {t.border_subtle}; }}
+QToolButton#header-icon, QToolButton#activity-cancel {{ padding: 0; }}
+QToolButton#breadcrumb {{ padding: 4px 6px; }}
 QLabel#folder-chosen {{ color: {t.accent}; font-weight: 600; }}
 QWidget#filter-bar, QWidget#person-bar {{ background: {t.surface};
     border-bottom: 1px solid {t.border_subtle}; }}

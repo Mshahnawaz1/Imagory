@@ -49,3 +49,12 @@ def apply_font(app: QApplication, family: str) -> None:
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont)
     font.setPixelSize(BODY_PX)
     app.setFont(font)
+
+
+def role_font(px: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
+    """A size and weight from the type table (docs/ui-revamp.md §5), in the interface family:
+    only the size and weight are set, so the family still follows ``apply_font``."""
+    font = QFont()
+    font.setPixelSize(px)
+    font.setWeight(weight)
+    return font
