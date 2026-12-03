@@ -375,7 +375,7 @@ def test_window_shows_month_sections_selection_and_viewer(qtbot, many, no_dialog
     assert window.photos == db.grid_photos(conn)
     labels = [s.label for s in window.grid.grid_layout.sections]
     assert labels == ["March 2020", "February 2020", "January 2020"]
-    assert "40 photos in 1 source" in window.status_label.text()
+    assert window.header.count.text() == "40 photos"
 
     # The visible thumbnails load from the cache.
     window.grid.viewport().repaint()
@@ -384,13 +384,14 @@ def test_window_shows_month_sections_selection_and_viewer(qtbot, many, no_dialog
         lambda: all(window.thumbnails.cached(p.photo_id) for p in window.photos[first:end])
     )
 
-    # Selection: click, Ctrl-click, Shift-click, Ctrl+A; the status bar counts it.
+    # Selection: click, Ctrl-click, Shift-click, Ctrl+A; the header counts it.
     window.grid.setFocus()
     window.grid.click(2, Qt.KeyboardModifier.NoModifier)
     window.grid.click(4, Qt.KeyboardModifier.ShiftModifier)
     window.grid.click(9, Qt.KeyboardModifier.ControlModifier)
     assert window.grid.selected_indexes() == [2, 3, 4, 9]
-    assert "4 selected" in window.status_label.text()
+    assert window.header.in_selection_mode()
+    assert window.header.selected_label.text() == "4 selected"
     qtbot.keyClick(window.grid, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
     assert window.grid.selected_count() == 40
 
@@ -451,6 +452,6 @@ def test_empty_source_shows_empty_text(qtbot, tmp_path, no_dialogs):
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
     assert window.pages.currentIndex() == mw.PAGE_GRID
     assert window.grid.count() == 0 and "No photos" in window.grid._empty_text
-    assert "0 photos in 1 source" in window.status_label.text()
+    assert window.header.count.text() == "0 photos"
     window.close()
     conn.close()

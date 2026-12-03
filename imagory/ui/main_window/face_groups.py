@@ -90,7 +90,7 @@ class FaceGroupsController:
         is shown) and the strip."""
         model_id = self.model_id()
         groups = [] if model_id is None else db.list_face_groups(self.window.conn, model_id)
-        self.window.sidebar.set_groups_available(bool(groups))
+        self.window.set_groups_available(bool(groups))
         if self.window.pages.currentWidget() is self.page:
             self.show_page(groups, model_id)
         self.refresh_strip()
@@ -198,8 +198,8 @@ class FaceGroupsController:
         person has to be the one shown."""
         selected = self.strip.selected_ids()
         if self.window.people.shown_person() != person or len(selected) != 1:
-            self.window.statusBar().showMessage(
-                f"Open “{person.name}” and click one face in the Faces strip first.", 6000
+            self.window.show_message(
+                f"Open “{person.name}” and click one face in the Faces strip first."
             )
             return
         self.use_as_cover(selected[0])
@@ -295,7 +295,7 @@ class FaceGroupsController:
         if ready is None:
             self._message(
                 "Review suggestions needs the face recognition extension. "
-                "Install it in Help > Face recognition…"
+                "Install it in Settings > Face recognition…"
             )
             return
         if window.faces.running:
@@ -331,7 +331,7 @@ class FaceGroupsController:
 
     def _answered(self, person: db.Person, yes: list[int], no: list[int]) -> None:
         if self.window.people_locked:
-            self.window.statusBar().showMessage("Your answers were not saved: try again.", 6000)
+            self.window.show_message("Your answers were not saved: try again.")
             return
         conn = self.window.conn
         if yes:

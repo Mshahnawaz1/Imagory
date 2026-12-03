@@ -266,4 +266,4 @@ class PeopleController:
         window.reload_grid()
         window.refresh_viewer()
         if message:
-            window.statusBar().showMessage(message, 5000)
+            window.show_message(message)

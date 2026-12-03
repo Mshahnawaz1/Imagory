@@ -1,4 +1,4 @@
-"""People in the sidebar and the filter bar (PRD §8.9)."""
+"""People on the People page and in the filter bar (PRD §8.9)."""
 
 import os
 
@@ -6,12 +6,10 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QMessageBox, QPushButton  # noqa: E402
 
 from imagory import db, paths  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
-from imagory.ui.sidebar import KIND_ROLE, SECTION_ROLE, VALUE_ROLE  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
 
 
@@ -47,10 +45,14 @@ def tag(conn, relative_path: str, *names: str) -> None:
     db.set_photo_takeout_metadata(conn, file_id, names, None, False, None)
 
 
-def person_items(window):
-    window.sidebar.set_section_expanded("people", True)
-    lst = window.sidebar._list
-    return [lst.item(i) for i in range(lst.count()) if lst.item(i).data(KIND_ROLE) == "person"]
+def person_tiles(window):
+    """The shown people's tiles on the People page (the sidebar lists no people)."""
+    window.show_people_page()
+    return window.people_page.shown.tiles
+
+
+def open_person(window, tile):
+    window.people_page.personRequested.emit(tile.person.id)
 
 
 def wait_loaded(qtbot, window):
@@ -58,27 +60,27 @@ def wait_loaded(qtbot, window):
 
 
 def test_people_section_hidden_without_people(window):
-    assert person_items(window) == []
+    assert person_tiles(window) == []
     assert window.filter_bar._person.isHidden()
 
 
-def test_sidebar_lists_people_and_click_filters_grid(window, qtbot):
+def test_people_page_lists_people_and_a_tile_filters_grid(window, qtbot):
     tag(window.conn, "0.jpg", "Anna", "Ben")
     tag(window.conn, "1.jpg", "Anna")
     window.refresh_sidebar()
 
-    items = person_items(window)
-    assert [i.text().split("   ")[0] for i in items] == ["Anna", "Ben"]  # most photos first
-    assert items[0].text().endswith("2")
+    tiles = person_tiles(window)
+    assert [t.person.name for t in tiles] == ["Anna", "Ben"]  # most photos first
+    assert tiles[0].person.photo_count == 2
     assert not window.filter_bar._person.isHidden()
 
-    window.sidebar._on_clicked(items[0])
+    open_person(window, tiles[0])
     wait_loaded(qtbot, window)
     assert len(window.photos) == 2
-    assert window.filter_bar.filter().person_id == items[0].data(VALUE_ROLE)
-    selected = window.sidebar._list.selectedItems()
-    assert selected and selected[0].data(KIND_ROLE) == "person"
-    assert window.status_label.text().startswith("2 photos match the filter")
+    assert window.filter_bar.filter().person_id == tiles[0].person.id
+    assert window.sidebar.rows["people"].isChecked()
+    assert window.header.title.text() == "Anna"
+    assert window.header.count.text() == "2 photos"
 
     window.filter_bar.clear()
     wait_loaded(qtbot, window)
@@ -88,9 +90,9 @@ def test_sidebar_lists_people_and_click_filters_grid(window, qtbot):
 def test_status_text_is_singular_for_one_photo(window, qtbot):
     tag(window.conn, "0.jpg", "Cleo")
     window.refresh_sidebar()
-    window.sidebar._on_clicked(person_items(window)[0])
+    open_person(window, person_tiles(window)[0])
     wait_loaded(qtbot, window)
-    assert window.status_label.text().startswith("1 photo matches the filter")
+    assert window.header.count.text() == "1 photo"
 
 
 def test_filter_bar_person_combo_chip_and_clear(window, qtbot):
@@ -105,7 +107,7 @@ def test_filter_bar_person_combo_chip_and_clear(window, qtbot):
     assert len(window.photos) == 1
     chips = [b for b in bar.findChildren(QPushButton) if b.objectName() == "chip"]
     assert [c.text() for c in chips] == ["Cleo  ✕"]
-    assert window.sidebar._list.selectedItems()[0].data(KIND_ROLE) == "person"
+    assert window.sidebar.rows["people"].isChecked()
 
     chips[0].click()
     wait_loaded(qtbot, window)
@@ -116,7 +118,7 @@ def test_filter_bar_person_combo_chip_and_clear(window, qtbot):
 def test_person_filter_drops_when_person_disappears(window, qtbot):
     tag(window.conn, "3.jpg", "Dee")
     window.refresh_sidebar()
-    window.sidebar._on_clicked(person_items(window)[0])
+    open_person(window, person_tiles(window)[0])
     wait_loaded(qtbot, window)
     assert len(window.photos) == 1
 
@@ -125,18 +127,23 @@ def test_person_filter_drops_when_person_disappears(window, qtbot):
     window.refresh_sidebar()
     wait_loaded(qtbot, window)
     assert window.filter_bar.filter().person_id is None
-    assert person_items(window) == []
+    assert person_tiles(window) == []
     assert len(window.photos) == 6
 
 
 def test_people_locked_during_scan(window):
     tag(window.conn, "0.jpg", "Anna")
     window.refresh_sidebar()
-    assert person_items(window)[0].flags() != Qt.ItemFlag.NoItemFlags
-    window.sidebar.set_people_enabled(False)
-    assert person_items(window)[0].flags() == Qt.ItemFlag.NoItemFlags
-    window.sidebar.set_people_enabled(True)
-    assert person_items(window)[0].flags() != Qt.ItemFlag.NoItemFlags
+    row = window.sidebar.rows["people"]
+    assert row.isEnabled()
+    window.scan.thread = object()  # pretend a scan runs
+    try:
+        window.update_actions()
+        assert not row.isEnabled()
+    finally:
+        window.scan.thread = None
+    window.update_actions()
+    assert row.isEnabled()
 
 
 def test_photo_matches_rejects_person_filter(window):
@@ -145,43 +152,3 @@ def test_photo_matches_rejects_person_filter(window):
     photo = window.photos[0]
     assert photo_matches(db.PhotoFilter(), photo)
     assert not photo_matches(db.PhotoFilter(person_id=1), photo)
-
-
-def section_header(window, key):
-    lst = window.sidebar._list
-    for i in range(lst.count()):
-        if lst.item(i).data(KIND_ROLE) == "section" and lst.item(i).data(SECTION_ROLE) == key:
-            return lst.item(i)
-    raise AssertionError(key)
-
-
-def test_people_section_is_collapsible_and_starts_closed(window):
-    tag(window.conn, "0.jpg", "Anna")
-    window.refresh_sidebar()
-    sidebar = window.sidebar
-    lst = sidebar._list
-    kinds = lambda: [lst.item(i).data(KIND_ROLE) for i in range(lst.count())]  # noqa: E731
-
-    assert not sidebar.is_section_expanded("people")
-    assert "person" not in kinds()
-
-    sidebar._on_arrow = True  # the People header opens the People page, its arrow collapses
-    sidebar._on_clicked(section_header(window, "people"))
-    assert "person" in kinds()
-    sidebar._on_clicked(section_header(window, "people"))
-    assert "person" not in kinds()
-
-    sidebar._on_clicked(section_header(window, "albums"))  # albums and sources collapse too
-    assert not sidebar.is_section_expanded("albums")
-
-
-def test_highlight_stays_on_clicked_section_header(window):
-    sidebar = window.sidebar
-    sidebar._on_clicked(section_header(window, "albums"))
-    selected = sidebar._list.selectedItems()
-    assert [i.data(SECTION_ROLE) for i in selected] == ["albums"]
-    sidebar._on_clicked(section_header(window, "sources"))
-    selected = sidebar._list.selectedItems()
-    assert [i.data(SECTION_ROLE) for i in selected] == ["sources"]
-    sidebar.set_current("all")  # a real view change moves the highlight back
-    assert [i.data(KIND_ROLE) for i in sidebar._list.selectedItems()] == ["all"]

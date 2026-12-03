@@ -92,14 +92,13 @@ def wait_scan(win, qtbot):
 def test_actions_follow_scan_and_cleanup(window, takeout, qtbot, tmp_path):
     win = window
     assert win.cleanup_action.isEnabled()
-    assert win.cleanup_action in win.toolbar.actions()
-    file_menu = next(a.menu() for a in win.menuBar().actions() if a.text() == "&File")
-    assert win.cleanup_action in file_menu.actions()
+    row = win.sidebar.rows["cleanup"]  # the sidebar's "Clean up Takeout" (was File, toolbar)
+    assert row.isEnabled()
 
     before = snapshot(takeout)
     win.source_actions.add_source(takeout)  # a scan: cleanup is disabled until it ends
     assert win.scanning
-    assert not win.cleanup_action.isEnabled()
+    assert not win.cleanup_action.isEnabled() and not row.isEnabled()
     wait_scan(win, qtbot)
     assert win.cleanup_action.isEnabled()
     assert win.add_action.isEnabled()

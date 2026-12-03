@@ -118,7 +118,8 @@ def test_two_sources_remove_one(qtbot, photos, tmp_path, no_dialogs):
     assert [s.label for s in window.sources] == ["Phone", "Camera"]
     names = [p.relative_path for p in window.photos]
     assert names == ["new.jpg", "mid.png", "x.jpg", "old.jpg"]
-    assert "4 photos in 2 sources" in window.status_label.text()
+    assert window.header.count.text() == "4 photos"  # was the status bar's "in 2 sources"
+    assert window.sidebar.rows["photos"].count.text() == "4"
 
     # The viewer finds each photo in its own source and names the source.
     window.open_viewer(2)
@@ -465,22 +466,27 @@ def test_remove_source_deletes_and_names_the_albums_it_empties(
     conn.close()
 
 
-def test_sidebar_toggle_and_setting(qtbot, tmp_path, monkeypatch):
+def test_sidebar_collapse_is_remembered(qtbot, tmp_path, monkeypatch):
+    from imagory import preferences
+
     monkeypatch.setenv("IMAGORY_LIBRARY", str(tmp_path / "lib"))
     window, conn = open_window(qtbot)
-    window.sidebar_action.setChecked(False)
-    assert db.get_setting(conn, mw.SIDEBAR_SETTING) == "0"
-    window.sidebar_action.setChecked(True)
-    assert db.get_setting(conn, mw.SIDEBAR_SETTING) == "1"
-    assert window.sidebar.isHidden()  # no sources yet, so there is nothing to browse
+    window.resize(1280, 800)
+    assert not window.sidebar.collapsed
+    window.sidebar_action.trigger()
+    assert window.sidebar.collapsed and preferences.load().sidebar_collapsed
+    window.sidebar.collapse_row.click()
+    assert not window.sidebar.collapsed and not preferences.load().sidebar_collapsed
+    assert window.sidebar.isVisible()  # navigation and Settings, even with no sources yet
+    window.close()
+    conn.close()
 
 
-def test_sidebar_action_is_in_view_menu_not_toolbar(qtbot, tmp_path, monkeypatch):
+def test_sidebar_shortcut_is_a_window_action(qtbot, tmp_path, monkeypatch):
     monkeypatch.setenv("IMAGORY_LIBRARY", str(tmp_path / "lib"))
     window, conn = open_window(qtbot)
-    view_menu = next(a.menu() for a in window.menuBar().actions() if a.text() == "&View")
-    assert window.sidebar_action in view_menu.actions()
+    assert window.menuBar().actions() == []  # no menu bar, toolbar or status bar
+    assert window.sidebar_action in window.actions()
     assert window.sidebar_action.shortcut().toString() == "Ctrl+B"
-    assert window.sidebar_action not in window.toolbar.actions()
     window.close()
     conn.close()

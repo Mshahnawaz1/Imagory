@@ -14,12 +14,11 @@ from imagory import db  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.people_page import PeoplePage, PersonBar  # noqa: E402
 from imagory.ui.photo_grid import ThumbnailProvider  # noqa: E402
-from imagory.ui.sidebar import SECTION_ROLE  # noqa: E402
 from tests.ui import test_people_ui as people_ui  # noqa: E402
 
 window = people_ui.window
 no_dialogs = people_ui.no_dialogs
-tag, wait_loaded, section_header = people_ui.tag, people_ui.wait_loaded, people_ui.section_header
+tag, wait_loaded = people_ui.tag, people_ui.wait_loaded
 
 
 def people_window(window):
@@ -53,14 +52,13 @@ def click(widget):
         )
 
 
-def test_people_header_opens_the_page(window):
+def test_people_row_opens_the_page(window):
     people_window(window)
-    sidebar = window.sidebar
-    sidebar._on_arrow = False
-    sidebar._on_clicked(section_header(window, "people"))
+    window.sidebar.rows["people"].click()
     assert window.pages.currentIndex() == mw.PAGE_PEOPLE
-    assert sidebar.is_section_expanded("people")
-    assert [i.data(SECTION_ROLE) for i in sidebar._list.selectedItems()] == ["people"]
+    assert window.sidebar.rows["people"].isChecked()
+    assert window.header.title.text() == "People"
+    assert window.header.count.text() == "2 people"
     assert not window.filter_bar.isVisible()
     assert tile_names(window) == (["Anna", "Bo"], ["Cy"])
     assert not window.people_page.hidden.isVisible()  # hidden people start closed
@@ -145,7 +143,7 @@ def test_tile_menu_button_opens_the_person_menu(window, monkeypatch):
 def test_sidebar_navigation_leaves_the_page(window):
     people_window(window)
     window.show_people_page()
-    window.sidebar.allPhotosRequested.emit()
+    window.sidebar.rows["photos"].click()
     assert window.pages.currentIndex() == mw.PAGE_GRID
     assert window.filter_bar.controls.isVisible()
 

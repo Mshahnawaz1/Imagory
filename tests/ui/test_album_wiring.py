@@ -56,8 +56,8 @@ def test_add_show_and_remove_selection(window, qtbot):
     window.show_album(album)
     qtbot.waitUntil(lambda: window.grid_source.complete, timeout=10_000)
     assert sorted(p.photo_id for p in window.photos) == sorted(chosen)
-    assert window.album_bar.isVisible()
-    assert window.status_label.text().startswith("Album “Best”: 3 photos")
+    assert window.header.title.text() == "Best" and window.header.breadcrumb.isVisible()
+    assert window.header.count.text() == "3 photos"
 
     window.grid.click(0, Qt.KeyboardModifier.NoModifier)
     assert window.remove_from_album_action.isEnabled()
@@ -71,7 +71,8 @@ def test_add_show_and_remove_selection(window, qtbot):
     window.show_album(None)
     qtbot.waitUntil(lambda: window.grid_source.complete, timeout=10_000)
     assert len(window.photos) == 8
-    assert not window.album_bar.isVisible()
+    assert window.header.title.text() == "All photos"
+    assert not window.header.breadcrumb.isVisible()
 
 
 def test_album_view_combines_with_the_filter(window, qtbot):
