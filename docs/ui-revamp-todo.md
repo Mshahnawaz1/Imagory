@@ -341,3 +341,4 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | Four variable-only fonts dropped from the Font menu and the bundle (author); fonts now 4.5 MB | d0ee003 |
 | 2026-12-04 | Light `text_muted` darkened to #5F6A5D (author); contrast test has no xfail left. 1210 passed; run-app both themes OK. Wave 1 done | — |
 | 2026-12-04 | Next: wave 2 (S1 Opus, S2 Sonnet in parallel), started in a fresh lead session | — |
+| 2026-12-04 | Wave 2 started: S1 (Opus) and S2 (Sonnet) spawned in their own worktrees. Interim homes until later waves: filter controls in the Photos header, Albums row pops up the albums menu, Sources row opens the dialog, Settings › Face recognition opens the Faces dialog | — |
