@@ -75,8 +75,8 @@ starts. The log at the bottom is the hand-off.
 | 1 | P1 `ui.json` preferences, theme moved out of the database | **Opus** | `feat/ui-prefs` | L1 | [x] |
 | 1 | G1 justified layout (pure) and its 100k benchmark | **Opus** | `feat/ui-grid-layout` | L1 | [x] |
 | 1 | L2 merge wave 1: fonts and icons registered, QtSvg in the spec | Lead | `feat/ui-revamp` | A1, T1, P1 | [x] |
-| 2 | S1 shell: sidebar and strip, page header, activity footer, no menu or status bar | **Opus** | `feat/ui-shell` | L2 | [ ] |
-| 2 | S2 Settings page: Appearance, Library, About | Sonnet | `feat/ui-settings` | L2 | [ ] |
+| 2 | S1 shell: sidebar and strip, page header, activity footer, no menu or status bar | **Opus** | `feat/ui-shell` | L2 | [x] |
+| 2 | S2 Settings page: Appearance, Library, About | Sonnet | `feat/ui-settings` | L2 | [x] |
 | 2 | L3 merge, wire Settings, `run-app` screenshots, **author review** | Lead | `feat/ui-revamp` | S1, S2 | [ ] |
 | 3a | F1 Filter popover, header chips, selection action bar | Sonnet | `feat/ui-filters` | L3 | [ ] |
 | 3a | V1 viewer: overlay bar, hover arrows, info panel restyle | Sonnet | `feat/ui-viewer` | L3 | [ ] |
@@ -193,26 +193,26 @@ switches over), `tests/unit/test_grid_layout*.py` and `scripts/bench_grid_layout
 ### S1 shell (Opus, `feat/ui-shell`)
 Owns `ui/sidebar.py`, `ui/main_window/window.py`, a new `ui/page_header.py`, a new
 `ui/activity.py`, and the UI tests for them.
-- [ ] The sidebar becomes page navigation (plan §3): groups with headings, the selected-row
+- [x] The sidebar becomes page navigation (plan §3): groups with headings, the selected-row
   style, a Photos count, collapse to a 56 px strip (Ctrl+B and narrow windows), remembered in
   preferences
-- [ ] Remove the menu bar and status bar. Window shortcuts (plan §3) stay as window actions. Collapsing moves nothing vertically (plan §3)
-- [ ] A `PageHeader` widget: title, count, optional breadcrumb, a slot for search, a Filter
+- [x] Remove the menu bar and status bar. Window shortcuts (plan §3) stay as window actions. Collapsing moves nothing vertically (plan §3)
+- [x] A `PageHeader` widget: title, count, optional breadcrumb, a slot for search, a Filter
   button, ⓘ and ⋯. A selection mode for the action bar (F1 fills in the actions)
-- [ ] The activity footer: the job, its percentage, a bar and cancel, driven by the existing
+- [x] The activity footer: the job, its percentage, a bar and cancel, driven by the existing
   scan, cleanup and face signals
-- [ ] Each action from today's menus is reachable from its new home (plan §3 table). Add a UI
+- [x] Each action from today's menus is reachable from its new home (plan §3 table). Add a UI
   test that walks that table
 
 ### S2 Settings page (Sonnet, `feat/ui-settings`)
 Owns a new `ui/settings_page.py` and its tests.
-- [ ] One scrolling page with Appearance (theme radios and a Font dropdown, both saved through preferences and applied live), Library
+- [x] One scrolling page with Appearance (theme radios and a Font dropdown, both saved through preferences and applied live), Library
   (data folder, read-only, Copy, Open folder, Manage sources ›), and About (version, privacy
   promise, Open log folder, third-party licences). Leave an empty Face recognition card for K1
-- [ ] Signals for the window to wire. No database access
+- [x] Signals for the window to wire. No database access
 
 ### L3 merge wave 2 (lead)
-- [ ] Merge, wire Settings, take `run-app` screenshots in both themes at 1280×800
+- [x] Merge, wire Settings, take `run-app` screenshots in both themes at 1280×800
 - [ ] **Author review** of the screenshots. Record the changes in the plan before wave 3
 
 ## Wave 3
@@ -296,6 +296,24 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
   icons) for the author
 - [ ] Merge into `release/v0.4.0`. Move this file to `docs/archive/`
 
+## Notes for later tasks (from wave 2)
+
+- **Interim homes to delete:** F1 removes `header.set_search_widget(filter_bar.toolbar_slot)`,
+  `_fit_filters`, `_update_search_slot` and the header event filter, and moves Only duplicates /
+  Only missing out of the Photos ⋯; it fills `header.set_selection_actions(...)` (built in
+  `_update_header`) and shows `header.filter_button`. G2 shows `header.info_button` and uses
+  `step_thumbnails`/`DEFAULT_THUMBNAILS` for Ctrl+= / − / 0. N1 removes the person bar under the
+  header and the People page's own heading, and moves `groups_action` into the tabs. N2 replaces
+  the `"albums"` branch of `_on_page_requested` (today it pops up `albums_menu`). N3 replaces the
+  `"sources"` branch and the scan's `summary=self.window.show_sources`. K1 fills
+  `settings_page.faces_body` and removes the "Open face recognition…" button and `show_faces`.
+- **Activity item** (`ui/activity.py`): controllers drive it by job key with
+  `start`/`update`/`end`; face runs use ✕ as Pause. `window.show_message(text)` replaced the
+  status bar's messages.
+- **Narrow windows:** the strip appears under 1100 px of window width, without saving it.
+- **Wording:** `face_groups_page.py` and `faces_dialog.py` still say "Help > Face recognition";
+  N1 and K1 change it to "Settings › Face recognition".
+
 ## Notes for later tasks (from wave 1)
 
 - **S1:** the sidebar collapse is still the database `SIDEBAR_SETTING`; move it to
@@ -342,3 +360,4 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | Light `text_muted` darkened to #5F6A5D (author); contrast test has no xfail left. 1210 passed; run-app both themes OK. Wave 1 done | — |
 | 2026-12-04 | Next: wave 2 (S1 Opus, S2 Sonnet in parallel), started in a fresh lead session | — |
 | 2026-12-04 | Wave 2 started: S1 (Opus) and S2 (Sonnet) spawned in their own worktrees. Interim homes until later waves: filter controls in the Photos header, Albums row pops up the albums menu, Sources row opens the dialog, Settings › Face recognition opens the Faces dialog | — |
+| 2026-12-04 | S1 and S2 merged; Settings wired (About dialog gone, cancel question made public); card QSS added. 1220-odd tests pass; run-app (shell scenario) passes in both themes at 1280×800 and 1024×720. Waiting for the author's screenshot review | — |
