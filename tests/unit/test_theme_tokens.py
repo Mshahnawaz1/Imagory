@@ -11,9 +11,6 @@ from imagory.ui.theme import DARK, LIGHT, Tokens
 SURFACES = ("canvas", "surface", "surface_raised", "surface_inset", "hover", "selected")
 TEXTS = ("text", "text_secondary", "text_muted")
 STATUS = ("success", "warning", "error", "info")
-# Pairs where the plan's own values miss the ratio (light text_muted on selected is 4.42:1).
-# The values are the plan's to change; remove the entry once they do.
-PLAN_VALUES_THAT_FAIL = {("light", "text_muted", "selected")}
 
 
 def _luminance(hex_colour: str) -> float:
@@ -54,8 +51,6 @@ def test_both_themes_have_the_same_keys_and_valid_colours():
 
 @pytest.mark.parametrize("name,theme", [("dark", DARK), ("light", LIGHT)])
 @pytest.mark.parametrize("fg,bg,minimum", _pairs())
-def test_pair_meets_its_contrast_ratio(request, name, theme, fg, bg, minimum):
-    if (name, fg, bg) in PLAN_VALUES_THAT_FAIL:
-        request.applymarker(pytest.mark.xfail(strict=True, reason="plan value, reported to lead"))
+def test_pair_meets_its_contrast_ratio(name, theme, fg, bg, minimum):
     ratio = contrast(getattr(theme, fg), getattr(theme, bg))
     assert ratio >= minimum, f"{name}: {fg} on {bg} is {ratio:.2f}:1, needs {minimum}"

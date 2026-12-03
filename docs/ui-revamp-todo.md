@@ -74,7 +74,7 @@ starts. The log at the bottom is the hand-off.
 | 1 | T1 tokens, stylesheet, contrast test | Sonnet | `feat/ui-tokens` | L1 | [x] |
 | 1 | P1 `ui.json` preferences, theme moved out of the database | **Opus** | `feat/ui-prefs` | L1 | [x] |
 | 1 | G1 justified layout (pure) and its 100k benchmark | **Opus** | `feat/ui-grid-layout` | L1 | [x] |
-| 1 | L2 merge wave 1: fonts and icons registered, QtSvg in the spec | Lead | `feat/ui-revamp` | A1, T1, P1 | [ ] |
+| 1 | L2 merge wave 1: fonts and icons registered, QtSvg in the spec | Lead | `feat/ui-revamp` | A1, T1, P1 | [x] |
 | 2 | S1 shell: sidebar and strip, page header, activity footer, no menu or status bar | **Opus** | `feat/ui-shell` | L2 | [ ] |
 | 2 | S2 Settings page: Appearance, Library, About | Sonnet | `feat/ui-settings` | L2 | [ ] |
 | 2 | L3 merge, wire Settings, `run-app` screenshots, **author review** | Lead | `feat/ui-revamp` | S1, S2 | [ ] |
@@ -185,8 +185,8 @@ switches over), `tests/unit/test_grid_layout*.py` and `scripts/bench_grid_layout
 - [x] A tinted, cached icon helper in `ui/icons.py` (`icon(name, colour, size)`)
 - [x] Remove `QtSvg` from the spec's excludes (`QtSvgWidgets` stays excluded: nothing uses it)
 - [x] `run-app` in both themes
-- [ ] Light `text_muted` on `selected` is 4.42:1 (needs 4.5; xfail in `test_theme_tokens.py`).
-  Proposed: light `text_muted` `#626D60` → `#5F6A5D` (4.62). Waiting for the author
+- [x] Light `text_muted` `#626D60` → `#5F6A5D` (author, 2026-12-04): it was 4.42:1 on
+  `selected`, now 4.62
 
 ## Wave 2
 
@@ -339,3 +339,5 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | L2: font and icon helpers, QtSvg in the spec, fonts in px; 1198 passed; run-app both themes OK | 5786c20 |
 | 2026-12-04 | G1 merged: reflow 6–34 ms at 100k (medium size), estimate within 1 % | f4eea31 |
 | 2026-12-04 | Four variable-only fonts dropped from the Font menu and the bundle (author); fonts now 4.5 MB | d0ee003 |
+| 2026-12-04 | Light `text_muted` darkened to #5F6A5D (author); contrast test has no xfail left. 1210 passed; run-app both themes OK. Wave 1 done | — |
+| 2026-12-04 | Next: wave 2 (S1 Opus, S2 Sonnet in parallel), started in a fresh lead session | — |

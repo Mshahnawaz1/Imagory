@@ -148,7 +148,7 @@ The dark and light themes have the same keys. They live in one immutable map per
 | focus | #A8C66C | #526C30 | Focus ring |
 | text | #E3E7E1 | #20251F | |
 | text_secondary | #B1B9B0 | #505A4E | Day headers, labels |
-| text_muted | #929C92 | #626D60 | Counts, metadata, placeholders |
+| text_muted | #929C92 | #5F6A5D | Counts, metadata, placeholders |
 | text_disabled | #626B63 | #92998E | Disabled only |
 | success / warning / error / info | #80B99A / #D6B36A / #D98B8B / #8BAECF | #276844 / #805700 / #A83238 / #315F91 | Always paired with a label or icon |
 | photo_canvas | #181818 | #252525 | Viewer background |
@@ -159,7 +159,8 @@ The dark and light themes have the same keys. They live in one immutable map per
 `photo_accent` was added because a contrast check of the brief's values showed the light
 theme's olive accent gets only 2.59:1 on the dark viewer background (3:1 is the minimum). Every
 other pair checked passes: text, secondary and muted text on each surface ≥ 4.5:1 (lowest:
-light muted on hover, 4.53), on_accent on accent ≥ 5.9, control borders ≥ 3.0, and status
+light muted on selected, 4.62, after light `text_muted` was darkened from #626D60 on
+2026-12-04), on_accent on accent ≥ 5.9, control borders ≥ 3.0, and status
 colours on surfaces ≥ 5.7. Phase 1 adds this check as a unit test over every pair the
 stylesheet uses.
 
