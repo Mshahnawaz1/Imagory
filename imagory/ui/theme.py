@@ -360,6 +360,10 @@ QFrame#sidebar QPushButton[nav="true"] {{ padding: 0 8px; }}
 QFrame#sidebar QPushButton[nav="true"]:focus {{ padding: 0 8px 0 9px; }}
 QLabel#sidebar-heading, QLabel#muted {{ color: {t.text_muted}; }}
 QFrame#hairline {{ background: {t.border_subtle}; border: 0; }}
+QFrame[card="true"] {{ background: {t.surface}; border: 1px solid {t.border_subtle};
+    border-radius: 8px; }}
+QLabel#card-heading {{ font-size: 16px; font-weight: 600; }}
+QLabel#card-subheading {{ font-weight: 600; }}
 QFrame#activity {{ border-radius: 6px; }}
 QFrame#activity:hover {{ background: {t.hover}; }}
 QProgressBar#activity-bar {{ border: 0; border-radius: 2px; background: {t.surface_inset}; }}

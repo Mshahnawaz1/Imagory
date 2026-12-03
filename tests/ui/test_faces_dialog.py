@@ -201,10 +201,10 @@ def test_declined_uninstall_changes_nothing(dialog, fake):
     assert fake.calls == [] and not dialog.busy
 
 
-def test_help_menu_opens_the_dialog(window, fake, monkeypatch):
+def test_settings_opens_the_dialog(window, fake, monkeypatch):
     opened = []
     monkeypatch.setattr(faces_dialog.FacesDialog, "exec", lambda self: opened.append(self))
-    window.faces_action.trigger()
+    window.settings_page.faceRecognitionRequested.emit()
     assert len(opened) == 1 and opened[0].library_root == window.library_root
     assert opened[0].faces is window.faces
 

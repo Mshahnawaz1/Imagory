@@ -71,25 +71,26 @@ def test_saving_the_mode_keeps_other_preferences():
     )
 
 
-def test_menu_applies_and_saves(qtbot):
+def test_settings_page_applies_and_saves(qtbot):
     root = paths.ensure_library_dir()
     conn = db.open_database(paths.db_path(root))
     window = mw.MainWindow(root, conn)
     qtbot.addWidget(window)
     app = QApplication.instance()
-    assert window.theme_actions["system"].isChecked()
+    radios = window.settings_page.theme_buttons
+    assert radios["system"].isChecked()
 
-    window.theme_actions["dark"].trigger()
+    radios["dark"].click()
     assert theme.current_mode(app) == "dark"
     assert theme.load_mode(conn) == "dark"
-    assert window.theme_actions["dark"].isChecked()
-    assert not window.theme_actions["system"].isChecked()
+    assert radios["dark"].isChecked()
+    assert not radios["system"].isChecked()
     assert app.palette().window().color().name().upper() == theme.DARK.canvas
 
     # OS scheme changes are ignored unless System is selected.
-    window.theme_actions["light"].trigger()
+    radios["light"].click()
     theme.on_os_scheme_changed(app)
     assert app.palette().window().color().name().upper() == theme.LIGHT.canvas
-    window.theme_actions["system"].trigger()
+    radios["system"].click()
     assert theme.load_mode(conn) == "system"
     conn.close()

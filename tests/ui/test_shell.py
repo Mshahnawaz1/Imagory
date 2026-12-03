@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QKeySequence  # noqa: E402
-from PySide6.QtWidgets import QMessageBox, QToolButton, QWidget  # noqa: E402
+from PySide6.QtWidgets import QMessageBox, QWidget  # noqa: E402
 
 from imagory import db, paths, preferences  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
@@ -22,7 +22,7 @@ PATCHED = {
     mw.SourceActions: ("add_source_interactive",),
     mw.ScanController: ("rescan",),
     mw.CleanupController: ("open_wizard",),
-    mw.MainWindow: ("show_sources", "show_faces", "open_log_folder", "show_about", "show_albums"),
+    mw.MainWindow: ("show_sources", "show_faces", "open_log_folder", "show_albums"),
 }
 
 
@@ -148,12 +148,13 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     sidebar.rows["settings"].click()
     assert window.pages.currentIndex() == mw.PAGE_SETTINGS
     assert sidebar.rows["settings"].isChecked()
-    buttons = window.settings_page.findChildren(QToolButton)
-    assert {b.defaultAction() for b in buttons} == set(window.theme_actions.values())
-    for text in ("Face recognition…", "Open log folder", "About Imagory"):
-        button = next(b for b in window.settings_page.findChildren(QWidget) if _text(b) == text)
+    page = window.settings_page
+    assert set(page.theme_buttons) == {"system", "light", "dark"}
+    assert page.font_combo.count() > 1
+    for text in ("Open face recognition…", "Open log folder", "Manage sources ›"):
+        button = next(b for b in page.findChildren(QWidget) if _text(b) == text)
         button.click()
-    assert calls[-3:] == ["show_faces", "open_log_folder", "show_about"]
+    assert calls[-3:] == ["show_faces", "open_log_folder", "show_sources"]
 
     # Status-bar photo count: the page header's count (and the Photos row's).
     sidebar.rows["photos"].click()

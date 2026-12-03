@@ -18,7 +18,6 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QUrl, Signal
 from PySide6.QtGui import (
     QAction,
-    QActionGroup,
     QCloseEvent,
     QDesktopServices,
     QKeySequence,
@@ -29,19 +28,18 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QMenu,
-    QMessageBox,
     QPushButton,
     QStackedWidget,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
-from imagory import __version__, db, paths, preferences, thumbs
+from imagory import db, paths, preferences, thumbs
 from imagory.ui.activity import Activity
 from imagory.ui.albums import AddToAlbumDialog, AlbumsDialog
 from imagory.ui.faces_dialog import FacesDialog
 from imagory.ui.filter_bar import FilterBar
+from imagory.ui.fonts import apply_font
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
 from imagory.ui.icons import app_icon
 from imagory.ui.main_window.cleanup import CleanupController
@@ -53,12 +51,10 @@ from imagory.ui.main_window.source_actions import SourceActions
 from imagory.ui.page_header import PageHeader
 from imagory.ui.people_page import PeoplePage, PersonBar
 from imagory.ui.photo_grid import PhotoGrid
+from imagory.ui.settings_page import SettingsPage
 from imagory.ui.sidebar import Sidebar
 from imagory.ui.sources_dialog import SourcesDialog
 from imagory.ui.theme import (
-    DARK_MODE,
-    LIGHT_MODE,
-    SYSTEM,
     apply_theme,
     load_mode,
     save_mode,
@@ -178,7 +174,18 @@ class MainWindow(QMainWindow):
         self.person_bar.backRequested.connect(self.show_people_page)
         self.person_bar.setVisible(False)
 
-        self.settings_page = self._build_settings_placeholder()
+        self.settings_page = SettingsPage(library_root, self)
+        self.settings_page.set_theme_mode(load_mode(conn))
+        self.settings_page.themeChanged.connect(self.set_theme)
+        self.settings_page.fontChanged.connect(
+            lambda family: apply_font(QApplication.instance(), family)
+        )
+        self.settings_page.openDataFolderRequested.connect(
+            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(library_root)))
+        )
+        self.settings_page.openLogFolderRequested.connect(self.open_log_folder)
+        self.settings_page.manageSourcesRequested.connect(self.show_sources)
+        self.settings_page.faceRecognitionRequested.connect(self.show_faces)
 
         self.pages = QStackedWidget(self)
         self.pages.addWidget(self.empty)
@@ -295,42 +302,6 @@ class MainWindow(QMainWindow):
         action.triggered.connect(slot)
         self.addAction(action)
         return action
-
-    def _build_settings_placeholder(self) -> QWidget:
-        """A stand-in for the Settings page until ``ui/settings_page.py`` replaces it: the
-        theme, face recognition, the log folder and About."""
-        page = QWidget(self)
-        column = QVBoxLayout(page)
-        column.setContentsMargins(24, 16, 24, 24)
-        self.theme_group = QActionGroup(self)
-        self.theme_actions: dict[str, QAction] = {}
-        saved_mode = load_mode(self.conn)
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Theme", page))
-        for mode, label in ((SYSTEM, "System"), (LIGHT_MODE, "Light"), (DARK_MODE, "Dark")):
-            action = QAction(label, self)
-            action.setCheckable(True)
-            action.setChecked(mode == saved_mode)
-            action.triggered.connect(lambda _checked=False, m=mode: self.set_theme(m))
-            self.theme_group.addAction(action)
-            self.theme_actions[mode] = action
-            button = QToolButton(page)
-            button.setDefaultAction(action)
-            row.addWidget(button)
-        row.addStretch(1)
-        column.addLayout(row)
-        self.faces_action = QAction("Face recognition…", self)
-        self.faces_action.triggered.connect(self.show_faces)
-        for text, slot in (
-            ("Face recognition…", self.faces_action.trigger),
-            ("Open log folder", self.open_log_folder),
-            ("About Imagory", self.show_about),
-        ):
-            button = QPushButton(text, page)
-            button.clicked.connect(slot)
-            column.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
-        column.addStretch(1)
-        return page
 
     def set_theme(self, mode: str) -> None:
         """Apply a theme mode to the whole app now and remember it."""
@@ -873,18 +844,6 @@ class MainWindow(QMainWindow):
         dialog = FacesDialog(self.library_root, self.faces, self)
         dialog.exec()
         dialog.deleteLater()
-
-    def show_about(self) -> None:
-        QMessageBox.about(
-            self,
-            "About Imagory",
-            f"<h3>Imagory {__version__}</h3>"
-            "<p>A free, offline photo browser. Imagory only reads your photos and never "
-            "changes, moves, or deletes them. It makes no network connections.</p>"
-            "<p>Released under the MIT licence. Bundled components keep their own licences "
-            "(see THIRD_PARTY_LICENSES.txt).</p>"
-            f"<p>Imagory folder:<br>{self.library_root}</p>",
-        )
 
     # --- shutdown -----------------------------------------------------------------------
 

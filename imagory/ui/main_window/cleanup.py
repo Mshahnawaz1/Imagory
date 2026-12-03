@@ -16,8 +16,7 @@ from imagory import db, paths, sources
 from imagory.cleanup import checks as cleanup_checks
 from imagory.cleanup.types import DoneResult
 from imagory.ui.cleanup_thread import CleanupThread
-from imagory.ui.cleanup_wizard import CleanupWizard, added_message
-from imagory.ui.cleanup_wizard import _confirm_cancel as confirm_cancel
+from imagory.ui.cleanup_wizard import CleanupWizard, added_message, confirm_cancel_cleanup
 from imagory.ui.info_panel import show_in_explorer
 from imagory.ui.main_window.source_actions import emptied_albums_note
 
@@ -219,7 +218,7 @@ class CleanupController:
 
     def _cancel_from_activity(self) -> None:
         """✕ in the activity item asks first, as closing the wizard does."""
-        if confirm_cancel(self.window):
+        if confirm_cancel_cleanup(self.window):
             self.cancel()
 
     def cancel(self) -> None:

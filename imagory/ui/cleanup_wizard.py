@@ -70,7 +70,7 @@ def _label(text: str = "", *, wrap: bool = True) -> QLabel:
     return label
 
 
-def _confirm_cancel(parent: QWidget) -> bool:
+def confirm_cancel_cleanup(parent: QWidget) -> bool:
     answer = QMessageBox.question(
         parent,
         "Cancel cleanup?",
@@ -106,7 +106,7 @@ class CleanupWizard(QWidget):
         self._check_input = check_input
         self._check_output = check_output
         self._pick_folder = pick_folder or self._default_pick
-        self._confirm_cancel = confirm_cancel or _confirm_cancel
+        self._confirm_cancel = confirm_cancel or confirm_cancel_cleanup
         self._input: Path | None = None
         self._output: Path | None = None
         self._output_ok = False
