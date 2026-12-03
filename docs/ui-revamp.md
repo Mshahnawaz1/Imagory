@@ -97,11 +97,13 @@ only new browsing features), a custom title bar, and editing.
   item shows only its spinner and bar.
 - **Window-level shortcuts with no menu:** Add source (Ctrl+O, opens Sources and its Add
   dialog), Rescan all (F5), Settings (Ctrl+,), Quit (Ctrl+Q), Show sidebar (Ctrl+B). They are
-  listed in tooltips and in Settings › About.
+  listed only in the tooltips of the controls that run them (author, 2026-12-04; Q1 checks
+  them), not in Settings › About.
 - **Page ⋯ menu (Photos):** Larger / Smaller / Default thumbnails, and Select all (Ctrl+A).
   Other pages put their own rare actions here.
 - **Narrow windows** (the test sizes are 1024×720, 1280×800 and 1920×1080): the info panel closes
-  first, then the sidebar collapses to the strip. Search shrinks to an icon under 760 px of
+  first, then the sidebar collapses to the strip (under 1100 px of window width, without saving
+  it; author, 2026-12-04). Search shrinks to an icon under 760 px of
   content width. The whole app never scrolls sideways.
 
 ### Where today's actions go

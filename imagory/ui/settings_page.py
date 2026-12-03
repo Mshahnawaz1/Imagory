@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
     QFrame,
-    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -34,13 +33,6 @@ from imagory.ui.fonts import FONT_CHOICES
 
 LICENCES_FILE = "THIRD_PARTY_LICENSES.txt"
 THEME_LABELS = {theme.SYSTEM: "System", theme.LIGHT_MODE: "Light", theme.DARK_MODE: "Dark"}
-SHORTCUTS = (
-    ("Add source", "Ctrl+O"),
-    ("Rescan all", "F5"),
-    ("Settings", "Ctrl+,"),
-    ("Quit", "Ctrl+Q"),
-    ("Collapse sidebar", "Ctrl+B"),
-)
 PRIVACY_PROMISE = (
     "Imagory only reads your photos and never changes, moves, or deletes them. "
     "It makes no network connections."
@@ -169,13 +161,6 @@ class SettingsPage(QWidget):
             line = QLabel(text)
             line.setWordWrap(True)
             body.addWidget(line)
-
-        shortcuts = QGridLayout()
-        for row, (action, keys) in enumerate(SHORTCUTS):
-            shortcuts.addWidget(QLabel(action), row, 0)
-            shortcuts.addWidget(QLabel(keys), row, 1)
-        shortcuts.setColumnStretch(2, 1)
-        body.addLayout(shortcuts)
 
         buttons = QHBoxLayout()
         log_button = _button("Open log folder")

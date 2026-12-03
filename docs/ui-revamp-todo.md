@@ -77,7 +77,7 @@ starts. The log at the bottom is the hand-off.
 | 1 | L2 merge wave 1: fonts and icons registered, QtSvg in the spec | Lead | `feat/ui-revamp` | A1, T1, P1 | [x] |
 | 2 | S1 shell: sidebar and strip, page header, activity footer, no menu or status bar | **Opus** | `feat/ui-shell` | L2 | [x] |
 | 2 | S2 Settings page: Appearance, Library, About | Sonnet | `feat/ui-settings` | L2 | [x] |
-| 2 | L3 merge, wire Settings, `run-app` screenshots, **author review** | Lead | `feat/ui-revamp` | S1, S2 | [ ] |
+| 2 | L3 merge, wire Settings, `run-app` screenshots, **author review** | Lead | `feat/ui-revamp` | S1, S2 | [x] |
 | 3a | F1 Filter popover, header chips, selection action bar | Sonnet | `feat/ui-filters` | L3 | [ ] |
 | 3a | V1 viewer: overlay bar, hover arrows, info panel restyle | Sonnet | `feat/ui-viewer` | L3 | [ ] |
 | 3a | K1 Faces dialog becomes the Settings › Face recognition section | Sonnet | `feat/ui-faces-settings` | L3 | [ ] |
@@ -213,7 +213,8 @@ Owns a new `ui/settings_page.py` and its tests.
 
 ### L3 merge wave 2 (lead)
 - [x] Merge, wire Settings, take `run-app` screenshots in both themes at 1280×800
-- [ ] **Author review** of the screenshots. Record the changes in the plan before wave 3
+- [x] **Author review** of the screenshots (2026-12-04): no changes to the shell or Settings;
+  the strip at 1100 px stays; shortcuts only in tooltips, not in Settings › About
 
 ## Wave 3
 
@@ -287,6 +288,8 @@ Owns `scripts/drive_app.py`.
 ### Q1 keyboard and focus (Sonnet, `feat/ui-a11y`)
 Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (list them).
 - [ ] Tab order, visible focus, accessible names on icon buttons, tooltips with shortcuts
+  (the only place window shortcuts are listed, plan §3: Add source and Rescan all on the Sources
+  page buttons, Settings and Collapse on their sidebar rows)
 - [ ] A test that every old shortcut still fires its action
 
 ### L6 finish (lead)
@@ -361,3 +364,5 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | Next: wave 2 (S1 Opus, S2 Sonnet in parallel), started in a fresh lead session | — |
 | 2026-12-04 | Wave 2 started: S1 (Opus) and S2 (Sonnet) spawned in their own worktrees. Interim homes until later waves: filter controls in the Photos header, Albums row pops up the albums menu, Sources row opens the dialog, Settings › Face recognition opens the Faces dialog | — |
 | 2026-12-04 | S1 and S2 merged; Settings wired (About dialog gone, cancel question made public); card QSS added. 1225 tests, all pass (4 skipped); run-app (shell scenario) passes in both themes at 1280×800 and 1024×720. Waiting for the author's screenshot review | — |
+| 2026-12-04 | Author review: no shell or Settings changes; strip under 1100 px confirmed; shortcut list removed from Settings › About (tooltips only). Wave 2 done | — |
+| 2026-12-04 | Next: wave 3 (F1, V1, K1 Sonnet; G2 Opus), started in a fresh lead session | — |
