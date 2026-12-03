@@ -61,6 +61,8 @@ If most of a group's photos carry the same name from your Takeout export, its ti
 
 Click a person to see their photos. A **Faces** strip above the photos shows the faces linked to them. Faces that Imagory joined on its own have a small mark. The ones you confirmed do not.
 
+**Tip:** confirm about 15 faces of each person you care about; a line above the strip shows how many you have. Imagory compares new faces with the ones you confirmed, so with only a few it adds far fewer on its own. Naming a group confirms all its faces, and **Review suggestions** is a quick way to add more. After that, click **Re-group** so Imagory looks again.
+
 - **Wrong face:** select it in the strip and click **Not Ana**. The face leaves Ana and is not put back.
 - **Review suggestions:** shows faces that may be this person, best first, 50 to a page. Click a face once for yes, again for no, and a third time to skip it. Click **Done** to save your answers. This needs the extension installed and finding faces finished.
 - **Cover picture:** select a face in the strip, then choose **Choose cover face…** in the **People** menu (or the person's right-click menu).

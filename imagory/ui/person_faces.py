@@ -35,6 +35,7 @@ from imagory.ui.people_page import draw_cover
 from imagory.ui.photo_grid import ThumbnailProvider
 
 STRIP_CROP = 64
+SUGGESTED_CONFIRMED = 15  # confirmed faces that make matching reliable
 REVIEW_CROP, REVIEW_COLUMNS, PAGE_SIZE = 96, 7, 50
 RADIUS = 8
 # The answers keep their colours in both themes; the badge glyphs carry them for colour-blind users.
@@ -117,6 +118,8 @@ class FacesStrip(QWidget):
         self._anchor: int | None = None
         self._enabled = True
         self.title = QLabel(self)
+        self.hint = QLabel(self)
+        self.hint.setWordWrap(True)
         self.reject_button = QPushButton(self)
         self.reject_button.setToolTip("Take the selected faces off this person")
         self.reject_button.clicked.connect(lambda: self.rejectRequested.emit(self.selected_ids()))
@@ -143,6 +146,7 @@ class FacesStrip(QWidget):
         layout.setContentsMargins(8, 6, 8, 2)
         layout.setSpacing(4)
         layout.addLayout(header)
+        layout.addWidget(self.hint)
         layout.addWidget(self.scroll)
         self.setVisible(False)
         self._refresh_buttons()
@@ -167,6 +171,12 @@ class FacesStrip(QWidget):
             self._tiles.append(tile)
         self.title.setText(f"<b>Faces</b>&nbsp;&nbsp;{len(faces):,}")
         self.reject_button.setText(f"Not {name}")
+        confirmed = sum(f.assignment == "confirmed" for f in faces)
+        self.hint.setText(
+            f"Confirm {SUGGESTED_CONFIRMED} faces for better matching ({confirmed} so far). "
+            "Review suggestions is a quick way to add more."
+        )
+        self.hint.setVisible(confirmed < SUGGESTED_CONFIRMED)
         self.setVisible(bool(faces))
         self._refresh_buttons()
 

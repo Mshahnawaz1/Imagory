@@ -114,7 +114,7 @@ On the People page each person is a **round face avatar** with the name under it
 
 **Person view** (opening a person):
 - The usual month-grouped grid, filtered to the person, combined with the other filters as today.
-- A **Faces** strip above the grid (only for people with faces) to review the person's face crops. Selecting crops and pressing **Not Ana** removes them from the person (a rejection). Each removed face goes back to unassigned.
+- A **Faces** strip above the grid (only for people with faces) to review the person's face crops. Below 15 confirmed faces it suggests confirming more (2026-12-03). Selecting crops and pressing **Not Ana** removes them from the person (a rejection). Each removed face goes back to unassigned.
 - **Review suggestions**: faces the model thinks are this person (similar but below the auto-join threshold), ranked on demand by the helper, so it needs the extension installed. Confirm or reject each, in pages of 50.
 - Actions: Rename, Merge with…, Hide, Delete person (confirm), Choose cover face.
 

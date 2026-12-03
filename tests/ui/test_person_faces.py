@@ -11,7 +11,12 @@ from PySide6.QtGui import QColor, QPixmap  # noqa: E402
 from PySide6.QtWidgets import QVBoxLayout, QWidget  # noqa: E402
 
 from imagory import db  # noqa: E402
-from imagory.ui.person_faces import PAGE_SIZE, FacesStrip, ReviewSuggestionsDialog  # noqa: E402
+from imagory.ui.person_faces import (  # noqa: E402
+    PAGE_SIZE,
+    SUGGESTED_CONFIRMED,
+    FacesStrip,
+    ReviewSuggestionsDialog,
+)
 from imagory.ui.photo_grid import ThumbnailProvider  # noqa: E402
 
 NO_MODS = Qt.KeyboardModifier.NoModifier
@@ -47,6 +52,13 @@ def make_strip(qtbot, *assignments):
     strip.host = host  # keep the parent alive
     strip.set_person("Ana", faces(*assignments))
     return strip
+
+
+def test_strip_suggests_confirming_faces_until_there_are_enough(qtbot):
+    strip = make_strip(qtbot, "confirmed", "auto")
+    assert strip.hint.isVisible() and "(1 so far)" in strip.hint.text()
+    strip.set_person("Ana", faces(*["confirmed"] * SUGGESTED_CONFIRMED))
+    assert not strip.hint.isVisible()
 
 
 def test_strip_is_hidden_without_faces(qtbot):
