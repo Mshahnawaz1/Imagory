@@ -17,6 +17,8 @@ How to keep it up to date:
 
 ## 0.4.0 (unreleased, branch `release/v0.4.0`)
 
+- Optional on-device face recognition: find faces, name face groups, Takeout name suggestions, round face avatars.
+
 [Details](changelog/v0.4.0.md)
 
 ## 0.3.0 (2026-11-28)

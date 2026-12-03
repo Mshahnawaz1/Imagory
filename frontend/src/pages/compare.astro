@@ -13,7 +13,7 @@ const description = "How Imagory compares with Google Photos, Immich, PhotoPrism
   <section class="section container">
     <div class="prose">
       <h1>Imagory compared with other photo tools</h1>
-      <p class="lead">Imagory is a simple, offline desktop app for browsing photos and Google Takeout exports. The tools below do more in some areas, notably face recognition. Here is where each one fits.</p>
+      <p class="lead">Imagory is a simple, offline desktop app for browsing photos and Google Takeout exports. The tools below do more in some areas, such as phone access and smart search. Here is where each one fits.</p>
       <p class="muted">Checked November 2026. These projects change, so confirm details on their own sites.</p>
 
       <table>
@@ -27,7 +27,7 @@ const description = "How Imagory compares with Google Photos, Immich, PhotoPrism
           <tr><th>Network use</th><td>None. No account, no telemetry</td><td>Online service</td><td>Server, usually reached over your network</td><td>Server, usually reached over your network</td><td>Desktop app</td></tr>
           <tr><th>Cost and licence</th><td>Free, MIT</td><td>Free storage is shared across your Google account, then paid plans</td><td>Free, open source</td><td>Free open source edition, paid editions add features</td><td>Free, open source (GPL)</td></tr>
           <tr><th>Google Takeout</th><td>Built in: reads the JSON for dates, places, captions, favourites and people, and makes a deduplicated copy</td><td>The source of the export</td><td>Through a separate import tool (immich-go)</td><td>Reads the JSON files for title, caption, location and dates. Albums are not imported automatically</td><td>Not confirmed to read Takeout JSON. Check before relying on it</td></tr>
-          <tr><th>Face recognition</th><td>Not yet. People comes from names tagged in Google Photos. Planned for a future version</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+          <tr><th>Face recognition</th><td>Optional extension from version 0.4.0, installed from a file. It runs on your computer and nothing is uploaded. People also comes from names tagged in Google Photos</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
           <tr><th>Back up</th><td>Copy one local folder</td><td>Google's job</td><td>Back up the server's database and photo storage</td><td>Back up the server's database and photo storage</td><td>Back up your photos and its database</td></tr>
         </tbody>
       </table>
@@ -43,7 +43,7 @@ const description = "How Imagory compares with Google Photos, Immich, PhotoPrism
 
       <h2>Choose something else when</h2>
       <ul>
-        <li>You need <strong>face recognition today</strong>, smart search, or access from your phone away from home. Immich, PhotoPrism and Google Photos do this.</li>
+        <li>You need smart search, or access from your phone away from home. Immich, PhotoPrism and Google Photos do this.</li>
         <li>You want a full photo management and editing workbench for a large archive. digiKam is built for that.</li>
         <li>You want automatic phone backup. Imagory only browses what is already on your computer.</li>
       </ul>

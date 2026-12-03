@@ -63,7 +63,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 | **V1.x** | Takeout cleanup: a deduplicated, metadata-preserving copy of an extracted Takeout (section 8.10) | Confirmed, planned |
 | **0.3.0** | Editable people: rename, merge, hide, delete, add or remove photos, reset to Takeout (section 8.9) | Confirmed, done |
 | **V1.5** | Takeout import from .zip files, including multi-part exports | Confirmed as after V1 |
-| **V2** | Face detection and recognition as a separate downloadable extension (`docs/face-recognition.md`) | Confirmed, planned |
+| **V2** | Face detection and recognition as a separate downloadable extension (`docs/face-recognition.md`) | Confirmed, ships in 0.4.0; in progress on branch `feat/faces` (spikes, install, detection runs, groups and naming, and the viewer built; builds and release left) |
 
 ## 6. Architecture
 
@@ -87,6 +87,7 @@ The code is split into small modules with one job each. The UI never touches fil
 - **Scan coordinator (one QThread):** walks the folders, sends work to the process pool, and is the **only writer** to the database during a scan. Results are committed in batches (around 200 files per transaction) so work is never lost in large chunks.
 - **Worker processes (ProcessPoolExecutor, CPU count minus one):** for each file they read metadata, compute the hash (V1 and later), and generate the thumbnail, all in a single read of the file where possible. Workers return plain results and **never write to the database.**
 - **Thumbnail loader (QThreadPool):** loads cached thumbnail files for the visible part of the grid. Decoded images are kept in a size-limited in-memory cache.
+- **Face thread (V2, one QThread, branch `feat/faces`):** runs a face run against the separate faces helper and is the **only writer of face data** during it, committing one batch of 32 photos per transaction. A scan pauses the run, starts once the face thread has stopped, and resumes the run afterwards; cleanup and face runs exclude each other; people and album edits stay allowed. After a run that wasn't paused, a **group step** on the same helper joins faces to people and groups the rest; people edits are locked only while its results are written, in one transaction that re-checks the user's edits. Every write transaction takes the write lock at its start (`BEGIN IMMEDIATE`), so the face thread and the main thread wait for each other rather than fail. Review suggestions are ranked by a second, read-only thread with a helper of its own. Closing the app kills the helper and the unsaved batch is redone next run (`docs/face-recognition.md`).
 - `multiprocessing.freeze_support()` must be called at startup, or worker processes fail inside a PyInstaller build.
 
 ### 6.3 Scan pipeline
@@ -277,7 +278,12 @@ Google Photos stores the names you tagged in a photo in its Takeout sidecar (`pe
   - **Reset people…** (Sources dialog, Takeout and cleaned sources, confirmed): puts back the Takeout links of that source's photos the user removed. Renames, merges, hides and deletions act on whole people, so they stay.
   - **Reset all people to Takeout** (People menu, confirmed): undoes every edit of the people Takeout named. A renamed person gets the Takeout name back (same person), merged people are separated (the merge target keeps its id), hidden and deleted ones return, removed links come back. People and links added by hand stay. Both resets work from `takeout_names` and need no rescan.
   - No undo: confirmations instead, and merges kept as aliases so no name is lost (`docs/face-recognition.md`).
-- **Out of scope:** a Favourites filter and anything face-based (V2, `docs/face-recognition.md`).
+- **Faces (V2, branch `feat/faces`, not in 0.3.0):** with the extension installed, face groups join this section (`docs/face-recognition.md`, "People section"):
+  - an **Unnamed groups** entry opens a page of face groups, each with a name box, a Takeout name suggestion chip ("Is this Ana? Yes / No"), and Not a person / Hide; several groups can be named at once;
+  - a person's photos get a **Faces** strip (Not <name>, Use as cover) and **Review suggestions** (faces that may be them, ranked when opened);
+  - People page tiles and the person bar show a **round face avatar** (the chosen cover face, else the best face, else the newest photo);
+  - Remove from person also rejects that person's faces on those photos, merge carries faces and rejections, and delete leaves the faces unassigned.
+- **Out of scope:** a Favourites filter.
 - **Privacy:** names are personal data stored only in the local database. Nothing is sent anywhere.
 
 ### 8.10 Takeout cleanup
@@ -323,7 +329,7 @@ files        id, source_id, photo_id, relative_path, size, modified_time,
              UNIQUE (source_id, relative_path)
 
 people       id, name UNIQUE COLLATE NOCASE, hidden
-photo_people photo_id, person_id, origin ('takeout' | 'manual')
+photo_people photo_id, person_id, origin ('takeout' | 'manual' | 'face')
              PRIMARY KEY (photo_id, person_id, origin)
 takeout_names        photo_id, name COLLATE NOCASE   PRIMARY KEY (photo_id, name)  -- as read
 person_aliases       name PRIMARY KEY COLLATE NOCASE, person_id NULL,
@@ -369,7 +375,7 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 - Schema version lives in `PRAGMA user_version`. Every change after the baseline is a numbered migration (6, 7, …) that runs inside a transaction, and the database file is copied to `imagory.db.bak` before migrating.
 - `file_origins` rows always point at the kept file or extra-file row (the one that survives in the `cleaned` source); each input file's own path is in `original_relative_path`, so removing the temporary input source never loses provenance.
 - People (section 8.9): `takeout_names` keeps every Takeout name as read and is never edited. A name reaches its person by name, else through `person_aliases` (left by a rename or merge; `deleted` with no person keeps a scan from recreating it). `photo_people_removed` records links the user removed, so no scan adds them again.
-- Face data (V2) will be added by migration 8 (`docs/face-recognition.md`): a `faces` table with photo_id, bounding box, embedding BLOB and model id. The `people` table is reused: V2 adds a face-to-person link (origin `face`) rather than a second table.
+- Face data (V2, branch `feat/faces`, not in 0.3.0) is added by **migration 8**, the first migration after the baseline: `faces` (photo, model, box and landmarks as fractions of the oriented photo, score, quality, float16 embedding BLOB, person, assignment, group, hidden), `face_groups`, `face_rejections`, `group_rejections`, `face_scans` (one row per photo and model: the work list for resuming), `face_runs`, and `people.cover_face_id`. It rebuilds `photo_people` so the origin may be `face`. The `people` table is reused: faces link to people through `photo_people` rather than a second table. **Migration 9** adds an index on `faces(group_id)`, so applying a group step stays at seconds at 100,000 faces. Details: `docs/face-recognition.md`, "Migration 8".
 
 ## 10. Performance targets
 
@@ -406,6 +412,7 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 - **Website:** a static Astro site in `frontend/` at `https://imagory.mshahnawaz.me` (Vercel) shows what the app does, hosts user docs and a changelog, and links to the files on GitHub releases (Windows and Linux). Design and plan: `frontend/design.md`.
 - Published on GitHub releases. Free, unsigned at first. The README warns that Windows SmartScreen or antivirus may show warnings, and explains how to proceed.
 - **Size expectation:** roughly 30 to 60 MB, reducible to roughly 25 to 40 MB with a clean virtual environment, excluded modules, and unneeded Qt plugins removed. Measured on Windows 11 (V1, 2026-10-31): 49.4 MB.
+- **Face recognition extension (V2):** a separate archive per platform (`Imagory-Faces-<version>-windows-x64.zip`, `-linux-x86_64.tar.gz`) holding a PyInstaller `--onedir` helper, the YuNet and SFace ONNX files, `LICENSES/` and an `extension.json` with a SHA-256 per file. ONNX Runtime + NumPy, no OpenCV. About 99 MB with models on Linux (PyInstaller's library links are stored as copies, because the app refuses archives with links; Windows to measure). Built and released separately from the app under its own tags (`faces-v<version>`, the protocol range keeps app and extension compatible), by `.github/workflows/faces-build.yml` on Windows and Ubuntu 22.04, which smoke-tests the installed helper and publishes `SHA256SUMS` (`docs/face-recognition.md`).
 - **Licensing:** all Imagory code is released under the **MIT licence** (a `LICENSE` file in the repository root, and the licence shown in the app's About dialog).
 - **Third-party components** bundled in the .exe keep their own licences, which MIT does not replace. The release includes a `THIRD_PARTY_LICENSES.txt` with their licence texts. Main ones: PySide6/Qt (LGPL), Pillow (MIT-CMU), and pi-heif (BSD-3) with libheif and libde265 (LGPLv3; the Windows wheels add the MinGW runtime under the GCC Runtime Library Exception). Because Imagory's source and build instructions are public, users can rebuild with a different Qt or libheif, which is the usual way to meet the LGPL for a single-file build. HEIC is decoded with pi-heif, the decode-only build of pillow-heif; pillow-heif itself bundles the GPLv2 x265 encoder, so it is a dev-only dependency (it writes HEIC test fixtures) and the spec excludes it from the build. Only dependencies with permissive or LGPL licences ship, so the app can stay MIT.
 
@@ -413,7 +420,7 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 
 **V1.5, Takeout zips.** Support multi-part zip exports, where a photo and its JSON sidecar can land in different parts. The approach (read inside zips, or extract into an app-managed folder) is undecided.
 
-**V2, faces as an extension.** Planned in `docs/face-recognition.md`: a separate helper program installed from a file, YuNet + SFace, face groups that join the People section (built on the editing in section 8.9), and Takeout name suggestions the user confirms.
+**V2, faces as an extension (ships in 0.4.0).** Described in `docs/face-recognition.md`: a separate helper program installed from a file, YuNet + SFace, face groups that join the People section (built on the editing in section 8.9), and Takeout name suggestions the user confirms.
 
 **Later:** portable mode (marker file next to the .exe), near-duplicate detection with perceptual hashing (suggest, never hide automatically), Takeout album import, hiding originals behind edited files, an installer, additional formats.
 
@@ -440,6 +447,9 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | People from Takeout | Names in Takeout sidecars are stored per photo (union across files, never removed by a rescan; no backfill for photos scanned earlier), shown in the info panel, searchable, filterable, and listed in a People sidebar section. Caption, favourite, and upload time are read too. Not face recognition. Extends V1 scope (section 8.9) |
 | Editable people (2026-11-26) | In 0.3.0 rather than a later V1.x, built before the face spikes (`docs/face-recognition.md` phase 1). Takeout names are kept as read and the originals (sidecars, cleanup output databases) are never edited; edits live in `imagory.db` as links with an origin, aliases and removal records. Reset to Takeout per source restores links only, through the current aliases; Reset all people to Takeout undoes name-level edits too. No undo; confirmations instead. Removing a photo from a person will also reject that person's faces on it once faces exist |
 | People page (2026-11-27) | A page of person tiles and a person bar above a person's photos, like Google Photos' People page, in 0.3.0. No schema change: the cover is the newest photo, not a stored choice; a chosen cover waits for faces (`cover_face_id`, migration 8). The sidebar list stays for quick jumps. Considered and left out: "Share as album" (saving a person as an album) |
+| Face recognition spikes (2026-11-28) | ONNX Runtime + NumPy in the helper rather than OpenCV: the same faces (embedding cosine 0.9999), half the download, no FFmpeg, about 10 to 25% slower per photo. One helper process (about 500 MB) with a decode thread pool. Embeddings stored as float16 (identical groups, about 35% smaller). The installed extension is recorded only by its folder in the data folder, not a settings row. Grouping 200,000 faces measured at about 95 s. Thresholds and detection size wait for the author's labelled photos. Findings in `docs/archive/face-spike-*.md` |
+| Face groups and naming (2026-11-28) | Phase 4 of `docs/face-recognition.md`: groups start unnamed; the user names, merges, hides and rejects. Review suggestions are ranked on demand by the helper (no stored suggestions). Group suggestion chips come only from Takeout names. People page tiles become round face avatars. The helper stays stateless; stable group keys and every assignment rule live in the app, and applying results re-checks the user's edits, so people edits are locked only while results are applied. One index added (migration 9). Every write transaction takes the write lock at its start (`BEGIN IMMEDIATE`), so the face thread and the main thread wait for each other instead of failing |
+| Faces in 0.4.0 (2026-11-28) | Face recognition ships as 0.4.0: `feat/faces` merges into `release/v0.4.0` after phase 6. A cleanup output made at an older schema version is not migrated, so a cleanup left unfinished in 0.3.0 has to be started again (the originals are untouched). A person with no faces keeps their newest photo, cropped round, as their cover, so libraries without the extension keep their covers |
 | Face recognition plan (2026-11-26) | V2 as a separate helper installed from a file into the data folder; YuNet + SFace; the face thread is the only writer of face and people data, album edits stay allowed during a face run, and Scan pauses it. Faces the model joins automatically count in a person's photos. Cleanup outputs never carry face data. Details and open questions in `docs/face-recognition.md` |
 | V1 | Sources, Takeout folders, exact duplicates, grid, viewer, search and filters, albums |
 | Takeout zips | V1.5 |
@@ -542,7 +552,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 - **Executable size and antivirus:** single-file PyInstaller builds are large and often flagged when unsigned. Mitigated later by the folder build.
 - **Scale:** scan time and grid smoothness at 100,000 photos need measurement.
 - **Database safety:** cloud-synced folders can corrupt SQLite. Mitigated by the warning and the pre-migration backup.
-- **Licensing:** a dependency update could pull a GPL component into the build (as pillow-heif's x265 encoder did in 0.2.0). Check `THIRD_PARTY_LICENSES.txt` and the bundled binaries on each release. Face model weights (V2) may restrict use.
+- **Licensing:** a dependency update could pull a GPL component into the build (as pillow-heif's x265 encoder did in 0.2.0). Check `THIRD_PARTY_LICENSES.txt` and the bundled binaries on each release. Face model weights (V2): YuNet (MIT) and SFace (Apache-2.0) may be redistributed, but SFace's training data is undocumented and the likely datasets are research-only; ask upstream before the extension ships (`docs/archive/face-spike-licences.md`).
 - **Scope creep:** faces, zips, and portable mode stay out of V0 and V1.
 - **Duplicate limits:** exact-hash detection misses edited or re-saved copies, and users may expect more.
 
@@ -552,7 +562,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 2. **pillow-heif licences:** resolved 2026-11-13 by switching to pi-heif (see the HEIC decoder decision in section 16).
 3. **Competitor check:** test digiKam and Immich on a real Takeout export before building V1.
 4. **Zip handling (V1.5):** read inside zips or extract to an app-managed folder.
-5. **V2 details:** answered by `docs/face-recognition.md`; its own open questions (runtime, thresholds, a higher-accuracy model, embedding precision) are listed there.
+5. **V2 details:** answered by `docs/face-recognition.md`; runtime and embedding precision settled by the 2026-11-28 spikes; thresholds, SFace's training data and a higher-accuracy model are still open there.
 6. **Localized Takeout folder names (V1):** collect the localized names of "Google Photos" that type detection should recognize.
 7. **Takeout JSON within 24 h of EXIF:** the date is stored with `date_source = takeout_json` so it keeps the top rank across files; `exif` is the alternative. Confirm.
 8. **Future EXIF dates:** the 1990 and future limits apply only to filename dates. Decide whether EXIF dates in the future (wrong camera clock) should be rejected too.

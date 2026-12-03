@@ -13,6 +13,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from imagory.db.connection import transaction
+from imagory.db.face_groups import add_face_rejections
+from imagory.db.faces import sync_face_links
 
 
 class PersonNameError(ValueError):
@@ -117,14 +119,51 @@ def list_people(conn: sqlite3.Connection) -> list[Person]:
     return [Person(r[0], r[1], r[2], bool(r[3])) for r in rows]
 
 
-def people_for_photo(conn: sqlite3.Connection, photo_id: int) -> list[str]:
-    """Names of the photo's people that are not hidden."""
+def person_meant_by(conn: sqlite3.Connection, name: str) -> Person | None:
+    """The existing person a typed name means: one whose own name or alias it is, ignoring case.
+
+    Unlike :func:`list_people` this finds people with no visible photos and hidden people
+    (the caller should treat a hidden one like any other and name them in a confirmation).
+    A deleted person's alias means nobody. The photo count is 0 when none is visible.
+    """
+    name = name.strip()
+    row = conn.execute(
+        "SELECT pe.id, pe.name, pe.hidden, "
+        "(SELECT COUNT(DISTINCT pp.photo_id) FROM photo_people pp "
+        "WHERE pp.person_id = pe.id AND EXISTS (SELECT 1 FROM files k "
+        "WHERE k.photo_id = pp.photo_id AND k.status = 'ok')) FROM people pe "
+        "WHERE pe.name = ?1 OR pe.id = (SELECT person_id FROM person_aliases WHERE name = ?1) "
+        "ORDER BY pe.name = ?1 DESC LIMIT 1",
+        (name,),
+    ).fetchone()
+    return Person(row[0], row[1], row[3], bool(row[2])) if row else None
+
+
+ORIGINS = ("takeout", "manual", "face")
+
+
+@dataclass(frozen=True)
+class PhotoPerson:
+    """A visible person on one photo and every way they got there (``ORIGINS`` order)."""
+
+    name: str
+    origins: tuple[str, ...]
+
+
+def people_for_photo(conn: sqlite3.Connection, photo_id: int) -> list[PhotoPerson]:
+    """The photo's people that are not hidden, by name, one entry each."""
     rows = conn.execute(
-        "SELECT DISTINCT pe.name FROM people pe JOIN photo_people pp ON pp.person_id = pe.id "
-        "WHERE pp.photo_id = ? AND pe.hidden = 0 ORDER BY pe.name COLLATE NOCASE",
+        "SELECT pe.name, pp.origin FROM people pe JOIN photo_people pp ON pp.person_id = pe.id "
+        "WHERE pp.photo_id = ? AND pe.hidden = 0 ORDER BY pe.name COLLATE NOCASE, pe.id",
         (photo_id,),
     )
-    return [r[0] for r in rows]
+    origins: dict[str, set[str]] = {}
+    for name, origin in rows:
+        origins.setdefault(name, set()).add(origin)
+    return [
+        PhotoPerson(name, tuple(o for o in ORIGINS if o in found))
+        for name, found in origins.items()
+    ]
 
 
 # --- editing ------------------------------------------------------------------------------
@@ -168,12 +207,16 @@ def rename_person(conn: sqlite3.Connection, person_id: int, name: str) -> None:
 
 
 def merge_people(conn: sqlite3.Connection, source_id: int, target_id: int) -> None:
-    """Move every photo and name of ``source_id`` to ``target_id`` and remove the source."""
+    """Move every photo, name and face of ``source_id`` to ``target_id`` and remove the
+    source."""
     if source_id == target_id:
         return
     with transaction(conn):
         name = conn.execute("SELECT name FROM people WHERE id = ?", (source_id,)).fetchone()[0]
         params = {"src": source_id, "dst": target_id}
+        # Both sides: a target's auto face the source rejected loses its person too.
+        face_photos = _face_photos(conn, source_id) + _face_photos(conn, target_id)
+        _merge_faces(conn, params)
         # A photo the source has is the target's now, even if it was removed from the target.
         conn.execute(
             "DELETE FROM photo_people_removed WHERE person_id = :dst AND photo_id IN "
@@ -201,6 +244,44 @@ def merge_people(conn: sqlite3.Connection, source_id: int, target_id: int) -> No
             (name, target_id),
         )
         conn.execute("DELETE FROM people WHERE id = ?", (source_id,))
+        sync_face_links(conn, face_photos)
+
+
+def _merge_faces(conn: sqlite3.Connection, params: dict[str, int]) -> None:
+    """Give the source's faces (assignment kept), rejections and cover (if the target has
+    none) to the target. Where the two disagree, a confirmed face beats a rejection and a
+    rejection beats an auto face."""
+    conn.execute("UPDATE faces SET person_id = :dst WHERE person_id = :src", params)
+    conn.execute(
+        "INSERT OR IGNORE INTO face_rejections (face_id, person_id, created_at) "
+        "SELECT face_id, :dst, created_at FROM face_rejections WHERE person_id = :src",
+        params,
+    )
+    conn.execute(
+        "INSERT OR IGNORE INTO group_rejections (group_id, person_id) "
+        "SELECT group_id, :dst FROM group_rejections WHERE person_id = :src",
+        params,
+    )
+    conn.execute(
+        "DELETE FROM face_rejections WHERE person_id = :dst AND face_id IN "
+        "(SELECT id FROM faces WHERE person_id = :dst AND assignment = 'confirmed')",
+        params,
+    )
+    conn.execute(
+        "UPDATE faces SET person_id = NULL, assignment = NULL WHERE person_id = :dst AND id IN "
+        "(SELECT face_id FROM face_rejections WHERE person_id = :dst)",
+        params,
+    )
+    conn.execute(
+        "UPDATE people SET cover_face_id = (SELECT cover_face_id FROM people WHERE id = :src) "
+        "WHERE id = :dst AND cover_face_id IS NULL",
+        params,
+    )
+
+
+def _face_photos(conn: sqlite3.Connection, person_id: int) -> list[int]:
+    rows = conn.execute("SELECT DISTINCT photo_id FROM faces WHERE person_id = ?", (person_id,))
+    return [r[0] for r in rows]
 
 
 def set_person_hidden(conn: sqlite3.Connection, person_id: int, hidden: bool) -> None:
@@ -210,9 +291,14 @@ def set_person_hidden(conn: sqlite3.Connection, person_id: int, hidden: bool) ->
 
 def delete_person(conn: sqlite3.Connection, person_id: int) -> None:
     """Delete a person and their links. Their names are kept as deleted, so no scan brings
-    them back. Photos are not affected."""
+    them back, and their faces have no person again. Photos are not affected."""
     with transaction(conn):
         name = conn.execute("SELECT name FROM people WHERE id = ?", (person_id,)).fetchone()[0]
+        # The foreign key only clears person_id; a face with no person has no assignment.
+        conn.execute(
+            "UPDATE faces SET person_id = NULL, assignment = NULL WHERE person_id = ?",
+            (person_id,),
+        )
         conn.execute(
             "UPDATE person_aliases SET person_id = NULL, kind = 'deleted' WHERE person_id = ?",
             (person_id,),
@@ -239,14 +325,15 @@ def add_photos_to_person(conn: sqlite3.Connection, person_id: int, photo_ids: It
             "VALUES (?, ?, 'manual')",
             rows,
         )
+        sync_face_links(conn, ids)
     return len(ids) - linked
 
 
 def remove_photos_from_person(
     conn: sqlite3.Connection, person_id: int, photo_ids: Iterable[int]
 ) -> int:
-    """Unlink photos from a person, whatever linked them, so no scan links them again.
-    Returns how many were linked."""
+    """Unlink photos from a person, whatever linked them, so no scan links them again and
+    grouping never gives the person's faces on them back. Returns how many were linked."""
     ids = list(dict.fromkeys(photo_ids))
     with transaction(conn):
         linked = _linked(conn, person_id, ids)
@@ -255,6 +342,14 @@ def remove_photos_from_person(
         conn.executemany(
             "INSERT OR IGNORE INTO photo_people_removed (photo_id, person_id) VALUES (?, ?)", rows
         )
+        faces = [
+            r[0]
+            for pid in ids
+            for r in conn.execute(
+                "SELECT id FROM faces WHERE person_id = ? AND photo_id = ?", (person_id, pid)
+            )
+        ]
+        add_face_rejections(conn, person_id, faces)
     return linked
 
 
@@ -288,6 +383,7 @@ def reset_source_people(conn: sqlite3.Connection, source_id: int) -> None:
                 (photo_id, person_id),
             )
             _link_takeout_name(conn, photo_id, name)
+        sync_face_links(conn, [photo_id for photo_id, _ in rows])
 
 
 def reset_all_people(conn: sqlite3.Connection) -> None:
@@ -311,6 +407,15 @@ def reset_all_people(conn: sqlite3.Connection) -> None:
                 restored.add(person_id)
         conn.execute("DELETE FROM person_aliases")
         conn.execute("DELETE FROM photo_people_removed")
+        sync_face_links(
+            conn,
+            [
+                r[0]
+                for r in conn.execute(
+                    "SELECT DISTINCT photo_id FROM faces WHERE person_id IS NOT NULL"
+                )
+            ],
+        )
         conn.execute("DELETE FROM photo_people WHERE origin = 'takeout'")
         for photo_id, name in conn.execute("SELECT photo_id, name FROM takeout_names").fetchall():
             _link_takeout_name(conn, photo_id, name)

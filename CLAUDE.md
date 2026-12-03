@@ -14,7 +14,8 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 - V0 (PRD §7) is implemented. Its Windows `.exe` checks in §7.5 are still pending.
 - V1 is PRD §8, broken into tasks in `docs/tasks.md`. Work section by section, and tick a box only once the item is implemented, tested and committed.
 - **Release branch: `release/v0.4.0`** (the only place this name is set). Until 0.4.0 is released, all work branches from and merges into it, not `main`. At release it merges into `main` and is tagged; `docs/tasks.md` has the release checklist.
-- Out of scope (PRD §3, §14): faces, Takeout zips (V1.5), portable mode, a settings screen.
+- Face recognition (`docs/face-recognition.md`, todo in `docs/face-recognition-todo.md`) ships in 0.4.0. It is built on `feat/faces`, which merges into the release branch after its phase 6.
+- Out of scope (PRD §3, §14): Takeout zips (V1.5), portable mode, a settings screen.
 
 ## Project structure
 `imagory/` is the application package, one module per job (PRD §6.1). Add modules as the work needs them.
@@ -26,7 +27,7 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 | `paths.py` | Data folder resolution (`config.json`, `IMAGORY_LIBRARY`) and the bundled-resource helper (`sys._MEIPASS`) |
 | `data_folder.py` | The user-chosen data folder: first-run choice, validation, start-up state |
 | `logs.py` | Rotating log file in `logs/` |
-| `db/` | **All SQL**, one module per area (`connection`, `schema`, `sources`, `files`, `photos`, `grid`, `albums`, `people`, `photo_info`, `cleanup`, `cleaned`, `settings`). `db/__init__.py` re-exports every public name, so callers write `from imagory import db` and `db.<name>` |
+| `db/` | **All SQL**, one module per area (`connection`, `schema`, `sources`, `files`, `photos`, `grid`, `albums`, `people`, `photo_info`, `cleanup`, `cleaned`, `settings`, `faces`, `face_groups`). `db/__init__.py` re-exports every public name, so callers write `from imagory import db` and `db.<name>` |
 | `scanner.py` | Walk, diff, queue work, apply results |
 | `metadata.py` | Dimensions, format, and EXIF date, orientation, GPS and camera details |
 | `thumbs.py` | Generating and locating cached thumbnails |
@@ -34,10 +35,12 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 | `takeout.py` | Takeout detection, sidecar matching and reading (PRD §8.3) |
 | `dates.py` | Date rules (PRD §8.4), pure functions |
 | `cleanup/` | Takeout cleanup (PRD §8.10): `types`, `checks`, `inventory`, `planning` (pure rules), `hashing`, `copying`, `export` and `pipeline` (the stages, run by `ui/cleanup_thread.py`). Its `__init__.py` imports nothing, so `db` can import `cleanup.types` without a cycle |
-| `ui/` | Main window, grid, viewer, dialogs. `ui/main_window/` holds `MainWindow` (layout, menus, grid, viewer, sidebar, albums) and the four controllers it owns: `window.source_actions`, `window.scan`, `window.cleanup` and `window.people` |
+| `faces/` | Face recognition (`docs/face-recognition.md`): `extension` (install, verify, remove), `protocol` and `client` (the helper program), `crops`, `pipeline` (detection runs), `grouping`, and the pure rules `assign` and `suggest` |
+| `ui/` | Main window, grid, viewer, dialogs. `ui/main_window/` holds `MainWindow` (layout, menus, grid, viewer, sidebar, albums) and the six controllers it owns: `window.source_actions`, `window.scan`, `window.cleanup`, `window.people`, `window.faces` (face runs) and `window.face_groups` (the face pages) |
 
 Outside the package:
 - `tests/`: pytest, in `unit/` (pure logic, no database or Qt), `integration/` (database, scans and cleanup runs, no Qt) and `ui/` (Qt widgets and window wiring). Shared helpers (`conftest.py`, `db_helpers.py`, `fs_snapshot.py`, `imaging.py`) stay in `tests/`.
+- `extensions/faces/`: the optional faces helper program (built separately, run by `faces/client.py`), its model build and licences.
 - `scripts/`: dev tools, such as the fake library generator `make_fake_library.py` (PRD §10), `test.sh`, and `drive_app.py` (the real-app check, see the `run-app` skill).
 - `frontend/`: the project website (static Astro, deployed on Vercel to `imagory.mshahnawaz.me`). Separate from the app, with its own `package.json` and no Python. Plan and design in `frontend/design.md`.
 - `pyproject.toml`, the committed `uv.lock`, and `LICENSE` (MIT).

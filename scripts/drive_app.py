@@ -21,6 +21,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QPainter  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
 
 from imagory import app as imagory_app  # noqa: E402
@@ -236,7 +237,193 @@ def people_page_scenario(window, takeout: Path) -> Iterator[int]:
     check(window.pages.currentIndex() == 3, "‹ People goes back to the page")
 
 
-SCENARIOS = {"people": people_scenario, "people-page": people_page_scenario}
+def faces_scenario(window, takeout: Path) -> Iterator[int]:
+    """The face pages (docs/face-recognition.md, "People section") with the fake helper standing
+    in for the installed extension: Find faces with grouping, the Unnamed groups page, naming,
+    the People page with face avatars, a person's Faces strip and Review suggestions."""
+    import tempfile
+
+    from PIL import Image
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from imagory.faces import extension
+    from tests.fake_faces_helper import FAKE_MODEL, command
+
+    entry = extension.ModelEntry(
+        FAKE_MODEL.id,
+        "Fake",
+        128,
+        "fast",
+        "MIT",
+        (),
+        {"group": 0.42, "join": 0.45, "suggest": 0.33},
+    )
+    manifest = extension.Manifest("imagory-faces", "0.1.0", 1, 1, "linux-x86_64", "h", (entry,), {})
+    installed = extension.Installed(manifest, Path("/nonexistent"))
+    extension.installed = lambda root: installed
+    extension.entry_exists = lambda i: True
+    extension.helper_command = lambda i: command("ok")
+
+    # Photos the fake helper reads faces from: person-<k> is one identity. The takeout folder
+    # is not used: its photos have no stable identities.
+    folder = Path(tempfile.mkdtemp(prefix="imagory-faces-"))
+    sizes = {1: 5, 2: 4, 3: 3, 4: 2, 5: 1}
+    for k, n in sizes.items():
+        for i in range(n):
+            name = f"person-{k}.jpg" if i == 0 else f"person-{k}-{i}.jpg"
+            Image.new("RGB", (400, 300), (k * 40, 60 + i * 30, 90)).save(folder / name)
+    window.source_actions.add_source(folder, "Fake faces")
+    yield from scan_done(window)
+    conn = window.conn
+    for i in range(sizes[1]):  # Takeout names the first identity's photos "Ana"
+        path = "person-1.jpg" if i == 0 else f"person-1-{i}.jpg"
+        file_id = conn.execute("SELECT id FROM files WHERE relative_path = ?", (path,)).fetchone()[
+            0
+        ]
+        db.set_photo_takeout_metadata(conn, file_id, ["Ana"], None, False, None)
+    window.refresh_sidebar()
+    model = FAKE_MODEL.id
+
+    def group_of(k: int):
+        for group in db.list_face_groups(conn, model):
+            paths = conn.execute(
+                "SELECT f.relative_path FROM faces fa JOIN files f ON f.photo_id = fa.photo_id "
+                "WHERE fa.group_id = ?",
+                (group.id,),
+            )
+            if all(r[0].startswith(f"person-{k}") for r in paths):
+                return group
+        return None
+
+    def face_ids(group) -> list[int]:
+        rows = conn.execute("SELECT id FROM faces WHERE group_id = ? ORDER BY id", (group.id,))
+        return [r[0] for r in rows]
+
+    check(window.sidebar._list.count() > 0, "the window is up")
+    window.faces.start(db.list_sources(window.conn)[0].id)
+    yield from until(lambda: not window.faces.running, 600_000)
+    log(f"status: {window.status_label.text()}")
+    check(len(db.list_face_groups(conn, model)) == 4, "four groups made (a single face has none)")
+
+    window.sidebar.set_section_expanded("people", True)
+    window.show_face_groups_page()
+    window.grab()  # paints the tiles, which asks for their crops
+    yield 1500
+    page = window.face_groups.page
+    check(window.pages.currentWidget() is page, "Unnamed groups page shown")
+    ana_tile = next(t for t in page.tiles() if t.group.id == group_of(1).id)
+    check(ana_tile.suggestion is not None, "a Takeout chip on the first group")
+    shot("01-unnamed-groups")
+
+    page.nameEntered.emit([group_of(2).id], "Bo")
+    ana_tile.yes.click()
+    yield 1500
+    check({p.name for p in db.list_people(conn)} >= {"Ana", "Bo"}, "Ana and Bo exist")
+    check(len(page.tiles()) == 2, "two groups left to name")
+    shot("02-groups-after-naming")
+
+    window.show_people_page()
+    window.grab()
+    yield 1500
+    check(len(window.people_page.tiles()) == 2, "People page: Ana and Bo")
+    shot("03-people-avatars")
+
+    cy = db.find_or_create_person(conn, "Cy")
+    db.confirm_faces(conn, cy, face_ids(group_of(3))[:1])
+    window.refresh_sidebar()
+    window.show_person(cy)
+    yield from until(lambda: window.grid_source.complete)
+    window.grab()
+    yield 1500
+    strip = window.face_groups.strip
+    check(strip.isVisible() and len(strip.tiles()) == 1, "the Faces strip shows Cy's face")
+    shot("04-person-faces-strip")
+
+    strip.review_button.click()
+    yield from until(
+        lambda: any(
+            type(w).__name__ == "ReviewSuggestionsDialog" and w.tiles()
+            for w in QApplication.topLevelWidgets()
+        )
+    )
+    yield 1200
+    dialog = next(
+        w for w in QApplication.topLevelWidgets() if type(w).__name__.startswith("Review")
+    )
+    check(
+        len(dialog.tiles()) >= 2, f"Review suggestions lists the other faces: {len(dialog.tiles())}"
+    )
+    dialog.tiles()[0].cycle()
+    shot("05-review-suggestions")
+    dialog.done_button.click()
+    yield 500
+    check(len(strip.tiles()) == 2, "a Yes in the review joins the face to Cy")
+    shot("06-person-after-review")
+
+    # The viewer with face boxes on (F): Ana's confirmed face, then one made auto here so the
+    # lighter name shows, then an Unnamed group's face.
+    window.sidebar.allPhotosRequested.emit()
+    yield from until(lambda: window.grid_source.complete)
+    viewer = window.viewer
+
+    def open_photo(name: str) -> Iterator[int]:
+        index = next(i for i, p in enumerate(window.photos) if p.relative_path == name)
+        window.open_viewer(index)
+        yield from until(lambda: not viewer.canvas._image.isNull())
+
+    yield from open_photo("person-1.jpg")
+    QTest.keyClick(viewer, Qt.Key.Key_F)
+    yield 300
+    faces = viewer.canvas._faces
+    check([f.name for f in faces] == ["Ana"], f"the viewer shows Ana's face box: {faces}")
+    check(viewer.faces_button.isChecked(), "the Faces button follows F")
+    menu = [a.text() for a in window.face_groups.face_menu(faces[0].face_id).actions()]
+    check(menu == ["Name this face…", "Not Ana", "Hide this face"], f"the box menu: {menu}")
+    shot("07-viewer-face-confirmed")
+    conn.execute("UPDATE faces SET assignment = 'auto' WHERE id = ?", (faces[0].face_id,))
+    window.face_groups.refresh_viewer_faces()
+    viewer.canvas.zoom_by(3, viewer.canvas.face_rects()[0][1].center())
+    yield 300
+    shot("08-viewer-face-auto-zoomed")
+    yield from open_photo("person-4.jpg")
+    check(not viewer.canvas.faces_visible, "boxes start off each time the viewer opens")
+    QTest.keyClick(viewer, Qt.Key.Key_F)
+    yield 300
+    check([f.name for f in viewer.canvas._faces] == [None], "an Unnamed face box")
+    shot("09-viewer-face-unnamed")
+
+
+def info_scenario(window, takeout: Path) -> Iterator[int]:
+    """The viewer's info panel with people from Takeout, by hand and from faces."""
+    window.source_actions.add_source(takeout, "Fake Takeout")
+    yield from scan_done(window)
+    ana = db.list_people(window.conn)[0]
+    window.show_person(ana.id)
+    yield from until(lambda: window.grid_source.complete)
+    photo_id = window.photos[0].photo_id
+    cy = db.find_or_create_person(window.conn, "Cy (by hand)")
+    face = db.find_or_create_person(window.conn, "Di (faces)")
+    for person, origin in ((cy, "manual"), (face, "face"), (ana.id, "face")):
+        window.conn.execute(
+            "INSERT OR IGNORE INTO photo_people (photo_id, person_id, origin) VALUES (?, ?, ?)",
+            (photo_id, person, origin),
+        )
+    window.open_viewer(0)
+    window.viewer.set_info_visible(True)
+    yield 500
+    panel = window.viewer.info_panel
+    html = panel.details.text()
+    check("From Takeout \u00b7 From faces" in html, "the person with two origins lists both")
+    check('href="origins:Added by hand"' in html, "a hand-added person says so")
+    shot("01-info-people")
+
+
+SCENARIOS = {
+    "info": info_scenario,
+    "people": people_scenario,
+    "people-page": people_page_scenario,
+    "faces": faces_scenario,
+}
 
 
 # --- runner -------------------------------------------------------------------------------

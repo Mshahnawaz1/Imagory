@@ -56,8 +56,10 @@ DARK = Colours(
     accent="#BFE24B",
 )
 
+# The viewer's canvas is the same dark stage in both themes, so photos and face boxes stand out.
 VIEWER_BACKGROUND = "#0B1A15"
 VIEWER_TEXT = "#F1EFE7"
+VIEWER_ACCENT = "#BFE24B"
 
 
 SYSTEM, LIGHT_MODE, DARK_MODE = "system", "light", "dark"
@@ -149,6 +151,7 @@ QToolButton::menu-indicator {{ image: none; }}
 QPushButton {{ background: {c.surface}; border: 1px solid {c.line}; border-radius: 6px;
     padding: 5px 12px; }}
 QPushButton:hover {{ background: {c.surface_alt}; }}
+QPushButton:checked {{ background: {c.forest}; color: {c.cream}; border-color: {c.forest}; }}
 QPushButton:default, QPushButton#primary {{ background: {c.forest}; color: {c.cream};
     border-color: {c.forest}; padding: 5px 14px; }}
 QPushButton:disabled, QPushButton#primary:disabled {{ background: {c.surface};

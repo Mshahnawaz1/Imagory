@@ -1,0 +1,25 @@
+[project]
+name = "imagory-faces"
+version = "0.1.0"
+description = "Imagory faces helper: a separate program that finds and compares faces"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+# onnx is only needed to patch YuNet at build time (build_models.py), so it is in a group.
+dependencies = [
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
+    "pi-heif>=1.4.0",
+    "pillow>=13.0.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.27,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[dependency-groups]
+build = [
+    "onnx>=1.23.2",
+]

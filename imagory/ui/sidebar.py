@@ -32,6 +32,7 @@ class Sidebar(QFrame):
     allPhotosRequested = Signal()
     albumRequested = Signal(int)  # album id
     peopleRequested = Signal()  # the People page
+    groupsRequested = Signal()  # the Unnamed groups page
     personRequested = Signal(int)  # person id
     personMenuRequested = Signal(int, QPoint)  # person id, global position of a right-click
     sourceRequested = Signal(int)  # source id
@@ -57,6 +58,7 @@ class Sidebar(QFrame):
         self._people: list[tuple[int, str, int]] = []
         self._hidden_people: list[tuple[int, str, int]] = []
         self._people_enabled = True
+        self._groups_available = False
         self._sources: list[tuple[int, str]] = []
         self._current: tuple[str, int | None] = ("all", None)
         self._expanded = dict(SECTION_DEFAULTS)
@@ -92,6 +94,12 @@ class Sidebar(QFrame):
         self._hidden_people = list(hidden)
         self._rebuild()
 
+    def set_groups_available(self, available: bool) -> None:
+        """Show the Unnamed groups entry inside People, only when there are groups to name."""
+        if available != self._groups_available:
+            self._groups_available = available
+            self._rebuild()
+
     def set_people_enabled(self, enabled: bool) -> None:
         """Like albums, people are locked while a scan runs."""
         if enabled != self._people_enabled:
@@ -113,8 +121,8 @@ class Sidebar(QFrame):
         return self._expanded.get(section, True)
 
     def set_current(self, kind: str, value: int | None = None) -> None:
-        """Highlight ``"all"``, ``"people"`` (the People page), or a kind
-        (``"album"``, ``"person"``, ``"source"``) with its id."""
+        """Highlight ``"all"``, ``"people"`` (the People page), ``"groups"`` (Unnamed groups), or
+        a kind (``"album"``, ``"person"``, ``"source"``) with its id."""
         self._current = (kind, value)
         self._pinned_section = None
         if kind == "person" and not self._is_listed(value):  # never hide the highlighted row
@@ -178,6 +186,8 @@ class Sidebar(QFrame):
         self._add("All photos", "all")
         self._section("People", "people")
         if self._expanded["people"]:
+            if self._groups_available:
+                self._add("Unnamed groups", "groups", enabled=self._people_enabled)
             for person_id, name, count in self._people:
                 self._add(f"{name}   {count:,}", "person", person_id, enabled=self._people_enabled)
             if not self._people and not self._hidden_people:
@@ -262,6 +272,8 @@ class Sidebar(QFrame):
         elif kind == "hidden":
             self._expanded["hidden"] = not self._expanded["hidden"]
             self._rebuild()
+        elif kind == "groups":
+            self.groupsRequested.emit()
         elif kind == "person":
             self.personRequested.emit(value)
         elif kind == "source":

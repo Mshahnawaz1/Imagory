@@ -2,12 +2,13 @@
 
 > Imagory is a free, open source (MIT) photo browser for Windows 10/11 and Linux x86_64. It browses local photo folders and Google Takeout exports in one fast grid, fully offline. It makes no network connections (no telemetry, no account, no update checks) and only reads photos: it never changes, moves, renames or deletes them.
 
-Imagory does not do face recognition yet (planned for a future version; People uses names tagged in Google Photos), does not read Takeout zip files yet (extract them first), and its releases are not code-signed, so Windows SmartScreen may warn on first run.
+Face recognition is an optional extension from version 0.4.0, installed from a file; it runs offline and uploads nothing. Imagory does not read Takeout zip files yet (extract them first), and its releases are not code-signed, so Windows SmartScreen may warn on first run.
 
 ## Docs
 - [Getting started](https://imagory.mshahnawaz.me/docs/getting-started): download, first run, where data is kept
 - [Sources](https://imagory.mshahnawaz.me/docs/sources): add folders and Google Takeout exports
 - [Takeout import](https://imagory.mshahnawaz.me/docs/takeout-import): which dates, places and people are read
+- [Face recognition](https://imagory.mshahnawaz.me/docs/face-recognition): the optional offline extension: install, find faces, name people
 - [Takeout cleanup](https://imagory.mshahnawaz.me/docs/takeout-cleanup): a tidy, deduplicated copy of an export, original untouched
 - [FAQ](https://imagory.mshahnawaz.me/docs/faq): offline use, photo safety, formats, systems
 - [View Google Takeout photos offline](https://imagory.mshahnawaz.me/docs/view-google-takeout-photos-offline): a step-by-step guide

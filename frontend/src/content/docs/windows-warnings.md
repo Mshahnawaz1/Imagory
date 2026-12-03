@@ -19,6 +19,10 @@ You only need to do this the first time you run a new version.
 
 Some antivirus tools flag unsigned single-file programs made with PyInstaller, which is the tool used to build `Imagory-<version>.exe`. This is a false alarm that many small programs run into. If yours blocks it, you can allow the file in your antivirus settings.
 
+## The face recognition extension
+
+The optional [face recognition](/docs/face-recognition) extension is not code-signed either. Your antivirus may block it when you install it or when it starts, because it is a small program that Imagory runs. If that happens, allow the Imagory folder named `extensions` (inside your data folder) in your antivirus settings, then try again. Download the extension only from the releases page, and compare the checksum Imagory shows with the `SHA256SUMS` file there.
+
 ## How to check the download
 
 - Download only from the [Imagory releases page on GitHub](https://github.com/Mshahnawaz1/imagory/releases), not from third-party sites.

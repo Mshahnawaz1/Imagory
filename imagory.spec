@@ -15,12 +15,38 @@ NAME = f"Imagory-{__version__}"
 QT_EXCLUDES = [
     f"PySide6.{name}"
     for name in (
-        "QtNetwork", "QtQml", "QtQuick", "QtQuickWidgets", "QtQuickControls2", "QtSql",
-        "QtTest", "QtXml", "QtSvg", "QtSvgWidgets", "QtPdf", "QtPdfWidgets", "QtDBus",
-        "QtOpenGL", "QtOpenGLWidgets", "QtConcurrent", "QtPrintSupport", "QtDesigner",
-        "QtHelp", "QtUiTools", "QtMultimedia", "QtMultimediaWidgets", "QtNetworkAuth",
-        "QtWebSockets", "QtBluetooth", "QtNfc", "QtPositioning", "QtSerialPort",
-        "QtStateMachine", "QtCharts", "QtDataVisualization", "Qt3DCore",
+        "QtNetwork",
+        "QtQml",
+        "QtQuick",
+        "QtQuickWidgets",
+        "QtQuickControls2",
+        "QtSql",
+        "QtTest",
+        "QtXml",
+        "QtSvg",
+        "QtSvgWidgets",
+        "QtPdf",
+        "QtPdfWidgets",
+        "QtDBus",
+        "QtOpenGL",
+        "QtOpenGLWidgets",
+        "QtConcurrent",
+        "QtPrintSupport",
+        "QtDesigner",
+        "QtHelp",
+        "QtUiTools",
+        "QtMultimedia",
+        "QtMultimediaWidgets",
+        "QtNetworkAuth",
+        "QtWebSockets",
+        "QtBluetooth",
+        "QtNfc",
+        "QtPositioning",
+        "QtSerialPort",
+        "QtStateMachine",
+        "QtCharts",
+        "QtDataVisualization",
+        "Qt3DCore",
     )
 ]
 
@@ -32,7 +58,17 @@ a = Analysis(
     hiddenimports=["pi_heif"],
     # pillow_heif is a dev-only dependency (it writes HEIC test fixtures); it bundles the GPLv2
     # x265 encoder and must never ship. The app decodes HEIC with pi_heif.
-    excludes=["tkinter", "unittest", "pydoc", "pytest", "pillow_heif", *QT_EXCLUDES],
+    # numpy and onnxruntime belong to the faces helper (extensions/faces), never the app.
+    excludes=[
+        "tkinter",
+        "unittest",
+        "pydoc",
+        "pytest",
+        "pillow_heif",
+        "numpy",
+        "onnxruntime",
+        *QT_EXCLUDES,
+    ],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
@@ -51,6 +87,13 @@ if ONEFILE:
         strip=False,
     )
 else:
-    exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=NAME, console=False,
-              icon="assets/imagory.ico")
+    exe = EXE(
+        pyz,
+        a.scripts,
+        [],
+        exclude_binaries=True,
+        name=NAME,
+        console=False,
+        icon="assets/imagory.ico",
+    )
     coll = COLLECT(exe, a.binaries, a.datas, name=NAME, upx=False, strip=False)

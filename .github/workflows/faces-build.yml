@@ -1,0 +1,71 @@
+name: Faces extension build
+
+# Builds the optional face recognition extension (Imagory-Faces-<version>-<platform>.zip on
+# Windows, .tar.gz on Linux) and uploads it with a SHA256SUMS file, one artifact per platform. Run
+# it by hand: Actions > Faces extension build > Run workflow, then pick the branch, or push a
+# branch named build/faces-<anything>. (GitHub lists a manual workflow only once the file is on
+# the default branch.) The release body quotes the SHA256SUMS lines (docs/face-recognition.md).
+#
+# Each platform is built on its own OS: PyInstaller does not cross-compile. Linux uses the oldest
+# supported Ubuntu runner on purpose, like the app (PRD section 13): the helper runs only on
+# systems with the same or a newer glibc.
+#
+# The models are fetched by build_models.py, the only code that uses the network, and only here
+# at build time. extensions/faces/smoke.py and offline_check.py are the checks; they can also
+# be run by hand against a local build.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["build/faces-**"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      UV_FROZEN: "1"  # never re-lock in CI; uv.lock is the source of truth
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --frozen
+      - name: Helper tests
+        run: uv run --all-packages pytest -q extensions/faces/tests
+      - name: Fetch and prepare the models
+        run: uv run --package imagory-faces --group build python extensions/faces/build_models.py
+      - name: Build the helper and pack the archive
+        run: uv run --package imagory-faces python extensions/faces/package.py
+      - name: Find the archive
+        id: archive
+        shell: bash
+        run: |
+          shopt -s nullglob  # each OS makes one kind; an unmatched glob must not fail the step
+          found=(extensions/faces/dist/Imagory-Faces-*.zip extensions/faces/dist/Imagory-Faces-*.tar.gz)
+          test "${#found[@]}" -eq 1
+          archive="${found[0]}"
+          echo "path=$archive" >> "$GITHUB_OUTPUT"
+          echo "name=$(basename "${archive%.zip}" .tar.gz)" >> "$GITHUB_OUTPUT"
+      - name: Offline check (no network code in the helper)
+        run: uv run --package imagory-faces python extensions/faces/offline_check.py
+      - name: Smoke test (inspect, install, hello, detect)
+        run: uv run --package imagory-faces python extensions/faces/smoke.py "${{ steps.archive.outputs.path }}"
+      - name: SHA256SUMS
+        shell: bash
+        run: |
+          cd extensions/faces/dist
+          sha256sum "$(basename "${{ steps.archive.outputs.path }}")" | tee SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.archive.outputs.name }}
+          path: |
+            ${{ steps.archive.outputs.path }}
+            extensions/faces/dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14

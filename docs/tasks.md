@@ -20,11 +20,49 @@ Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end
 - [x] Takeout cleanup default output (`takeout-cleanup\`) on a long path, and a pick on another drive
 - [x] Website docs (`frontend/`) updated after the version is complete, on request only
 
+## Face recognition (V2, `docs/face-recognition.md`)
+
+Ships in 0.4.0 (decided 2026-11-28). Built on branch `feat/faces`, which merges into `release/v0.4.0` after phase 6. Agent breakdown and status: `docs/face-recognition-todo.md`.
+
+- [x] Phase 0: spikes (runtime, clustering, licences). Thresholds and detection size still wait for the author's labelled photos (`docs/archive/face-spike-eval.md`)
+- [x] Phase 2: extension format and install (manifest, install from file, Face recognition dialog, helper skeleton). Windows run still open
+- [x] Phase 3: detection runs (migration 8, real helper detect, pipeline, face thread, Find faces, Pause, Low impact, Delete all face data). Windows run and real-model run on a real library still open
+- [x] Phase 4: groups, naming and suggestions (helper `cluster`/`similar`, assignment rules, migration 9, Unnamed groups page, Takeout name chips, person Faces strip, Review suggestions, round face avatars, Re-group, people-edit lock while results are applied). Thresholds wait for the author's eval run; Windows run still open
+- [x] Phase 5: viewer face boxes (`F`), info panel origins, phase 4 polish, performance pass (grouping 200k faces in 90 s, `docs/archive/face-bench.md`), theme check by eye. Hover tooltips and the viewer on real Windows still open
+- [x] Phase 6: extension build in CI for Windows and Linux (`.github/workflows/faces-build.yml`, smoke test, offline check, `SHA256SUMS`), user docs (README, site, architecture), release steps below. Never run on GitHub yet; the Windows checks and the release are below
+
+Before faces ship, by the author:
+
+- [ ] Run the eval script (branch `spike/faces-eval`, `docs/archive/face-spike-eval.md`) on your own labelled photos and confirm the detection size and the grouping thresholds (1,024 px; 0.55, 0.50, 0.36, set from weak Takeout labels on 2026-12-03)
+- [ ] SFace training data and its terms (`docs/face-recognition.md` open question 2): ask upstream, record the answer in PRD §17
+
+### Face recognition: Windows checks
+
+On real Windows, not WSL, with the `.exe` and the Windows extension archive from **Faces build**:
+
+- [ ] Install from file: the confirmation shows the archive's SHA-256; Verify; antivirus or SmartScreen behaviour with the unsigned helper (note what appears)
+- [ ] A full Find faces run on a real library: speed with and without Low impact, the machine stays usable, Pause and resume, closing the app mid-run and starting again
+- [ ] A scan during a run pauses it and the run resumes after
+- [ ] Unnamed groups, naming, Takeout suggestions, the Faces strip, Review suggestions and the viewer boxes (F and the Faces button), in light and dark theme by eye
+- [ ] The info panel's hover on a name shows where it came from
+- [ ] Re-group, Delete all face data, then Uninstall: the extension folder is gone and the photos are untouched
+
+### Release faces-v0.1.0 (with 0.4.0)
+
+The extension is released apart from the app, under its own tag, and must be published before or with 0.4.0.
+
+- [ ] Versions match in `extensions/faces/pyproject.toml` and `imagory_faces/__init__.py` (a test checks)
+- [ ] Push the branch, run **Faces build** in Actions (Windows and Linux); both smoke tests pass
+- [ ] Tag `faces-v0.1.0`, publish a GitHub release with both archives and `SHA256SUMS` in its notes (mark it not latest, so the app's release stays the latest)
+- [ ] Install each published archive once (Windows and Linux) and check the SHA-256 the dialog shows matches `SHA256SUMS`
+
 ## Release 0.4.0
 
 Steps in order, on `release/v0.4.0`. Notes: `docs/changelog/v0.4.0.md`.
 
 - [ ] All Windows checks above done, or listed as known limits in the notes
+- [ ] `feat/faces` merged into `release/v0.4.0` (after phase 6), full tests pass
+- [ ] `faces-v0.1.0` published (see above)
 - [ ] Bump the version to 0.4.0 in `pyproject.toml` and `imagory/__init__.py`
 - [ ] Check every bullet in `docs/changelog/v0.4.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
 - [ ] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.4.0.md` entry (the notes without hashes), and the site docs

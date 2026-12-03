@@ -85,8 +85,18 @@ def thumbs_dir(root: Path) -> Path:
     return root / "thumbs"
 
 
+def face_crops_dir(root: Path) -> Path:
+    """The face crops, ``thumbs/faces``: disposable, like the photo thumbnails."""
+    return thumbs_dir(root) / "faces"
+
+
 def logs_dir(root: Path) -> Path:
     return root / "logs"
+
+
+def extensions_dir(root: Path) -> Path:
+    """The folder that holds installed extensions, such as face recognition."""
+    return root / "extensions"
 
 
 def cleanup_outputs_dir(root: Path) -> Path:

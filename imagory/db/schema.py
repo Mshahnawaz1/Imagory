@@ -246,8 +246,111 @@ CREATE INDEX idx_cleanup_copies_run_status ON cleanup_copies(run_id, status);
 # The version _SCHEMA creates. Older databases (0.2.x and development builds) are set aside
 # by :func:`open_database` instead of being migrated.
 BASELINE_VERSION = 7
+
+
+# Version 8: faces (docs/face-recognition.md, "Migration 8"). photo_people is rebuilt
+# because SQLite can't change a CHECK in place: links now also come from faces.
+_FACES_SCHEMA = """
+CREATE TABLE photo_people_new (
+    photo_id  INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+    person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    origin    TEXT NOT NULL CHECK (origin IN ('takeout', 'manual', 'face')),
+    PRIMARY KEY (photo_id, person_id, origin)
+);
+INSERT INTO photo_people_new (photo_id, person_id, origin)
+    SELECT photo_id, person_id, origin FROM photo_people;
+DROP TABLE photo_people;
+ALTER TABLE photo_people_new RENAME TO photo_people;
+CREATE INDEX idx_photo_people_person_id ON photo_people(person_id);
+
+CREATE TABLE face_groups (
+    id         INTEGER PRIMARY KEY,
+    model_id   TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    hidden     INTEGER NOT NULL DEFAULT 0
+);
+
+-- box and landmarks are fractions of the oriented image; landmarks is a JSON list of
+-- 10 numbers (5 points). embedding is float16 little-endian, L2-normalised.
+CREATE TABLE faces (
+    id         INTEGER PRIMARY KEY,
+    photo_id   INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+    model_id   TEXT NOT NULL,
+    box_x      REAL NOT NULL,
+    box_y      REAL NOT NULL,
+    box_w      REAL NOT NULL,
+    box_h      REAL NOT NULL,
+    landmarks  TEXT NOT NULL,
+    score      REAL NOT NULL,
+    quality    REAL NOT NULL,
+    embedding  BLOB NOT NULL,
+    person_id  INTEGER REFERENCES people(id) ON DELETE SET NULL,
+    assignment TEXT CHECK (assignment IN ('auto', 'confirmed')),
+    group_id   INTEGER REFERENCES face_groups(id) ON DELETE SET NULL,
+    hidden     INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+ALTER TABLE people ADD COLUMN cover_face_id INTEGER REFERENCES faces(id) ON DELETE SET NULL;
+
+CREATE TABLE face_rejections (
+    face_id    INTEGER NOT NULL REFERENCES faces(id) ON DELETE CASCADE,
+    person_id  INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (face_id, person_id)
+);
+
+CREATE TABLE group_rejections (
+    group_id  INTEGER NOT NULL REFERENCES face_groups(id) ON DELETE CASCADE,
+    person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, person_id)
+);
+
+-- One row per photo the model has looked at: the work list is the photos without one.
+CREATE TABLE face_scans (
+    photo_id   INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+    model_id   TEXT NOT NULL,
+    status     TEXT NOT NULL CHECK (status IN ('ok', 'error')),
+    face_count INTEGER NOT NULL DEFAULT 0,
+    error      TEXT,
+    scanned_at TEXT NOT NULL,
+    PRIMARY KEY (photo_id, model_id)
+);
+
+CREATE TABLE face_runs (
+    id          INTEGER PRIMARY KEY,
+    model_id    TEXT NOT NULL,
+    kind        TEXT NOT NULL CHECK (kind IN ('detect', 'group')),
+    started_at  TEXT NOT NULL,
+    finished_at TEXT,
+    status      TEXT NOT NULL,
+    photos      INTEGER NOT NULL DEFAULT 0,
+    faces       INTEGER NOT NULL DEFAULT 0,
+    errors      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX idx_faces_photo_id ON faces(photo_id);
+CREATE INDEX idx_faces_person_id ON faces(person_id);
+CREATE INDEX idx_faces_model_group ON faces(model_id, group_id);
+CREATE INDEX idx_face_rejections_person_id ON face_rejections(person_id);
+"""
+
+
+def _migration_8_faces(conn: sqlite3.Connection) -> None:
+    _execute_script(conn, _FACES_SCHEMA)
+
+
+def _migration_9_face_group_index(conn: sqlite3.Connection) -> None:
+    # Applying a group step deletes emptied groups; without this, each one scans every face
+    # twice (the query and ON DELETE SET NULL): minutes at 100,000 faces instead of seconds.
+    _execute_script(conn, "CREATE INDEX idx_faces_group_id ON faces(group_id);")
+
+
 # MIGRATIONS[i] moves the schema from BASELINE_VERSION + i to BASELINE_VERSION + i + 1.
-MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = []
+MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
+    _migration_8_faces,
+    _migration_9_face_group_index,
+]
 SCHEMA_VERSION = BASELINE_VERSION + len(MIGRATIONS)
 
 

@@ -53,8 +53,26 @@ def test_names_unioned_and_unique_ignoring_case(conn):
     f2 = conn.execute("SELECT id FROM files WHERE relative_path = 'b/a.jpg'").fetchone()[0]
     db.set_photo_takeout_metadata(conn, f1, ["Anna", "Bo"], None, False, None)
     db.set_photo_takeout_metadata(conn, f2, ["anna", "Cy"], None, False, None)
-    assert db.people_for_photo(conn, pid) == ["Anna", "Bo", "Cy"]
+    assert [p.name for p in db.people_for_photo(conn, pid)] == ["Anna", "Bo", "Cy"]
     assert conn.execute("SELECT COUNT(*) FROM people").fetchone()[0] == 3
+
+
+def test_people_for_photo_lists_each_person_once_with_origins(conn):
+    s = add_source(conn)
+    pid, f1 = add_photo(conn, s, [("a.jpg", "ok")])
+    db.set_photo_takeout_metadata(conn, f1, ["Anna", "Bo", "Hidden"], None, False, None)
+    for name, origin in (("Anna", "face"), ("Anna", "manual"), ("Cy", "face")):
+        person = db.find_or_create_person(conn, name)
+        conn.execute(
+            "INSERT INTO photo_people (photo_id, person_id, origin) VALUES (?, ?, ?)",
+            (pid, person, origin),
+        )
+    db.set_person_hidden(conn, person_id(conn, "Hidden"), True)
+    assert db.people_for_photo(conn, pid) == [
+        db.PhotoPerson("Anna", ("takeout", "manual", "face")),
+        db.PhotoPerson("Bo", ("takeout",)),
+        db.PhotoPerson("Cy", ("face",)),
+    ]
 
 
 def test_rescan_never_removes_names(conn):
@@ -62,7 +80,7 @@ def test_rescan_never_removes_names(conn):
     pid, f1 = add_photo(conn, s, [("a.jpg", "ok")])
     db.set_photo_takeout_metadata(conn, f1, ["Anna", "Bo"], None, False, None)
     db.set_photo_takeout_metadata(conn, f1, ["Anna"], None, False, None)
-    assert db.people_for_photo(conn, pid) == ["Anna", "Bo"]
+    assert [p.name for p in db.people_for_photo(conn, pid)] == ["Anna", "Bo"]
 
 
 def test_caption_favourite_and_upload_merge_rules(conn):

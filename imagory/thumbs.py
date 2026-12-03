@@ -18,7 +18,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from imagory import dates, metadata
+from imagory import dates, metadata, paths
+from imagory.faces.crops import CROP_QUALITY, CROP_SIZE, crop_rect, crop_relative_path
 
 log = logging.getLogger(__name__)
 
@@ -112,11 +113,46 @@ def make_thumbnail(img: Image.Image, dest: Path) -> None:
         img.draft("RGB", fit_within(img.size, THUMB_SIZE, THUMB_SIZE))
     img = ImageOps.exif_transpose(img)
     img.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.Resampling.LANCZOS, reducing_gap=3.0)
-    img = _to_rgb(img)
+    _write_jpeg(_to_rgb(img), dest, THUMB_QUALITY)
+
+
+def ensure_face_crop(
+    root: Path,
+    model_id: str,
+    content_hash: str,
+    index: int,
+    primary_path: Path,
+    box: tuple[float, float, float, float],
+) -> Path | None:
+    """The face crop for one detected face, regenerated from the photo if it is missing.
+
+    ``box`` is the face box in fractions of the oriented photo. The photo is only read.
+    Returns None (logged) when the photo can't be read.
+    """
+    dest = paths.face_crops_dir(root).joinpath(
+        *crop_relative_path(model_id, content_hash, index).split("/")
+    )
+    if dest.exists():
+        return dest
+    register_heif()
+    try:
+        with Image.open(primary_path) as img:
+            img = ImageOps.exif_transpose(img)
+            crop = img.crop(crop_rect(box, *img.size))
+        crop = _to_rgb(crop.resize((CROP_SIZE, CROP_SIZE), Image.Resampling.LANCZOS))
+        _write_jpeg(crop, dest, CROP_QUALITY)
+    except Exception as exc:
+        log.warning("Could not regenerate face crop for %s: %s", primary_path, exc)
+        return None
+    return dest
+
+
+def _write_jpeg(img: Image.Image, dest: Path, quality: int) -> None:
+    """Save ``img`` as a JPEG atomically, so a reader never sees a half-written file."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(f"{dest.stem}.{os.getpid()}.tmp")
     try:
-        img.save(tmp, "JPEG", quality=THUMB_QUALITY)
+        img.save(tmp, "JPEG", quality=quality)
         _replace(tmp, dest)
     finally:
         tmp.unlink(missing_ok=True)
