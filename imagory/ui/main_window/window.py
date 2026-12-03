@@ -336,7 +336,7 @@ class MainWindow(QMainWindow):
 
     def set_theme(self, mode: str) -> None:
         """Apply a theme mode to the whole app now and remember it."""
-        save_mode(self.conn, mode)
+        save_mode(mode)
         app = QApplication.instance()
         if app is not None:
             apply_theme(app, mode)

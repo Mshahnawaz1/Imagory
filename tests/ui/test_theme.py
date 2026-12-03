@@ -8,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from imagory import db, paths  # noqa: E402
+from imagory import db, paths, preferences  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui import theme  # noqa: E402
 
@@ -36,9 +36,39 @@ def test_normalize_mode():
 def test_mode_persists(tmp_path):
     conn = db.open_database(tmp_path / "t.db")
     assert theme.load_mode(conn) == "system"
-    theme.save_mode(conn, "dark")
+    theme.save_mode("dark")
+    assert theme.load_mode(conn) == "dark"
+    assert preferences.load().theme == "dark"
+    conn.close()
+
+
+def test_mode_falls_back_once_to_the_database(tmp_path):
+    conn = db.open_database(tmp_path / "t.db")
+    db.set_setting(conn, "theme", "dark")  # saved by an older version
+    assert theme.load_mode(conn) == "dark"
+    assert preferences.load().theme == "dark"  # copied into ui.json
+
+    db.set_setting(conn, "theme", "light")  # ui.json wins from now on
     assert theme.load_mode(conn) == "dark"
     conn.close()
+
+
+def test_saving_keeps_the_database_setting(tmp_path):
+    conn = db.open_database(tmp_path / "t.db")
+    db.set_setting(conn, "theme", "dark")
+    assert theme.load_mode(conn) == "dark"
+    theme.save_mode("light")
+    assert theme.load_mode(conn) == "light"
+    assert db.get_setting(conn, "theme") == "dark"
+    conn.close()
+
+
+def test_saving_the_mode_keeps_other_preferences():
+    preferences.save(preferences.Prefs(font="Inter", sidebar_collapsed=True))
+    theme.save_mode("dark")
+    assert preferences.load() == preferences.Prefs(
+        theme="dark", font="Inter", sidebar_collapsed=True
+    )
 
 
 def test_menu_applies_and_saves(qtbot):
