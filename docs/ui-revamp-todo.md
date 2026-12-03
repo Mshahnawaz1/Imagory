@@ -338,4 +338,4 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | T1 and A1 merged (Lucide 1.87.0; three icons renamed upstream, kept under the plan's names) | 8263948 |
 | 2026-12-04 | L2: font and icon helpers, QtSvg in the spec, fonts in px; 1198 passed; run-app both themes OK | 5786c20 |
 | 2026-12-04 | G1 merged: reflow 6–34 ms at 100k (medium size), estimate within 1 % | f4eea31 |
-| 2026-12-04 | Four variable-only fonts dropped from the Font menu and the bundle (author); fonts now 4.5 MB | — |
+| 2026-12-04 | Four variable-only fonts dropped from the Font menu and the bundle (author); fonts now 4.5 MB | d0ee003 |
