@@ -22,7 +22,7 @@ Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end
 
 ## Face recognition (V2, `docs/face-recognition.md`)
 
-Ships in 0.4.0 (decided 2026-11-28). Built on branch `feat/faces`, which merges into `release/v0.4.0` after phase 6. Agent breakdown and status: `docs/face-recognition-todo.md`.
+Ships in 0.4.0 (decided 2026-11-28). Built on branch `feat/faces`, merged into `release/v0.4.0` on 2026-12-03. Agent breakdown and status: `docs/face-recognition-todo.md`.
 
 - [x] Phase 0: spikes (runtime, clustering, licences). Thresholds and detection size still wait for the author's labelled photos (`docs/archive/face-spike-eval.md`)
 - [x] Phase 2: extension format and install (manifest, install from file, Face recognition dialog, helper skeleton). Windows run still open
@@ -61,7 +61,7 @@ The extension is released apart from the app, under its own tag, and must be pub
 Steps in order, on `release/v0.4.0`. Notes: `docs/changelog/v0.4.0.md`.
 
 - [ ] All Windows checks above done, or listed as known limits in the notes
-- [ ] `feat/faces` merged into `release/v0.4.0` (after phase 6), full tests pass
+- [x] `feat/faces` merged into `release/v0.4.0` (after phase 6), full tests pass
 - [ ] `faces-v0.1.0` published (see above)
 - [ ] Bump the version to 0.4.0 in `pyproject.toml` and `imagory/__init__.py`
 - [ ] Check every bullet in `docs/changelog/v0.4.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`

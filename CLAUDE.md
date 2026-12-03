@@ -14,7 +14,7 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 - V0 (PRD §7) is implemented. Its Windows `.exe` checks in §7.5 are still pending.
 - V1 is PRD §8, broken into tasks in `docs/tasks.md`. Work section by section, and tick a box only once the item is implemented, tested and committed.
 - **Release branch: `release/v0.4.0`** (the only place this name is set). Until 0.4.0 is released, all work branches from and merges into it, not `main`. At release it merges into `main` and is tagged; `docs/tasks.md` has the release checklist.
-- Face recognition (`docs/face-recognition.md`, todo in `docs/face-recognition-todo.md`) ships in 0.4.0. It is built on `feat/faces`, which merges into the release branch after its phase 6.
+- Face recognition (`docs/face-recognition.md`, todo in `docs/face-recognition-todo.md`) ships in 0.4.0. It is built and merged into the release branch; what is left before it ships is in `docs/tasks.md`.
 - Out of scope (PRD §3, §14): Takeout zips (V1.5), portable mode, a settings screen.
 
 ## Project structure
