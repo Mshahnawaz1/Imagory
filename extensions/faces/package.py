@@ -26,7 +26,7 @@ HELPER = Path(__file__).resolve().parent
 DIST = HELPER / "dist"
 WORK = HELPER / "build"
 REPO = HELPER.parent.parent
-THRESHOLDS = {"group": 0.42, "join": 0.45, "suggest": 0.33}  # SFace cosine; tuned on real photos
+THRESHOLDS = {"group": 0.55, "join": 0.50, "suggest": 0.36}  # SFace cosine; tuned on real photos
 # Distributions whose licence files go into LICENSES/ (docs/archive/face-spike-licences.md).
 BUNDLED = ("onnxruntime", "numpy", "pillow", "pi-heif")
 

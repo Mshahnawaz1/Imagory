@@ -33,7 +33,7 @@ Ships in 0.4.0 (decided 2026-11-28). Built on branch `feat/faces`, which merges 
 
 Before faces ship, by the author:
 
-- [ ] Run the eval script (branch `spike/faces-eval`, `docs/archive/face-spike-eval.md`) on your own labelled photos and set the detection size and the grouping thresholds (now 0.42, 0.45, 0.33)
+- [ ] Run the eval script (branch `spike/faces-eval`, `docs/archive/face-spike-eval.md`) on your own labelled photos and confirm the detection size and the grouping thresholds (1,024 px; 0.55, 0.50, 0.36, set from weak Takeout labels on 2026-12-03)
 - [ ] SFace training data and its terms (`docs/face-recognition.md` open question 2): ask upstream, record the answer in PRD §17
 
 ### Face recognition: Windows checks
