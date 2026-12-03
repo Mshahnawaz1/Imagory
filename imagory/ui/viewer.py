@@ -47,10 +47,10 @@ from PySide6.QtWidgets import (
 
 from imagory import db
 from imagory.db import GridPhoto, PhotoFace, Source
+from imagory.ui import theme
 from imagory.ui.grid import display_name, format_date
 from imagory.ui.images import load_qimage
 from imagory.ui.info_panel import InfoPanel, full_path, show_in_explorer
-from imagory.ui.theme import VIEWER_ACCENT, VIEWER_BACKGROUND, VIEWER_TEXT
 
 log = logging.getLogger(__name__)
 
@@ -278,10 +278,10 @@ class ImageCanvas(QWidget):
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor(VIEWER_BACKGROUND))
+        painter.fillRect(self.rect(), QColor(theme.tokens().photo_canvas))
         if self._image.isNull():
             if self.message:
-                painter.setPen(QColor(VIEWER_TEXT))
+                painter.setPen(QColor(theme.tokens().photo_overlay_text))
                 painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.message)
             return
         if self._zoom > 1.0:
@@ -323,7 +323,7 @@ class ImageCanvas(QWidget):
     def _paint_faces(self, painter: QPainter) -> None:
         """Each face's box, with its name (or "Unnamed") under it: confirmed names solid in
         the viewer's accent, auto names and Unnamed lighter on a translucent shade."""
-        accent = QColor(VIEWER_ACCENT)
+        accent = QColor(theme.tokens().photo_accent)
         metrics = painter.fontMetrics()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         for face, rect in self.face_rects():
@@ -340,7 +340,7 @@ class ImageCanvas(QWidget):
             label.moveCenter(QPointF(rect.center().x(), 0))
             label.moveTop(min(rect.bottom() + 4, self.height() - label.height()))
             if confirmed:
-                fill, ink = accent, QColor(VIEWER_BACKGROUND)
+                fill, ink = accent, QColor(theme.tokens().photo_canvas)
             else:
                 fill, ink = _SHADE, _LIGHT_INK
             painter.setPen(Qt.PenStyle.NoPen)
