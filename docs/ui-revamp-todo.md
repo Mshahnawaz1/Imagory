@@ -113,7 +113,7 @@ measured early.
 
 ## Wave 1
 
-### A1 assets (Haiku, `feat/ui-assets`)
+### A1 assets (Sonnet, `feat/ui-assets`)
 Owns `assets/fonts/`, `assets/icons/` and `THIRD_PARTY_LICENSES.txt`.
 - [ ] The eight families in plan §5: Source Sans 3, Inter, IBM Plex Sans, DM Sans, Figtree,
   Manrope, Nunito Sans and Noto Sans.
@@ -306,4 +306,4 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-03 | L1 mock-up published (waiting for the author's review) | — |
 | 2026-12-03 | Review round 1: compact Sources cards, ☰ menu removed, collapsing moves nothing vertically, font tweak added | — |
 | 2026-12-03 | Font: Source Sans 3 by default, with a Font setting offering the eight families. Mock-up approved; wave 0 done | 3acb84a |
-| 2026-12-03 | Next: wave 1 (A1, T1, P1, G1 in parallel), started in a fresh lead session | — |
+| 2026-12-03 | Wave 1 started: A1 (Sonnet), T1 (Sonnet), P1 (Opus), G1 (Opus) spawned in their own worktrees | — |
