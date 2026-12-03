@@ -84,12 +84,12 @@ def test_menu_applies_and_saves(qtbot):
     assert theme.load_mode(conn) == "dark"
     assert window.theme_actions["dark"].isChecked()
     assert not window.theme_actions["system"].isChecked()
-    assert app.palette().window().color().name().upper() == theme.DARK.paper
+    assert app.palette().window().color().name().upper() == theme.DARK.canvas
 
     # OS scheme changes are ignored unless System is selected.
     window.theme_actions["light"].trigger()
     theme.on_os_scheme_changed(app)
-    assert app.palette().window().color().name().upper() == theme.LIGHT.paper
+    assert app.palette().window().color().name().upper() == theme.LIGHT.canvas
     window.theme_actions["system"].trigger()
     assert theme.load_mode(conn) == "system"
     conn.close()

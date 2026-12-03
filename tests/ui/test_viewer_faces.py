@@ -207,10 +207,10 @@ def test_a_gone_face_gives_an_empty_menu(faced, qtbot):
     assert window.face_groups.face_menu(999_999).isEmpty()
 
 
-def test_the_canvas_is_the_dark_viewer_stage_in_the_light_theme(qtbot, qapp, conn, tmp_path):
+def test_the_canvas_is_the_photo_canvas_in_the_light_theme(qtbot, qapp, conn, tmp_path):
     from PySide6.QtGui import QColor, QImage
 
-    from imagory.ui.theme import LIGHT_MODE, VIEWER_BACKGROUND, apply_theme, current_mode
+    from imagory.ui.theme import LIGHT, LIGHT_MODE, apply_theme, current_mode
 
     before = current_mode(qapp)
     apply_theme(qapp, LIGHT_MODE)  # the app stylesheet used to repaint the canvas in paper
@@ -218,6 +218,6 @@ def test_the_canvas_is_the_dark_viewer_stage_in_the_light_theme(qtbot, qapp, con
         viewer, _ = make_viewer(qtbot, conn, tmp_path)
         viewer.canvas.set_image(QImage(), "No photo")
         corner = viewer.canvas.grab().toImage().pixelColor(1, 1)
-        assert corner.name() == QColor(VIEWER_BACKGROUND).name()
+        assert corner.name() == QColor(LIGHT.photo_canvas).name()
     finally:
         apply_theme(qapp, before)
