@@ -6,14 +6,17 @@ palette (Base is the paper colour, Highlight the selection outline), so ``apply_
 
 from __future__ import annotations
 
+import logging
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
-from imagory import db
+from imagory import db, paths, preferences
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -85,11 +88,20 @@ def is_dark(app: QApplication, mode: str = SYSTEM) -> bool:
 
 
 def load_mode(conn: sqlite3.Connection) -> str:
-    return normalize_mode(db.get_setting(conn, THEME_SETTING))
+    """The saved theme mode, from ``ui.json``. Before that file exists, the mode older versions
+    saved in the database is copied into it once; the database value is kept (never deleted)."""
+    if not paths.ui_prefs_path().exists():
+        mode = normalize_mode(db.get_setting(conn, THEME_SETTING))
+        try:
+            save_mode(mode)
+        except OSError:
+            log.warning("Could not save the theme to %s", paths.ui_prefs_path(), exc_info=True)
+        return mode
+    return normalize_mode(preferences.load().theme)
 
 
-def save_mode(conn: sqlite3.Connection, mode: str) -> None:
-    db.set_setting(conn, THEME_SETTING, normalize_mode(mode))
+def save_mode(mode: str) -> None:
+    preferences.save(replace(preferences.load(), theme=normalize_mode(mode)))
 
 
 def current_mode(app: QApplication) -> str:
