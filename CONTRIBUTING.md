@@ -81,10 +81,10 @@ If a change could affect speed, run the relevant benchmark and quote the numbers
 
 ```sh
 uv run python scripts/make_fake_library.py .fake-library --count 100000
-IMAGORY_LIBRARY=.bench-library uv run python scripts/bench.py .fake-library   # scan
+IMAGORY_LIBRARY=.bench-library uv run python scripts/bench.py .fake-library   # scan and grid
 uv run python scripts/bench_cleanup.py /path/to/scratch --count 50000         # Takeout cleanup
 uv run python scripts/bench_filters.py 100000                                 # search and filters
-uv run python scripts/grid_prototype.py --bench                               # grid scrolling
+uv run python scripts/bench_grid_layout.py                                    # grid layout
 ```
 
 Earlier results are in [docs/archive/v0-results.md](docs/archive/v0-results.md).

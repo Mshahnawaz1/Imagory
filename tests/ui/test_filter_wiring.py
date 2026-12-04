@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 from imagory import db, paths  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.grid import photo_matches, view_queries  # noqa: E402
+from imagory.ui.grid_layout import month_label  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
 
 
@@ -70,7 +71,7 @@ def test_filter_bar_drives_grid_counts_and_status(qtbot, photos_dir):
     wait_loaded(qtbot, window)
     assert len(window.photos) == 6
     assert all("beach" in p.relative_path for p in window.photos)
-    assert [s.label for s in window.grid.grid_layout.sections] == ["January 2020"]
+    assert [month_label(k) for k in window.grid.grid_layout.month_keys] == ["January 2020"]
     assert window.header.count.text() == "6 of 10 photos"
     assert window.filter_bar.isVisible()  # the "beach" chip
 
@@ -136,9 +137,9 @@ def test_photo_matches_agrees_with_the_filter_fields():
 
 def test_view_queries_use_plain_queries_for_the_empty_filter():
     rows, counts, accepts = view_queries(db.PhotoFilter())
-    assert counts is db.month_counts and accepts is None
+    assert counts is db.day_counts and accepts is None
     _rows, counts, accepts = view_queries(db.PhotoFilter(text="x"))
-    assert counts is not db.month_counts and accepts is not None
+    assert counts is not db.day_counts and accepts is not None
 
 
 def test_search_and_filter_button_sit_in_the_header(qtbot):
