@@ -145,6 +145,7 @@ class FacesSection(QWidget):
 
         self.source_label = QLabel("Source:", self)
         self.source_box = QComboBox(self)
+        self.source_box.setAccessibleName("Source for the face run")
         self.source_box.setToolTip(SOURCE_TIP)
         self.source_box.currentIndexChanged.connect(self._load_counts)
         self.find_button = QPushButton("Find faces", self)

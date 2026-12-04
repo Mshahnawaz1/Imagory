@@ -90,6 +90,7 @@ class _StripCrop(_CropTile):
         super().__init__(face.crop, index, crops, STRIP_CROP)
         self.auto = face.assignment == "auto"
         self.selected = False
+        self.setAccessibleName(f"Face {index + 1}")
         if self.auto:
             self.setToolTip("Found by face recognition")
 
@@ -148,6 +149,7 @@ class FacesStrip(QFrame):
         row_holder = QWidget()
         row_holder.setLayout(self._row)
         self.scroll = QScrollArea(self.body)
+        self.scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.scroll.setWidget(row_holder)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QScrollArea.Shape.NoFrame)
@@ -306,6 +308,7 @@ class _ReviewCrop(_CropTile):
     def _set_tip(self) -> None:
         label = {None: "Not answered", True: "Yes, this is them", False: "No, not them"}
         self.setToolTip(f"{label[self.answer]}. Click to change.")
+        self.setAccessibleName(f"Face {self.index + 1}: {label[self.answer]}")
 
     def paintEvent(self, _event: QPaintEvent) -> None:
         painter = QPainter(self)
@@ -359,6 +362,7 @@ class ReviewSuggestionsDialog(QDialog):
         self.grid.setSpacing(8)
         self.grid.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.scroll = QScrollArea(self)
+        self.scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.scroll.setWidget(self.grid_holder)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QScrollArea.Shape.NoFrame)

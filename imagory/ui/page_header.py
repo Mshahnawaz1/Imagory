@@ -199,6 +199,8 @@ class PageHeader(QWidget):
             button = QToolButton(self)
             button.setDefaultAction(action)
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            if not action.text():  # icon only
+                button.setAccessibleName(action.toolTip())
             if action.menu() is not None:
                 button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
             self._actions_row.addWidget(button)

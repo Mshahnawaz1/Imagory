@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from PySide6.QtCore import QEvent, QRectF, Qt, QTimer
-from PySide6.QtGui import QFont, QMouseEvent, QPainter
+from PySide6.QtGui import QFont, QKeyEvent, QMouseEvent, QPainter
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -206,6 +206,9 @@ class Activity(QFrame):
 
     def _refresh(self) -> None:
         job = self._current()
+        opens = job is not None and job.summary is not None
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus if opens else Qt.FocusPolicy.NoFocus)
+        self.setAccessibleName(job.detail if job is not None else self._message)
         shown = job is not None or (bool(self._message) and not self._collapsed)
         self.setVisible(shown)
         if job is None:
@@ -247,8 +250,18 @@ class Activity(QFrame):
         if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange):
             self._tint()
 
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+    def _open_summary(self) -> None:
         job = self._current()
-        if event.button() == Qt.MouseButton.LeftButton and job is not None and job.summary:
+        if job is not None and job.summary:
             job.summary()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._open_summary()
         super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self._open_summary()
+        else:
+            super().keyPressEvent(event)

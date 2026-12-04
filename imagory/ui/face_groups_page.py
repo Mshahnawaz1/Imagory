@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from html import escape
 
 from PySide6.QtCore import QPoint, QStringListModel, Qt, Signal
-from PySide6.QtGui import QAction, QMouseEvent, QPainter, QPaintEvent
+from PySide6.QtGui import QAction, QKeyEvent, QMouseEvent, QPainter, QPaintEvent
 from PySide6.QtWidgets import (
     QCompleter,
     QFrame,
@@ -49,6 +49,7 @@ class _GroupTile(CoverTile):
         self.group = group
         self.selected = False
         self.setToolTip(f"{_faces(group.faces)} in {group.photos:,} photos")
+        self.setAccessibleName(f"Face group, {self.toolTip()}")
 
         column = QVBoxLayout(self)
         column.setContentsMargins(8, 8, 8, 8)
@@ -61,6 +62,7 @@ class _GroupTile(CoverTile):
 
         self.name_box = QLineEdit(self)
         self.name_box.setPlaceholderText("Name")
+        self.name_box.setAccessibleName("Name this group")
         self.name_box.setClearButtonEnabled(True)
         completer = QCompleter(page.names_model, self.name_box)
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
@@ -146,6 +148,12 @@ class _GroupTile(CoverTile):
             self.setFocus()
             self.page.tile_clicked(self, event.modifiers())
 
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.page.tile_clicked(self, event.modifiers())  # like a click: select
+        else:
+            super().keyPressEvent(event)
+
     def paintEvent(self, _event: QPaintEvent) -> None:
         pixmap = self.page.crops.thumbnail(0, self.group.cover)
         self.paint_tile(QPainter(self), pixmap, "?", self.group.hidden, self.selected)
@@ -190,6 +198,7 @@ class FaceGroupsPage(QScrollArea):
         self.setObjectName("face-groups-page")
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Tab goes to the groups
         self.crops = crops
         crops.ready.connect(self._on_crop_ready)
         self.names_model = QStringListModel(self)

@@ -92,7 +92,13 @@ class AlbumTile(QWidget):
                 self.more_button.mapToGlobal(self.more_button.rect().bottomLeft())
             )
         )
+        self.more_button.installEventFilter(self)
         self.more_button.hide()
+
+    def eventFilter(self, watched, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.FocusOut:  # ⋯ goes once the focus has left the tile
+            self._show_more(self.hasFocus() or self.underMouse())
+        return False
 
     def menu(self) -> QMenu:
         """The tile's edit menu; its actions are disabled while edits are locked."""
@@ -261,6 +267,7 @@ class AlbumsPage(QScrollArea):
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Tab goes to the tiles
         self.thumbnails = thumbnails
         self.editable = True
         thumbnails.ready.connect(self._on_cover_ready)
