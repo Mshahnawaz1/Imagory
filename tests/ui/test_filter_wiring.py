@@ -54,11 +54,12 @@ def wait_loaded(qtbot, window):
 def test_filter_bar_drives_grid_counts_and_status(qtbot, photos_dir):
     before = snapshot(photos_dir)
     window, conn = open_window(qtbot)
-    window.resize(1600, 700)  # wide enough for the filters to sit in the header
-    assert not window.filter_bar.toolbar_slot.isVisible()  # nothing to filter yet
+    window.resize(1600, 700)
+    assert not window.filter_bar.search_box.isVisible()  # nothing to filter yet
     window.source_actions.add_source(photos_dir)
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
-    assert window.filter_bar.toolbar_slot.isVisible()
+    assert window.filter_bar.search_box.isVisible()
+    assert window.header.filter_button.isVisible()
     assert not window.filter_bar.isVisible()  # the chip row shows only with a filter on
     assert len(window.photos) == 10
     assert window.header.count.text() == "10 photos"
@@ -140,28 +141,23 @@ def test_view_queries_use_plain_queries_for_the_empty_filter():
     assert counts is not db.month_counts and accepts is not None
 
 
-def test_filters_sit_in_the_header_and_toggles_in_the_photos_menu(qtbot):
+def test_search_and_filter_button_sit_in_the_header(qtbot):
     window, _conn = open_window(qtbot)
     slot = window.header.search_slot.layout()
-    assert slot.indexOf(window.filter_bar.toolbar_slot) >= 0
+    assert slot.indexOf(window.filter_bar.search_box) >= 0
+    assert window.header.filter_button.menu() is not None
     assert window.add_to_album_action not in window.photos_menu.actions()
     window.filter_bar.missing_action.trigger()
     assert window.filter_bar.filter().missing
-    assert {window.filter_bar.duplicates_action, window.filter_bar.missing_action} <= set(
-        window.photos_menu.actions()
-    )
 
 
-def test_filters_wrap_below_the_header_in_a_narrow_window(qtbot, photos_dir):
+def test_filter_button_counts_active_filters(qtbot, photos_dir):
     window, _conn = open_window(qtbot)
     window.source_actions.add_source(photos_dir)
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
-    bar = window.filter_bar
-    window.resize(1600, 700)
-    qtbot.waitUntil(lambda: bar.controls.parent() is bar.toolbar_slot)
-    window.resize(700, 700)  # the sidebar is a strip below 1000 px, so go narrower
-    qtbot.waitUntil(lambda: bar.controls.parent() is bar)
-    assert not window.filter_bar.toolbar_slot.isVisible()
-    window.resize(1600, 700)
-    qtbot.waitUntil(lambda: bar.controls.parent() is bar.toolbar_slot)
-    assert window.filter_bar.toolbar_slot.isVisible()
+    button = window.header.filter_button
+    assert button.text() == "Filter"
+    window.filter_bar.set_filter(db.PhotoFilter(text="beach", missing=True))
+    assert button.text() == "Filter (2)"
+    window.filter_bar.clear()
+    assert button.text() == "Filter"
