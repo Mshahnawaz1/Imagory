@@ -15,7 +15,7 @@ import sqlite3
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QUrl, Signal
+from PySide6.QtCore import QPoint, Qt, QUrl, Signal
 from PySide6.QtGui import (
     QAction,
     QCloseEvent,
@@ -37,7 +37,6 @@ from PySide6.QtWidgets import (
 from imagory import db, paths, preferences, thumbs
 from imagory.ui.activity import Activity
 from imagory.ui.albums import AddToAlbumDialog, AlbumsDialog
-from imagory.ui.faces_dialog import FacesDialog
 from imagory.ui.filter_bar import FilterBar
 from imagory.ui.fonts import apply_font
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
@@ -51,6 +50,7 @@ from imagory.ui.main_window.source_actions import SourceActions
 from imagory.ui.page_header import PageHeader
 from imagory.ui.people_page import PeoplePage, PersonBar
 from imagory.ui.photo_grid import PhotoGrid
+from imagory.ui.selection_actions import more_action
 from imagory.ui.settings_page import SettingsPage
 from imagory.ui.sidebar import Sidebar
 from imagory.ui.sources_dialog import SourcesDialog
@@ -185,7 +185,7 @@ class MainWindow(QMainWindow):
         )
         self.settings_page.openLogFolderRequested.connect(self.open_log_folder)
         self.settings_page.manageSourcesRequested.connect(self.show_sources)
-        self.settings_page.faceRecognitionRequested.connect(self.show_faces)
+        self.faces.attach(self.settings_page)
 
         self.pages = QStackedWidget(self)
         self.pages.addWidget(self.empty)
@@ -208,9 +208,8 @@ class MainWindow(QMainWindow):
         self.sidebar.collapseRequested.connect(self.toggle_sidebar)
         self.sources_changed.connect(self.refresh_sidebar)
         self.header = PageHeader(self)
-        # Until the Filter popover, the filter controls sit in the header's search slot.
-        self.header.set_search_widget(self.filter_bar.toolbar_slot)
-        self.header.installEventFilter(self)  # its width decides where the filters fit
+        self.header.set_search_widget(self.filter_bar.search_box)
+        self.filter_bar.attach(self.header.filter_button)
         self.header.breadcrumbClicked.connect(self._on_breadcrumb)
         self.header.selectionCleared.connect(self.grid.clear_selection)
         central = QWidget(self)
@@ -256,6 +255,7 @@ class MainWindow(QMainWindow):
         self.cleanup_action.triggered.connect(self.cleanup.open_wizard)
         self.add_to_album_action = QAction("Add to album…", self)
         self.add_to_album_action.setToolTip("Add the selected photos to an album")
+        self.add_to_album_action.setProperty("icon_name", "plus")
         self.add_to_album_action.triggered.connect(self.add_selection_to_album)
         self.remove_from_album_action = QAction("Remove from album", self)
         self.remove_from_album_action.setToolTip(
@@ -266,6 +266,11 @@ class MainWindow(QMainWindow):
         self.manage_albums_action.triggered.connect(self.show_albums)
         self.all_photos_action = QAction("All photos", self)
         self.all_photos_action.triggered.connect(lambda: self.show_album(None))
+        self.people.add_action.setProperty("icon_name", "user-plus")
+        self.selection_more = more_action(self)
+        self.header.set_selection_actions(
+            [self.add_to_album_action, self.people.add_action, self.selection_more]
+        )
         self.groups_action = QAction("Unnamed groups", self)
         self.groups_action.setToolTip("Faces that have no name yet, as groups")
         self.groups_action.triggered.connect(self.show_face_groups_page)
@@ -284,9 +289,6 @@ class MainWindow(QMainWindow):
         )
         self.photos_menu.addSeparator()
         self.photos_menu.addAction(self.select_all_action)
-        self.photos_menu.addSeparator()
-        self.photos_menu.addAction(self.filter_bar.duplicates_action)
-        self.photos_menu.addAction(self.filter_bar.missing_action)
 
         self.people_menu = QMenu(self)
         self.people_menu.aboutToShow.connect(self.fill_people_menu)
@@ -318,20 +320,6 @@ class MainWindow(QMainWindow):
         if narrow != self._narrow:
             self._narrow = narrow
             self.sidebar.set_collapsed(narrow or preferences.load().sidebar_collapsed)
-
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        if watched is self.header and event.type() == QEvent.Type.Resize:
-            self._fit_filters()
-        return super().eventFilter(watched, event)
-
-    def _fit_filters(self) -> None:
-        """Keep the filter controls in the header while they fit, else in a row under it."""
-        self.filter_bar.fit(self.header.search_width())
-        self._update_search_slot()
-
-    def _update_search_slot(self) -> None:
-        in_grid = bool(self.sources) and self.pages.currentIndex() == PAGE_GRID
-        self.filter_bar.toolbar_slot.setVisible(in_grid and self.filter_bar.in_toolbar())
 
     def toggle_sidebar(self) -> None:
         """Ctrl+B: the icon strip or the labelled sidebar. The choice is remembered, except
@@ -439,7 +427,6 @@ class MainWindow(QMainWindow):
         page = self.pages.currentIndex()
         in_grid = bool(self.sources) and page == PAGE_GRID
         self.filter_bar.set_shown(in_grid)
-        self._update_search_slot()
         self._sync_sidebar_selection()
         person = self.people.shown_person() if in_grid else None
         self.person_bar.setVisible(person is not None)
@@ -477,13 +464,13 @@ class MainWindow(QMainWindow):
             else:
                 header.set_title("All photos")
             header.set_menu(self.photos_menu)
-            selection = [self.add_to_album_action, self.people.add_action]
+            more = self.selection_more.menu()
+            more.clear()
             if self.album is not None:
-                selection.insert(1, self.remove_from_album_action)
+                more.addAction(self.remove_from_album_action)
             if person is not None:
-                selection.append(self.people.remove_action)
-            if selection != header.selection_actions():
-                header.set_selection_actions(selection)
+                more.addAction(self.people.remove_action)
+            self.selection_more.setEnabled(not more.isEmpty())
         self.show_photo_count()
 
     def _on_rest_of_grid(self, positions: list[int]) -> None:
@@ -839,11 +826,6 @@ class MainWindow(QMainWindow):
         folder = paths.logs_dir(self.library_root)
         folder.mkdir(parents=True, exist_ok=True)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
-
-    def show_faces(self) -> None:
-        dialog = FacesDialog(self.library_root, self.faces, self)
-        dialog.exec()
-        dialog.deleteLater()
 
     # --- shutdown -----------------------------------------------------------------------
 

@@ -131,7 +131,7 @@ On the People page each person is a **round face avatar** with the name under it
 ```
 Main app (frozen, no NumPy)                       Faces helper (separate frozen program)
 --------------------------------                  --------------------------------------
-ui/faces_dialog.py   install, status, run         imagory_faces/__main__.py  protocol loop
+ui/faces_section.py  install, status, run         imagory_faces/__main__.py  protocol loop
 ui/faces_thread.py   FaceThread (QThread),        imagory_faces/decode.py    Pillow + pi-heif,
                      only DB writer during run                               EXIF orientation
 faces/extension.py   find, verify, install,       imagory_faces/models/      one module per model:

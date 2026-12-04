@@ -57,7 +57,6 @@ class SettingsPage(QWidget):
     openDataFolderRequested = Signal()
     manageSourcesRequested = Signal()
     openLogFolderRequested = Signal()
-    faceRecognitionRequested = Signal()
 
     def __init__(self, library_root: Path, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -74,7 +73,7 @@ class SettingsPage(QWidget):
         column.addWidget(self._about_card())
         column.addStretch(1)
 
-        scroll = QScrollArea(self)
+        self.scroll = scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidget(content)
@@ -125,11 +124,8 @@ class SettingsPage(QWidget):
 
     def _faces_card(self) -> QFrame:
         card, body = self._card("Face recognition")
-        self.faces_body = body  # K1 fills this card
-        body.addWidget(QLabel("Runs on this PC. Nothing is uploaded."))
-        button = _button("Open face recognition…")
-        button.clicked.connect(self.faceRecognitionRequested)
-        body.addWidget(button, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.faces_card = card
+        self.faces_body = body  # the face controller fills this card
         return card
 
     def _library_card(self) -> QFrame:
@@ -172,6 +168,9 @@ class SettingsPage(QWidget):
         buttons.addStretch(1)
         body.addLayout(buttons)
         return card
+
+    def show_faces_card(self) -> None:
+        self.scroll.ensureWidgetVisible(self.faces_card)
 
     # --- actions ------------------------------------------------------------------------
 

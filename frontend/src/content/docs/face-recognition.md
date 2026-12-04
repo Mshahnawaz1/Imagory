@@ -20,7 +20,7 @@ Everything happens on your computer. No photo, face or name ever leaves it, and 
 ## Install it
 
 1. Open the [Imagory releases page](https://github.com/Mshahnawaz1/Imagory/releases) and download the face recognition file for your system (a `.zip` on Windows, a `.tar.gz` on Linux). Download it only from this page. The page also has a `SHA256SUMS` file.
-2. In Imagory, choose **Help > Face recognition…**. Its **Open download page** button takes you to the same page.
+2. In Imagory, choose **Settings › Face recognition**. Its **Open download page** button takes you to the same page.
 3. Click **Install extension from file…** and pick the file you downloaded.
 4. Imagory checks the file and shows its version, its models and its checksum. If you like, compare the checksum with the one on the releases page. Click **Yes** to install.
 
@@ -30,7 +30,7 @@ In the same dialog, **Verify** checks that every installed file is as it was. **
 
 ## Find faces
 
-1. In **Help > Face recognition…**, pick a **Source**, then click **Find faces**. Imagory looks at one source at a time, so pick another source and run again to cover it.
+1. In **Settings › Face recognition**, pick a **Source**, then click **Find faces**. Imagory looks at one source at a time, so pick another source and run again to cover it.
 2. Imagory shows how many photos of that source it will look at and about how long that may take. The status bar shows progress, and the button changes to **Pause**.
 3. Click **Pause** to stop. **Find faces** carries on where it stopped. If you close Imagory during a run, the photos it was working on are done again next time.
 4. When all of the source's photos are done, Imagory sorts the faces of the whole library into groups. This takes a short while.
@@ -77,7 +77,7 @@ Open a photo and press **F**, or click the **Faces** button, to draw a box aroun
 
 ## Re-group and delete
 
-- **Re-group** (in **Help > Face recognition…**, after the first run) sorts the unnamed faces into groups afresh. Names you gave stay.
+- **Re-group** (in **Settings › Face recognition**, after the first run) sorts the unnamed faces into groups afresh. Names you gave stay.
 - **Delete all face data…** removes every face Imagory found and the small face pictures it made. Your photos stay, and so do people that came from Takeout or that you added yourself. People found only through faces are deleted too, and the confirmation lists their names first.
 
 ## Privacy and safety

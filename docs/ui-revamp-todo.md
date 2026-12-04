@@ -78,9 +78,9 @@ starts. The log at the bottom is the hand-off.
 | 2 | S1 shell: sidebar and strip, page header, activity footer, no menu or status bar | **Opus** | `feat/ui-shell` | L2 | [x] |
 | 2 | S2 Settings page: Appearance, Library, About | Sonnet | `feat/ui-settings` | L2 | [x] |
 | 2 | L3 merge, wire Settings, `run-app` screenshots, **author review** | Lead | `feat/ui-revamp` | S1, S2 | [x] |
-| 3a | F1 Filter popover, header chips, selection action bar | Sonnet | `feat/ui-filters` | L3 | [ ] |
-| 3a | V1 viewer: overlay bar, hover arrows, info panel restyle | Sonnet | `feat/ui-viewer` | L3 | [ ] |
-| 3a | K1 Faces dialog becomes the Settings › Face recognition section | Sonnet | `feat/ui-faces-settings` | L3 | [ ] |
+| 3a | F1 Filter popover, header chips, selection action bar | Sonnet | `feat/ui-filters` | L3 | [x] |
+| 3a | V1 viewer: overlay bar, hover arrows, info panel restyle | Sonnet | `feat/ui-viewer` | L3 | [x] |
+| 3a | K1 Faces dialog becomes the Settings › Face recognition section | Sonnet | `feat/ui-faces-settings` | L3 | [x] |
 | 3b | G2 grid: justified layout in the grid, day groups, sticky month, scrubber, hover check, Ctrl+scroll, info panel in the grid | **Opus** | `feat/ui-grid` | L3, G1 | [ ] |
 | 3 | L4 merge wave 3, window wiring | Lead | `feat/ui-revamp` | F1, V1, K1, G2 | [ ] |
 | 4 | N1 People: tabs, round tiles, breadcrumb, Faces section | Sonnet | `feat/ui-people` | L4 | [ ] |
@@ -220,26 +220,26 @@ Owns a new `ui/settings_page.py` and its tests.
 
 ### F1 filters and action bar (Sonnet, `feat/ui-filters`)
 Owns `ui/filter_bar.py` (rewritten as a popover plus chips) and its tests.
-- [ ] The Filter popover: source, folder, person, date range, Only duplicates, Only missing.
+- [x] The Filter popover: source, folder, person, date range, Only duplicates, Only missing.
   Same `filterChanged(PhotoFilter)` contract; the debounce stays
-- [ ] Chips under the header title with ✕ and Clear, and the count on the Filter button
-- [ ] The selection action bar's actions (+ Album, + Person, ⓘ, ⋯) as `QAction`s from the
+- [x] Chips under the header title with ✕ and Clear, and the count on the Filter button
+- [x] The selection action bar's actions (+ Album, + Person, ⓘ, ⋯) as `QAction`s from the
   window's existing actions
-- [ ] Remove the toolbar slot and the narrow-window wrapping code
+- [x] Remove the toolbar slot and the narrow-window wrapping code
 
 ### V1 viewer (Sonnet, `feat/ui-viewer`)
 Owns `ui/viewer.py` and `ui/info_panel.py`.
-- [ ] An overlay top bar (Back, name and date, Faces toggle, zoom, ⓘ, ⋯) that fades after 2 s
+- [x] An overlay top bar (Back, name and date, Faces toggle, zoom, ⓘ, ⋯) that fades after 2 s
   without input. Hover ‹ › buttons. `photo_*` tokens
-- [ ] Info panel: a label above each value, a path that can be selected, Show in folder. The
+- [x] Info panel: a label above each value, a path that can be selected, Show in folder. The
   same widget works in the grid (G2 hosts it)
-- [ ] Keys and image drawing unchanged
+- [x] Keys and image drawing unchanged
 
 ### K1 face recognition in Settings (Sonnet, `feat/ui-faces-settings`)
 Owns `ui/faces_dialog.py` (becomes a section widget) and `ui/main_window/faces.py`.
-- [ ] Today's dialog becomes the Face recognition card on the Settings page: install, verify,
+- [x] Today's dialog becomes the Face recognition card on the Settings page: install, verify,
   status, remove, Find faces and progress. No change to behaviour
-- [ ] Remove the Help menu entry (already gone with S1) and the dialog class
+- [x] Remove the Help menu entry (already gone with S1) and the dialog class
 
 ### G2 grid (Opus, `feat/ui-grid`)
 Owns `ui/photo_grid.py`, `ui/grid.py`, `db/grid.py` (only if a per-day aspect query is needed)
@@ -298,6 +298,22 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 - [ ] `docs/tasks.md`: Windows checks (rendering, scaling at 125–200 %, packaged fonts and
   icons) for the author
 - [ ] Merge into `release/v0.4.0`. Move this file to `docs/archive/`
+
+## Notes for later tasks (from wave 3)
+
+- **Selection bar ⋯** (`selection_actions.more_action`): refilled in `_update_header` with
+  Remove from album / Remove from person. Plan §6.1 also lists Open in viewer and Show in
+  folder; add them there when window actions exist. ⓘ in the bar comes with G2.
+- **InfoPanel:** `InfoPanel(parent, on_photo=False)`; the viewer passes `on_photo=True`
+  (`photo_*` tokens). `PANEL_WIDTH = 300`. Connect `reveal_requested` to
+  `show_in_explorer(full_path(loc))`.
+- **Viewer:** F still toggles face boxes (plan §6.2 says F = fullscreen; keys kept). The ⋯
+  holds only Show in folder. The sidebar stays visible around the viewer.
+- **Face recognition card:** `FacesController.attach(settings_page)` builds `FacesSection` in
+  `faces_body`; `show_section()` goes to Settings and scrolls to the card. N1 changes
+  `face_groups_page.py:317` ("Help > Face recognition" → "Settings › Face recognition").
+- **Filter popover:** a `QMenu` with a `QWidgetAction`; offscreen runs can't click into its
+  nested popups. Try it by hand on a real display.
 
 ## Notes for later tasks (from wave 2)
 
@@ -367,3 +383,4 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | Author review: no shell or Settings changes; strip under 1100 px confirmed; shortcut list removed from Settings › About (tooltips only). Wave 2 done | — |
 | 2026-12-04 | Next: wave 3 (F1, V1, K1 Sonnet; G2 Opus), started in a fresh lead session | — |
 | 2026-12-04 | Wave 3 started: F1, V1, K1 (Sonnet) and G2 (Opus) spawned in their own worktrees. Contracts: the `InfoPanel` public API (`InfoPanel(parent)`, `set_info`, `reveal_requested`) stays so G2 can host it while V1 restyles it; window.py changes come back as patches for the lead | — |
+| 2026-12-04 | K1, V1, F1 merged and wired; README and site docs say Settings › instead of Help >. All tests pass; run-app (info, people) passes in both themes | 6548239 |

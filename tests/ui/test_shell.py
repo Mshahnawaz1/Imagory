@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QKeySequence  # noqa: E402
-from PySide6.QtWidgets import QMessageBox, QWidget  # noqa: E402
+from PySide6.QtWidgets import QCheckBox, QMessageBox, QWidget  # noqa: E402
 
 from imagory import db, paths, preferences  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
@@ -22,7 +22,7 @@ PATCHED = {
     mw.SourceActions: ("add_source_interactive",),
     mw.ScanController: ("rescan",),
     mw.CleanupController: ("open_wizard",),
-    mw.MainWindow: ("show_sources", "show_faces", "open_log_folder", "show_albums"),
+    mw.MainWindow: ("show_sources", "open_log_folder", "show_albums"),
 }
 
 
@@ -95,9 +95,9 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     assert sidebar.rows["photos"].isChecked()
     menu = header.more_button.menu()
     assert menu is window.photos_menu and not header.more_button.isHidden()
-    assert {window.filter_bar.duplicates_action, window.filter_bar.missing_action} <= set(
-        menu.actions()
-    )
+    # Only duplicates / Only missing moved into the Filter popover.
+    form = header.filter_button.menu().actions()[0].defaultWidget()
+    assert {b.text() for b in form.findChildren(QCheckBox)} == {"Only duplicates", "Only missing"}
     by_text = {a.text(): a for a in menu.actions()}
     by_text["Larger thumbnails"].trigger()
     assert window.grid.thumbnail_size == "large"
@@ -151,10 +151,10 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     page = window.settings_page
     assert set(page.theme_buttons) == {"system", "light", "dark"}
     assert page.font_combo.count() > 1
-    for text in ("Open face recognition…", "Open log folder", "Manage sources ›"):
+    for text in ("Open log folder", "Manage sources ›"):
         button = next(b for b in page.findChildren(QWidget) if _text(b) == text)
         button.click()
-    assert calls[-3:] == ["show_faces", "open_log_folder", "show_sources"]
+    assert calls[-2:] == ["open_log_folder", "show_sources"]
 
     # Status-bar photo count: the page header's count (and the Photos row's).
     sidebar.rows["photos"].click()

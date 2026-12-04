@@ -48,13 +48,13 @@ People are read only from Takeout sources. If you added an extracted Takeout exp
 
 ## Face recognition will not install or start
 
-- **Antivirus blocks it.** The extension is not code-signed, so an antivirus may remove or block it. Allow it in your antivirus settings, then choose **Install again from file…** in **Help > Face recognition…**. See [Windows warnings](/docs/windows-warnings).
+- **Antivirus blocks it.** The extension is not code-signed, so an antivirus may remove or block it. Allow it in your antivirus settings, then choose **Install again from file…** in **Settings › Face recognition**. See [Windows warnings](/docs/windows-warnings).
 - **"The extension's program file is missing."** Something deleted the program. Install it again from the file. Your face data and names are not affected.
 - **Install says the file is damaged or made for another system.** Download the file for your system again from the [releases page](https://github.com/Mshahnawaz1/Imagory/releases) and compare its checksum with `SHA256SUMS`. **Verify** checks an installed extension.
 - **Find faces is greyed out.** Finding faces waits while a scan or a Takeout cleanup is running, and starts again after it. The dialog says which one it is waiting for.
 - **Some photos "could not be read".** They are skipped and counted. Click **Retry failed** to try them again.
 
-Imagory pauses finding faces while it scans and carries on afterwards, so the two never fight over the library. The logs, including the extension's, are in the folder that **Help > Open log folder** opens.
+Imagory pauses finding faces while it scans and carries on afterwards, so the two never fight over the library. The logs, including the extension's, are in the folder that **Settings › About › Open log folder** opens.
 
 ## Report a bug
 

@@ -1,4 +1,4 @@
-"""Viewer info panel (PRD §8.6) and "Show in Explorer".
+"""Info panel (PRD §8.6), used in the viewer and the grid, and "Show in folder".
 
 Everything here only reads: revealing a file asks the file manager to open the folder
 that contains it and never touches the file itself.
@@ -13,8 +13,8 @@ import sys
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QCursor, QDesktopServices, QPalette
+from PySide6.QtCore import QEvent, Qt, QUrl, Signal
+from PySide6.QtGui import QColor, QCursor, QDesktopServices, QPainter
 from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from imagory.db import PhotoInfo, PhotoLocation, PhotoPerson
 from imagory.metadata import CameraInfo
+from imagory.ui import theme
 from imagory.ui.grid import format_date
 
 log = logging.getLogger(__name__)
@@ -176,13 +177,20 @@ def show_in_explorer(path: Path) -> bool:
     return QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
 
-def describe(info: PhotoInfo | None, text_colour: str | None = None) -> str:
-    """The panel text as HTML; a plain function so it can be tested without a window."""
+def describe(
+    info: PhotoInfo | None, text_colour: str | None = None, label_colour: str | None = None
+) -> str:
+    """The panel text as HTML: a small muted label above each value. A plain function so it
+    can be tested without a window."""
     if info is None:
         return "No details available."
+    label_style = f' style="color: {label_colour}; font-size: 12px;"' if label_colour else ""
+
+    def label(name: str) -> str:
+        return f"<span{label_style}>{escape(name)}</span>"
 
     def row(name: str, value: str) -> str:
-        return f"<p><b>{escape(name)}</b><br>{escape(value)}</p>"
+        return f"<p>{label(name)}<br>{escape(value)}</p>"
 
     if info.taken_at_local:
         origin = DATE_SOURCE_LABELS.get(info.date_source or "", info.date_source or "unknown")
@@ -191,7 +199,7 @@ def describe(info: PhotoInfo | None, text_colour: str | None = None) -> str:
         date = "Unknown date"
     parts = [row("Date", date), row("Location", format_coordinates(info.latitude, info.longitude))]
     if info.people:
-        parts.append(f"<p><b>People</b><br>{format_people(info.people, text_colour)}</p>")
+        parts.append(f"<p>{label('People')}<br>{format_people(info.people, text_colour)}</p>")
     if info.description:
         parts.append(row("Caption", info.description))
     if info.favorite:
@@ -216,18 +224,28 @@ def describe(info: PhotoInfo | None, text_colour: str | None = None) -> str:
             + (" (missing)" if o.status == "missing" else "")
             for o in info.others
         )
-        parts.append(f"<p><b>Also found in</b>{lines}</p>")
+        parts.append(f"<p>{label('Also found in')}{lines}</p>")
     return "".join(parts)
 
 
+PANEL_WIDTH = 300
+
+
 class InfoPanel(QWidget):
-    """Read-only details of the photo showing in the viewer."""
+    """Read-only details of one photo: a muted label above each value, the path selectable,
+    and Show in folder.
+
+    By default it uses the normal theme colours (the grid). ``on_photo`` makes it use the
+    viewer's dark ``photo_*`` colours instead.
+    """
 
     reveal_requested = Signal(object)  # PhotoLocation
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, on_photo: bool = False) -> None:
         super().__init__(parent)
-        self.setFixedWidth(320)
+        self.setFixedWidth(PANEL_WIDTH)
+        self._on_photo = on_photo
+        self._info: PhotoInfo | None = None
         self._primary: PhotoLocation | None = None
         self.details = QLabel(self)
         self.details.setTextFormat(Qt.TextFormat.RichText)
@@ -238,7 +256,8 @@ class InfoPanel(QWidget):
             | Qt.TextInteractionFlag.LinksAccessibleByMouse
         )
         self.details.linkHovered.connect(self._show_origins)
-        self.reveal_button = QPushButton("Show in Explorer", self)
+        self.reveal_button = QPushButton("Show in folder", self)
+        self.reveal_button.setProperty("variant", "secondary")
         self.reveal_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.reveal_button.clicked.connect(self._reveal)
         scroll = QScrollArea(self)
@@ -246,17 +265,62 @@ class InfoPanel(QWidget):
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         scroll.setWidget(self.details)
         scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        scroll.setStyleSheet(
+            "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }"
+        )
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(8)
         layout.addWidget(scroll, 1)
         layout.addWidget(self.reveal_button)
+        self._restyle()
         self.set_info(None)
 
     def set_info(self, info: PhotoInfo | None) -> None:
+        self._info = info
         self._primary = info.primary if info else None
         self.reveal_button.setEnabled(self._primary is not None)
-        colour = self.palette().color(QPalette.ColorRole.WindowText).name()
-        self.details.setText(describe(info, colour))
+        text, label = self._colours()
+        self.details.setText(describe(info, text, label))
+
+    def _colours(self) -> tuple[str, str]:
+        """The value colour and the muted label colour, as ``#RRGGBB``."""
+        t = theme.tokens()
+        if not self._on_photo:
+            return t.text, t.text_muted
+        # The viewer has no muted photo token: the overlay text, dimmed over the overlay.
+        text, ground = QColor(t.photo_overlay_text), QColor(t.photo_overlay)
+        r, g, b, _ = (
+            0.7 * x + 0.3 * y for x, y in zip(text.getRgbF(), ground.getRgbF(), strict=True)
+        )
+        mix = QColor.fromRgbF(r, g, b)
+        return t.photo_overlay_text, mix.name()
+
+    def _restyle(self) -> None:
+        """Colour the value text (the label's own colour is in its HTML)."""
+        text, muted = self._colours()
+        self.details.setStyleSheet(f"color: {text}; font-size: 14px;")
+        if self._on_photo:  # the normal button colours are for the normal surface
+            t = theme.tokens()
+            self.reveal_button.setStyleSheet(
+                f"QPushButton {{ background: transparent; color: {t.photo_overlay_text};"
+                f" border: 1px solid {text}; border-radius: 6px; padding: 6px 12px; }}"
+                f"QPushButton:hover {{ background: {t.photo_canvas}; }}"
+                f"QPushButton:disabled {{ color: {muted}; border-color: {muted}; }}"
+            )
+
+    def paintEvent(self, event) -> None:
+        t = theme.tokens()
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor(t.photo_overlay if self._on_photo else t.surface))
+        if not self._on_photo:
+            painter.fillRect(0, 0, 1, self.height(), QColor(t.border_subtle))
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange):
+            self._restyle()
+            self.set_info(self._info)
 
     def _show_origins(self, link: str) -> None:
         if link.startswith(ORIGIN_LINK):

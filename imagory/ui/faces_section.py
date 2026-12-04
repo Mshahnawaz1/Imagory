@@ -1,7 +1,7 @@
-"""Help > Face recognition: what the optional extension is; installing, verifying and removing
+"""Settings › Face recognition: what the optional extension is; installing, verifying and removing
 it; and the face run controls (Find faces, Pause, Retry failed, Low impact, Re-group, Delete all
 face data), which the window's face controller carries out. Slow steps run on a worker thread.
-This dialog makes no network calls: it only hands the release page's address to the system
+This section makes no network calls: it only hands the release page's address to the system
 browser when the user clicks."""
 
 from __future__ import annotations
@@ -13,11 +13,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt, QThread, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QShowEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -106,19 +105,18 @@ def counts_text(counts: db.FaceCounts) -> str:
     return text
 
 
-class FacesDialog(QDialog):
+class FacesSection(QWidget):
+    """The body of the Face recognition card on the Settings page."""
+
     def __init__(
         self, library_root: Path, faces: FacesController, parent: QWidget | None = None
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Face recognition")
         self.library_root = library_root
         self.faces = faces
         self._job: _Job | None = None
         self._counts: db.FaceCounts | None = None
 
-        self.heading = QLabel("Face recognition extension", self)
-        self.heading.setStyleSheet("font-size: 13pt; font-weight: 600;")
         self.intro = self._label(INTRO)
         self.details = self._label("")
         self.details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -133,12 +131,10 @@ class FacesDialog(QDialog):
         self.install_button = QPushButton("Install extension from file…", self)
         self.verify_button = QPushButton("Verify", self)
         self.uninstall_button = QPushButton("Uninstall", self)
-        self.close_button = QPushButton("Close", self)
         self.download_button.clicked.connect(self.open_download_page)
         self.install_button.clicked.connect(self.choose_archive)
         self.verify_button.clicked.connect(self.start_verify)
         self.uninstall_button.clicked.connect(self.uninstall)
-        self.close_button.clicked.connect(self.reject)
         self.action_buttons = (
             self.download_button,
             self.install_button,
@@ -182,10 +178,10 @@ class FacesDialog(QDialog):
         for button in self.action_buttons:
             row.addWidget(button)
         row.addStretch(1)
-        row.addWidget(self.close_button)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
-        for widget in (self.heading, self.intro, self.details, self.counts):
+        for widget in (self.intro, self.details, self.counts):
             layout.addWidget(widget)
         layout.addSpacing(8)  # the text, then the face run, then the extension's own buttons
         layout.addLayout(source_row)
@@ -195,12 +191,16 @@ class FacesDialog(QDialog):
             layout.addWidget(widget)
         layout.addSpacing(8)
         layout.addLayout(row)
-        self.setMinimumWidth(540)
         for button in self.findChildren(QPushButton):
             button.setAutoDefault(False)  # no button looks highlighted just by being first
         self.refresh()
         if faces.running and faces.counts is not None:
             self._show_counts(faces.counts)
+
+    def showEvent(self, event: QShowEvent) -> None:
+        """The page stays alive between visits, so show the current state each time."""
+        super().showEvent(event)
+        self.refresh()
         self._load_counts()
 
     def _show_status(self, text: str) -> None:
@@ -275,7 +275,7 @@ class FacesDialog(QDialog):
     def _set_busy_state(self) -> None:
         idle = not self.busy
         running = self.faces.running
-        for button in (*self.action_buttons, self.close_button):
+        for button in self.action_buttons:
             button.setEnabled(idle)
         if extension.current_platform() is None or running:
             self.install_button.setEnabled(False)
@@ -323,9 +323,11 @@ class FacesDialog(QDialog):
         else:
             job.on_done(job.result)
 
-    def reject(self) -> None:
-        if not self.busy:  # closing mid-install would destroy the running thread
-            super().reject()
+    def wait_for_job(self) -> None:
+        """Let a running job finish: the window is closing, and a thread can't be destroyed
+        while it runs."""
+        if self._job is not None:
+            self._job.wait()
 
     # --- actions --------------------------------------------------------------------------
 
@@ -423,7 +425,6 @@ class FacesDialog(QDialog):
             elif left > 0:
                 lines.append(estimate_text(left))
         self.counts.setText("\n".join(lines))
-        self.adjustSize()  # the counts arrive after the dialog is shown
 
     def _on_run_changed(self) -> None:
         self._set_busy_state()

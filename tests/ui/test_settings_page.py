@@ -68,7 +68,6 @@ def test_buttons_emit_their_signals(qtbot, tmp_path):
         ("Open folder", page.openDataFolderRequested),
         ("Manage sources ›", page.manageSourcesRequested),
         ("Open log folder", page.openLogFolderRequested),
-        ("Open face recognition…", page.faceRecognitionRequested),
     ]:
         with qtbot.waitSignal(signal):
             button(page, text).click()
