@@ -1,4 +1,4 @@
-"""The grid's rows and month counts, unfiltered and filtered (search, sources, dates, albums)."""
+"""The grid's rows and its day and month counts, unfiltered and filtered."""
 
 from __future__ import annotations
 
@@ -42,32 +42,32 @@ def grid_photos(
     return list(map(GridPhoto._make, cur))
 
 
-def month_counts(conn: sqlite3.Connection) -> list[tuple[str | None, int]]:
-    """Photos per month over exactly the rows of :func:`grid_photos`, in grid order:
-    ``("YYYY-MM", count)`` newest first, then ``(None, count)`` for "Unknown date" when
-    there are photos without a date. Feeds the grid's month headers (PRD §8.6).
+def day_counts(conn: sqlite3.Connection) -> list[tuple[str | None, int]]:
+    """Photos per day over exactly the rows of :func:`grid_photos`, in grid order:
+    ``("YYYY-MM-DD", count)`` newest first, then ``(None, count)`` for "Unknown date" when
+    there are photos without a date. Feeds the grid's day and month headers (PRD §8.6).
 
-    Counts all photos per month with seeks on the ``taken_at_local`` index (one range per
-    month, no table rows read), then subtracts the photos the grid hides: those without a
-    primary file or whose primary file is missing. About 25 ms at 100,000 photos, where
-    grouping the joined rows takes about 185 ms.
+    Counts all photos per day with seeks on the ``taken_at_local`` index (one range per
+    day, no table rows read), then subtracts the photos the grid hides: those without a
+    primary file or whose primary file is missing. Grouping the joined rows instead takes
+    several times as long at 100,000 photos.
     """
     cur = conn.cursor()
     cur.row_factory = None
-    # Walk the months newest first: each step seeks to the latest date before the month
-    # just counted. '~' sorts after every character of an ISO date.
+    # Walk the days newest first: each step seeks to the latest date before the day just
+    # counted. '~' sorts after every character of an ISO date.
     cur.execute(
         """
-        WITH RECURSIVE m(month) AS (
-            SELECT substr(MAX(taken_at_local), 1, 7) FROM photos
+        WITH RECURSIVE d(day) AS (
+            SELECT substr(MAX(taken_at_local), 1, 10) FROM photos
             UNION ALL
-            SELECT (SELECT substr(MAX(taken_at_local), 1, 7) FROM photos
-                    WHERE taken_at_local < m.month)
-            FROM m WHERE m.month IS NOT NULL
+            SELECT (SELECT substr(MAX(taken_at_local), 1, 10) FROM photos
+                    WHERE taken_at_local < d.day)
+            FROM d WHERE d.day IS NOT NULL
         )
-        SELECT month, (SELECT COUNT(*) FROM photos
-                       WHERE taken_at_local >= month AND taken_at_local < month || '~')
-        FROM m WHERE month IS NOT NULL
+        SELECT day, (SELECT COUNT(*) FROM photos
+                     WHERE taken_at_local >= day AND taken_at_local < day || '~')
+        FROM d WHERE day IS NOT NULL
         UNION ALL
         SELECT NULL, COUNT(*) FROM photos WHERE taken_at_local IS NULL
         """
@@ -76,18 +76,33 @@ def month_counts(conn: sqlite3.Connection) -> list[tuple[str | None, int]]:
     # Hidden photos, by index too: few in a healthy library (the files of an unplugged
     # drive are not marked missing).
     cur.execute(
-        "SELECT substr(taken_at_local, 1, 7), COUNT(*) FROM photos "
+        "SELECT substr(taken_at_local, 1, 10), COUNT(*) FROM photos "
         "WHERE primary_file_id IS NULL GROUP BY 1 "
         "UNION ALL "
-        "SELECT substr(p.taken_at_local, 1, 7), COUNT(*) FROM files f "
+        "SELECT substr(p.taken_at_local, 1, 10), COUNT(*) FROM files f "
         "CROSS JOIN photos p ON p.primary_file_id = f.id "
         "WHERE f.source_id IN (SELECT id FROM sources) AND f.status = 'missing' GROUP BY 1"
     )
     hidden: dict[str | None, int] = {}
-    for month, n in cur:
-        hidden[month] = hidden.get(month, 0) + n
-    result = [(month, n - hidden.get(month, 0)) for month, n in counts]
-    return [(month, n) for month, n in result if n > 0]
+    for day, n in cur:
+        hidden[day] = hidden.get(day, 0) + n
+    result = [(day, n - hidden.get(day, 0)) for day, n in counts]
+    return [(day, n) for day, n in result if n > 0]
+
+
+def _months_of(days: list[tuple[str | None, int]]) -> list[tuple[str | None, int]]:
+    """Day counts (in grid order) added up per month: ``("YYYY-MM", count)``."""
+    months: dict[str | None, int] = {}
+    for day, n in days:
+        month = day[:7] if day else None
+        months[month] = months.get(month, 0) + n
+    return list(months.items())
+
+
+def month_counts(conn: sqlite3.Connection) -> list[tuple[str | None, int]]:
+    """Like :func:`day_counts`, per month: ``("YYYY-MM", count)`` newest first, then
+    ``(None, count)``."""
+    return _months_of(day_counts(conn))
 
 
 def grid_photos_for_files(conn: sqlite3.Connection, file_ids: list[int]) -> list[GridPhoto]:
@@ -241,15 +256,20 @@ def filtered_grid_photos(
     return list(map(GridPhoto._make, cur))
 
 
-def filtered_month_counts(conn: sqlite3.Connection, f: PhotoFilter) -> list[tuple[str | None, int]]:
-    """``("YYYY-MM", n)`` newest first, then ``(None, n)`` for unknown dates if any."""
+def filtered_day_counts(conn: sqlite3.Connection, f: PhotoFilter) -> list[tuple[str | None, int]]:
+    """``("YYYY-MM-DD", n)`` newest first, then ``(None, n)`` for unknown dates if any."""
     sql, params = _filter_sql(f)
     rows = conn.execute(
-        f"SELECT substr(p.taken_at_local, 1, 7) AS m, COUNT(*) {sql} GROUP BY m", params
+        f"SELECT substr(p.taken_at_local, 1, 10) AS d, COUNT(*) {sql} GROUP BY d", params
     ).fetchall()
-    dated = sorted(((m, n) for m, n in rows if m is not None), reverse=True)
-    unknown = sum(n for m, n in rows if m is None)
+    dated = sorted(((d, n) for d, n in rows if d is not None), reverse=True)
+    unknown = sum(n for d, n in rows if d is None)
     return [*dated, (None, unknown)] if unknown else dated
+
+
+def filtered_month_counts(conn: sqlite3.Connection, f: PhotoFilter) -> list[tuple[str | None, int]]:
+    """``("YYYY-MM", n)`` newest first, then ``(None, n)`` for unknown dates if any."""
+    return _months_of(filtered_day_counts(conn, f))
 
 
 def folder_paths(conn: sqlite3.Connection, source_id: int) -> list[str]:

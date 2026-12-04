@@ -13,6 +13,7 @@ from imagory.ui.grid_layout import (
     Rect,
     day_key,
     day_label,
+    month_label,
 )
 
 ROW, GAP, MONTH, DAY = 100, 4, 40, 20
@@ -257,3 +258,9 @@ def test_bad_input_is_refused():
         make([((2024, 5, 1), 2)], [1.0])  # too few aspects
     with pytest.raises(ValueError):
         make([((2024, 5, 1), 1)], [1.0], row_height=0)
+
+
+def test_month_label():
+    assert month_label((2026, 10)) == "October 2026"
+    assert month_label((1999, 1)) == "January 1999"
+    assert month_label(None) == "Unknown date"
