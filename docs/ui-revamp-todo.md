@@ -259,7 +259,8 @@ Owns `ui/people_page.py`, `ui/face_groups_page.py` and `ui/person_faces.py`.
 - [ ] Tabs (People, Unnamed groups, Hidden), round 120 px tiles, ⋯ on hover, the hint linking to
   Settings
 - [ ] A person's photos: breadcrumb and Rename in the header. The Faces strip becomes a
-  collapsible section at the top of the scrolling content
+  collapsible section at the top of the scrolling content, collapsed at first, with the face and
+  suggestion counts in its header
 
 ### N2 Albums (Sonnet, `feat/ui-albums`)
 Owns `ui/albums.py` and a new `ui/albums_page.py`.
@@ -368,16 +369,14 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
   (`_ReviewCrop already deleted` from the `crops.ready` lambda in `person_faces.py`) and
   `test_viewer_faces.py::test_boxes_paint_and_follow_zoom_and_pan` (perhaps the viewer's
   fading overlay buttons catching the drag). Q1 should make them deterministic.
-- **G2 at 100k (WSL offscreen, before → after):** open 0.43 → 0.55 s, first thumbnails 0.47 →
+- **G2 at 100k (WSL offscreen, before → after; scan batches accepted for now, author
+  2026-12-04):** open 0.43 → 0.55 s, first thumbnails 0.47 →
   0.58 s, wheel scroll 18 → 16 ms median, drag 42 → 29 ms, resize frame 20 → 44 ms median
   (68 p95, repaint included; reflow alone 17–25 ms), a scan batch of 200 at 95k rows 27 →
-  101 ms, peak memory 322 → 350 MB. For the author: is a plain click selecting (today's
-  behaviour, kept) right, or should it only focus as the plan says? Are 100 ms scan batches
-  acceptable, or should the layout update incrementally?
+  101 ms, peak memory 322 → 350 MB.
 - Large thumbnails (240 px) in a narrow window reflow in ~65–95 ms at 100k photos (target 50).
   Lead's view: accept, batch resizes in G2, re-measure on Windows; a lazy per-month layout only
   if that proves too slow.
-- Should the Faces section on a person's page start collapsed? (Decide at the L1 mock-up review.)
 
 ## Log
 
@@ -405,3 +404,5 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | K1, V1, F1 merged and wired; README and site docs say Settings › instead of Help >. All tests pass; run-app (info, people) passes in both themes | 6548239 |
 | 2026-12-04 | G2 merged and wired (justified grid, sticky month, scrubber, grid info panel). 1228 passed, 1 skipped; run-app (people, info) passes in both themes. Wave 3 done; waiting for the author's screenshot review | — |
 | 2026-12-04 | Author's first look at wave 3: search box moved right next to Filter; a font change now applies at once (the app style sheet is set again); the Font dropdown shows every family; new Interface size setting (100/115/130 %, 115 % default on Linux) | — |
+| 2026-12-04 | Author's wave 3 review: nothing else to fix; a plain click only focuses (done by the lead: right-click selects, returning from the viewer keeps the selection); the Faces section starts collapsed; 100 ms scan batches accepted. Full tests: only two of the known flaky tests failed, both pass alone; run-app (people) passes in both themes | — |
+| 2026-12-04 | Wave 4 started: N1, N2, N3, D1 (Sonnet) spawned in their own worktrees | — |

@@ -224,7 +224,8 @@ a tooltip.
   ready.
 - **Selection mode:** hovering a thumbnail shows ◯ in its top-left; clicking ◯ selects it and
   starts selection mode, where a plain click toggles. Esc or ✕ clears the selection. Outside
-  selection mode, a click focuses and a double-click or Enter opens, as today.
+  selection mode, a plain click or arrow key only focuses (and clears a Ctrl/Shift selection), a
+  right-click selects the photo it is on, and a double-click or Enter opens (author, 2026-12-04).
 - **Action bar:** "✕ 3 selected" with + Album, + Person, ⓘ and ⋯. The ⋯ holds Remove from album
   (inside an album), Remove from person, Open in viewer and Show in folder. Right-click shows the
   same actions.
@@ -262,7 +263,8 @@ a tooltip.
 - **One person:** the breadcrumb header "‹ People / ◯ Ben · 222 photos", ✎ Rename, ⋯ (Merge
   with…, Hide, Delete…, Choose cover face). Today's Faces strip becomes a collapsible "Faces"
   band at the top of the scrolling content, with its Review suggestions, Reject and Use as cover
-  actions, so it no longer takes a fixed row.
+  actions, so it no longer takes a fixed row. It starts collapsed, and its header shows the face
+  and suggestion counts (author, 2026-12-04).
 - **No face recognition set up:** People still lists Takeout names. A one-line hint ("Find
   people in your photos with face recognition in Settings") links to Settings, and can be
   dismissed for good.
@@ -443,4 +445,5 @@ the library database, so a library opened on another PC keeps that PC's look.
   before the rest of that phase.
 - **Without a menu bar or ☰ menu,** keyboard users lose Alt-menus. The window shortcuts, the
   Tab order through the sidebar, and the tooltips must make up for it (checked in Q1).
-- **Open question:** whether the Faces band on a person's page should start collapsed.
+- **Grid batches during a scan:** about 100 ms per 200 photos at 100,000. Accepted for now
+  (author, 2026-12-04); re-measure on Windows.
