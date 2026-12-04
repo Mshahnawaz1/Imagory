@@ -219,7 +219,7 @@ def test_add_source_clean_up_first_adds_the_output(window, takeout, qtbot, tmp_p
     as input, and the finished output is added as a cleaned source with its albums."""
     from PySide6.QtWidgets import QDialog
 
-    from imagory.ui import sources_dialog
+    from imagory.ui import sources_page
 
     win = window
     out = tmp_path / "out"
@@ -233,7 +233,7 @@ def test_add_source_clean_up_first_adds_the_output(window, takeout, qtbot, tmp_p
         return QDialog.DialogCode.Accepted
 
     monkey = pytest.MonkeyPatch()
-    monkey.setattr(sources_dialog.AddSourceDialog, "exec", accept)
+    monkey.setattr(sources_page.AddSourceDialog, "exec", accept)
     try:
         win.source_actions.add_source_interactive()
     finally:
@@ -263,7 +263,7 @@ def test_add_source_clean_up_first_adds_the_output(window, takeout, qtbot, tmp_p
 def test_add_source_as_is_scans_the_takeout(window, takeout, qtbot):
     from PySide6.QtWidgets import QDialog
 
-    from imagory.ui import sources_dialog
+    from imagory.ui import sources_page
 
     win = window
     win.source_actions._pick_folder = lambda *a, **k: takeout
@@ -274,7 +274,7 @@ def test_add_source_as_is_scans_the_takeout(window, takeout, qtbot):
         return QDialog.DialogCode.Accepted
 
     monkey = pytest.MonkeyPatch()
-    monkey.setattr(sources_dialog.AddSourceDialog, "exec", accept)
+    monkey.setattr(sources_page.AddSourceDialog, "exec", accept)
     try:
         win.source_actions.add_source_interactive()
     finally:

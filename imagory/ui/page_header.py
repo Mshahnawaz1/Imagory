@@ -89,6 +89,8 @@ class PageHeader(QWidget):
         row.addWidget(self.count)
         row.addSpacing(8)
         row.addWidget(self.search_slot, 1)
+        self._page_widgets = QHBoxLayout()
+        row.addLayout(self._page_widgets)
         row.addWidget(self.filter_button)
         row.addWidget(self.info_button)
         row.addWidget(self.more_button)
@@ -136,6 +138,10 @@ class PageHeader(QWidget):
         if widget is not None:
             layout.addWidget(widget)
             widget.show()
+
+    def add_page_widget(self, widget: QWidget) -> None:
+        """A page's own buttons, before Filter, ⓘ and ⋯. The caller shows and hides them."""
+        self._page_widgets.addWidget(widget)
 
     def set_menu(self, menu: QMenu | None) -> None:
         """The page's ⋯ menu; ``None`` hides ⋯."""

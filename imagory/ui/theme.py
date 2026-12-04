@@ -217,6 +217,7 @@ QMenu {{ background: {t.surface_raised}; border: 1px solid {t.border_subtle};
 QMenu::item {{ padding: 6px 22px; border-radius: 6px; color: {t.text}; }}
 QMenu::item:selected {{ background: {t.hover}; }}
 QMenu::item:disabled {{ color: {t.text_disabled}; background: transparent; }}
+QMenu#destructive-menu::item:default:enabled {{ color: {t.error}; font-weight: 400; }}
 QMenu::separator {{ height: 1px; background: {t.border_subtle}; margin: 4px 6px; }}
 
 QToolButton {{ border: 1px solid transparent; border-radius: 6px; padding: 5px 10px;
@@ -226,7 +227,8 @@ QToolButton:pressed {{ background: {t.pressed}; }}
 QToolButton:checked {{ background: {t.selected}; color: {t.selected_text}; }}
 QToolButton:focus {{ border: 2px solid {t.focus}; padding: 4px 9px; }}
 QToolButton:disabled {{ color: {t.text_disabled}; background: transparent; }}
-QToolButton#filter-source {{ background: {t.surface}; border: 1px solid {t.border_control};
+QToolButton#filter-source, QToolButton[variant="secondary"] {{
+    background: {t.surface}; border: 1px solid {t.border_control};
     color: {t.text}; padding: 4px 10px; }}
 QToolButton::menu-indicator {{ image: none; }}
 

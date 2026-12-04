@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # for the sources dialog test
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # for the Sources page test
 
 from imagory import db, paths, sources, thumbs
 from imagory.scanner import Scanner
@@ -335,10 +335,9 @@ def test_dates_from_exif_offset_filename_and_across_copies(tmp_path, lib):
     assert photo_of(conn, source.id, "plain-name.jpg")["date_source"] == "filename"
 
 
-def test_remove_missing_from_sources_dialog_asks_first(qtbot, tmp_path, monkeypatch):
+def test_remove_missing_from_sources_page_asks_first(qtbot, tmp_path, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
 
-    from imagory.ui.sources_dialog import SourcesDialog
     from tests.ui.test_ui import open_window, wait_scan
 
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
@@ -351,8 +350,9 @@ def test_remove_missing_from_sources_dialog_asks_first(qtbot, tmp_path, monkeypa
     (src / "a.jpg").unlink()
     window.scan.rescan()
     wait_scan(qtbot, window)
-    dialog = SourcesDialog(window)
-    assert dialog.remove_missing_button.isEnabled()
+    window.show_sources()
+    card = window.sources_page.cards[window.sources[0].id]
+    assert card.remove_missing_action.isEnabled()
     before = snapshot(src)
 
     asked = []
@@ -362,17 +362,16 @@ def test_remove_missing_from_sources_dialog_asks_first(qtbot, tmp_path, monkeypa
         return QMessageBox.StandardButton.Cancel
 
     monkeypatch.setattr(QMessageBox, "question", answer)
-    dialog.remove_missing_button.click()
+    card.remove_missing_action.trigger()
     assert asked[0][0] == "Remove missing items" and "1 missing file" in asked[0][1]
     assert count(conn, "files") == 2  # cancelled: kept
 
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
-    dialog.remove_missing_button.click()
+    card.remove_missing_action.trigger()
     assert count(conn, "files") == 1 and count(conn, "photos") == 1
-    assert not dialog.remove_missing_button.isEnabled()  # nothing missing any more
+    assert not card.remove_missing_action.isEnabled()  # nothing missing any more
     assert [p.relative_path for p in window.photos] == ["b.jpg"]
     assert snapshot(src) == before
-    dialog.close()
     window.close()
     conn.close()
 
