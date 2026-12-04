@@ -17,6 +17,7 @@ from imagory.cleanup import checks as cleanup_checks
 from imagory.cleanup.types import DoneResult
 from imagory.ui.cleanup_thread import CleanupThread
 from imagory.ui.cleanup_wizard import CleanupWizard, added_message, confirm_cancel_cleanup
+from imagory.ui.dialogs import confirm_destructive
 from imagory.ui.info_panel import show_in_explorer
 from imagory.ui.main_window.source_actions import emptied_albums_note
 
@@ -430,16 +431,14 @@ class CleanupController:
                 "files) and will no longer be listed."
             )
         note += emptied_albums_note(self.window.conn, old.id)
-        answer = QMessageBox.question(
+        if confirm_destructive(
             self.window,
-            "Replace old source",
+            "Replace old source?",
             f"Remove “{old.label}” from Imagory and keep the cleaned copy instead?{note}\n\n"
             "Photos keep their albums and people. Only the library entry is removed; no files "
             "on disk are touched.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if answer == QMessageBox.StandardButton.Yes:
+            "Replace source",
+        ):
             self._swap(old.id, add, output_db)
 
     def _swap(self, old_id: int, add: CleanedAdd, output_db: Path) -> None:

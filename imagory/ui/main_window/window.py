@@ -25,23 +25,21 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
-    QLabel,
     QMainWindow,
     QMenu,
-    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from imagory import db, paths, preferences, thumbs
+from imagory.ui import empty_state
 from imagory.ui.activity import Activity
 from imagory.ui.albums import AddToAlbumDialog
 from imagory.ui.filter_bar import FilterBar
 from imagory.ui.fonts import apply_font
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
 from imagory.ui.grid_page import GridPage
-from imagory.ui.icons import app_icon
 from imagory.ui.main_window.albums import AlbumsController
 from imagory.ui.main_window.cleanup import CleanupController
 from imagory.ui.main_window.face_groups import FaceGroupsController
@@ -67,43 +65,6 @@ PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS = 5, 6, 7
 # Pages that stay up while the grid reloads under them; opening photos leaves them for the grid.
 OTHER_PAGES = (PAGE_PEOPLE, PAGE_GROUPS, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS)
 NARROW_WIDTH = 1100  # below this window width the sidebar becomes the icon strip
-
-
-class EmptyPage(QWidget):
-    def __init__(self, on_choose, parent=None) -> None:
-        super().__init__(parent)
-        layout = QVBoxLayout(self)
-        layout.addStretch(1)
-        logo = QLabel(self)
-        logo.setPixmap(app_icon().pixmap(72, 72))
-        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title = QLabel("<h2>Welcome to Imagory</h2>", self)
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        text = QLabel(
-            "Add a folder of photos, or an extracted Google Takeout export, to browse.",
-            self,
-        )
-        text.setWordWrap(True)
-        text.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.button = QPushButton("Add a photo folder…", self)
-        self.button.setDefault(True)
-        self.button.clicked.connect(on_choose)
-        promise = QLabel(
-            "Imagory only reads your photos. It never changes, moves, or deletes them, "
-            "and nothing leaves this computer.",
-            self,
-        )
-        promise.setWordWrap(True)
-        promise.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        promise.setStyleSheet("color: palette(placeholder-text);")
-        layout.addWidget(logo)
-        layout.addWidget(title)
-        layout.addWidget(text)
-        layout.addSpacing(12)
-        layout.addWidget(self.button, 0, Qt.AlignmentFlag.AlignHCenter)
-        layout.addSpacing(24)
-        layout.addWidget(promise)
-        layout.addStretch(2)
 
 
 class MainWindow(QMainWindow):
@@ -155,12 +116,14 @@ class MainWindow(QMainWindow):
         self.grid.selection_changed.connect(self._update_album_actions)
         self.grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.grid.customContextMenuRequested.connect(self._show_grid_menu)
+        self.no_results = empty_state.no_results(lambda: self.filter_bar.clear())
+        self.no_results.cover(self.grid.viewport())
         self.viewer = PhotoViewer(self)
         self.viewer.set_connection(self.conn)
         self.viewer.closed.connect(self.close_viewer)
         self.viewer.photoShown.connect(self.face_groups.show_viewer_faces)
         self.viewer.faceClicked.connect(self.face_groups.show_face_menu)
-        self.empty = EmptyPage(self.source_actions.add_source_interactive, self)
+        self.empty = empty_state.empty_library(self.source_actions.add_source_interactive, self)
         # Covers are cropped from full-size thumbnails, so they stay sharp on large tiles.
         self.people_thumbnails = PhotoThumbnails(
             self.thumbs_root,
@@ -544,15 +507,19 @@ class MainWindow(QMainWindow):
             self._rebind_viewer(positions)
 
     def update_empty_text(self) -> None:
+        """What the grid says while it has no photos. Filters that match nothing also get
+        the Clear filters button."""
+        filtered = not self.filter_bar.filter().is_empty
         if self.scanning:
             text = "Looking for photos…"
+        elif filtered:
+            text = empty_state.NO_RESULTS
         elif self.album is not None:
             text = "This album has no photos to show. Select photos and use Add to album."
-        elif not self.current_filter().is_empty:
-            text = "No photos match the filter."
         else:
             text = "No photos to show. Add photos to your folders, then use Rescan all."
         self.grid.set_empty_text(text)
+        self.no_results.setVisible(filtered and not self.scanning and not self.grid.count())
 
     def show_photo_count(self) -> None:
         """The header's count (or "n selected" while photos are selected) and the sidebar's

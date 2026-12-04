@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 from imagory import db, paths, sources  # noqa: E402
 from imagory.ui import cleanup_wizard as cw  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
+from imagory.ui.main_window import cleanup as cleanup_controller  # noqa: E402
 from tests.fs_snapshot import assert_unchanged, snapshot  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "make_fake_library.py"
@@ -50,6 +51,12 @@ def dialogs(monkeypatch):
 
     for kind in seen:
         monkeypatch.setattr(QMessageBox, kind, staticmethod(recorder(kind)))
+
+    def destructive(parent, title, text, action):
+        seen["question"].append((title, text))
+        return answers["question"] == QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(cleanup_controller, "confirm_destructive", destructive)
     return seen, answers
 
 

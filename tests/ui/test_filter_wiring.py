@@ -79,6 +79,11 @@ def test_filter_bar_drives_grid_counts_and_status(qtbot, photos_dir):
     window.filter_bar._emit_if_changed()
     assert window.photos == []
     assert "No photos match" in window.grid._empty_text
+    assert window.no_results.isVisible()
+    window.no_results.button.click()  # Clear filters
+    wait_loaded(qtbot, window)
+    assert window.filter_bar.filter().is_empty and len(window.photos) == 10
+    assert not window.no_results.isVisible()
 
     window.filter_bar.clear()
     wait_loaded(qtbot, window)

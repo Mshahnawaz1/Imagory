@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 from imagory import db
 from imagory.faces import client, extension
 from imagory.ui.cleanup_wizard import format_bytes
+from imagory.ui.dialogs import confirm_destructive
 from imagory.ui.faces_thread import delete_all_face_data, read_counts
 
 if TYPE_CHECKING:
@@ -383,7 +384,7 @@ class FacesSection(QWidget):
         )
 
     def uninstall(self) -> None:
-        if not self.confirm("Uninstall extension", f"Uninstall the extension?\n\n{UNINSTALL_NOTE}"):
+        if not confirm_destructive(self, "Uninstall the extension?", UNINSTALL_NOTE, "Uninstall"):
             return
         self._start(
             lambda: extension.uninstall(self.library_root),
@@ -439,14 +440,14 @@ class FacesSection(QWidget):
 
     def delete_face_data(self) -> None:
         text = (
-            "Delete all face data?\n\nThis deletes every face Imagory found and the face "
-            "pictures it made. Your photos stay, and so do people from Takeout or added by you."
+            "This deletes every face Imagory found and the face pictures it made. Your photos "
+            "stay, and so do people from Takeout or added by you."
         )
         names = self.faces.face_only_people()
         if names:
             text += "\n\nThese people were only found through faces and will be deleted:\n"
             text += "\n".join(names)
-        if not self.confirm("Delete all face data", text):
+        if not confirm_destructive(self, "Delete all face data?", text, "Delete face data"):
             return
         self._start(
             lambda: delete_all_face_data(self.library_root), "Deleting face data…", self._deleted

@@ -67,6 +67,12 @@ def fake(monkeypatch, tmp_path):
         return f.answer
 
     monkeypatch.setattr(QMessageBox, "question", question)
+
+    def destructive(parent, title, text, action):
+        f.asked.append(f"{title}\n\n{text}")
+        return f.answer == YES
+
+    monkeypatch.setattr(faces_section, "confirm_destructive", destructive)
     monkeypatch.setattr(
         faces_section.QFileDialog, "getOpenFileName", lambda *a, **k: (str(tmp_path / "x.zip"), "")
     )

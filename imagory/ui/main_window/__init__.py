@@ -16,7 +16,6 @@ from imagory.ui.main_window.window import (
     PAGE_SETTINGS,
     PAGE_SOURCES,
     PAGE_VIEWER,
-    EmptyPage,
     MainWindow,
 )
 
@@ -32,7 +31,6 @@ __all__ = [
     "AlbumsController",
     "CleanedAdd",
     "CleanupController",
-    "EmptyPage",
     "FaceGroupsController",
     "FacesController",
     "MainWindow",

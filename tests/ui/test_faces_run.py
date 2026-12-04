@@ -56,6 +56,12 @@ def boxes(monkeypatch):
 
     for kind in seen:
         monkeypatch.setattr(QMessageBox, kind, staticmethod(recorder(kind)))
+
+    def destructive(parent, title, text, action):
+        seen["question"].append((title, text))
+        return True
+
+    monkeypatch.setattr(faces_section, "confirm_destructive", destructive)
     return seen
 
 
