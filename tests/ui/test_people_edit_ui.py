@@ -43,7 +43,7 @@ def shown(window, qtbot, name):
 
 
 def test_add_selection_to_a_new_person(window, qtbot, answers):
-    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(0)
     window.grid.click(1, Qt.KeyboardModifier.ShiftModifier)
     answers["name"] = " Dana "
     window.people.add_action.trigger()
@@ -57,7 +57,7 @@ def test_remove_selection_from_the_shown_person(window, qtbot, answers):
     window.refresh_sidebar()
     shown(window, qtbot, "Anna")
     assert len(window.photos) == 2
-    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(0)
     assert window.people.remove_action.isEnabled()
     window.people.remove_action.trigger()
     wait_loaded(qtbot, window)
@@ -111,7 +111,7 @@ def test_reset_from_the_sources_dialog(window, qtbot, answers):
 def test_people_edits_are_locked_while_busy(window, monkeypatch, answers):
     tag(window.conn, "0.jpg", "Anna")
     window.refresh_sidebar()
-    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(0)
     assert window.people.add_action.isEnabled()
     monkeypatch.setattr(mw.MainWindow, "cleaning", property(lambda self: True))
     window.update_actions()

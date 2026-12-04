@@ -44,7 +44,7 @@ def test_add_show_and_remove_selection(window, qtbot):
     album_id = db.create_album(conn, "Best")
     assert not window.add_to_album_action.isEnabled()  # nothing selected
 
-    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(0)
     window.grid.click(2, Qt.KeyboardModifier.ShiftModifier)
     assert window.add_to_album_action.isEnabled()
     chosen = window.selected_photo_ids()
@@ -59,7 +59,7 @@ def test_add_show_and_remove_selection(window, qtbot):
     assert window.header.title.text() == "Best" and window.header.breadcrumb.isVisible()
     assert window.header.count.text() == "3 photos"
 
-    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(0)
     assert window.remove_from_album_action.isEnabled()
     removed = window.photos[0].photo_id
     window.remove_selection_from_album()
@@ -87,7 +87,7 @@ def test_album_view_combines_with_the_filter(window, qtbot):
 
 
 def test_context_menu_and_albums_menu(window):
-    window.grid.click(1, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(1)
     menu = window.build_grid_menu()
     assert [a.text() for a in menu.actions()] == ["Add to album…", "Add to person…"]
     album_id = db.create_album(window.conn, "Trip")
@@ -99,7 +99,7 @@ def test_context_menu_and_albums_menu(window):
 
 
 def test_album_actions_are_disabled_while_scanning(window, monkeypatch):
-    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(0)
     assert window.add_to_album_action.isEnabled()
     assert window.manage_albums_action.isEnabled()
     monkeypatch.setattr(mw.MainWindow, "scanning", property(lambda self: True))

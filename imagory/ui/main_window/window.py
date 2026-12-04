@@ -742,8 +742,7 @@ class MainWindow(QMainWindow):
         index = self.grid.index_at(pos)
         if index is None:
             return
-        if not self.grid.is_selected(index):
-            self.grid.click(index, Qt.KeyboardModifier.NoModifier)
+        self.grid.ensure_selected(index)
         menu = self.build_grid_menu(index)
         menu.exec(self.grid.viewport().mapToGlobal(pos))
         menu.deleteLater()

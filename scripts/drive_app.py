@@ -164,7 +164,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
 
     window.filter_bar.clear()
     yield from until(lambda: window.grid_source.complete)
-    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(0)
     window.grid.click(1, Qt.KeyboardModifier.ShiftModifier)
     on_modal(type_text("05-add-to-person", "Zed"))
     window.people.add_action.trigger()
@@ -179,7 +179,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     window.show_person(a.id)
     yield from until(lambda: window.grid_source.complete)
     before = len(window.photos)
-    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(0)
     window.people.remove_action.trigger()
     yield from until(lambda: window.grid_source.complete)
     check(len(window.photos) == before - 1, "Remove from person drops one photo")

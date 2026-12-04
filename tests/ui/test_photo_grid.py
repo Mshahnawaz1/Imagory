@@ -160,8 +160,9 @@ def test_click_ctrl_shift_and_select_all(qtbot, grid):
     seen = []
     grid.selection_changed.connect(lambda: seen.append(grid.selected_indexes()))
     grid.set_data_source(ListSource([((2020, 2, 1), 10), ((2020, 1, 1), 10)]))
-    click(qtbot, grid, 3)
-    assert grid.selected_indexes() == [3] and grid.current_index() == 3
+    click(qtbot, grid, 3)  # a plain click only focuses
+    assert grid.selected_indexes() == [] and grid.current_index() == 3
+    click(qtbot, grid, 3, CTRL)
     click(qtbot, grid, 5, CTRL)
     assert grid.selected_indexes() == [3, 5]
     click(qtbot, grid, 3, CTRL)
@@ -172,8 +173,8 @@ def test_click_ctrl_shift_and_select_all(qtbot, grid):
     assert grid.selected_indexes() == list(range(3, 9))
     click(qtbot, grid, 15, CTRL | SHIFT)  # Ctrl+Shift adds the range
     assert grid.selected_indexes() == list(range(3, 16))
-    click(qtbot, grid, 1)
-    assert grid.selected_indexes() == [1]
+    click(qtbot, grid, 1)  # a plain click clears the selection
+    assert grid.selected_indexes() == [] and grid.current_index() == 1
     qtbot.keyClick(grid, Qt.Key.Key_A, CTRL)
     assert grid.selected_count() == 20
     # Clicking the empty header area clears the selection.
@@ -198,9 +199,11 @@ def test_check_circle_starts_selection_mode(qtbot, grid):
     paint(grid)
     qtbot.keyClick(grid, Qt.Key.Key_Escape)
     assert grid.selected_count() == 0 and not grid.selection_mode
-    click(qtbot, grid, 4)  # outside selection mode: as before
-    click(qtbot, grid, 6)
-    assert grid.selected_indexes() == [6]
+    click(qtbot, grid, 4)  # outside selection mode: focus only
+    assert grid.selected_indexes() == [] and grid.current_index() == 4
+    grid.ensure_selected(6)  # a right-click selects
+    grid.ensure_selected(6)
+    assert grid.selected_indexes() == [6] and not grid.selection_mode
     # Unselecting the last photo ends selection mode.
     qtbot.mouseClick(
         grid.viewport(),
@@ -233,15 +236,15 @@ def test_activation_by_double_click_and_enter(qtbot, grid):
 def test_arrow_keys_move_and_extend(qtbot, grid):
     grid.set_data_source(ListSource([((2020, 2, 1), 30), ((2020, 1, 1), 10)]))
     qtbot.keyClick(grid, Qt.Key.Key_Right)
-    assert grid.current_index() == 0 and grid.selected_indexes() == [0]
+    assert grid.current_index() == 0 and grid.selected_indexes() == []
     qtbot.keyClick(grid, Qt.Key.Key_Right)
-    assert grid.selected_indexes() == [1]
+    assert grid.current_index() == 1
     below = grid.grid_layout.step(1, "down")
     assert below > 1
     qtbot.keyClick(grid, Qt.Key.Key_Down, SHIFT)
     assert grid.selected_indexes() == list(range(1, below + 1))
     qtbot.keyClick(grid, Qt.Key.Key_End)
-    assert grid.current_index() == 39 and grid.selected_indexes() == [39]
+    assert grid.current_index() == 39 and grid.selected_indexes() == []
     # The last item is scrolled into view.
     assert grid.visual_rect(39).bottom() <= grid.viewport().height()
 

@@ -336,7 +336,7 @@ def test_items_inserted_keeps_selection_current_and_top_item(qtbot):
     widget.show()
     source = ListSource(500)
     widget.set_data_source(source)
-    widget.click(10, Qt.KeyboardModifier.NoModifier)
+    widget.click(10, Qt.KeyboardModifier.ControlModifier)
     widget.click(300, Qt.KeyboardModifier.ControlModifier)
     widget.scroll_to(200, at_top=True)
     top = widget.visible_range()[0]
@@ -406,7 +406,7 @@ def test_window_shows_month_sections_selection_and_viewer(qtbot, many, no_dialog
 
     # Selection: click, Ctrl-click, Shift-click, Ctrl+A; the header counts it.
     window.grid.setFocus()
-    window.grid.click(2, Qt.KeyboardModifier.NoModifier)
+    window.grid.click(2, Qt.KeyboardModifier.NoModifier)  # focus: the range starts here
     window.grid.click(4, Qt.KeyboardModifier.ShiftModifier)
     window.grid.click(9, Qt.KeyboardModifier.ControlModifier)
     assert window.grid.selected_indexes() == [2, 3, 4, 9]
@@ -431,7 +431,7 @@ def test_window_shows_month_sections_selection_and_viewer(qtbot, many, no_dialog
     qtbot.keyClick(window.viewer, Qt.Key.Key_Escape)
     assert window.pages.currentIndex() == mw.PAGE_GRID
     assert window.grid.current_index() == 8
-    assert window.grid.selected_indexes() == [8]
+    assert window.grid.selected_count() == 40  # kept through the viewer
 
     # Enter opens the current photo.
     qtbot.keyClick(window.grid, Qt.Key.Key_Return)

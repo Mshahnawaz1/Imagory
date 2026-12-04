@@ -179,7 +179,7 @@ def _text(widget) -> str | None:
 def test_selection_turns_the_header_into_the_action_bar(window):
     header = window.header
     assert not header.in_selection_mode()
-    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(0)
     window.grid.click(1, Qt.KeyboardModifier.ShiftModifier)
     assert header.in_selection_mode() and header.selected_label.text() == "2 selected"
     header.clear_button.click()

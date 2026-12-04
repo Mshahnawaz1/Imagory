@@ -703,12 +703,12 @@ class PhotoGrid(QAbstractScrollArea):
         return self._current
 
     def set_current_index(self, index: int) -> None:
-        """Make ``index`` current and the only selected item, unless it already is
-        current (then the selection is kept), and scroll it into view."""
+        """Focus ``index`` and scroll it into view. The selection is kept."""
         if not 0 <= index < self.count():
             return
         if index != self._current:
-            self.click(index, Qt.KeyboardModifier.NoModifier)
+            self._anchor = index
+            self._set_current(index)
         self.scroll_to(index)
 
     def is_selected(self, index: int) -> bool:
@@ -756,8 +756,8 @@ class PhotoGrid(QAbstractScrollArea):
         self._selected[lo : hi + 1] = b"\x01" * (hi - lo + 1)
 
     def click(self, index: int | None, modifiers: Qt.KeyboardModifier) -> None:
-        """Apply a click with the usual file-manager rules (also used by keyboard moves).
-        In selection mode a plain click toggles, like Ctrl-click."""
+        """Apply a click (also used by keyboard moves). A plain click only focuses, and
+        clears any selection; in selection mode it toggles, like Ctrl-click."""
         if index is None:
             if not modifiers & (_CTRL | _SHIFT):
                 self.clear_selection()
@@ -770,8 +770,7 @@ class PhotoGrid(QAbstractScrollArea):
             if not self._selected.count(1):
                 self._selection_mode = False
         else:
-            self._selected = bytearray(self.count())
-            self._selected[index] = 1
+            self._reset_selection()
             self._anchor = index
         self._set_current(index)
         self.viewport().update()
@@ -780,6 +779,15 @@ class PhotoGrid(QAbstractScrollArea):
     def toggle(self, index: int) -> None:
         """The ◯ of a photo: select or unselect it and start selection mode."""
         self._selection_mode = True
+        self.click(index, _CTRL)
+
+    def ensure_selected(self, index: int) -> None:
+        """Select ``index`` for an action on it (right-click). A selected photo keeps the
+        selection; otherwise it replaces it, or joins it in selection mode."""
+        if self.is_selected(index):
+            return
+        if not self._selection_mode:
+            self._reset_selection()
         self.click(index, _CTRL)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
