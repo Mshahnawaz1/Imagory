@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from imagory import db, paths, preferences, thumbs
-from imagory.ui import empty_state
+from imagory.ui import empty_state, tab_order
 from imagory.ui.activity import Activity
 from imagory.ui.albums import AddToAlbumDialog
 from imagory.ui.filter_bar import FilterBar
@@ -325,6 +325,11 @@ class MainWindow(QMainWindow):
             self.show_albums_page()
         else:
             self.show_people_page()
+
+    def focusNextPrevChild(self, forward: bool) -> bool:
+        """Tab moves through the sidebar, the header, then the page and its info panel."""
+        tab_order.chain(self.sidebar, self.header, self.filter_bar, self.pages)
+        return super().focusNextPrevChild(forward)
 
     # --- grid ---------------------------------------------------------------------------
 

@@ -74,6 +74,7 @@ class FilterBar(QWidget):
 
         self._text = QLineEdit()
         self._text.setPlaceholderText("Search")
+        self._text.setAccessibleName("Search photos")
         self._text.setToolTip("Search file names, folders, people and captions")
         self._text.setMinimumWidth(80)
         self._text.setMaximumWidth(220)
@@ -92,6 +93,7 @@ class FilterBar(QWidget):
         self._source_button.setMenu(self._source_menu)
 
         self._folder = QComboBox()
+        self._folder.setAccessibleName("Folder")
         self._folder.setToolTip("Only photos in this folder and its subfolders")
         self._folder.setMinimumContentsLength(8)
         self._folder.setSizeAdjustPolicy(
@@ -100,6 +102,7 @@ class FilterBar(QWidget):
         self._folder.currentIndexChanged.connect(self._on_changed)
 
         self._person = QComboBox()
+        self._person.setAccessibleName("Person")
         self._person.setToolTip("Only photos tagged with this person (from Google Takeout)")
         self._person.setMinimumContentsLength(8)
         self._person.setSizeAdjustPolicy(
@@ -309,6 +312,7 @@ class FilterBar(QWidget):
     def _make_date_edit(self, tooltip: str, unset: str) -> QDateEdit:
         edit = QDateEdit()
         edit.setCalendarPopup(True)
+        edit.setAccessibleName(tooltip)
         edit.setDisplayFormat("yyyy-MM-dd")
         edit.setMinimumDate(NO_DATE)
         edit.setSpecialValueText(unset)
@@ -370,6 +374,9 @@ class FilterBar(QWidget):
         while self._chip_row.count():
             widget = self._chip_row.takeAt(0).widget()
             if widget is not None and widget is not self._clear:
+                # Hidden first: a chip added just now still has a show queued by the layout,
+                # which would open the orphan as a window of its own.
+                widget.hide()
                 widget.setParent(None)
                 widget.deleteLater()
         chips = self._active_chips()
@@ -377,6 +384,7 @@ class FilterBar(QWidget):
             chip = QPushButton(f"{text}  ✕")
             chip.setObjectName("chip")
             chip.setToolTip("Remove this filter")
+            chip.setAccessibleName(f"Remove filter: {text}")
             chip.setCursor(Qt.CursorShape.PointingHandCursor)
             chip.clicked.connect(remove)
             self._chip_row.addWidget(chip)
@@ -385,6 +393,7 @@ class FilterBar(QWidget):
         self.setVisible(self._shown and bool(chips))
         if self._button is not None:
             self._button.setText(f"Filter ({len(chips)})" if chips else "Filter")
+            self._button.setAccessibleName(self._button.text())  # with the count
 
     def _active_chips(self) -> list[tuple[str, Callable[[], None]]]:
         chips: list[tuple[str, Callable[[], None]]] = []

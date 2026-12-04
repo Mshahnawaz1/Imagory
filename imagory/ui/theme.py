@@ -231,6 +231,8 @@ QToolButton:disabled {{ color: {t.text_disabled}; background: transparent; }}
 QToolButton#filter-source, QToolButton[variant="secondary"] {{
     background: {t.surface}; border: 1px solid {t.border_control};
     color: {t.text}; padding: 4px 10px; }}
+QToolButton#filter-source:focus, QToolButton[variant="secondary"]:focus {{
+    border: 2px solid {t.focus}; padding: 3px 9px; }}
 QToolButton::menu-indicator {{ image: none; }}
 QToolButton#tile-menu {{ background: {t.photo_overlay}; border-radius: 14px; padding: 0; }}
 QToolButton#tile-menu:hover {{ background: {t.photo_canvas}; }}
@@ -253,7 +255,7 @@ QPushButton:default:pressed, QPushButton#primary:pressed,
 QPushButton[variant="primary"]:pressed {{
     background: {t.accent_pressed}; border-color: {t.accent_pressed}; }}
 QPushButton:default:focus, QPushButton#primary:focus, QPushButton[variant="primary"]:focus {{
-    border: 2px solid {t.focus}; }}
+    border: 2px dashed {t.on_accent}; }} /* a focus-coloured ring would vanish into the fill */
 QPushButton:default:disabled, QPushButton#primary:disabled,
 QPushButton[variant="primary"]:disabled {{
     background: {t.surface_inset}; color: {t.text_disabled}; border-color: {t.surface_inset}; }}
@@ -296,7 +298,8 @@ QTabBar::tab {{ background: transparent; color: {t.text_secondary}; padding: 8px
     border: 0; border-bottom: 2px solid transparent; }}
 QTabBar::tab:hover {{ background: {t.hover}; }}
 QTabBar::tab:selected {{ color: {t.text}; border-bottom: 2px solid {t.accent}; }}
-QTabBar::tab:focus {{ border-bottom: 2px solid {t.focus}; }}
+QTabBar::tab:selected:focus {{ border: 2px solid {t.focus}; border-radius: 6px;
+    padding: 6px 12px; }}
 QTabWidget::pane {{ border: 0; border-top: 1px solid {t.border_subtle}; }}
 
 QLineEdit, QComboBox, QDateEdit, QSpinBox, QPlainTextEdit, QTextEdit {{
@@ -333,6 +336,8 @@ QCheckBox::indicator:hover, QRadioButton::indicator:hover {{ background: {t.hove
 QCheckBox::indicator:checked, QRadioButton::indicator:checked {{ background: {t.accent};
     border-color: {t.accent}; }}
 QCheckBox::indicator:focus, QRadioButton::indicator:focus {{ border: 2px solid {t.focus}; }}
+QCheckBox::indicator:checked:focus, QRadioButton::indicator:checked:focus {{
+    border: 2px solid {t.text}; }}
 QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {{
     border-color: {t.border_subtle}; background: {t.surface}; }}
 
@@ -357,6 +362,7 @@ QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 
 QListWidget, QTableWidget, QTreeWidget {{ background: {t.surface};
     border: 1px solid {t.border_subtle}; border-radius: 6px; outline: 0; }}
+QListWidget:focus, QTableWidget:focus, QTreeWidget:focus {{ border: 2px solid {t.focus}; }}
 QListWidget::item {{ padding: 4px 6px; border-radius: 6px; }}
 QListWidget::item:hover {{ background: {t.hover}; }}
 QListWidget::item:selected {{ background: {t.selected}; color: {t.selected_text}; }}
@@ -379,7 +385,8 @@ QLabel#card-heading, QLabel#dialog-title,
 QMessageBox[confirm="true"] QLabel#qt_msgbox_label {{ font-size: 16px; font-weight: 600; }}
 QMessageBox[confirm="true"] QLabel#qt_msgbox_informativelabel {{ min-width: 320px; }}
 QLabel#card-subheading {{ font-weight: 600; }}
-QFrame#activity {{ border-radius: 6px; }}
+QFrame#activity {{ border: 2px solid transparent; border-radius: 6px; }}
+QFrame#activity:focus {{ border-color: {t.focus}; }}
 QFrame#activity:hover {{ background: {t.hover}; }}
 QProgressBar#activity-bar {{ border: 0; border-radius: 2px; background: {t.surface_inset}; }}
 QProgressBar#activity-bar::chunk {{ background: {t.accent}; border-radius: 2px; }}

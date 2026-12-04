@@ -83,7 +83,10 @@ def test_wrong_types_fall_back_per_key_and_unknown_keys_are_ignored(caplog):
 def test_interface_size_scales_qt_unless_already_set(monkeypatch):
     from imagory.app import apply_interface_size
 
-    monkeypatch.delenv("QT_SCALE_FACTOR", raising=False)
+    # Set first, so the teardown puts the variable back as it was. (Deleting an unset variable
+    # records nothing, and a leaked scale factor then reaches the QApplication of later tests.)
+    monkeypatch.setenv("QT_SCALE_FACTOR", "")
+    monkeypatch.delenv("QT_SCALE_FACTOR")
     apply_interface_size(130)
     assert os.environ["QT_SCALE_FACTOR"] == "1.3"
     apply_interface_size(115)  # a scale already set (by the user) wins

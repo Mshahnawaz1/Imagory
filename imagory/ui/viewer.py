@@ -391,6 +391,16 @@ class _OverlayBar(QWidget):
         QPainter(self).fillRect(self.rect(), colour)
 
 
+class _OverlayButton(QPushButton):
+    """A button over the photo. Left and Right stay the viewer's, even while it has the focus."""
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right):
+            event.ignore()
+        else:
+            super().keyPressEvent(event)
+
+
 def _rgba(hex_colour: str, alpha: float) -> str:
     c = QColor(hex_colour)
     return f"rgba({c.red()}, {c.green()}, {c.blue()}, {alpha})"
@@ -484,12 +494,12 @@ class PhotoViewer(QWidget):
     # --- overlay: the bar and the arrows fade out when nothing happens ---------------------
 
     def _button(self, icon_name: str, name: str, tip: str) -> QPushButton:
-        button = QPushButton(self.bar)
+        button = _OverlayButton(self.bar)
         button.setProperty("overlay", "button")
         button.setProperty("icon_name", icon_name)
         button.setToolTip(tip)
         button.setAccessibleName(name)
-        button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # keep the arrow keys in the viewer
+        button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click keeps the keys in the viewer
         return button
 
     def _overlay_widgets(self) -> tuple[QWidget, ...]:
@@ -543,11 +553,18 @@ class PhotoViewer(QWidget):
         self._fade.start()
 
     def _fade_out(self) -> None:
-        hovered = any(w.underMouse() for w in self._overlay_widgets())
-        if hovered or self.more_menu.isVisible():
+        focus = self.window().focusWidget()
+        used = any(
+            w.underMouse() or w is focus or w.isAncestorOf(focus) for w in self._overlay_widgets()
+        )
+        if used or self.more_menu.isVisible():
             self._idle.start()  # the user is using it
             return
         self._animate_to(0.0)
+
+    def focusNextPrevChild(self, forward: bool) -> bool:
+        self.wake_overlay()  # Tab reaches the overlay's buttons, so they have to be there
+        return super().focusNextPrevChild(forward)
 
     def _on_fade_finished(self) -> None:
         if self._fade.endValue() == 0.0:
@@ -589,10 +606,13 @@ class PhotoViewer(QWidget):
             f"QPushButton[overlay]:pressed {{ background: {_rgba(ink, 0.24)}; }}"
             f"QPushButton[overlay]:checked {{ background: {_rgba(t.photo_accent, 0.28)};"
             f" color: {t.photo_accent}; }}"
+            f"QPushButton[overlay]:focus {{ border: 2px solid {t.photo_accent};"
+            f" padding: 0 6px; }}"
             f"QPushButton[overlay]:disabled {{ color: {_rgba(ink, 0.4)}; }}"
             f'QPushButton[overlay="arrow"] {{ background: {_rgba(t.photo_overlay, 0.82)};'
             f" border-radius: {ARROW_SIZE // 2}px; padding: 0; }}"
             f'QPushButton[overlay="arrow"]:hover {{ background: {t.photo_overlay}; }}'
+            f'QPushButton[overlay="arrow"]:focus {{ padding: 0; }}'
             f"QLabel {{ background: transparent; color: {ink}; }}"
         )
         for button in self.stage.findChildren(QPushButton):

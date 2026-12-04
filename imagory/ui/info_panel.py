@@ -258,7 +258,7 @@ class InfoPanel(QWidget):
         self.details.linkHovered.connect(self._show_origins)
         self.reveal_button = QPushButton("Show in folder", self)
         self.reveal_button.setProperty("variant", "secondary")
-        self.reveal_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.reveal_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click keeps the focus
         self.reveal_button.clicked.connect(self._reveal)
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
@@ -306,6 +306,7 @@ class InfoPanel(QWidget):
                 f"QPushButton {{ background: transparent; color: {t.photo_overlay_text};"
                 f" border: 1px solid {text}; border-radius: 6px; padding: 6px 12px; }}"
                 f"QPushButton:hover {{ background: {t.photo_canvas}; }}"
+                f"QPushButton:focus {{ border: 2px solid {t.photo_accent}; padding: 5px 11px; }}"
                 f"QPushButton:disabled {{ color: {muted}; border-color: {muted}; }}"
             )
 

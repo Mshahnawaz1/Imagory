@@ -127,7 +127,13 @@ class CoverTile(QWidget):
                 self.menu_button.mapToGlobal(self.menu_button.rect().bottomLeft())
             )
         )
+        self.menu_button.installEventFilter(self)
         self.menu_button.hide()
+
+    def eventFilter(self, watched, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.FocusOut:  # ⋯ goes once the focus has left the tile
+            self.menu_button.setVisible(self.hasFocus() or self.underMouse())
+        return False
 
     def open_menu(self, pos: QPoint) -> None:
         raise NotImplementedError
@@ -180,7 +186,7 @@ class CoverTile(QWidget):
         super().focusInEvent(event)
 
     def focusOutEvent(self, event) -> None:
-        self.menu_button.setVisible(self.underMouse())
+        self.menu_button.setVisible(self.underMouse() or self.menu_button.hasFocus())
         super().focusOutEvent(event)
 
 
@@ -288,6 +294,7 @@ class _PeopleList(QScrollArea):
         super().__init__(parent)
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Tab goes to the tiles
         content = QWidget(self)
         self.empty = QLabel(content)
         self.empty.setObjectName("muted")

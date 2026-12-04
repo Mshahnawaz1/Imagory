@@ -75,6 +75,7 @@ class SettingsPage(QWidget):
 
         self.scroll = scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
+        scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Tab goes to the controls in it
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidget(content)
         outer = QVBoxLayout(self)
@@ -113,6 +114,7 @@ class SettingsPage(QWidget):
         font_row = QHBoxLayout()
         font_row.addWidget(QLabel("Font"))
         self.font_combo = QComboBox()
+        self.font_combo.setAccessibleName("Font")
         self.font_combo.addItems(FONT_CHOICES)
         if prefs.font in FONT_CHOICES:
             self.font_combo.setCurrentText(prefs.font)
@@ -124,6 +126,7 @@ class SettingsPage(QWidget):
         size_row = QHBoxLayout()
         size_row.addWidget(QLabel("Interface size"))
         self.size_combo = QComboBox()
+        self.size_combo.setAccessibleName("Interface size")
         for percent in preferences.INTERFACE_SIZES:
             self.size_combo.addItem(f"{percent} %", percent)
         self.size_combo.setCurrentIndex(max(0, self.size_combo.findData(prefs.interface_size)))

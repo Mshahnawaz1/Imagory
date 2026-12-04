@@ -970,6 +970,9 @@ class PhotoGrid(QAbstractScrollArea):
         return super().viewportEvent(event)
 
     def focusInEvent(self, event) -> None:
+        tabbed = (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason)
+        if event.reason() in tabbed and self._current < 0 and self.count():
+            self._set_current(self.visible_range()[0])  # so the focus ring has a photo
         self._update_item(self._current)
         super().focusInEvent(event)
 
