@@ -81,8 +81,8 @@ starts. The log at the bottom is the hand-off.
 | 3a | F1 Filter popover, header chips, selection action bar | Sonnet | `feat/ui-filters` | L3 | [x] |
 | 3a | V1 viewer: overlay bar, hover arrows, info panel restyle | Sonnet | `feat/ui-viewer` | L3 | [x] |
 | 3a | K1 Faces dialog becomes the Settings › Face recognition section | Sonnet | `feat/ui-faces-settings` | L3 | [x] |
-| 3b | G2 grid: justified layout in the grid, day groups, sticky month, scrubber, hover check, Ctrl+scroll, info panel in the grid | **Opus** | `feat/ui-grid` | L3, G1 | [ ] |
-| 3 | L4 merge wave 3, window wiring | Lead | `feat/ui-revamp` | F1, V1, K1, G2 | [ ] |
+| 3b | G2 grid: justified layout in the grid, day groups, sticky month, scrubber, hover check, Ctrl+scroll, info panel in the grid | **Opus** | `feat/ui-grid` | L3, G1 | [x] |
+| 3 | L4 merge wave 3, window wiring | Lead | `feat/ui-revamp` | F1, V1, K1, G2 | [x] |
 | 4 | N1 People: tabs, round tiles, breadcrumb, Faces section | Sonnet | `feat/ui-people` | L4 | [ ] |
 | 4 | N2 Albums page | Sonnet | `feat/ui-albums` | L4 | [ ] |
 | 4 | N3 Sources page | Sonnet | `feat/ui-sources` | L4 | [ ] |
@@ -244,12 +244,12 @@ Owns `ui/faces_dialog.py` (becomes a section widget) and `ui/main_window/faces.p
 ### G2 grid (Opus, `feat/ui-grid`)
 Owns `ui/photo_grid.py`, `ui/grid.py`, `db/grid.py` (only if a per-day aspect query is needed)
 and their tests.
-- [ ] Switch to `JustifiedLayout`, remove `GridLayout` and captions
-- [ ] Day headers, a sticky month header and the year scrubber, all painted
-- [ ] Hover ◯, selection mode, the new selected and focus rings, fade-in on load
-- [ ] Ctrl+scroll, Ctrl+= / − / 0 for the thumbnail size, saved through preferences
-- [ ] Host the info panel (V1's widget) on the right, toggled with ⓘ and `I`
-- [ ] Measure 100k open and scroll against the current build (`make_fake_library.py`), and
+- [x] Switch to `JustifiedLayout`, remove `GridLayout` and captions
+- [x] Day headers, a sticky month header and the year scrubber, all painted
+- [x] Hover ◯, selection mode, the new selected and focus rings, fade-in on load
+- [x] Ctrl+scroll, Ctrl+= / − / 0 for the thumbnail size, saved through preferences
+- [x] Host the info panel (V1's widget) on the right, toggled with ⓘ and `I`
+- [x] Measure 100k open and scroll against the current build (`make_fake_library.py`), and
   report the numbers
 
 ## Wave 4
@@ -315,6 +315,14 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 - **Filter popover:** a `QMenu` with a `QWidgetAction`; offscreen runs can't click into its
   nested popups. Try it by hand on a real display.
 
+- **Grid (G2):** `GridPage` (`ui/grid_page.py`) holds `.grid`, `.info` and `info_action` (`I`),
+  saves `info_open` and `thumb_size`; the panel hides under 940 px of page width. Sizes are
+  112/160/240 px row heights; thumbnails decode by height; cache 1000 items. Month counts are
+  summed from `db.day_counts`. Ctrl+= / − / 0 only work while the grid has focus. The
+  placeholder for a broken thumbnail still uses a fixed `QColor` (from the prototype).
+- **PRD/changelog (L6):** day counts, decode by height, the 1000-item cache, the scrubber kept
+  beside the scroll bar (mock-up), and the new 100k numbers below.
+
 ## Notes for later tasks (from wave 2)
 
 - **Interim homes to delete:** F1 removes `header.set_search_widget(filter_bar.toolbar_slot)`,
@@ -355,6 +363,12 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 
 ## Open questions
 
+- **G2 at 100k (WSL offscreen, before → after):** open 0.43 → 0.55 s, first thumbnails 0.47 →
+  0.58 s, wheel scroll 18 → 16 ms median, drag 42 → 29 ms, resize frame 20 → 44 ms median
+  (68 p95, repaint included; reflow alone 17–25 ms), a scan batch of 200 at 95k rows 27 →
+  101 ms, peak memory 322 → 350 MB. For the author: is a plain click selecting (today's
+  behaviour, kept) right, or should it only focus as the plan says? Are 100 ms scan batches
+  acceptable, or should the layout update incrementally?
 - Large thumbnails (240 px) in a narrow window reflow in ~65–95 ms at 100k photos (target 50).
   Lead's view: accept, batch resizes in G2, re-measure on Windows; a lazy per-month layout only
   if that proves too slow.
@@ -384,3 +398,4 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | Next: wave 3 (F1, V1, K1 Sonnet; G2 Opus), started in a fresh lead session | — |
 | 2026-12-04 | Wave 3 started: F1, V1, K1 (Sonnet) and G2 (Opus) spawned in their own worktrees. Contracts: the `InfoPanel` public API (`InfoPanel(parent)`, `set_info`, `reveal_requested`) stays so G2 can host it while V1 restyles it; window.py changes come back as patches for the lead | — |
 | 2026-12-04 | K1, V1, F1 merged and wired; README and site docs say Settings › instead of Help >. All tests pass; run-app (info, people) passes in both themes | 6548239 |
+| 2026-12-04 | G2 merged and wired (justified grid, sticky month, scrubber, grid info panel). 1228 passed, 1 skipped; run-app (people, info) passes in both themes. Wave 3 done; waiting for the author's screenshot review | — |
