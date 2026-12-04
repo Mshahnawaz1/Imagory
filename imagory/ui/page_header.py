@@ -137,6 +137,19 @@ class PageHeader(QWidget):
             layout.addWidget(widget)
             widget.show()
 
+    def add_button(self, button: QWidget) -> None:
+        """Add a page's own button before ⋯; the page shows and hides it."""
+        row = self.more_button.parentWidget().layout()
+        row.insertWidget(row.indexOf(self.more_button), button)
+        button.hide()
+
+    def add_icon_button(self, name: str, tip: str) -> QToolButton:
+        """Like :meth:`add_button`, for a new icon button in the header's style."""
+        button = _icon_button(self, name, tip)
+        self.add_button(button)
+        self._tint()
+        return button
+
     def set_menu(self, menu: QMenu | None) -> None:
         """The page's ⋯ menu; ``None`` hides ⋯."""
         self.more_button.setMenu(menu)

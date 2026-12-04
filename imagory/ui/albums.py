@@ -1,4 +1,4 @@
-"""Album dialogs (PRD §8.8): manage albums and add photos to one.
+"""Album dialogs (PRD §8.8): create, rename and delete an album, and add photos to one.
 
 The dialogs work on a database connection and photo ids only. They never touch photo files.
 """
@@ -28,17 +28,65 @@ from imagory import db
 _ID_ROLE = Qt.ItemDataRole.UserRole
 
 
-def _plural(n: int) -> str:
-    return f"{n} photo" if n == 1 else f"{n} photos"
+def counted(n: int, noun: str) -> str:
+    """ "1 album", "1,204 photos"."""
+    return f"{n:,} {noun}" if n == 1 else f"{n:,} {noun}s"
 
 
 def _label(album: db.Album) -> str:
-    return f"{album.name}  ({_plural(album.photo_count)})"
+    return f"{album.name}  ({counted(album.photo_count, 'photo')})"
 
 
 def _ask_name(parent: QWidget, title: str, text: str = "") -> str | None:
     name, ok = QInputDialog.getText(parent, title, "Album name:", text=text)
     return name.strip() if ok and name.strip() else None
+
+
+def create_album_interactive(conn: sqlite3.Connection, parent: QWidget) -> int | None:
+    """Ask for a name and create the album; its id, or None if nothing was created."""
+    name = _ask_name(parent, "New album")
+    if name is None:
+        return None
+    try:
+        return db.create_album(conn, name)
+    except db.AlbumNameError as exc:
+        QMessageBox.warning(parent, "New album", str(exc))
+        return None
+
+
+def rename_album_interactive(conn: sqlite3.Connection, album: db.Album, parent: QWidget) -> bool:
+    """Ask for a new name; True if the album was renamed."""
+    name = _ask_name(parent, "Rename album", album.name)
+    if name is None or name == album.name:
+        return False
+    try:
+        db.rename_album(conn, album.id, name)
+    except db.AlbumNameError as exc:
+        QMessageBox.warning(parent, "Rename album", str(exc))
+        return False
+    return True
+
+
+def delete_album_interactive(conn: sqlite3.Connection, album: db.Album, parent: QWidget) -> bool:
+    """Delete the album after a confirmation that the photos stay; True if it was deleted."""
+    box = QMessageBox(parent)
+    box.setIcon(QMessageBox.Icon.Question)
+    box.setWindowTitle("Delete album")
+    box.setTextFormat(Qt.TextFormat.PlainText)
+    box.setText(f"Delete the album “{album.name}”?")
+    box.setInformativeText(
+        "Only the album is removed. The photos stay in your library and on disk."
+    )
+    delete = box.addButton("Delete album", QMessageBox.ButtonRole.DestructiveRole)
+    delete.setProperty("variant", "destructive")
+    delete.style().polish(delete)  # it was styled before it had the property
+    box.setDefaultButton(box.addButton(QMessageBox.StandardButton.Cancel))
+    box.exec()
+    confirmed = box.clickedButton() is delete
+    box.deleteLater()
+    if confirmed:
+        db.delete_album(conn, album.id)
+    return confirmed
 
 
 class AlbumsDialog(QDialog):
@@ -182,7 +230,7 @@ class AddToAlbumDialog(QDialog):
         self.buttons.rejected.connect(self.reject)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(f"Add {_plural(len(self.photo_ids))} to:"))
+        layout.addWidget(QLabel(f"Add {counted(len(self.photo_ids), 'photo')} to:"))
         layout.addWidget(self.list)
         layout.addWidget(self.new_button)
         layout.addWidget(self.buttons)
@@ -202,15 +250,9 @@ class AddToAlbumDialog(QDialog):
         self.ok_button.setEnabled(bool(self.photo_ids) and self.list.currentItem() is not None)
 
     def create_album(self) -> None:
-        name = _ask_name(self, "New album")
-        if name is None:
-            return
-        try:
-            album_id = db.create_album(self.conn, name)
-        except db.AlbumNameError as exc:
-            QMessageBox.warning(self, "New album", str(exc))
-            return
-        self.refresh(select_id=album_id)
+        album_id = create_album_interactive(self.conn, self)
+        if album_id is not None:
+            self.refresh(select_id=album_id)
 
     def accept(self) -> None:
         item = self.list.currentItem()
@@ -219,8 +261,8 @@ class AddToAlbumDialog(QDialog):
         self.album_id = item.data(_ID_ROLE)
         self.added = db.add_photos_to_album(self.conn, self.album_id, self.photo_ids)
         self.already_present = len(self.photo_ids) - self.added
-        text = f"Added {_plural(self.added)} to '{item.text().rsplit('  (', 1)[0]}'."
+        text = f"Added {counted(self.added, 'photo')} to '{item.text().rsplit('  (', 1)[0]}'."
         if self.already_present:
-            text += f"\n{_plural(self.already_present)} already in the album."
+            text += f"\n{counted(self.already_present, 'photo')} already in the album."
         QMessageBox.information(self, "Add to album", text)
         super().accept()
