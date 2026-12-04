@@ -6,15 +6,16 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QPoint, QPointF, Qt  # noqa: E402
+from PySide6.QtCore import QPoint, QPointF, QSize, Qt  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QPixmap, QWheelEvent  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 from imagory.ui.grid_layout import month_label  # noqa: E402
 from imagory.ui.photo_grid import (  # noqa: E402
     CHECK_INSET,
     MONTH_HEADER_HEIGHT,
     THUMBNAIL_SIZES,
+    TOP_MARGIN,
     PhotoGrid,
     PooledThumbnailProvider,
     ThumbnailProvider,
@@ -407,3 +408,35 @@ def test_scrubber_jumps_to_a_year(qtbot, grid):
     # It hides when the photos span less than two screens.
     grid.set_data_source(ListSource([((2020, 1, 1), 5)]))
     assert grid._scrubber_rect().isNull()
+
+
+def test_top_widget_sits_above_the_photos_and_scrolls_with_them(grid):
+    grid.set_data_source(big_source())
+    plain = grid.visual_rect(0).top()
+
+    class Banner(QWidget):
+        tall = 100
+
+        def sizeHint(self):
+            return QSize(0, self.tall)
+
+    banner = Banner()
+    grid.set_top_widget(banner)
+    banner.show()
+    grid.fit_top_widget()
+    space = TOP_MARGIN + 100
+    assert banner.parentWidget() is grid.viewport() and banner.y() == TOP_MARGIN
+    assert grid.visual_rect(0).top() == plain + space
+    assert grid.index_at(grid.visual_rect(0).center()) == 0
+
+    grid.verticalScrollBar().setValue(1000)
+    assert banner.y() == TOP_MARGIN - 1000
+    seen = grid.visible_range()
+    banner.tall = 200  # grows out of view: the photos stay put
+    grid.fit_top_widget()
+    assert grid.scroll_y() == 1100 and grid.visible_range() == seen
+
+    banner.hide()
+    grid.fit_top_widget()
+    grid.verticalScrollBar().setValue(0)
+    assert grid.visual_rect(0).top() == plain

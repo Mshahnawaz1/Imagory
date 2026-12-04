@@ -1,25 +1,28 @@
-"""A person's face crops: the Faces strip above their grid and the Review suggestions dialog
-(face recognition plan, "Person view"). No database access: the window passes faces in and
-listens for what the user decided."""
+"""A person's face crops: the collapsible Faces section at the top of their photos and the
+Review suggestions dialog (face recognition plan, "Person view"). No database access: the
+window passes faces in and listens for what the user decided."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from html import escape
 
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
     QContextMenuEvent,
+    QIcon,
     QKeyEvent,
     QMouseEvent,
     QPainter,
     QPaintEvent,
     QPen,
+    QTransform,
 )
 from PySide6.QtWidgets import (
     QDialog,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -31,6 +34,8 @@ from PySide6.QtWidgets import (
 )
 
 from imagory.db import FaceCrop, PersonFace
+from imagory.ui import theme
+from imagory.ui.icons import icon
 from imagory.ui.people_page import draw_cover
 from imagory.ui.photo_grid import ThumbnailProvider
 
@@ -38,9 +43,7 @@ STRIP_CROP = 64
 SUGGESTED_CONFIRMED = 15  # confirmed faces that make matching reliable
 REVIEW_CROP, REVIEW_COLUMNS, PAGE_SIZE = 96, 7, 50
 RADIUS = 8
-# The answers keep their colours in both themes; the badge glyphs carry them for colour-blind users.
-_NO = QColor("#D2503C")
-_YES = QColor("#3E9B55")
+HEADER_HEIGHT = 44
 
 
 class _CropTile(QWidget):
@@ -78,7 +81,7 @@ class _CropTile(QWidget):
 
     def paint_focus(self, painter: QPainter, outline: QRectF) -> None:
         if self.hasFocus():
-            painter.setPen(QPen(self.palette().highlight().color(), 1, Qt.PenStyle.DotLine))
+            painter.setPen(QPen(QColor(theme.tokens().focus), 1, Qt.PenStyle.DashLine))
             painter.drawRoundedRect(outline.adjusted(4, 4, -4, -4), RADIUS, RADIUS)
 
 
@@ -94,7 +97,7 @@ class _StripCrop(_CropTile):
         painter = QPainter(self)
         outline = self.paint_crop(painter)
         if self.selected:
-            painter.setPen(QPen(self.palette().highlight().color(), 3))
+            painter.setPen(QPen(QColor(theme.tokens().accent), 3))
             painter.drawRoundedRect(outline.adjusted(1, 1, -1, -1), RADIUS, RADIUS)
         elif self.auto:
             pen = QPen(self.palette().placeholderText().color(), 1.5, Qt.PenStyle.DashLine)
@@ -103,8 +106,9 @@ class _StripCrop(_CropTile):
         self.paint_focus(painter, outline)
 
 
-class FacesStrip(QWidget):
-    """One row of the person's face crops above their grid. Hidden when there are none."""
+class FacesStrip(QFrame):
+    """The "Faces" section above a person's photos: a header with the counts, which opens one
+    row of their face crops and its actions. Collapsed at first; hidden without faces."""
 
     rejectRequested = Signal(list)  # face ids: "Not <name>"
     coverRequested = Signal(int)  # face id: "Use as cover"
@@ -113,48 +117,68 @@ class FacesStrip(QWidget):
     def __init__(self, crops: ThumbnailProvider, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("faces-strip")
+        self.setProperty("card", "true")
         self.crops = crops
         self._tiles: list[_StripCrop] = []
         self._anchor: int | None = None
         self._enabled = True
-        self.title = QLabel(self)
-        self.hint = QLabel(self)
+        self._suggestions: int | None = None
+        self.expanded = False
+        self.header_button = QPushButton(self)
+        self.header_button.setProperty("nav", "true")
+        self.header_button.setFixedHeight(HEADER_HEIGHT)
+        self.header_button.clicked.connect(lambda: self.set_expanded(not self.expanded))
+        self.body = QWidget(self)
+        self.hint = QLabel(self.body)
+        self.hint.setObjectName("muted")
         self.hint.setWordWrap(True)
-        self.reject_button = QPushButton(self)
-        self.reject_button.setToolTip("Take the selected faces off this person")
-        self.reject_button.clicked.connect(lambda: self.rejectRequested.emit(self.selected_ids()))
-        self.review_button = QPushButton("Review suggestions", self)
+        self.review_button = QPushButton("Review suggestions", self.body)
         self.review_button.setToolTip("Faces that look like this person, to confirm or reject")
         self.review_button.clicked.connect(self.reviewRequested)
+        self.reject_button = QPushButton(self.body)
+        self.reject_button.setToolTip("Take the selected faces off this person")
+        self.reject_button.clicked.connect(lambda: self.rejectRequested.emit(self.selected_ids()))
+        self.cover_button = QPushButton("Use as cover", self.body)
+        self.cover_button.setToolTip("Show the selected face as this person's picture")
+        self.cover_button.clicked.connect(lambda: self.coverRequested.emit(self.selected_ids()[0]))
         self._row = QHBoxLayout()
         self._row.setContentsMargins(0, 0, 0, 0)
-        self._row.setSpacing(6)
+        self._row.setSpacing(8)
         self._row.addStretch(1)
         row_holder = QWidget()
         row_holder.setLayout(self._row)
-        self.scroll = QScrollArea(self)
+        self.scroll = QScrollArea(self.body)
         self.scroll.setWidget(row_holder)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.scroll.setFixedHeight(STRIP_CROP + 22)  # room for the horizontal scroll bar
-        header = QHBoxLayout()
-        header.addWidget(self.title, 1)
-        header.addWidget(self.review_button)
-        header.addWidget(self.reject_button)
+        self.scroll.setFixedHeight(STRIP_CROP + 14)  # room for the horizontal scroll bar
+        for widget in (self.scroll.viewport(), row_holder):
+            widget.setAutoFillBackground(False)  # the card shows through
+        buttons = QHBoxLayout()
+        buttons.setSpacing(8)
+        for button in (self.review_button, self.reject_button, self.cover_button):
+            buttons.addWidget(button)
+        buttons.addStretch(1)
+        body = QVBoxLayout(self.body)
+        body.setContentsMargins(16, 4, 16, 16)
+        body.setSpacing(8)
+        body.addWidget(self.hint)
+        body.addWidget(self.scroll)
+        body.addLayout(buttons)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 6, 8, 2)
-        layout.setSpacing(4)
-        layout.addLayout(header)
-        layout.addWidget(self.hint)
-        layout.addWidget(self.scroll)
+        layout.setContentsMargins(1, 1, 1, 1)
+        layout.setSpacing(0)
+        layout.addWidget(self.header_button)
+        layout.addWidget(self.body)
+        self.set_expanded(False)
         self.setVisible(False)
         self._refresh_buttons()
-        crops.ready.connect(lambda _i: [t.update() for t in self._tiles])
+        crops.ready.connect(self._on_crop_ready)
 
     def set_person(self, name: str, faces: Sequence[PersonFace]) -> None:
-        """Show the faces; those still present stay selected (the strip is rebuilt after every
-        edit and grid reload)."""
+        """Show the faces; those still present stay selected (the section is rebuilt after
+        every edit and grid reload)."""
         kept = {t.crop.face_id for t in self._tiles if t.selected}
         anchor = self._tiles[self._anchor].crop.face_id if self._anchor is not None else None
         for tile in self._tiles:
@@ -169,8 +193,7 @@ class FacesStrip(QWidget):
             tile.clicked.connect(lambda mods, t=tile: self._on_click(t, mods))
             self._row.insertWidget(i, tile)
             self._tiles.append(tile)
-        self.title.setText(f"<b>Faces</b>&nbsp;&nbsp;{len(faces):,}")
-        self.reject_button.setText(f"Not {name}")
+        self.reject_button.setText(f"Not {name}".replace("&", "&&"))
         confirmed = sum(f.assignment == "confirmed" for f in faces)
         self.hint.setText(
             f"Confirm {SUGGESTED_CONFIRMED} faces for better matching ({confirmed} so far). "
@@ -178,12 +201,50 @@ class FacesStrip(QWidget):
         )
         self.hint.setVisible(confirmed < SUGGESTED_CONFIRMED)
         self.setVisible(bool(faces))
+        self._label_header()
         self._refresh_buttons()
+
+    def set_suggestions(self, count: int | None) -> None:
+        """How many faces Review suggestions would offer; None while that is not known."""
+        self._suggestions = count
+        self._label_header()
+
+    def set_expanded(self, expanded: bool) -> None:
+        self.expanded = expanded
+        self.body.setVisible(expanded)
+        self.header_button.setToolTip("Hide the faces" if expanded else "Show the faces")
+        self._tint()
 
     def set_actions_enabled(self, enabled: bool) -> None:
         """Edits are locked while results are applied."""
         self._enabled = enabled
         self._refresh_buttons()
+
+    def _label_header(self) -> None:
+        faces = len(self._tiles)
+        parts = ["Faces", "1 face" if faces == 1 else f"{faces:,} faces"]
+        if self._suggestions == 0:
+            parts.append("no suggestions")
+        elif self._suggestions == 1:
+            parts.append("1 suggestion to review")
+        elif self._suggestions is not None:
+            parts.append(f"{self._suggestions:,} suggestions to review")
+        self.header_button.setText("  ·  ".join(parts))
+
+    def _tint(self) -> None:
+        chevron = icon("chevron-right", theme.tokens().text_secondary, 16)
+        if self.expanded:  # points down
+            chevron = QIcon(chevron.pixmap(16, 16).transformed(QTransform().rotate(90)))
+        self.header_button.setIcon(chevron)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange and hasattr(self, "header_button"):
+            self._tint()
+
+    def _on_crop_ready(self, _index: int) -> None:
+        for tile in self._tiles:
+            tile.update()
 
     def tiles(self) -> list[_StripCrop]:
         return list(self._tiles)
@@ -217,7 +278,9 @@ class FacesStrip(QWidget):
         self._refresh_buttons()
 
     def _refresh_buttons(self) -> None:
-        self.reject_button.setEnabled(self._enabled and bool(self.selected_ids()))
+        selected = len(self.selected_ids())
+        self.reject_button.setEnabled(self._enabled and selected > 0)
+        self.cover_button.setEnabled(self._enabled and selected == 1)
         self.review_button.setEnabled(self._enabled)
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
@@ -248,7 +311,9 @@ class _ReviewCrop(_CropTile):
         painter = QPainter(self)
         outline = self.paint_crop(painter)
         if self.answer is not None:
-            colour = _YES if self.answer else _NO
+            t = theme.tokens()
+            # The tick and cross carry the answer for colour-blind users.
+            colour = QColor(t.success if self.answer else t.error)
             veil = QColor(colour)
             veil.setAlpha(60 if self.answer else 110)
             painter.setBrush(veil)
@@ -258,11 +323,8 @@ class _ReviewCrop(_CropTile):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(colour)
             painter.drawEllipse(badge)
-            painter.setPen(QColor("white"))
-            font = painter.font()
-            font.setBold(True)
-            painter.setFont(font)
-            painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, "✓" if self.answer else "✕")
+            mark = icon("check" if self.answer else "x", t.surface, 14)
+            mark.paint(painter, badge.toRect().adjusted(4, 4, -4, -4))
             painter.setBrush(Qt.BrushStyle.NoBrush)
         self.paint_focus(painter, outline)
 
@@ -291,7 +353,7 @@ class ReviewSuggestionsDialog(QDialog):
         self.busy.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty = QLabel(f"No more suggestions for {name}.", self)
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.empty.setStyleSheet("color: palette(placeholder-text);")
+        self.empty.setObjectName("muted")
         self.grid_holder = QWidget()
         self.grid = QGridLayout(self.grid_holder)
         self.grid.setSpacing(8)
@@ -315,7 +377,7 @@ class ReviewSuggestionsDialog(QDialog):
         for widget in (self.intro, self.busy, self.empty, self.scroll):
             layout.addWidget(widget)
         layout.addLayout(footer)
-        crops.ready.connect(lambda _i: [t.update() for t in self._tiles])
+        crops.ready.connect(self._on_crop_ready)  # a method, so it goes with the dialog
         self._refresh()
 
     def set_busy(self, text: str | None) -> None:
@@ -355,6 +417,10 @@ class ReviewSuggestionsDialog(QDialog):
         for widget in (self.intro, self.scroll, self.done_button):
             widget.setVisible(has)
         self.page_label.setText(f"Page {self._page + 1} of {self._pages()}" if has else "")
+
+    def _on_crop_ready(self, _index: int) -> None:
+        for tile in self._tiles:
+            tile.update()
 
     def _done(self) -> None:
         yes = [t.crop.face_id for t in self._tiles if t.answer is True]

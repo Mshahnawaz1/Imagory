@@ -1,5 +1,6 @@
 """The page header (docs/ui-revamp.md §3, §6.1): one 56 px row with the title and count, an
-optional breadcrumb, a slot for search, Filter, ⓘ and ⋯ (the page's own QMenu).
+optional breadcrumb (with a picture and one button beside the title), a slot for search,
+Filter, ⓘ and ⋯ (the page's own QMenu).
 
 While photos are selected it becomes the action bar: ✕, "3 selected" and the actions set with
 ``set_selection_actions``. No database access.
@@ -59,6 +60,9 @@ class PageHeader(QWidget):
         self.breadcrumb.clicked.connect(self.breadcrumbClicked)
         self._slash = QLabel("/", normal)
         self._slash.setObjectName("muted")
+        self._lead = QHBoxLayout()  # a picture before the title
+        self.title_button = QToolButton(normal)  # one action after the count
+        self.title_button.setFixedSize(32, 32)
         self.title = QLabel(normal)
         self.title.setObjectName("page-title")
         self.title.setFont(role_font(20, QFont.Weight.DemiBold))
@@ -85,8 +89,10 @@ class PageHeader(QWidget):
         row.setSpacing(8)
         row.addWidget(self.breadcrumb)
         row.addWidget(self._slash)
+        row.addLayout(self._lead)
         row.addWidget(self.title)
         row.addWidget(self.count)
+        row.addWidget(self.title_button)
         row.addSpacing(8)
         row.addWidget(self.search_slot, 1)
         row.addWidget(self.filter_button)
@@ -117,25 +123,42 @@ class PageHeader(QWidget):
 
     def set_title(self, title: str, count: str = "", breadcrumb: str | None = None) -> None:
         """The page's title, its count text, and a breadcrumb back to ``breadcrumb``."""
+        self.set_title_extras()
         self.title.setText(title)
         self.set_count(count)
         self.breadcrumb.setText(f"‹ {breadcrumb}" if breadcrumb else "")
         self.breadcrumb.setVisible(bool(breadcrumb))
         self._slash.setVisible(bool(breadcrumb))
 
+    def set_title_extras(
+        self, picture: QWidget | None = None, action: QAction | None = None
+    ) -> None:
+        """A picture before the title and an icon button for ``action`` (with an ``icon_name``
+        property) after the count. ``set_title`` removes both."""
+        while self._lead.count():
+            self._lead.takeAt(0).widget().hide()
+        if picture is not None:
+            self._lead.addWidget(picture)
+            picture.show()
+        for old in self.title_button.actions():
+            self.title_button.removeAction(old)
+        if action is not None:
+            self.title_button.setDefaultAction(action)
+            self._tint()
+        self.title_button.setVisible(action is not None)
+
     def set_count(self, text: str) -> None:
         self.count.setText(text)
 
-    def set_search_widget(self, widget: QWidget | None) -> None:
-        """Put ``widget`` in the search slot (``None`` empties it; the widget is kept)."""
+    def set_search_widget(self, widget: QWidget) -> None:
+        """Show ``widget`` in the search slot; the others put there before stay in it, hidden.
+        (Taken out, a widget its owner then shows would open as a window of its own.)"""
         layout = self.search_slot.layout()
-        while layout.count():
-            old = layout.takeAt(0).widget()
-            if old is not None and old is not widget:
-                old.setParent(None)
-        if widget is not None:
+        if layout.indexOf(widget) < 0:
             layout.addWidget(widget)
-            widget.show()
+        for i in range(layout.count()):
+            other = layout.itemAt(i).widget()
+            other.setVisible(other is widget)
 
     def set_menu(self, menu: QMenu | None) -> None:
         """The page's ⋯ menu; ``None`` hides ⋯."""

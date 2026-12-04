@@ -1,4 +1,4 @@
-"""The person's Faces strip and the Review suggestions dialog."""
+"""The person's Faces section and the Review suggestions dialog."""
 
 import os
 
@@ -51,7 +51,38 @@ def make_strip(qtbot, *assignments):
     host.show()
     strip.host = host  # keep the parent alive
     strip.set_person("Ana", faces(*assignments))
+    strip.set_expanded(True)
     return strip
+
+
+def test_section_starts_collapsed_with_counts_in_its_header(qtbot):
+    strip = FacesStrip(FlatCrops())
+    qtbot.addWidget(strip)
+    strip.set_person("Ana", faces("confirmed", "auto"))
+    strip.show()
+    assert not strip.expanded and not strip.body.isVisible()
+    assert strip.header_button.text() == "Faces  ·  2 faces"
+    strip.set_suggestions(3)
+    assert strip.header_button.text() == "Faces  ·  2 faces  ·  3 suggestions to review"
+    strip.set_suggestions(1)
+    assert strip.header_button.text().endswith("1 suggestion to review")
+    strip.set_suggestions(0)
+    assert strip.header_button.text().endswith("no suggestions")
+    strip.header_button.click()
+    assert strip.body.isVisible()
+    strip.header_button.click()
+    assert not strip.body.isVisible()
+
+
+def test_use_as_cover_button_needs_exactly_one_face(qtbot):
+    strip = make_strip(qtbot, "confirmed", "confirmed")
+    assert not strip.cover_button.isEnabled()
+    click(strip.tiles()[1])
+    with qtbot.waitSignal(strip.coverRequested) as sig:
+        strip.cover_button.click()
+    assert sig.args == [2]
+    click(strip.tiles()[0], CTRL)
+    assert not strip.cover_button.isEnabled()
 
 
 def test_strip_suggests_confirming_faces_until_there_are_enough(qtbot):

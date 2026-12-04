@@ -229,6 +229,9 @@ QToolButton:disabled {{ color: {t.text_disabled}; background: transparent; }}
 QToolButton#filter-source {{ background: {t.surface}; border: 1px solid {t.border_control};
     color: {t.text}; padding: 4px 10px; }}
 QToolButton::menu-indicator {{ image: none; }}
+QToolButton#tile-menu {{ background: {t.photo_overlay}; border-radius: 14px; padding: 0; }}
+QToolButton#tile-menu:hover {{ background: {t.photo_canvas}; }}
+QToolButton#tile-menu:focus {{ border: 2px solid {t.photo_accent}; padding: 0; }}
 
 QPushButton {{ background: {t.surface}; color: {t.text}; border: 1px solid {t.border_control};
     border-radius: 6px; padding: 0 12px; min-height: 34px; }}
@@ -373,7 +376,7 @@ QWidget#page-header {{ background: {t.surface}; border-bottom: 1px solid {t.bord
 QToolButton#header-icon, QToolButton#activity-cancel {{ padding: 0; }}
 QToolButton#breadcrumb {{ padding: 4px 6px; }}
 QLabel#folder-chosen {{ color: {t.accent}; font-weight: 600; }}
-QWidget#filter-bar, QWidget#person-bar {{ background: {t.surface};
+QWidget#filter-bar {{ background: {t.surface};
     border-bottom: 1px solid {t.border_subtle}; }}
 QLabel#page-title {{ font-size: 20px; font-weight: 600; }}
 """

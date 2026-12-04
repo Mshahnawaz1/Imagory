@@ -62,6 +62,7 @@ DAY_HEADER_HEIGHT = 40  # 12 above the 20 px line, 8 below
 PADDING = 24  # content padding left of the photos
 RIGHT_PADDING = 56  # right of the photos: room for the year scrubber
 CORNER_RADIUS = 4
+TOP_MARGIN = 16  # above the widget at the top of the photos
 CHECK_SIZE, CHECK_INSET = 24, 6  # the ◯ in a photo's top-left corner
 FADE_MS = 150  # a loaded thumbnail fades in over this long
 SCRUBBER_WIDTH = 40
@@ -231,6 +232,10 @@ def _colour(hex_colour: str, alpha: float = 1.0) -> QColor:
     return colour
 
 
+# A scroll position to restore: an item anchor, and how far above the photos the view was.
+_Anchor = tuple[ItemAnchor, int]
+
+
 def _short_month(key) -> str:
     """ "Mar 2019" for the scrubber's bubble."""
     return month_label(key) if key is None else f"{month_label(key)[:3]} {key[0]}"
@@ -252,6 +257,9 @@ class PhotoGrid(QAbstractScrollArea):
     """Justified photo rows under day and month headers, painting and loading only what
     is visible.
 
+    A widget set with ``set_top_widget`` sits above the first month and scrolls with the
+    photos; the layout's coordinates start below it.
+
     Selection works like a file manager (click, Ctrl-click, Shift-click, Ctrl+A). Clicking
     the ◯ that shows on a hovered photo starts selection mode, where a plain click toggles
     a photo too; it ends when nothing is selected (Esc clears the selection).
@@ -268,7 +276,9 @@ class PhotoGrid(QAbstractScrollArea):
         self._source: GridDataSource | None = None
         self._provider: ThumbnailProvider | None = None
         self._layout = self._new_layout([], [])
-        self._reflow_anchor: ItemAnchor | None = None  # set while a reflow is due
+        self._reflow_anchor: _Anchor | None = None  # set while a reflow is due
+        self._top_widget: QWidget | None = None
+        self._top = 0  # the height it takes above the photos
         self._selected = bytearray()
         self._selection_mode = False
         self._current = -1
@@ -320,13 +330,13 @@ class PhotoGrid(QAbstractScrollArea):
         Keeps the item at the top of the viewport there; selection is cleared because the
         indexes may have shifted.
         """
-        anchor = self.grid_layout.anchor(self.scroll_y())
+        anchor = self._anchor_here()
         self._build_layout()
         self._reset_selection()
         self._set_current(min(self._current, self.count() - 1))
         if self._provider is not None:
             self._provider.reset()
-        self.verticalScrollBar().setValue(self._layout.anchor_y(anchor))
+        self._scroll_to_anchor(anchor)
         self.viewport().update()
         self.selection_changed.emit()
 
@@ -344,7 +354,7 @@ class PhotoGrid(QAbstractScrollArea):
             return old + bisect_right(shifted, old) if old >= 0 else old
 
         layout = self.grid_layout
-        top_y = self.scroll_y()
+        top_y = self._offset()
         top_item, offset = -1, 0
         if top_y > 0 and self.count():
             top_item = layout.visible(top_y, top_y + 1).first_item
@@ -370,7 +380,7 @@ class PhotoGrid(QAbstractScrollArea):
             top_item = min(remap(top_item), n - 1)
             if top_item >= 0:
                 y = self._layout.item_rect(top_item).y + offset
-                self.verticalScrollBar().setValue(y)
+                self.verticalScrollBar().setValue(y + self._top)
         self._fades.clear()
         self.viewport().update()
         if self._selected != old:
@@ -396,11 +406,11 @@ class PhotoGrid(QAbstractScrollArea):
             raise ValueError(f"unknown thumbnail size {size!r}")
         if size == self._thumbnail_size:
             return
-        anchor = self.grid_layout.anchor(self.scroll_y())
+        anchor = self._anchor_here()
         self._thumbnail_size = size
         self._build_layout()
         self.verticalScrollBar().setSingleStep(self.row_height // 4)
-        self.verticalScrollBar().setValue(self._layout.anchor_y(anchor))
+        self._scroll_to_anchor(anchor)
         if self._current >= 0:
             self.scroll_to(self._current)
         if self._provider is not None:
@@ -453,7 +463,7 @@ class PhotoGrid(QAbstractScrollArea):
     def _update_scrollbar(self) -> None:
         bar = self.verticalScrollBar()
         page = self.viewport().height()
-        bar.setRange(0, max(0, self._layout.height - page))
+        bar.setRange(0, max(0, self._layout.height + self._top - page))
         bar.setPageStep(page)
 
     @property
@@ -463,19 +473,69 @@ class PhotoGrid(QAbstractScrollArea):
             anchor, self._reflow_anchor = self._reflow_anchor, None
             self._layout.reflow(self._layout_width())
             self._update_scrollbar()
-            self.verticalScrollBar().setValue(self._layout.anchor_y(anchor))
+            self._scroll_to_anchor(anchor)
         return self._layout
+
+    # The widget at the top -------------------------------------------------------
+
+    def set_top_widget(self, widget: QWidget) -> None:
+        """Show ``widget`` above the photos, across their width, while it is not hidden."""
+        widget.setParent(self.viewport())
+        widget.setAttribute(Qt.WidgetAttribute.WA_NoMousePropagation)  # not a click on photos
+        self._top_widget = widget
+        self.fit_top_widget()
+
+    def fit_top_widget(self) -> None:
+        """Make room for the top widget after it was shown, hidden or changed height. Once it
+        has scrolled away, the photos in view stay where they are."""
+        widget = self._top_widget
+        if widget is None:
+            return
+        height = 0
+        if not widget.isHidden():
+            width = max(1, self.viewport().width() - PADDING - RIGHT_PADDING)
+            wanted = (
+                widget.heightForWidth(width)
+                if widget.hasHeightForWidth()
+                else widget.sizeHint().height()
+            )
+            widget.resize(width, wanted)
+            height = TOP_MARGIN + wanted
+        old, self._top = self._top, height
+        if height != old:
+            value = self.scroll_y()
+            self._update_scrollbar()
+            if value > old:
+                self.verticalScrollBar().setValue(value + height - old)
+            self.viewport().update()
+        self._place_top_widget()
+
+    def _place_top_widget(self) -> None:
+        if self._top_widget is not None:
+            self._top_widget.move(PADDING, TOP_MARGIN - self.scroll_y())
 
     # Geometry --------------------------------------------------------------------
 
     def scroll_y(self) -> int:
         return self.verticalScrollBar().value()
 
+    def _offset(self) -> int:
+        """The layout's y at the top of the viewport (negative while the top widget shows)."""
+        return self.scroll_y() - self._top
+
+    def _anchor_here(self) -> _Anchor:
+        y = self._offset()
+        return self.grid_layout.anchor(max(0, y)), min(0, y)
+
+    def _scroll_to_anchor(self, anchor: _Anchor) -> None:
+        item, above = anchor
+        self.verticalScrollBar().setValue(self._layout.anchor_y(item) + self._top + above)
+
     def visible_range(self) -> tuple[int, int]:
         """``(first, end)`` indexes of the items showing in the viewport, which are those
         below the month header at its top (the sticky one, or the month's own)."""
         layout = self.grid_layout
-        top = self.scroll_y()
+        top = self._offset()
         vis = layout.visible(top + MONTH_HEADER_HEIGHT, top + self.viewport().height())
         return vis.first_item, vis.end_item
 
@@ -484,11 +544,11 @@ class PhotoGrid(QAbstractScrollArea):
         x, y = int(pos.x()), int(pos.y())
         if self._scrubber_rect().contains(x, y):
             return None
-        return self.grid_layout.item_at(x - PADDING + GAP, y + self.scroll_y())
+        return self.grid_layout.item_at(x - PADDING + GAP, y + self._offset())
 
     def visual_rect(self, index: int) -> QRect:
         r = self.grid_layout.item_rect(index)
-        return QRect(r.x + PADDING - GAP, r.y - self.scroll_y(), r.width, r.height)
+        return QRect(r.x + PADDING - GAP, r.y - self._offset(), r.width, r.height)
 
     def scroll_to(self, index: int, at_top: bool = False) -> None:
         """Scroll the least amount that makes ``index`` fully visible below the sticky
@@ -501,22 +561,27 @@ class PhotoGrid(QAbstractScrollArea):
         want_top = layout.item_top(index)
         if layout.month_top(layout.month_at_y(want_top)) != want_top:
             want_top -= layout.month_header_height  # room for the sticky month header
+        want_top = want_top + self._top if want_top > 0 else 0  # the first row shows the top
+        bottom = r.y + r.height + self._top
         if at_top or want_top < top:
             bar.setValue(want_top)
-        elif r.y + r.height > top + height:
-            bar.setValue(r.y + r.height - height + GAP)
+        elif bottom > top + height:
+            bar.setValue(bottom - height + GAP)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         # Reflow once, when the layout is next used (painting, at the latest), however
         # many resizes arrive before then.
         if self._reflow_anchor is None and self._layout.width != self._layout_width():
-            self._reflow_anchor = self._layout.anchor(self.scroll_y())
+            y = self._offset()
+            self._reflow_anchor = self._layout.anchor(max(0, y)), min(0, y)
         self._update_scrollbar()
         super().resizeEvent(event)
+        self.fit_top_widget()
 
     def scrollContentsBy(self, dx: int, dy: int) -> None:
         if self._provider is not None:
             self._provider.cancel_pending()
+        self._place_top_widget()
         self.viewport().update()
 
     # Year scrubber ---------------------------------------------------------------
@@ -556,7 +621,7 @@ class PhotoGrid(QAbstractScrollArea):
         painter.setPen(QColor(t.text_muted))
         last = -1e9
         for year, y in layout.year_marks():
-            mark = self._track_y(y)
+            mark = self._track_y(y + self._top)
             if mark - last < 16:
                 continue  # too close to the year above
             last = mark
@@ -564,7 +629,7 @@ class PhotoGrid(QAbstractScrollArea):
             painter.drawText(label, _ALIGN_RIGHT, str(year))
         if self._scrubber_hover is None:
             return
-        scroll = self._scroll_for(self._scrubber_hover)
+        scroll = self._scroll_for(self._scrubber_hover) - self._top
         text = _short_month(layout.month_keys[layout.month_at_y(scroll)]) if layout.count else ""
         font = role_font(12)
         painter.setFont(font)
@@ -584,7 +649,7 @@ class PhotoGrid(QAbstractScrollArea):
         painter = QPainter(self.viewport())
         clip = event.rect()
         painter.fillRect(clip, QColor(t.canvas))
-        dy = self.scroll_y()
+        dy = self._offset()
         top, bottom = dy + clip.top(), dy + clip.bottom() + 1
         dx = PADDING - GAP
         if not layout.count and self._empty_text:
@@ -886,6 +951,8 @@ class PhotoGrid(QAbstractScrollArea):
         super().keyPressEvent(event)
 
     def viewportEvent(self, event: QEvent) -> bool:
+        if event.type() in (QEvent.Type.LayoutRequest, QEvent.Type.Show):
+            self.fit_top_widget()
         if event.type() == QEvent.Type.ToolTip and isinstance(event, QHelpEvent):
             index = self.index_at(event.pos())
             text = self._source.tooltip(index) if index is not None and self._source else ""

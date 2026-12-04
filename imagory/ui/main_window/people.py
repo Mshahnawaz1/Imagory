@@ -1,6 +1,6 @@
-"""Editing people (PRD §8.9): the People menu, the sidebar's person menu, and the per-source
-reset. Like albums, every edit is locked while a scan or a cleanup runs, and also while a group
-step writes its results (``window.people_locked``)."""
+"""Editing people (PRD §8.9): the People page and a person's page header, the menus, and the
+per-source reset. Like albums, every edit is locked while a scan or a cleanup runs, and also
+while a group step writes its results (``window.people_locked``)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QInputDialog, QMenu, QMessageBox
 
 from imagory import db
+from imagory.ui.people_page import PersonAvatar
 
 if TYPE_CHECKING:
     from imagory.ui.main_window.window import MainWindow
@@ -37,6 +38,58 @@ class PeopleController:
         self.show_all_action = QAction("Show all people", window)
         self.show_all_action.setStatusTip("A page with every person")
         self.show_all_action.triggered.connect(window.show_people_page)
+        self.rename_action = QAction("Rename…", window)
+        self.rename_action.setToolTip("Rename this person")
+        self.rename_action.setProperty("icon_name", "pencil")
+        self.rename_action.triggered.connect(self.rename_shown)
+        self.header_menu = QMenu(window)  # the ⋯ of a person's page header
+        self.header_menu.aboutToShow.connect(self.fill_header_menu)
+        self._page_menu: QMenu | None = None  # the Photos ⋯, which ``header_menu`` starts with
+
+    def attach(self) -> None:
+        """Make the header's avatar and listen to the People page, once the window has them."""
+        window = self.window
+        self.avatar = PersonAvatar(
+            window.people_thumbnails, window, face_crops=window.face_groups.crops
+        )
+        self.avatar.hide()
+        window.people_page.settingsRequested.connect(window.faces.show_section)
+
+    # --- the pages ----------------------------------------------------------------------
+
+    def refresh_page(self) -> None:
+        """The People page's people and its face recognition hint (the face pages' controller
+        fills the Unnamed groups tab)."""
+        page = self.window.people_page
+        page.set_people(self.with_covers())
+        page.set_face_setup(self.window.faces.ready() is not None)
+
+    def show_in_header(self, person: db.Person, page_menu: QMenu) -> None:
+        """The header of one person's photos: "‹ People / (avatar) name", Rename, and a ⋯ with
+        ``page_menu`` and the person's other edits."""
+        header = self.window.header
+        name = f"{person.name} (hidden)" if person.hidden else person.name
+        header.set_title(name, breadcrumb="People")
+        self.avatar.set_person(person, self.cover(person.id))
+        header.set_title_extras(self.avatar, self.rename_action)
+        self._page_menu = page_menu
+        self.fill_header_menu()
+        header.set_menu(self.header_menu)
+
+    def fill_header_menu(self) -> None:
+        menu = self.header_menu
+        menu.clear()
+        if self._page_menu is not None:
+            menu.addActions(self._page_menu.actions())
+        person = self.shown_person()
+        if person is not None:
+            menu.addSeparator()
+            self._add_person_actions(menu, person, skip=self.rename_interactive)
+
+    def rename_shown(self) -> None:
+        person = self.shown_person()
+        if person is not None:
+            self.rename_interactive(person)
 
     # --- state --------------------------------------------------------------------------
 
@@ -71,7 +124,7 @@ class PeopleController:
         self.remove_action.setEnabled(selected and self.shown_person() is not None)
         self.reset_all_action.setEnabled(idle)
         self.show_all_action.setEnabled(not self.window.scanning)
-        self.window.person_bar.set_actions_enabled(idle)
+        self.rename_action.setEnabled(idle)
 
     # --- menus --------------------------------------------------------------------------
 
@@ -90,7 +143,7 @@ class PeopleController:
         menu.addAction(self.reset_all_action)
 
     def person_menu(self, person_id: int) -> QMenu:
-        """The edit menu of a person in the sidebar or on the People page."""
+        """The edit menu of a person on the People page."""
         menu = QMenu(self.window)
         person = self.person(person_id)
         if person is not None:
@@ -98,7 +151,12 @@ class PeopleController:
         return menu
 
     def person_actions(self, person: db.Person) -> list[tuple[str, Callable[[], None]]]:
-        """The edits of one person, for the menus and the person bar."""
+        """The edits of one person, ready to connect to a menu action."""
+        return [
+            (text, lambda _checked=False, s=slot: s(person)) for text, slot in self._edits(person)
+        ]
+
+    def _edits(self, person: db.Person) -> list[tuple[str, Callable[[db.Person], None]]]:
         edits = [
             ("Rename…", self.rename_interactive),
             ("Merge with…", self.merge_interactive),
@@ -107,14 +165,18 @@ class PeopleController:
         ]
         if person.id in self.window.face_groups.covers():  # the person has faces to pick from
             edits.insert(2, ("Choose cover face…", self.window.face_groups.choose_cover))
-        return [(text, lambda _checked=False, s=slot: s(person)) for text, slot in edits]
+        return edits
 
-    def _add_person_actions(self, menu: QMenu, person: db.Person) -> None:
+    def _add_person_actions(
+        self, menu: QMenu, person: db.Person, skip: Callable[[db.Person], None] | None = None
+    ) -> None:
         idle = not self.window.people_locked
-        for text, slot in self.person_actions(person):
+        for text, slot in self._edits(person):
+            if slot == skip:
+                continue
             action = menu.addAction(text)
             action.setEnabled(idle)
-            action.triggered.connect(slot)
+            action.triggered.connect(lambda _checked=False, s=slot: s(person))
 
     # --- photo actions ------------------------------------------------------------------
 
@@ -233,8 +295,8 @@ class PeopleController:
             "Reset people",
             f"Put back the Takeout people of the photos in “{source.label}”?\n\n"
             "Photos you removed from a person get that person again. Renamed, merged, "
-            "hidden and deleted people stay as they are; use People > Reset all people to "
-            "Takeout for those.",
+            "hidden and deleted people stay as they are; use Reset all people to Takeout "
+            "on the People page for those.",
             _YES | _CANCEL,
             _CANCEL,
         )
