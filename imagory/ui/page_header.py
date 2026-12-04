@@ -135,12 +135,6 @@ class PageHeader(QWidget):
             layout.addWidget(widget)
             widget.show()
 
-    def search_width(self) -> int:
-        """The width the search slot can have now: what the rest of the row leaves."""
-        row = self._stack.widget(0).layout()
-        others = row.sizeHint().width()  # the slot, Ignored, counts for nothing here
-        return self.width() - others
-
     def set_menu(self, menu: QMenu | None) -> None:
         """The page's ⋯ menu; ``None`` hides ⋯."""
         self.more_button.setMenu(menu)

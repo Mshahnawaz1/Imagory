@@ -33,6 +33,7 @@ def test_the_overlay_fades_after_idle_and_returns_on_input(qtbot, conn, tmp_path
     move = QMouseEvent(
         QEvent.Type.MouseMove,
         QPointF(40, 60),
+        QPointF(40, 60),
         Qt.MouseButton.NoButton,
         Qt.MouseButton.NoButton,
         Qt.KeyboardModifier.NoModifier,
