@@ -83,11 +83,11 @@ starts. The log at the bottom is the hand-off.
 | 3a | K1 Faces dialog becomes the Settings › Face recognition section | Sonnet | `feat/ui-faces-settings` | L3 | [x] |
 | 3b | G2 grid: justified layout in the grid, day groups, sticky month, scrubber, hover check, Ctrl+scroll, info panel in the grid | **Opus** | `feat/ui-grid` | L3, G1 | [x] |
 | 3 | L4 merge wave 3, window wiring | Lead | `feat/ui-revamp` | F1, V1, K1, G2 | [x] |
-| 4 | N1 People: tabs, round tiles, breadcrumb, Faces section | Sonnet | `feat/ui-people` | L4 | [ ] |
-| 4 | N2 Albums page | Sonnet | `feat/ui-albums` | L4 | [ ] |
-| 4 | N3 Sources page | Sonnet | `feat/ui-sources` | L4 | [ ] |
-| 4 | D1 dialogs, cleanup wizard step indicator, empty and error states | Sonnet | `feat/ui-dialogs` | L4 | [ ] |
-| 4 | L5 merge wave 4, window wiring | Lead | `feat/ui-revamp` | N1, N2, N3, D1 | [ ] |
+| 4 | N1 People: tabs, round tiles, breadcrumb, Faces section | Sonnet | `feat/ui-people` | L4 | [x] |
+| 4 | N2 Albums page | Sonnet | `feat/ui-albums` | L4 | [x] |
+| 4 | N3 Sources page | Sonnet | `feat/ui-sources` | L4 | [x] |
+| 4 | D1 dialogs, cleanup wizard step indicator, empty and error states | Sonnet | `feat/ui-dialogs` | L4 | [x] |
+| 4 | L5 merge wave 4, window wiring | Lead | `feat/ui-revamp` | N1, N2, N3, D1 | [x] |
 | 5 | R1 `drive_app.py` scenarios for the new navigation; screenshots at three sizes, both themes | Haiku | `feat/ui-drive` | L5 | [ ] |
 | 5 | Q1 keyboard and focus pass, accessible names, shortcut tests | Sonnet | `feat/ui-a11y` | L5 | [ ] |
 | 5 | L6 docs: PRD (§11 of the plan), README, site docs, changelog, `docs/tasks.md` Windows checks; 100k performance check; merge into `release/v0.4.0` | Lead | `feat/ui-revamp` | R1, Q1 | [ ] |
@@ -256,28 +256,28 @@ and their tests.
 
 ### N1 People (Sonnet, `feat/ui-people`)
 Owns `ui/people_page.py`, `ui/face_groups_page.py` and `ui/person_faces.py`.
-- [ ] Tabs (People, Unnamed groups, Hidden), round 120 px tiles, ⋯ on hover, the hint linking to
+- [x] Tabs (People, Unnamed groups, Hidden), round 120 px tiles, ⋯ on hover, the hint linking to
   Settings
-- [ ] A person's photos: breadcrumb and Rename in the header. The Faces strip becomes a
+- [x] A person's photos: breadcrumb and Rename in the header. The Faces strip becomes a
   collapsible section at the top of the scrolling content, collapsed at first, with the face and
   suggestion counts in its header
 
 ### N2 Albums (Sonnet, `feat/ui-albums`)
 Owns `ui/albums.py` and a new `ui/albums_page.py`.
-- [ ] Cover tiles, + New album, a ⋯ on each tile, the album breadcrumb. Remove the Manage
+- [x] Cover tiles, + New album, a ⋯ on each tile, the album breadcrumb. Remove the Manage
   albums dialog
 
 ### N3 Sources (Sonnet, `feat/ui-sources`)
 Owns `ui/sources_dialog.py` (becomes `ui/sources_page.py`) and
 `ui/main_window/source_actions.py`.
-- [ ] Source cards (plan §6.5), Add source, Rescan all, a ⋯ on each card with every action
+- [x] Source cards (plan §6.5), Add source, Rescan all, a ⋯ on each card with every action
   today's dialog has, a warning line for an unreachable source
 
 ### D1 dialogs and states (Sonnet, `feat/ui-dialogs`)
 Owns `ui/cleanup_wizard.py`, `ui/data_folder_dialog.py` and the empty-state widget in
 `window.py` (hand that change to the lead as a patch).
-- [ ] A step indicator in the wizard, the button order, the destructive style
-- [ ] The empty library, no results and error states (plan §6.1)
+- [x] A step indicator in the wizard, the button order, the destructive style
+- [x] The empty library, no results and error states (plan §6.1)
 
 ## Wave 5
 
@@ -299,6 +299,26 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 - [ ] `docs/tasks.md`: Windows checks (rendering, scaling at 125–200 %, packaged fonts and
   icons) for the author
 - [ ] Merge into `release/v0.4.0`. Move this file to `docs/archive/`
+
+## Notes for later tasks (from wave 4)
+
+- **Destructive confirmations:** `ui/dialogs.confirm_destructive` (plan §6.7) is used for
+  Uninstall extension, Delete all face data and Replace old source. `source_actions.py`,
+  `main_window/people.py`, `main_window/face_groups.py` and `cleanup_wizard.py` still use
+  `QMessageBox.question` for some; switch the destructive ones (their tests then mock the
+  helper). Delete album has its own box. Check button order in all of them.
+- **R1:** `drive_app.py` now has `albums` and `people-page` scenarios; `PAGE_GROUPS` is gone
+  (pages: empty, grid, viewer, people, settings, sources, albums).
+- **L6:** changelog bullets for the People, Albums and Sources pages, the wizard step
+  indicator, dialog button order, empty and no-results screens, Retry focus in the
+  missing-folder dialog. README, `sources.md`, `troubleshooting.md` still say "Sources…";
+  "People > Unnamed groups" and "Faces strip" need rewording. CLAUDE.md says six
+  controllers (now seven). `frontend/tools/screenshots/capture.py` was edited but not run.
+- **Typo, older than the revamp:** the "Clean up first" note in `AddSourceDialog`
+  (`sources_page.py`) is missing spaces and reads badly.
+- **Real display:** the Review suggestions dialog's buttons look clipped at the bottom in the
+  offscreen screenshot; check by hand.
+- Grid query failures still only log, so the grid looks empty (no error state).
 
 ## Notes for later tasks (from wave 3)
 
@@ -364,6 +384,9 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 
 ## Open questions
 
+- **Suggestion counts (N1):** to show the count on a collapsed Faces section, the face helper
+  now runs in the background when a person with faces is opened (cached until the next edit or
+  face run; skipped while busy). Is starting it without a button press acceptable?
 - **Flaky UI tests under load** (seen 2026-12-04, each passes alone): `test_filters.py::
   test_bar_text_is_debounced`, `test_face_groups_wiring.py::test_review_suggestions_end_to_end`
   (`_ReviewCrop already deleted` from the `crops.ready` lambda in `person_faces.py`) and
@@ -406,3 +429,6 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | Author's first look at wave 3: search box moved right next to Filter; a font change now applies at once (the app style sheet is set again); the Font dropdown shows every family; new Interface size setting (100/115/130 %, 115 % default on Linux) | — |
 | 2026-12-04 | Author's wave 3 review: nothing else to fix; a plain click only focuses (done by the lead: right-click selects, returning from the viewer keeps the selection); the Faces section starts collapsed; 100 ms scan batches accepted. Full tests: only two of the known flaky tests failed, both pass alone; run-app (people) passes in both themes | — |
 | 2026-12-04 | Wave 4 started: N1, N2, N3, D1 (Sonnet) spawned in their own worktrees | — |
+| 2026-12-04 | Wave 4 agents stopped by the usage limit, then resumed | — |
+| 2026-12-04 | N3, N2, D1, N1 merged and wired. Full tests: only the known flaky viewer test fails (passes alone); run-app albums, info, people, people-page and faces pass in both themes. Wave 4 done; waiting for the author's screenshot review | — |
+| 2026-12-04 | Next: wave 5 (R1 Haiku, Q1 Sonnet), then L6, in a fresh lead session | — |
