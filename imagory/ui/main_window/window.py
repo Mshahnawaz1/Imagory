@@ -53,7 +53,7 @@ from imagory.ui.people_page import PeoplePage, PersonBar
 from imagory.ui.selection_actions import more_action
 from imagory.ui.settings_page import SettingsPage
 from imagory.ui.sidebar import Sidebar
-from imagory.ui.sources_dialog import SourcesDialog
+from imagory.ui.sources_page import SourcesPage
 from imagory.ui.theme import (
     apply_theme,
     load_mode,
@@ -61,7 +61,10 @@ from imagory.ui.theme import (
 )
 from imagory.ui.viewer import PhotoViewer
 
-PAGE_EMPTY, PAGE_GRID, PAGE_VIEWER, PAGE_PEOPLE, PAGE_GROUPS, PAGE_SETTINGS = range(6)
+PAGE_EMPTY, PAGE_GRID, PAGE_VIEWER, PAGE_PEOPLE, PAGE_GROUPS = range(5)
+PAGE_SETTINGS, PAGE_SOURCES = 5, 6
+# Pages that stay up while the grid reloads under them.
+OTHER_PAGES = (PAGE_PEOPLE, PAGE_GROUPS, PAGE_SETTINGS, PAGE_SOURCES)
 NARROW_WIDTH = 1100  # below this window width the sidebar becomes the icon strip
 
 
@@ -186,6 +189,7 @@ class MainWindow(QMainWindow):
         self.settings_page.openLogFolderRequested.connect(self.open_log_folder)
         self.settings_page.manageSourcesRequested.connect(self.show_sources)
         self.faces.attach(self.settings_page)
+        self.sources_page = SourcesPage(self, self)
 
         self.pages = QStackedWidget(self)
         self.pages.addWidget(self.empty)
@@ -194,6 +198,7 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.people_page)
         self.pages.addWidget(self.face_groups.page)
         self.pages.addWidget(self.settings_page)
+        self.pages.addWidget(self.sources_page)
 
         self.filter_bar = FilterBar(
             self,
@@ -209,6 +214,7 @@ class MainWindow(QMainWindow):
         self.sources_changed.connect(self.refresh_sidebar)
         self.header = PageHeader(self)
         self.header.set_search_widget(self.filter_bar.search_box)
+        self.header.add_page_widget(self.sources_page.header_buttons)
         self.filter_bar.attach(self.header.filter_button)
         self.header.breadcrumbClicked.connect(self._on_breadcrumb)
         self.header.selectionCleared.connect(self.grid.clear_selection)
@@ -245,7 +251,7 @@ class MainWindow(QMainWindow):
     def _build_actions(self) -> None:
         """The window-level shortcuts, and the actions the pages' menus share."""
         self.add_action = self._window_action(
-            "Add source…", QKeySequence.StandardKey.Open, self.source_actions.add_source_interactive
+            "Add source…", QKeySequence.StandardKey.Open, self.source_actions.open_add_source
         )
         self.add_action.setToolTip("Add a photo folder or an extracted Google Takeout export")
         self.rescan_action = self._window_action(
@@ -403,7 +409,7 @@ class MainWindow(QMainWindow):
         if not self.sources:
             self.grid_source.clear()
             self.grid.set_data_source(self.grid_source)
-            if self.pages.currentIndex() != PAGE_SETTINGS:
+            if self.pages.currentIndex() not in (PAGE_SETTINGS, PAGE_SOURCES):
                 self.pages.setCurrentIndex(PAGE_EMPTY)
             self._update_bars()  # also the counts
             self.update_actions()
@@ -416,7 +422,7 @@ class MainWindow(QMainWindow):
         if self.grid_source.complete:
             self._anchor_id = None  # everything is loaded: a photo not found is gone
         self.update_empty_text()
-        if self.pages.currentIndex() not in (PAGE_VIEWER, PAGE_PEOPLE, PAGE_GROUPS, PAGE_SETTINGS):
+        if self.pages.currentIndex() not in (PAGE_VIEWER, *OTHER_PAGES):
             self.pages.setCurrentIndex(PAGE_GRID)
         self._update_bars()  # also the counts
         self.update_actions()
@@ -442,12 +448,16 @@ class MainWindow(QMainWindow):
         header = self.header
         header.setVisible(page != PAGE_VIEWER)  # the viewer has its own bar
         header.info_button.setVisible(page == PAGE_GRID)
+        self.sources_page.header_buttons.setVisible(page == PAGE_SOURCES)
         if page == PAGE_PEOPLE:
             count = len(self.people_page.shown.tiles)
             header.set_title("People", f"{count:,} {'person' if count == 1 else 'people'}")
             header.set_menu(self.people_menu)
         elif page == PAGE_GROUPS:
             header.set_title("Unnamed groups", breadcrumb="People")
+            header.set_menu(None)
+        elif page == PAGE_SOURCES:
+            header.set_title("Sources", self.sources_page.count_text())
             header.set_menu(None)
         elif page == PAGE_SETTINGS:
             header.set_title("Settings")
@@ -624,6 +634,8 @@ class MainWindow(QMainWindow):
             self.sidebar.set_current("people")
         elif page == PAGE_SETTINGS:
             self.sidebar.set_current("settings")
+        elif page == PAGE_SOURCES:
+            self.sidebar.set_current("sources")
         elif self.album is not None:
             self.sidebar.set_current("albums")
         elif self.filter_bar.filter().person_id is not None:
@@ -655,7 +667,7 @@ class MainWindow(QMainWindow):
         """Show one person's photos. Like an album, it combines with the other filters."""
         if self.scanning:
             return
-        if self.pages.currentIndex() in (PAGE_PEOPLE, PAGE_GROUPS, PAGE_SETTINGS):
+        if self.pages.currentIndex() in OTHER_PAGES:
             self.pages.setCurrentIndex(PAGE_GRID)
         self.filter_bar.set_filter(replace(self.filter_bar.filter(), person_id=person_id))
         self._update_bars()
@@ -670,7 +682,7 @@ class MainWindow(QMainWindow):
         self.album = album
         if self.pages.currentIndex() == PAGE_VIEWER:
             self.close_viewer(-1)
-        elif self.pages.currentIndex() in (PAGE_PEOPLE, PAGE_GROUPS, PAGE_SETTINGS):
+        elif self.pages.currentIndex() in OTHER_PAGES:
             self.pages.setCurrentIndex(PAGE_GRID)
         self._apply_view()
 
@@ -689,7 +701,10 @@ class MainWindow(QMainWindow):
             return
         current = next((a for a in db.list_albums(self.conn) if a.id == self.album.id), None)
         if current is None:
+            page = self.pages.currentIndex()
             self.show_album(None)
+            if page == PAGE_SOURCES:  # removing a source deleted it: stay there
+                self.show_sources()
         elif current != self.album:
             self.album = current
             self._update_bars()
@@ -778,9 +793,10 @@ class MainWindow(QMainWindow):
         self.sources_changed.emit()
 
     def show_sources(self) -> None:
-        dialog = SourcesDialog(self)
-        dialog.exec()
-        dialog.deleteLater()
+        if self.pages.currentIndex() == PAGE_VIEWER:
+            self.close_viewer(-1)
+        self.pages.setCurrentIndex(PAGE_SOURCES)
+        self._update_bars()
 
     def release_grid(self) -> None:
         """Let go of the photos on screen before a source's rows and thumbnails are removed."""

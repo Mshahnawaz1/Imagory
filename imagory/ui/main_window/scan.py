@@ -45,7 +45,10 @@ def results_text(results: list[SourceScanResult]) -> str:
         if result.summary is None:
             body = f"Not scanned: {result.error}"
             if result.error and result.error.startswith("Folder not found"):
-                body += "\nIf the drive letter changed or the folder moved, use Sources > Relocate."
+                body += (
+                    "\nIf the drive letter changed or the folder moved, "
+                    "use Relocate… on the Sources page."
+                )
         else:
             body = summary_text(result.summary)
             if result.summary.status == "cancelled":
@@ -61,6 +64,7 @@ class ScanController:
         self.window = window
         self.thread: ScanThread | None = None
         self._prefix = ""  # names the source being scanned when there are several
+        self._source_id: int | None = None  # the source being scanned
         self._quiet = False  # someone else reports the result (the cleanup wizard)
         self.waiting = False  # for the face run to pause before starting
 
@@ -131,14 +135,20 @@ class ScanController:
 
     def _on_source_started(self, source: db.Source, position: int, total: int) -> None:
         self._prefix = f"{source.label} ({position} of {total}): " if total > 1 else ""
+        self._source_id = source.id
+        self.window.sources_page.show_progress(source.id)
 
     def _on_progress(self, progress: Progress) -> None:
         if self.thread is None or self.thread.cancel_requested:
             return
         activity = self.window.activity
         if progress.phase == "walking":
+            self.window.sources_page.show_progress(self._source_id)
             activity.update("scan", 0, 0, detail=f"{self._prefix}Looking for photos…")
         elif progress.phase == "processing":
+            self.window.sources_page.show_progress(
+                self._source_id, progress.processed, max(1, progress.to_process)
+            )
             activity.update(
                 "scan",
                 progress.processed,
@@ -177,6 +187,7 @@ class ScanController:
             self.thread.deleteLater()
         self.thread = None
         self.window.activity.end("scan")
+        self.window.sources_page.show_progress(None)
         self.window.update_actions()
         self.window.scan_state_changed.emit()
         self.window.update_empty_text()

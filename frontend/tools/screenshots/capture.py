@@ -35,7 +35,6 @@ from imagory import db, paths  # noqa: E402
 from imagory.app import upgrade_thumbnail_cache  # noqa: E402
 from imagory.ui.icons import app_icon  # noqa: E402
 from imagory.ui.main_window import MainWindow  # noqa: E402
-from imagory.ui.sources_dialog import SourcesDialog  # noqa: E402
 from imagory.ui.theme import apply_theme  # noqa: E402
 
 
@@ -154,20 +153,15 @@ def main() -> None:
     save(window, "viewer-dark.png")
     window.close_viewer(idx)
 
-    # Light-theme dialogs
+    # Sources and the wizard, light
     window.set_theme("light")
     pump(0.8)
-    dlg = SourcesDialog(window)
-    dlg.resize(1000, 300)
-    dlg.show()
+    window.show_sources()
     pump(0.5)
-    for row in range(dlg.table.rowCount()):
-        item = dlg.table.item(row, 2)
-        real = item.text()
-        item.setText(FAKE_ROOTS.get(real, real))
-    pump(0.5)
-    save(dlg, "sources-light.png")
-    dlg.close()
+    for card in window.sources_page.cards.values():
+        real = card.path.full_text
+        card.path.set_full_text(FAKE_ROOTS.get(real, real))
+    save(window, "sources-light.png")
 
     # Cleanup wizard on a real analysis of the synthetic Takeout
     window.cleanup.open_wizard()

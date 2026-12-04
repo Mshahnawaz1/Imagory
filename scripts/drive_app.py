@@ -192,16 +192,11 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     yield from scan_done(window)
     check(people() == edited, "edits survive Rescan all")
 
-    from imagory.ui.sources_dialog import SourcesDialog
-
-    dialog = SourcesDialog(window)
-    dialog.show()
-    dialog.table.selectRow(0)
+    window.show_sources()
     yield 300
-    dialog.grab().save(str(SHOTS / "08-sources.png"))
+    shot("08-sources")
     on_modal(answer("09-reset-source-confirm"))
-    dialog.reset_people_button.click()
-    dialog.close()
+    window.sources_page.cards[window.sources[0].id].reset_people_action.trigger()
     check(by_name("Renamed").photo_count == before, "Reset people restores the removed photo")
 
     on_modal(answer("10-reset-all-confirm"))

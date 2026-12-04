@@ -12,7 +12,6 @@ from PySide6.QtWidgets import QInputDialog, QMessageBox  # noqa: E402
 
 from imagory import db  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
-from imagory.ui.sources_dialog import SourcesDialog  # noqa: E402
 from tests.ui import test_people_ui as people_ui  # noqa: E402
 
 # The window with six photos, and no stray dialogs, from the People view tests.
@@ -93,18 +92,17 @@ def test_person_menu_hide_and_delete(window, qtbot, answers):
     assert names(window) == ["Bo"]
 
 
-def test_reset_from_the_sources_dialog(window, qtbot, answers):
+def test_reset_from_the_sources_page(window, answers):
     source = window.sources[0]
     db.set_source_type(window.conn, source.id, "takeout")
     window.sources_updated()
     tag(window.conn, "0.jpg", "Anna")
     anna = db.list_people(window.conn)[0]
     db.remove_photos_from_person(window.conn, anna.id, [window.photos[0].photo_id])
-    dialog = SourcesDialog(window)
-    qtbot.addWidget(dialog)
-    dialog.table.selectRow(0)
-    assert dialog.reset_people_button.isVisibleTo(dialog)
-    dialog.reset_people_button.click()
+    window.show_sources()
+    card = window.sources_page.cards[source.id]
+    assert card.reset_people_action.isVisible()
+    card.reset_people_action.trigger()
     assert [(p.name, p.photo_count) for p in db.list_people(window.conn)] == [("Anna", 1)]
 
 
