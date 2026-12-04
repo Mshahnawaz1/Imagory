@@ -1,4 +1,4 @@
-"""The People page and the person bar (PRD §8.9)."""
+"""The People page and a person's page header (PRD §8.9, docs/ui-revamp.md §6.3)."""
 
 import os
 
@@ -10,9 +10,17 @@ from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtGui import QColor, QMouseEvent, QPixmap  # noqa: E402
 from PySide6.QtWidgets import QInputDialog, QMessageBox  # noqa: E402
 
-from imagory import db  # noqa: E402
+from imagory import db, preferences  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
-from imagory.ui.people_page import PeoplePage, PersonBar  # noqa: E402
+from imagory.ui.people_page import (  # noqa: E402
+    GAP,
+    GROUPS_TAB,
+    HIDDEN_TAB,
+    TILE_HEIGHT,
+    TILE_WIDTH,
+    PeoplePage,
+    PersonAvatar,
+)
 from imagory.ui.photo_grid import ThumbnailProvider  # noqa: E402
 from tests.ui import test_people_ui as people_ui  # noqa: E402
 
@@ -38,6 +46,11 @@ def tile_names(window):
     return [t.person.name for t in page.shown.tiles], [t.person.name for t in page.hidden.tiles]
 
 
+def menu_texts(window):
+    window.people.fill_header_menu()
+    return [a.text() for a in window.people.header_menu.actions()]
+
+
 def click(widget):
     for kind in (QMouseEvent.Type.MouseButtonPress, QMouseEvent.Type.MouseButtonRelease):
         widget.event(
@@ -61,9 +74,49 @@ def test_people_row_opens_the_page(window):
     assert window.header.count.text() == "2 people"
     assert not window.filter_bar.isVisible()
     assert tile_names(window) == (["Anna", "Bo"], ["Cy"])
-    assert not window.people_page.hidden.isVisible()  # hidden people start closed
-    window.people_page.hidden_toggle.click()
-    assert window.people_page.hidden.isVisible()
+    page = window.people_page
+    assert [page.tabs.tabText(i) for i in range(3)] == [
+        "People  2",
+        "Unnamed groups  0",
+        "Hidden  1",
+    ]
+    assert page.shown.isVisible() and not page.hidden.isVisible()
+    page.show_tab(HIDDEN_TAB)
+    assert page.hidden.isVisible() and not page.shown.isVisible()
+    page.show_tab(GROUPS_TAB)
+    assert window.face_groups.page.isVisible() and window.face_groups.page.empty.isVisible()
+    assert not page.search_box.isEnabled()
+
+
+def test_the_header_search_filters_people_by_name(window):
+    people_window(window)
+    window.show_people_page()
+    page = window.people_page
+    assert page.search_box.isVisible() and not window.filter_bar.search_box.isVisible()
+    page.search_box.setText("an")
+    assert tile_names(window) == (["Anna"], [])
+    assert page.hidden_empty.text() == "No people match your search."
+    assert page.tabs.tabText(0) == "People  2"  # the counts stay the totals
+    assert window.header.count.text() == "2 people"
+    window.sidebar.rows["settings"].click()
+    assert not page.search_box.isVisible() and not window.filter_bar.search_box.isVisible()
+    window.sidebar.rows["photos"].click()
+    assert window.filter_bar.search_box.isVisible() and not page.search_box.isVisible()
+    assert page.search_box.window() is window  # kept in the header, not a window of its own
+
+
+def test_hint_links_to_face_recognition_and_is_dismissed_for_good(window):
+    people_window(window)
+    window.show_people_page()
+    page = window.people_page
+    assert page.hint.isVisible()  # no extension installed
+    page.settingsRequested.emit()
+    assert window.pages.currentIndex() == mw.PAGE_SETTINGS
+    window.show_people_page()
+    page.dismiss_button.click()
+    assert not page.hint.isVisible() and preferences.load().people_hint_dismissed
+    window.show_people_page()
+    assert not page.hint.isVisible()
 
 
 def test_people_menu_opens_the_page_and_shows_newest_photo_as_cover(window):
@@ -74,37 +127,56 @@ def test_people_menu_opens_the_page_and_shows_newest_photo_as_cover(window):
     assert anna.cover.relative_path == "3.jpg"  # the newer of Anna's two photos
 
 
-def test_tile_opens_the_person_with_a_bar_and_back_returns(window, qtbot):
+def test_tile_opens_the_person_with_a_breadcrumb_and_back_returns(window, qtbot):
     people_window(window)
     window.show_people_page()
     click(window.people_page.shown.tiles[1])  # Bo
     wait_loaded(qtbot, window)
     assert window.pages.currentIndex() == mw.PAGE_GRID
     assert [p.relative_path for p in window.photos] == ["1.jpg"]
-    assert window.person_bar.isVisible()
-    assert "Bo" in window.person_bar.name.text()
-    assert [b.text() for b in window.person_bar.buttons] == [
-        "Rename…",
+    header = window.header
+    assert header.breadcrumb.text() == "‹ People" and header.title.text() == "Bo"
+    assert window.people.avatar.isVisible() and window.people.avatar.person.name == "Bo"
+    assert header.title_button.isVisible()
+    assert header.title_button.defaultAction() is window.people.rename_action
+    assert not header.title_button.icon().isNull()
+    assert header.more_button.menu() is window.people.header_menu
+    assert menu_texts(window) == [
+        *[a.text() for a in window.photos_menu.actions()],
+        "",
         "Merge with…",
         "Hide",
         "Delete…",
     ]
-    window.person_bar.backRequested.emit()
+    header.breadcrumb.click()
     assert window.pages.currentIndex() == mw.PAGE_PEOPLE
-    assert not window.person_bar.isVisible()
+    assert not window.people.avatar.isVisible() and not header.title_button.isVisible()
 
 
-def test_person_bar_edits_and_locks(window, qtbot):
+def test_header_edits_and_locks(window, qtbot, monkeypatch):
     people_window(window)
     bo = next(p for p in db.list_people(window.conn) if p.name == "Bo")
     window.show_person(bo.id)
     wait_loaded(qtbot, window)
-    hide = next(b for b in window.person_bar.buttons if b.text() == "Hide")
-    hide.click()
+    window.people.fill_header_menu()
+    next(a for a in window.people.header_menu.actions() if a.text() == "Hide").trigger()
     assert next(p for p in db.list_people(window.conn) if p.name == "Bo").hidden
-    assert [b.text() for b in window.person_bar.buttons][2] == "Unhide"
-    window.person_bar.set_actions_enabled(False)
-    assert not any(b.isEnabled() for b in window.person_bar.buttons)
+    assert window.header.title.text() == "Bo (hidden)"
+    assert "Unhide" in menu_texts(window)
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Bob", True))
+    window.header.title_button.click()
+    assert window.header.title.text() == "Bob (hidden)"
+    window.scan.thread = object()  # pretend a scan runs
+    try:
+        window.update_actions()
+        assert not window.people.rename_action.isEnabled()
+        window.people.fill_header_menu()
+        edits = window.people.header_menu.actions()[-3:]
+        assert not any(a.isEnabled() for a in edits)
+    finally:
+        window.scan.thread = None
+        window.update_actions()
+    assert window.people.rename_action.isEnabled()
 
 
 def test_edits_on_the_page_stay_on_the_page(window, monkeypatch):
@@ -166,17 +238,23 @@ def test_empty_page_says_how_to_add_people(window):
     window.show_people_page()
     assert window.people_page.empty.isVisible()
     assert tile_names(window) == ([], [])
-    assert not window.people_page.hidden_toggle.isVisible()
+    assert window.people_page.tabs.tabText(2) == "Hidden  0"
 
 
-def test_tiles_fill_rows():
-    from imagory.ui.people_page import GAP, TILE_MAX, TILE_MIN, _TileFlow
-
-    assert _TileFlow._columns(TILE_MIN) == (1, TILE_MIN)
-    columns, side = _TileFlow._columns(1000)
-    assert columns == (1000 + GAP) // (TILE_MIN + GAP)
-    assert TILE_MIN <= side <= TILE_MAX
-    assert columns * side + (columns - 1) * GAP <= 1000
+def test_tiles_fill_rows(qtbot):
+    page = PeoplePage(ColourProvider("#0000FF"))
+    qtbot.addWidget(page)
+    page.set_people([(db.Person(i, f"P{i}", 1), None) for i in range(9)])
+    flow = page.shown
+    page.show()
+    page.resize(700 + 48, 800)  # 24 px padding on each side
+    qtbot.waitUntil(lambda: flow.width() == 700)
+    columns = flow.columns(700)
+    assert columns == (700 + GAP) // (TILE_WIDTH + GAP) == 4
+    assert [t.y() for t in flow.tiles[:columns]] == [0] * columns
+    assert flow.tiles[columns].pos() == QPoint(0, TILE_HEIGHT + GAP)
+    assert flow.heightForWidth(700) == 3 * TILE_HEIGHT + 2 * GAP
+    assert flow.columns(10) == 1
 
 
 class ColourProvider(ThumbnailProvider):
@@ -238,17 +316,17 @@ def test_face_cover_without_a_face_provider_shows_the_initial(qtbot):
     assert page.cover_pixmap(FACE) is None
 
 
-def test_person_bar_avatar_uses_a_face_crop_then_a_photo(qtbot):
+def test_header_avatar_uses_a_face_crop_then_a_photo(qtbot):
     photos, faces = ColourProvider("#0000FF"), ColourProvider("#FF0000")
-    bar = PersonBar(photos, face_crops=faces)
-    qtbot.addWidget(bar)
-    bar.show()
-    bar.set_person(db.Person(1, "Ana", 3), FACE, [])
-    assert bar.avatar.grab().toImage().pixelColor(20, 20).red() > 200
-    bar.set_person(db.Person(1, "Ana", 3), PHOTO, [])
-    assert bar.avatar.grab().toImage().pixelColor(20, 20).blue() > 200
-    bar.set_person(db.Person(1, "Ana", 3), None, [])  # the initial: neither picture
-    pixel = bar.avatar.grab().toImage().pixelColor(20, 3)
+    avatar = PersonAvatar(photos, face_crops=faces)
+    qtbot.addWidget(avatar)
+    avatar.show()
+    avatar.set_person(db.Person(1, "Ana", 3), FACE)
+    assert avatar.grab().toImage().pixelColor(14, 14).red() > 200
+    avatar.set_person(db.Person(1, "Ana", 3), PHOTO)
+    assert avatar.grab().toImage().pixelColor(14, 14).blue() > 200
+    avatar.set_person(db.Person(1, "Ana", 3), None)  # the initial: neither picture
+    pixel = avatar.grab().toImage().pixelColor(14, 3)
     assert abs(pixel.red() - pixel.blue()) < 50  # a grey tile with a letter, no picture
 
 

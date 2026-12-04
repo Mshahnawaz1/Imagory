@@ -26,6 +26,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
 
 from imagory import app as imagory_app  # noqa: E402
 from imagory import db  # noqa: E402
+from imagory.ui.people_page import GROUPS_TAB, HIDDEN_TAB, PEOPLE_TAB  # noqa: E402
 
 SHOTS = Path(".")
 FAILED: list[str] = []
@@ -172,7 +173,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
 
     window.people.toggle_hidden(c)
     window.show_people_page()
-    window.people_page.hidden_toggle.click()
+    window.people_page.show_tab(HIDDEN_TAB)
     yield 300
     shot("06-hidden")
 
@@ -208,7 +209,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
 
 
 def people_page_scenario(window, takeout: Path) -> Iterator[int]:
-    """The People page (PRD §8.9): tiles, a person's photos with the person bar, hidden people."""
+    """The People page (PRD §8.9): tiles, the Hidden tab, a person's photos and breadcrumb."""
     window.source_actions.add_source(takeout, "Fake Takeout")
     yield from scan_done(window)
     people = db.list_people(window.conn)
@@ -218,25 +219,28 @@ def people_page_scenario(window, takeout: Path) -> Iterator[int]:
     yield 1500
     page = window.people_page
     check(len(page.shown.tiles) == len(people) - 1, "a tile for every shown person")
-    check(len(page.hidden.tiles) == 1, "the hidden person waits in Hidden people")
+    check(len(page.hidden.tiles) == 1, "the hidden person waits in the Hidden tab")
+    check(page.hint.isVisible(), "the face recognition hint shows without the extension")
     shot("01-people-page")
-    page.hidden_toggle.click()
+    page.show_tab(HIDDEN_TAB)
     yield 500
-    shot("02-hidden-open")
+    shot("02-hidden-tab")
+    page.show_tab(PEOPLE_TAB)
     page.personRequested.emit(people[0].id)
     yield from until(lambda: window.grid_source.complete)
     yield 800
-    check(window.person_bar.isVisible(), "the person bar shows above the grid")
+    check(window.header.breadcrumb.isVisible(), "the person's page has a breadcrumb")
+    check(window.people.avatar.isVisible(), "and the person's picture in the header")
     shot("03-person")
-    window.person_bar.backRequested.emit()
+    window.header.breadcrumb.click()
     yield 300
     check(window.pages.currentIndex() == 3, "‹ People goes back to the page")
 
 
 def faces_scenario(window, takeout: Path) -> Iterator[int]:
     """The face pages (docs/face-recognition.md, "People section") with the fake helper standing
-    in for the installed extension: Find faces with grouping, the Unnamed groups page, naming,
-    the People page with face avatars, a person's Faces strip and Review suggestions."""
+    in for the installed extension: Find faces with grouping, the Unnamed groups tab, naming,
+    the People page with face avatars, a person's Faces section and Review suggestions."""
     import tempfile
 
     from PIL import Image
@@ -301,11 +305,12 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
     log(f"status: {window.activity.message()}")
     check(len(db.list_face_groups(conn, model)) == 4, "four groups made (a single face has none)")
 
-    window.show_face_groups_page()
+    window.show_people_page()
+    window.people_page.show_tab(GROUPS_TAB)
     window.grab()  # paints the tiles, which asks for their crops
     yield 1500
     page = window.face_groups.page
-    check(window.pages.currentWidget() is page, "Unnamed groups page shown")
+    check(page.isVisible(), "Unnamed groups tab shown")
     ana_tile = next(t for t in page.tiles() if t.group.id == group_of(1).id)
     check(ana_tile.suggestion is not None, "a Takeout chip on the first group")
     shot("01-unnamed-groups")
@@ -317,7 +322,7 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
     check(len(page.tiles()) == 2, "two groups left to name")
     shot("02-groups-after-naming")
 
-    window.show_people_page()
+    window.people_page.show_tab(PEOPLE_TAB)
     window.grab()
     yield 1500
     check(len(window.people_page.tiles()) == 2, "People page: Ana and Bo")
@@ -331,8 +336,15 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
     window.grab()
     yield 1500
     strip = window.face_groups.strip
-    check(strip.isVisible() and len(strip.tiles()) == 1, "the Faces strip shows Cy's face")
-    shot("04-person-faces-strip")
+    check(strip.isVisible() and len(strip.tiles()) == 1, "the Faces section has Cy's face")
+    check(not strip.expanded, "the section starts collapsed")
+    yield from until(lambda: "suggestion" in strip.header_button.text())
+    log(f"section header: {strip.header_button.text()}")
+    shot("04a-person-faces-collapsed")
+    strip.header_button.click()
+    window.grab()
+    yield 800
+    shot("04-person-faces-open")
 
     strip.review_button.click()
     yield from until(

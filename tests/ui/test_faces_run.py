@@ -399,25 +399,25 @@ def test_people_edits_are_locked_only_while_results_are_applied(window, qtbot):
     assert not window.people_locked
 
 
-def test_the_lock_disables_the_person_menus_and_bar(window, qtbot):
+def test_the_lock_disables_the_person_menus_and_header(window, qtbot):
     person = db.find_or_create_person(window.conn, "Ana")
     photo = window.conn.execute("SELECT id FROM photos LIMIT 1").fetchone()[0]
     db.add_photos_to_person(window.conn, person, [photo])
     window.refresh_sidebar()
     window.show_person(person)
-    assert window.person_bar.isVisible()
+    assert window.header.breadcrumb.isVisible()
 
     window.faces._on_applying(True)  # as the face thread signals it
     try:
         assert window.people_locked
         assert not any(a.isEnabled() for a in window.people.person_menu(person).actions())
         assert not window.people.reset_all_action.isEnabled()
-        assert not any(b.isEnabled() for b in window.person_bar.buttons)
+        assert not window.people.rename_action.isEnabled()
     finally:
         window.faces._on_applying(False)
     assert all(a.isEnabled() for a in window.people.person_menu(person).actions())
     assert window.people.reset_all_action.isEnabled()
-    assert all(b.isEnabled() for b in window.person_bar.buttons)
+    assert window.people.rename_action.isEnabled()
 
 
 def test_re_group_from_the_dialog(window, dialog, qtbot):

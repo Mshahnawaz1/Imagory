@@ -119,7 +119,7 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     assert window.pages.currentIndex() == mw.PAGE_ALBUMS
     assert window.albums.new_button.isVisible() and window.albums.new_button.isEnabled()
 
-    # People menu: the People page's ⋯ (and the Unnamed groups page from it).
+    # People menu: the People page's ⋯ (the Unnamed groups are a tab of the page).
     sidebar.rows["people"].click()
     assert window.pages.currentIndex() == mw.PAGE_PEOPLE
     assert header.more_button.menu() is window.people_menu
@@ -130,7 +130,6 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
         people.add_action,
         people.remove_action,
         people.reset_all_action,
-        window.groups_action,
     ):
         assert action in window.people_menu.actions()
 

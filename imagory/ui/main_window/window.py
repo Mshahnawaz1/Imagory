@@ -48,7 +48,7 @@ from imagory.ui.main_window.people import PeopleController
 from imagory.ui.main_window.scan import ScanController
 from imagory.ui.main_window.source_actions import SourceActions
 from imagory.ui.page_header import PageHeader
-from imagory.ui.people_page import PeoplePage, PersonBar
+from imagory.ui.people_page import PeoplePage
 from imagory.ui.selection_actions import more_action
 from imagory.ui.settings_page import SettingsPage
 from imagory.ui.sidebar import Sidebar
@@ -60,10 +60,9 @@ from imagory.ui.theme import (
 )
 from imagory.ui.viewer import PhotoViewer
 
-PAGE_EMPTY, PAGE_GRID, PAGE_VIEWER, PAGE_PEOPLE, PAGE_GROUPS = range(5)
-PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS = 5, 6, 7
+PAGE_EMPTY, PAGE_GRID, PAGE_VIEWER, PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS = range(7)
 # Pages that stay up while the grid reloads under them; opening photos leaves them for the grid.
-OTHER_PAGES = (PAGE_PEOPLE, PAGE_GROUPS, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS)
+OTHER_PAGES = (PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS)
 NARROW_WIDTH = 1100  # below this window width the sidebar becomes the icon strip
 
 
@@ -134,13 +133,13 @@ class MainWindow(QMainWindow):
             parent=self,
         )
         self.people_page = PeoplePage(
-            self.people_thumbnails, self, face_crops=self.face_groups.crops
+            self.people_thumbnails,
+            self,
+            face_crops=self.face_groups.crops,
+            groups=self.face_groups.page,
         )
         self.people_page.personRequested.connect(self.show_person)
         self.people_page.menuRequested.connect(self._show_person_menu)
-        self.person_bar = PersonBar(self.people_thumbnails, self, face_crops=self.face_groups.crops)
-        self.person_bar.backRequested.connect(self.show_people_page)
-        self.person_bar.setVisible(False)
 
         self.settings_page = SettingsPage(library_root, self)
         self.settings_page.set_theme_mode(load_mode(conn))
@@ -161,7 +160,6 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.grid_page)
         self.pages.addWidget(self.viewer)
         self.pages.addWidget(self.people_page)
-        self.pages.addWidget(self.face_groups.page)
         self.pages.addWidget(self.settings_page)
         self.pages.addWidget(self.sources_page)
 
@@ -197,14 +195,13 @@ class MainWindow(QMainWindow):
         column.setSpacing(0)
         column.addWidget(self.header)
         column.addWidget(self.filter_bar)
-        column.addWidget(self.person_bar)
-        column.addWidget(self.face_groups.strip)
         column.addWidget(self.pages, 1)
         outer.addWidget(content, 1)
         self.setCentralWidget(central)
+        self.grid.set_top_widget(self.face_groups.strip)
+        self.people.attach()
 
         self._counts: dict[db.PhotoFilter, int] = {}  # photos per view, until the next reload
-        self.groups_available = False  # there are unnamed face groups to show
         self._narrow = False  # the window is narrower than NARROW_WIDTH
         self._build_actions()
         self.albums.attach(self.people_thumbnails, self.header, self.photos_menu.actions())
@@ -248,9 +245,6 @@ class MainWindow(QMainWindow):
                 self.selection_more,
             ]
         )
-        self.groups_action = QAction("Unnamed groups", self)
-        self.groups_action.setToolTip("Faces that have no name yet, as groups")
-        self.groups_action.triggered.connect(self.show_face_groups_page)
 
         # Select all works where the grid has focus; the search box keeps its own Ctrl+A.
         self.select_all_action = QAction("Select all", self)
@@ -392,12 +386,6 @@ class MainWindow(QMainWindow):
         in_grid = bool(self.sources) and page == PAGE_GRID
         self.filter_bar.set_shown(in_grid)
         self._sync_sidebar_selection()
-        person = self.people.shown_person() if in_grid else None
-        self.person_bar.setVisible(person is not None)
-        if person is not None:
-            actions = self.people.person_actions(person)
-            cover = self.people.cover(person.id)
-            self.person_bar.set_person(person, cover, actions)
         self.face_groups.refresh_strip()
         self._update_header()
 
@@ -408,13 +396,14 @@ class MainWindow(QMainWindow):
         header.setVisible(page != PAGE_VIEWER)  # the viewer has its own bar
         header.info_button.setVisible(page == PAGE_GRID)
         self.sources_page.header_buttons.setVisible(page == PAGE_SOURCES)
+        search = self.people_page.search_box if page == PAGE_PEOPLE else self.filter_bar.search_box
+        header.set_search_widget(search)
+        if page != PAGE_PEOPLE:
+            search.setVisible(bool(self.sources) and page == PAGE_GRID)
         if page == PAGE_PEOPLE:
-            count = len(self.people_page.shown.tiles)
+            count = self.people_page.people_count()
             header.set_title("People", f"{count:,} {'person' if count == 1 else 'people'}")
             header.set_menu(self.people_menu)
-        elif page == PAGE_GROUPS:
-            header.set_title("Unnamed groups", breadcrumb="People")
-            header.set_menu(None)
         elif page == PAGE_SOURCES:
             header.set_title("Sources", self.sources_page.count_text())
             header.set_menu(None)
@@ -426,11 +415,11 @@ class MainWindow(QMainWindow):
             header.set_menu(None)
         elif page != PAGE_ALBUMS:
             person = self.people.shown_person()
-            if person is not None:
-                header.set_title(person.name, breadcrumb="People")
+            header.set_menu(self.photos_menu)
+            if self.album is None and person is not None:
+                self.people.show_in_header(person, self.photos_menu)
             else:
                 header.set_title("All photos")
-            header.set_menu(self.photos_menu)
             more = self.selection_more.menu()
             more.clear()
             if self.album is not None:
@@ -560,14 +549,8 @@ class MainWindow(QMainWindow):
     # --- albums -------------------------------------------------------------------------
 
     def fill_people_menu(self) -> None:
-        """The People page's ⋯: the old People menu, and the Unnamed groups page."""
+        """The People page's ⋯: the old People menu."""
         self.people.fill_menu(self.people_menu)
-        self.people_menu.addAction(self.groups_action)
-
-    def set_groups_available(self, available: bool) -> None:
-        """Whether there are unnamed face groups, so the Unnamed groups page has something."""
-        self.groups_available = available
-        self.groups_action.setEnabled(available and not self.scanning)
 
     def refresh_sidebar(self) -> None:
         """Catch up with edits to people, albums and sources: the person filter, the People
@@ -575,7 +558,7 @@ class MainWindow(QMainWindow):
         people = db.list_people(self.conn)
         self.filter_bar.set_people([(p.id, p.name, p.photo_count) for p in people])
         if self.pages.currentIndex() == PAGE_PEOPLE:
-            self.people_page.set_people(self.people.with_covers())
+            self.people.refresh_page()
         elif self.pages.currentIndex() == PAGE_ALBUMS:
             self.albums.refresh()
         self.face_groups.refresh()
@@ -584,7 +567,7 @@ class MainWindow(QMainWindow):
 
     def _sync_sidebar_selection(self) -> None:
         page = self.pages.currentIndex()
-        if page in (PAGE_PEOPLE, PAGE_GROUPS):
+        if page == PAGE_PEOPLE:
             self.sidebar.set_current("people")
         elif page == PAGE_SETTINGS:
             self.sidebar.set_current("settings")
@@ -605,16 +588,9 @@ class MainWindow(QMainWindow):
         """Every person as a tile. Locked during scans, like the People section."""
         if self.scanning or not self.sources:
             return
-        self.people_page.set_people(self.people.with_covers())
-        self.pages.setCurrentIndex(PAGE_PEOPLE)
-        self._update_bars()
-
-    def show_face_groups_page(self) -> None:
-        """The faces that have no name yet, as groups. Locked during scans."""
-        if self.scanning or not self.sources:
-            return
+        self.people.refresh_page()
         self.face_groups.show_page()
-        self.pages.setCurrentIndex(PAGE_GROUPS)
+        self.pages.setCurrentIndex(PAGE_PEOPLE)
         self._update_bars()
 
     def show_person(self, person_id: int) -> None:
@@ -794,7 +770,6 @@ class MainWindow(QMainWindow):
         self._update_album_actions()
         self.sidebar.rows["people"].setEnabled(not self.scanning)
         self.sidebar.rows["cleanup"].setEnabled(self.cleanup_action.isEnabled())
-        self.groups_action.setEnabled(self.groups_available and not self.scanning)
         self.people_page.setEnabled(not self.scanning)
         self.face_groups.update_actions()
 
