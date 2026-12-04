@@ -110,7 +110,7 @@ class FaceGroupsController:
     def refresh_strip(self) -> None:
         """The faces of the person the grid shows; hidden when there are none."""
         window = self.window
-        in_grid = bool(window.sources) and window.pages.currentWidget() is window.grid
+        in_grid = bool(window.sources) and window.pages.currentWidget() is window.grid_page
         person = window.people.shown_person() if in_grid else None
         model_id = self.model_id()
         faces = []

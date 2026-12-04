@@ -13,7 +13,6 @@ from imagory.ui.main_window.window import (
     PAGE_PEOPLE,
     PAGE_SETTINGS,
     PAGE_VIEWER,
-    THUMBNAIL_LEVELS,
     EmptyPage,
     MainWindow,
 )
@@ -25,7 +24,6 @@ __all__ = [
     "PAGE_PEOPLE",
     "PAGE_VIEWER",
     "PAGE_SETTINGS",
-    "THUMBNAIL_LEVELS",
     "CleanedAdd",
     "CleanupController",
     "EmptyPage",

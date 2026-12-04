@@ -116,7 +116,7 @@ def test_the_sidebar_entry_shows_with_groups_and_opens_the_page(window, qtbot):
     assert not window.person_bar.isVisible() and not window.face_groups.strip.isVisible()
     assert window.sidebar.rows["people"].isChecked()
     window.sidebar.rows["photos"].click()  # leaving the page shows the grid again
-    assert window.pages.currentWidget() is window.grid
+    assert window.pages.currentWidget() is window.grid_page
 
 
 def test_naming_a_group_with_a_new_name(faced, boxes):

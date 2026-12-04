@@ -40,6 +40,7 @@ from imagory.ui.albums import AddToAlbumDialog, AlbumsDialog
 from imagory.ui.filter_bar import FilterBar
 from imagory.ui.fonts import apply_font
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
+from imagory.ui.grid_page import GridPage
 from imagory.ui.icons import app_icon
 from imagory.ui.main_window.cleanup import CleanupController
 from imagory.ui.main_window.face_groups import FaceGroupsController
@@ -49,7 +50,6 @@ from imagory.ui.main_window.scan import ScanController
 from imagory.ui.main_window.source_actions import SourceActions
 from imagory.ui.page_header import PageHeader
 from imagory.ui.people_page import PeoplePage, PersonBar
-from imagory.ui.photo_grid import PhotoGrid
 from imagory.ui.selection_actions import more_action
 from imagory.ui.settings_page import SettingsPage
 from imagory.ui.sidebar import Sidebar
@@ -62,8 +62,6 @@ from imagory.ui.theme import (
 from imagory.ui.viewer import PhotoViewer
 
 PAGE_EMPTY, PAGE_GRID, PAGE_VIEWER, PAGE_PEOPLE, PAGE_GROUPS, PAGE_SETTINGS = range(6)
-THUMBNAIL_LEVELS = ("small", "medium", "large")
-DEFAULT_THUMBNAILS = "medium"
 NARROW_WIDTH = 1100  # below this window width the sidebar becomes the icon strip
 
 
@@ -142,7 +140,9 @@ class MainWindow(QMainWindow):
             device_pixel_ratio=self.devicePixelRatioF(),
             parent=self,
         )
-        self.grid = PhotoGrid(self)
+        self.grid_page = GridPage(self)
+        self.grid_page.info_requested.connect(self._show_grid_info)
+        self.grid = self.grid_page.grid
         self.grid.set_provider(self.thumbnails)
         self.grid.set_data_source(self.grid_source)
         self.grid.activated.connect(self.open_viewer)
@@ -189,7 +189,7 @@ class MainWindow(QMainWindow):
 
         self.pages = QStackedWidget(self)
         self.pages.addWidget(self.empty)
-        self.pages.addWidget(self.grid)
+        self.pages.addWidget(self.grid_page)
         self.pages.addWidget(self.viewer)
         self.pages.addWidget(self.people_page)
         self.pages.addWidget(self.face_groups.page)
@@ -212,6 +212,9 @@ class MainWindow(QMainWindow):
         self.filter_bar.attach(self.header.filter_button)
         self.header.breadcrumbClicked.connect(self._on_breadcrumb)
         self.header.selectionCleared.connect(self.grid.clear_selection)
+        self.header.info_button.clicked.connect(self.grid_page.info_action.trigger)
+        self.grid_page.info_toggled.connect(self.header.info_button.setChecked)
+        self.header.info_button.setChecked(self.grid_page.info_shown())
         central = QWidget(self)
         outer = QHBoxLayout(central)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -269,7 +272,12 @@ class MainWindow(QMainWindow):
         self.people.add_action.setProperty("icon_name", "user-plus")
         self.selection_more = more_action(self)
         self.header.set_selection_actions(
-            [self.add_to_album_action, self.people.add_action, self.selection_more]
+            [
+                self.add_to_album_action,
+                self.people.add_action,
+                self.grid_page.info_action,
+                self.selection_more,
+            ]
         )
         self.groups_action = QAction("Unnamed groups", self)
         self.groups_action.setToolTip("Faces that have no name yet, as groups")
@@ -282,11 +290,9 @@ class MainWindow(QMainWindow):
         self.select_all_action.triggered.connect(self.grid.select_all)
         self.grid.addAction(self.select_all_action)
         self.photos_menu = QMenu(self)
-        self.photos_menu.addAction("Larger thumbnails", lambda: self.step_thumbnails(1))
-        self.photos_menu.addAction("Smaller thumbnails", lambda: self.step_thumbnails(-1))
-        self.photos_menu.addAction(
-            "Default thumbnails", lambda: self.grid.set_thumbnail_size(DEFAULT_THUMBNAILS)
-        )
+        self.photos_menu.addAction("Larger thumbnails", lambda: self.grid.step_thumbnail_size(1))
+        self.photos_menu.addAction("Smaller thumbnails", lambda: self.grid.step_thumbnail_size(-1))
+        self.photos_menu.addAction("Default thumbnails", lambda: self.grid.step_thumbnail_size(0))
         self.photos_menu.addSeparator()
         self.photos_menu.addAction(self.select_all_action)
 
@@ -360,13 +366,6 @@ class MainWindow(QMainWindow):
             self.show_album(None)
         else:
             self.show_people_page()
-
-    def step_thumbnails(self, step: int) -> None:
-        """Larger (1) or smaller (-1) thumbnails, as far as the sizes go."""
-        index = THUMBNAIL_LEVELS.index(self.grid.thumbnail_size) + step
-        self.grid.set_thumbnail_size(
-            THUMBNAIL_LEVELS[max(0, min(index, len(THUMBNAIL_LEVELS) - 1))]
-        )
 
     # --- grid ---------------------------------------------------------------------------
 
@@ -442,6 +441,7 @@ class MainWindow(QMainWindow):
         page = self.pages.currentIndex()
         header = self.header
         header.setVisible(page != PAGE_VIEWER)  # the viewer has its own bar
+        header.info_button.setVisible(page == PAGE_GRID)
         if page == PAGE_PEOPLE:
             count = len(self.people_page.shown.tiles)
             header.set_title("People", f"{count:,} {'person' if count == 1 else 'people'}")
@@ -472,6 +472,12 @@ class MainWindow(QMainWindow):
                 more.addAction(self.people.remove_action)
             self.selection_more.setEnabled(not more.isEmpty())
         self.show_photo_count()
+
+    def _show_grid_info(self, index: int) -> None:
+        """The grid's info panel shows the current photo's details."""
+        photo = self.grid_source.item(index)
+        info = db.photo_info(self.conn, photo.photo_id) if photo is not None else None
+        self.grid_page.info.set_info(info)
 
     def _on_rest_of_grid(self, positions: list[int]) -> None:
         if self.closing:
