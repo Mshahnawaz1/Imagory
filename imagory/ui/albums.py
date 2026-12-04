@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from imagory import db
+from imagory.ui.dialogs import confirm_destructive
 
 _ID_ROLE = Qt.ItemDataRole.UserRole
 
@@ -68,21 +69,12 @@ def rename_album_interactive(conn: sqlite3.Connection, album: db.Album, parent: 
 
 def delete_album_interactive(conn: sqlite3.Connection, album: db.Album, parent: QWidget) -> bool:
     """Delete the album after a confirmation that the photos stay; True if it was deleted."""
-    box = QMessageBox(parent)
-    box.setIcon(QMessageBox.Icon.Question)
-    box.setWindowTitle("Delete album")
-    box.setTextFormat(Qt.TextFormat.PlainText)
-    box.setText(f"Delete the album “{album.name}”?")
-    box.setInformativeText(
-        "Only the album is removed. The photos stay in your library and on disk."
+    confirmed = confirm_destructive(
+        parent,
+        f"Delete the album “{album.name}”?",
+        "Only the album is removed. The photos stay in your library and on disk.",
+        "Delete album",
     )
-    delete = box.addButton("Delete album", QMessageBox.ButtonRole.DestructiveRole)
-    delete.setProperty("variant", "destructive")
-    delete.style().polish(delete)  # it was styled before it had the property
-    box.setDefaultButton(box.addButton(QMessageBox.StandardButton.Cancel))
-    box.exec()
-    confirmed = box.clickedButton() is delete
-    box.deleteLater()
     if confirmed:
         db.delete_album(conn, album.id)
     return confirmed

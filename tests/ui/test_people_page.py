@@ -8,10 +8,11 @@ from pathlib import Path  # noqa: E402
 
 from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtGui import QColor, QMouseEvent, QPixmap  # noqa: E402
-from PySide6.QtWidgets import QInputDialog, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QInputDialog  # noqa: E402
 
 from imagory import db, preferences  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
+from imagory.ui.main_window import people as people_controller  # noqa: E402
 from imagory.ui.people_page import (  # noqa: E402
     GAP,
     GROUPS_TAB,
@@ -22,6 +23,7 @@ from imagory.ui.people_page import (  # noqa: E402
     PersonAvatar,
 )
 from imagory.ui.photo_grid import ThumbnailProvider  # noqa: E402
+from tests.destructive import answer_destructive  # noqa: E402
 from tests.ui import test_people_ui as people_ui  # noqa: E402
 
 window = people_ui.window
@@ -181,7 +183,7 @@ def test_header_edits_and_locks(window, qtbot, monkeypatch):
 
 def test_edits_on_the_page_stay_on_the_page(window, monkeypatch):
     people_window(window)
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    answer_destructive(monkeypatch, people_controller)
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Bob", True))
     window.show_people_page()
     bo = window.people_page.shown.tiles[1].person

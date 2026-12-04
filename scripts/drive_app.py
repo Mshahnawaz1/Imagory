@@ -87,12 +87,16 @@ def on_modal(handler: Callable, delay: int = 300) -> None:
 
 
 def answer(name: str, button=YES) -> Callable:
-    """A handler that screenshots a message box and presses ``button``."""
+    """A handler that screenshots a message box and presses ``button``: a standard button, or
+    the label of a destructive confirmation's action."""
 
     def handler(box: QMessageBox) -> None:
         log(f"dialog {box.windowTitle()!r}: {box.text().splitlines()[0]}")
         shot(name)
-        box.button(button).click()
+        if isinstance(button, str):
+            next(b for b in box.buttons() if b.text() == button).click()
+        else:
+            box.button(button).click()
 
     return handler
 
@@ -157,7 +161,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     check(by_name("Renamed").id == a.id, "rename keeps the person")
 
     on_modal(type_text("03-rename-clash", "renamed"))
-    on_modal(answer("04-merge-confirm"), delay=1000)
+    on_modal(answer("04-merge-confirm", "Merge people"), delay=1000)
     window.people.rename_interactive(b)
     yield 300
     check(b.name not in [p[0] for p in people()], "renaming onto a name merges")
@@ -185,7 +189,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     yield from until(lambda: window.grid_source.complete)
     check(len(window.photos) == before - 1, "Remove from person drops one photo")
 
-    on_modal(answer("07-delete-confirm"))
+    on_modal(answer("07-delete-confirm", "Delete person"))
     window.people.delete_interactive(d)
     edited = people()
 
@@ -200,7 +204,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     window.sources_page.cards[window.sources[0].id].reset_people_action.trigger()
     check(by_name("Renamed").photo_count == before, "Reset people restores the removed photo")
 
-    on_modal(answer("10-reset-all-confirm"))
+    on_modal(answer("10-reset-all-confirm", "Reset all people"))
     window.people.reset_all_action.trigger()
     yield 300
     check(sorted(p for p in people() if p[0] != "Zed") == sorted(original), "Reset all")

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QMessageBox
 
 from imagory import db, sources
+from imagory.ui.dialogs import confirm_destructive
 from imagory.ui.sources_page import TYPE_NAMES, AddSourceDialog, default_label
 
 if TYPE_CHECKING:
@@ -204,17 +205,15 @@ class SourceActions:
         if self.window.busy:
             return
         stats = self.source_stats().get(source.id, db.SourceStats())
-        answer = QMessageBox.question(
+        if confirm_destructive(
             self.window,
-            "Remove source",
-            f"Remove “{source.label}” from Imagory?\n\n{source.root_path}\n\n"
+            f"Remove “{source.label}” from Imagory?",
+            f"{source.root_path}\n\n"
             f"Imagory will forget its {stats.photos + stats.missing:,} photos and delete their "
             f"thumbnails.{emptied_albums_note(self.window.conn, source.id)}\n\n"
             "Your photos on disk are not touched.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Cancel,
-        )
-        if answer == QMessageBox.StandardButton.Yes:
+            "Remove source",
+        ):
             self.remove_source(source.id)
 
     def remove_source(self, source_id: int) -> None:
@@ -231,17 +230,14 @@ class SourceActions:
         if self.window.busy:
             return
         count = self.source_stats().get(source.id, db.SourceStats()).missing
-        answer = QMessageBox.question(
+        if confirm_destructive(
             self.window,
-            "Remove missing items",
-            f"Forget the {count:,} missing files of “{source.label}”?\n\n"
+            f"Forget the {count:,} missing files of “{source.label}”?",
             "These files were not found at the last scan, for example because they were "
             "deleted or their drive is unplugged. Photos with no other copy disappear from "
             "Imagory. Files on disk are not touched.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Cancel,
-        )
-        if answer == QMessageBox.StandardButton.Yes:
+            "Remove missing items",
+        ):
             self.remove_missing_items(source.id)
 
     def remove_missing_items(self, source_id: int) -> db.RemovedMissing:

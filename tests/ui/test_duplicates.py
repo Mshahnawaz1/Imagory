@@ -14,6 +14,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # for the Sources page te
 from imagory import db, paths, sources, thumbs
 from imagory.scanner import Scanner
 from tests.db_helpers import album_ids_of
+from tests.destructive import answer_destructive
 from tests.imaging import make_image
 from tests.integration.test_scan import snapshot
 
@@ -338,6 +339,7 @@ def test_dates_from_exif_offset_filename_and_across_copies(tmp_path, lib):
 def test_remove_missing_from_sources_page_asks_first(qtbot, tmp_path, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
 
+    from imagory.ui.main_window import source_actions
     from tests.ui.test_ui import open_window, wait_scan
 
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
@@ -355,18 +357,12 @@ def test_remove_missing_from_sources_page_asks_first(qtbot, tmp_path, monkeypatc
     assert card.remove_missing_action.isEnabled()
     before = snapshot(src)
 
-    asked = []
-
-    def answer(_parent, title, text, *args):
-        asked.append((title, text))
-        return QMessageBox.StandardButton.Cancel
-
-    monkeypatch.setattr(QMessageBox, "question", answer)
+    asked = answer_destructive(monkeypatch, source_actions, False)
     card.remove_missing_action.trigger()
-    assert asked[0][0] == "Remove missing items" and "1 missing file" in asked[0][1]
+    assert "1 missing file" in asked[0][0]
     assert count(conn, "files") == 2  # cancelled: kept
 
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    answer_destructive(monkeypatch, source_actions)
     card.remove_missing_action.trigger()
     assert count(conn, "files") == 1 and count(conn, "photos") == 1
     assert not card.remove_missing_action.isEnabled()  # nothing missing any more

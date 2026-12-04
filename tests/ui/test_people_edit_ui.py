@@ -12,6 +12,8 @@ from PySide6.QtWidgets import QInputDialog, QMessageBox  # noqa: E402
 
 from imagory import db  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
+from imagory.ui.main_window import people as people_controller  # noqa: E402
+from tests.destructive import answer_destructive  # noqa: E402
 from tests.ui import test_people_ui as people_ui  # noqa: E402
 
 # The window with six photos, and no stray dialogs, from the People view tests.
@@ -24,6 +26,7 @@ person_tiles, tag, wait_loaded = people_ui.person_tiles, people_ui.tag, people_u
 def answers(monkeypatch):
     """Answer every question with Yes, and the name dialogs from ``answers["name"]``."""
     state = {"name": ""}
+    answer_destructive(monkeypatch, people_controller)
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     monkeypatch.setattr(QInputDialog, "getItem", lambda *a, **k: (state["name"], True))
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: (state["name"], True))

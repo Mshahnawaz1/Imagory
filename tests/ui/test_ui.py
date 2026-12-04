@@ -14,7 +14,9 @@ from imagory import db, paths, thumbs  # noqa: E402
 from imagory.scanner import ScanSummary  # noqa: E402
 from imagory.ui import grid  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
+from imagory.ui.main_window import source_actions  # noqa: E402
 from imagory.ui.sources_page import TYPE_NAMES, scanned_text  # noqa: E402
+from tests.destructive import answer_destructive  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
 
 
@@ -494,16 +496,10 @@ def test_remove_asks_first_and_says_files_are_kept(qtbot, photos, monkeypatch, n
     window, conn = open_window(qtbot)
     source = window.source_actions.add_source(photos, "Phone")
     wait_scan(qtbot, window)
-    asked = []
-
-    def answer(_parent, title, text, *args):
-        asked.append((title, text))
-        return QMessageBox.StandardButton.Cancel
-
-    monkeypatch.setattr(QMessageBox, "question", answer)
+    asked = answer_destructive(monkeypatch, source_actions, False)
     window.source_actions.remove_source_interactive(source)
     title, text = asked[0]
-    assert title == "Remove source" and "“Phone”" in text
+    assert title == "Remove “Phone” from Imagory?"
     assert "3 photos" in text and "Your photos on disk are not touched" in text
     assert [s.id for s in window.sources] == [source.id]  # cancelled: kept
     assert len(window.photos) == 3
@@ -520,15 +516,9 @@ def test_remove_source_deletes_and_names_the_albums_it_empties(
     album_id = db.create_album(conn, "Trip")
     db.add_photos_to_album(conn, album_id, [p.photo_id for p in window.photos])
     window.show_album(next(a for a in db.list_albums(conn) if a.id == album_id))
-    asked = []
-
-    def answer(_parent, title, text, *args):
-        asked.append(text)
-        return QMessageBox.StandardButton.Yes
-
-    monkeypatch.setattr(QMessageBox, "question", answer)
+    asked = answer_destructive(monkeypatch, source_actions)
     window.source_actions.remove_source_interactive(source)
-    assert "The album “Trip” would be left empty and will be deleted too." in asked[0]
+    assert "The album “Trip” would be left empty and will be deleted too." in asked[0][1]
     assert db.list_albums(conn) == []
     assert window.album is None  # the album being shown went with the source
     window.close()

@@ -11,6 +11,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QInputDialog, QMenu, QMessageBox
 
 from imagory import db
+from imagory.ui.dialogs import confirm_destructive
 from imagory.ui.people_page import PersonAvatar
 
 if TYPE_CHECKING:
@@ -244,16 +245,13 @@ class PeopleController:
             self._confirm_merge(person, target)
 
     def _confirm_merge(self, person: db.Person, target: db.Person) -> None:
-        answer = QMessageBox.question(
+        if not confirm_destructive(
             self.window,
-            "Merge people",
-            f"Merge “{person.name}” into “{target.name}”?\n\n"
+            f"Merge “{person.name}” into “{target.name}”?",
             f"All photos of “{person.name}” move to “{target.name}”, and Takeout's "
             f"“{person.name}” will be added there too. Your photos are not affected.",
-            _YES | _CANCEL,
-            _CANCEL,
-        )
-        if answer != _YES:
+            "Merge people",
+        ):
             return
         db.merge_people(self.window.conn, person.id, target.id)
         if self.window.filter_bar.filter().person_id == person.id:
@@ -270,16 +268,13 @@ class PeopleController:
         window = self.window
         if window.people_locked:
             return
-        answer = QMessageBox.question(
+        if not confirm_destructive(
             window,
-            "Delete person",
-            f"Delete “{person.name}”?\n\n"
+            f"Delete “{person.name}”?",
             f"“{person.name}” is removed from {_plural(person.photo_count)} and won't come "
             "back from Takeout on later scans. Your photos are not affected.",
-            _YES | _CANCEL,
-            _CANCEL,
-        )
-        if answer != _YES:
+            "Delete person",
+        ):
             return
         db.delete_person(window.conn, person.id)
         self.changed()
@@ -308,17 +303,14 @@ class PeopleController:
         window = self.window
         if window.people_locked:
             return
-        answer = QMessageBox.question(
+        if confirm_destructive(
             window,
-            "Reset all people to Takeout",
-            "Undo every edit of the people named in Takeout?\n\n"
+            "Undo every edit of the people named in Takeout?",
             "Renamed people get their Takeout names back, merged people are separated, "
             "and hidden, deleted and removed ones return. People and photos you added by "
             "hand stay. This can't be undone.",
-            _YES | _CANCEL,
-            _CANCEL,
-        )
-        if answer == _YES:
+            "Reset all people",
+        ):
             db.reset_all_people(window.conn)
             self.changed()
 
