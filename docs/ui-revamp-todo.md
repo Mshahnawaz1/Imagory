@@ -88,7 +88,7 @@ starts. The log at the bottom is the hand-off.
 | 4 | N3 Sources page | Sonnet | `feat/ui-sources` | L4 | [x] |
 | 4 | D1 dialogs, cleanup wizard step indicator, empty and error states | Sonnet | `feat/ui-dialogs` | L4 | [x] |
 | 4 | L5 merge wave 4, window wiring | Lead | `feat/ui-revamp` | N1, N2, N3, D1 | [x] |
-| 5 | R1 `drive_app.py` scenarios for the new navigation; screenshots at three sizes, both themes | Haiku | `feat/ui-drive` | L5 | [ ] |
+| 5 | R1 `drive_app.py` scenarios for the new navigation; screenshots at three sizes, both themes | Haiku | `feat/ui-drive` | L5 | [x] |
 | 5 | Q1 keyboard and focus pass, accessible names, shortcut tests | Sonnet | `feat/ui-a11y` | L5 | [ ] |
 | 5 | L6 docs: PRD (§11 of the plan), README, site docs, changelog, `docs/tasks.md` Windows checks; 100k performance check; merge into `release/v0.4.0` | Lead | `feat/ui-revamp` | R1, Q1 | [ ] |
 
@@ -283,8 +283,8 @@ Owns `ui/cleanup_wizard.py`, `ui/data_folder_dialog.py` and the empty-state widg
 
 ### R1 drive_app (Haiku, `feat/ui-drive`)
 Owns `scripts/drive_app.py`.
-- [ ] Update the scenarios to the new navigation (sidebar pages, Settings, Sources page)
-- [ ] A `--size WxH` option; screenshots at 1024×720, 1280×800 and 1920×1080 in both themes
+- [x] Update the scenarios to the new navigation (sidebar pages, Settings, Sources page)
+- [x] A `--size WxH` option; screenshots at 1024×720, 1280×800 and 1920×1080 in both themes
 
 ### Q1 keyboard and focus (Sonnet, `feat/ui-a11y`)
 Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (list them).
@@ -300,6 +300,13 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
   icons) for the author
 - [ ] Merge into `release/v0.4.0`. Move this file to `docs/archive/`
 
+## Notes for later tasks (from wave 5)
+
+- **R1:** new `pages` scenario and `--size`. The "clipped Review dialog" was a screenshot
+  artifact and is fixed. For the author's review: days with few photos leave wide empty space at
+  1920 px, the Face recognition text runs very wide there, and "Manage sources ›" looks faint.
+- **L6:** Settings › About still says 0.3.0 until the version bump in the release checklist.
+
 ## Notes for later tasks (from wave 4)
 
 - **R1:** `drive_app.py` now has `albums` and `people-page` scenarios; `PAGE_GROUPS` is gone
@@ -309,8 +316,6 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
   missing-folder dialog. README, `sources.md`, `troubleshooting.md` still say "Sources…";
   "People > Unnamed groups" and "Faces strip" need rewording. CLAUDE.md says six
   controllers (now seven). `frontend/tools/screenshots/capture.py` was edited but not run.
-- **Real display:** the Review suggestions dialog's buttons look clipped at the bottom in the
-  offscreen screenshot; check by hand.
 - Grid query failures still only log, so the grid looks empty (no error state).
 
 ## Notes for later tasks (from wave 3)
@@ -428,3 +433,4 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | Destructive confirmations (remove source, remove missing, merge and delete person, reset all people, delete album) all use `confirm_destructive`; "Clean up first" note fixed. 1256 passed, only the known flaky viewer test failed (passes alone); run-app people and albums pass in both themes | — |
 | 2026-12-04 | Merged agent worktrees and branches removed (waves 1–4 and the older face ones); `spike/faces-eval` and the remote branches kept | — |
 | 2026-12-04 | Wave 5 started: R1 (Haiku) and Q1 (Sonnet). The author asked not to merge into `release/v0.4.0` yet: L6 stops on `feat/ui-revamp` | — |
+| 2026-12-04 | R1 merged: `pages` scenario at three sizes in both themes, `--size`; its full run had only the known flaky viewer test failing; `pages` re-run after the merge passes in both themes | — |
