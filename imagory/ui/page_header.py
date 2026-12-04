@@ -155,7 +155,9 @@ class PageHeader(QWidget):
         return self._stack.currentIndex() == 1
 
     def set_selection_actions(self, actions: Iterable[QAction]) -> None:
-        """The action bar's buttons, one per action (they follow its text and enabled state)."""
+        """The action bar's buttons, one per action (they follow its text and enabled state).
+        An action with an ``icon_name`` property gets that icon in the header's tint, and one
+        with a menu opens it on click."""
         while self._actions_row.count():
             old = self._actions_row.takeAt(0).widget()
             if old is not None:
@@ -163,7 +165,11 @@ class PageHeader(QWidget):
         for action in actions:
             button = QToolButton(self)
             button.setDefaultAction(action)
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            if action.menu() is not None:
+                button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
             self._actions_row.addWidget(button)
+        self._tint()
 
     def selection_actions(self) -> list[QAction]:
         row = self._actions_row
@@ -175,6 +181,10 @@ class PageHeader(QWidget):
         colour = theme.tokens().text_secondary
         for button in self.findChildren(QToolButton, "header-icon"):
             button.setIcon(icon(button.property("icon_name"), colour, 16))
+        for button in self.findChildren(QToolButton):
+            action = button.defaultAction()
+            if action is not None and action.property("icon_name"):
+                action.setIcon(icon(action.property("icon_name"), colour, 16))
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
