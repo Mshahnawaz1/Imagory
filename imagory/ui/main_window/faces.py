@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from imagory import db
 from imagory.faces import extension, grouping, pipeline
-from imagory.ui.faces_dialog import counts_text
+from imagory.ui.faces_section import FacesSection, counts_text
 from imagory.ui.faces_thread import (
     ACTIVE_MODEL,
     FIRST_RUN_DONE,
@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from imagory.ui.main_window.window import MainWindow
+    from imagory.ui.settings_page import SettingsPage
 
 
 def progress_text(counts: db.FaceCounts) -> str:
@@ -63,6 +64,17 @@ class FacesController(QObject):
         self._regroup = False  # the run ends with a full re-group
         self._resume = False  # resume the run once the scan that paused it has ended
         self._then: Callable[[], None] | None = None  # the scan waiting for the run to stop
+        self.section: FacesSection | None = None  # the Face recognition card's body
+
+    def attach(self, settings_page: SettingsPage) -> None:
+        """Fill the Settings page's Face recognition card."""
+        self.section = FacesSection(self.window.library_root, self)
+        settings_page.faces_body.addWidget(self.section)
+
+    def show_section(self) -> None:
+        """Go to Settings › Face recognition."""
+        self.window.show_settings()
+        self.window.settings_page.show_faces_card()
 
     # --- state --------------------------------------------------------------------------
 
@@ -153,7 +165,7 @@ class FacesController(QObject):
             "Finding faces: starting…",
             cancel=self.pause,
             cancel_tip="Pause finding faces",
-            summary=self.window.show_faces,
+            summary=self.show_section,
         )
         self.window.update_actions()
         self.changed.emit()
@@ -215,6 +227,8 @@ class FacesController(QObject):
         if self.thread is not None:
             self.thread.kill()
             self.thread.wait()
+        if self.section is not None:
+            self.section.wait_for_job()
 
     # --- thread signals -----------------------------------------------------------------
 
@@ -238,7 +252,7 @@ class FacesController(QObject):
             text = "Finding faces paused"
             if counts is not None:
                 text += f" at {progress_text(counts)}"
-            text += ". Find faces (Settings > Face recognition) carries on."
+            text += ". Find faces (Settings › Face recognition) carries on."
         else:
             text = "Finding faces done."
             if counts is not None:

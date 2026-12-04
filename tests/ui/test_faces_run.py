@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from imagory import db, paths  # noqa: E402
 from imagory.faces import extension, pipeline  # noqa: E402
-from imagory.ui import faces_dialog, faces_thread  # noqa: E402
+from imagory.ui import faces_section, faces_thread  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.faces_thread import SimilarThread  # noqa: E402
 from tests.fake_faces_helper import FAKE_MODEL, command  # noqa: E402
@@ -157,7 +157,7 @@ def pause_when_done(win, done: int) -> None:
 
 @pytest.fixture
 def dialog(qtbot, window):
-    d = faces_dialog.FacesDialog(window.library_root, window.faces, window)
+    d = faces_section.FacesSection(window.library_root, window.faces, window)
     qtbot.addWidget(d)
     d.show()
     qtbot.waitUntil(lambda: not d.busy and d.counts.isVisible())
@@ -252,7 +252,7 @@ def test_low_impact_passes_half_the_threads(window, dialog, qtbot, monkeypatch):
 
 def test_low_impact_is_remembered(window, qtbot):
     window.faces.set_low_impact(True)
-    d = faces_dialog.FacesDialog(window.library_root, window.faces, window)
+    d = faces_section.FacesSection(window.library_root, window.faces, window)
     qtbot.addWidget(d)
     assert d.low_impact.isChecked()
 

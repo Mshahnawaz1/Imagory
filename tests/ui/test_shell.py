@@ -22,7 +22,7 @@ PATCHED = {
     mw.SourceActions: ("add_source_interactive",),
     mw.ScanController: ("rescan",),
     mw.CleanupController: ("open_wizard",),
-    mw.MainWindow: ("show_sources", "show_faces", "open_log_folder", "show_albums"),
+    mw.MainWindow: ("show_sources", "open_log_folder", "show_albums"),
 }
 
 
@@ -151,10 +151,10 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     page = window.settings_page
     assert set(page.theme_buttons) == {"system", "light", "dark"}
     assert page.font_combo.count() > 1
-    for text in ("Open face recognition…", "Open log folder", "Manage sources ›"):
+    for text in ("Open log folder", "Manage sources ›"):
         button = next(b for b in page.findChildren(QWidget) if _text(b) == text)
         button.click()
-    assert calls[-3:] == ["show_faces", "open_log_folder", "show_sources"]
+    assert calls[-2:] == ["open_log_folder", "show_sources"]
 
     # Status-bar photo count: the page header's count (and the Photos row's).
     sidebar.rows["photos"].click()
