@@ -135,7 +135,7 @@ def test_describe_shows_camera_rows_only_when_known():
     info = db.PhotoInfo(1, None, None, None, None, 1, 1, None, None, ())
     assert "Camera" not in info_panel.describe(info)
     text = info_panel.describe(replace(info, camera=CameraInfo("Sony", "A7 &", iso=100)))
-    assert "<b>Camera</b><br>Sony A7 &amp;" in text and "ISO 100" in text
+    assert ">Camera</span><br>Sony A7 &amp;" in text and "ISO 100" in text
     assert "Lens" not in text
 
 
