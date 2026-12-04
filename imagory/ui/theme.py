@@ -218,6 +218,7 @@ QMenu::item {{ padding: 6px 22px; border-radius: 6px; color: {t.text}; }}
 QMenu::item:selected {{ background: {t.hover}; }}
 QMenu::item:disabled {{ color: {t.text_disabled}; background: transparent; }}
 QMenu::separator {{ height: 1px; background: {t.border_subtle}; margin: 4px 6px; }}
+QDialogButtonBox {{ button-layout: 3; }} /* every dialog: Cancel left of the primary button */
 
 QToolButton {{ border: 1px solid transparent; border-radius: 6px; padding: 5px 10px;
     color: {t.text_secondary}; background: transparent; }}
@@ -309,7 +310,13 @@ QComboBox QAbstractItemView {{ background: {t.surface_raised}; color: {t.text};
     border: 1px solid {t.border_subtle}; border-radius: 8px;
     selection-background-color: {t.hover}; selection-color: {t.text}; outline: 0; }}
 QComboBox QAbstractItemView::item {{ padding: 4px 8px; min-height: 24px; }}
-QLabel#error {{ color: {t.error}; }}
+QLabel#error, QLabel[tone="error"] {{ color: {t.error}; }}
+QLabel[tone="warning"] {{ color: {t.warning}; }}
+QLabel[step] {{ border-radius: 6px; padding: 3px 8px; }}
+QLabel[step="done"] {{ color: {t.text_secondary}; }}
+QLabel[step="current"] {{ background: {t.selected}; color: {t.selected_text};
+    font-weight: 600; }}
+QLabel[step="todo"] {{ color: {t.text_muted}; }}
 
 QCheckBox, QRadioButton {{ spacing: 8px; }}
 QCheckBox:disabled, QRadioButton:disabled {{ color: {t.text_disabled}; }}
@@ -363,7 +370,9 @@ QLabel#sidebar-heading, QLabel#muted {{ color: {t.text_muted}; }}
 QFrame#hairline {{ background: {t.border_subtle}; border: 0; }}
 QFrame[card="true"] {{ background: {t.surface}; border: 1px solid {t.border_subtle};
     border-radius: 8px; }}
-QLabel#card-heading {{ font-size: 16px; font-weight: 600; }}
+QLabel#card-heading, QLabel#dialog-title,
+QMessageBox[confirm="true"] QLabel#qt_msgbox_label {{ font-size: 16px; font-weight: 600; }}
+QMessageBox[confirm="true"] QLabel#qt_msgbox_informativelabel {{ min-width: 320px; }}
 QLabel#card-subheading {{ font-weight: 600; }}
 QFrame#activity {{ border-radius: 6px; }}
 QFrame#activity:hover {{ background: {t.hover}; }}

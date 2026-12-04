@@ -235,3 +235,44 @@ def test_swap_offer_only_for_source_inputs(wiz, qtbot):
     assert wiz.swap_button.isVisible()
     with qtbot.waitSignal(wiz.swap_requested):
         wiz.swap_button.click()
+
+
+def step_states(wiz) -> list[str]:
+    return [label.property("step") for label in wiz.steps.labels]
+
+
+def test_step_indicator_follows_the_pages(wiz):
+    assert [label.text() for label in wiz.steps.labels[:2]] == ["1 Input", "2 Output"]
+    assert step_states(wiz) == ["current"] + ["todo"] * 5
+    to_analyse(wiz)
+    assert step_states(wiz) == ["done", "done", "current"] + ["todo"] * 3
+    assert wiz.steps.labels[0].text() == "✓ Input"
+    wiz.show_done(done())
+    assert step_states(wiz) == ["done"] * 5 + ["current"]
+    assert wiz.steps.accessibleName() == "Step 6 of 6: Done"
+    wiz.show_cancelled()  # going back unmarks the later steps
+    assert step_states(wiz) == ["done", "current"] + ["todo"] * 4
+
+
+def test_problems_are_toned_and_cleared(wiz, state):
+    state["input"] = (False, "does not look like Takeout")
+    wiz.set_input(IN)
+    assert wiz.input_message.property("tone") == "warning"
+    state["mode"] = "refused"
+    wiz.set_output(OUT)
+    assert wiz.output_message.property("tone") == "error"
+    state["mode"] = "new"
+    wiz.set_output(OUT)
+    assert wiz.output_message.property("tone") == ""
+    wiz.output_next.click()
+    wiz.show_error("disk full")
+    assert wiz.analyse_status.property("tone") == "error"
+    wiz.analyse_cancel.click()
+    wiz.output_next.click()
+    assert wiz.analyse_status.property("tone") == ""
+    wiz.show_preview(counts(bytes_to_copy=2048, free_bytes=1024))
+    assert wiz.preview_reason.property("tone") == "error"
+    wiz.show_preview(counts())
+    assert wiz.preview_reason.property("tone") == ""
+    wiz.show_done(done(safe_to_delete=False))
+    assert wiz.done_summary.property("tone") == "warning"

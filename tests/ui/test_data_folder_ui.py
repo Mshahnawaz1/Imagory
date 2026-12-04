@@ -7,6 +7,8 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 
 from imagory import app as app_module  # noqa: E402
 from imagory import data_folder, paths  # noqa: E402
@@ -41,6 +43,23 @@ def test_first_run_dialog_adopts_existing_library(qtbot, tmp_path):
     d = dlg.FirstRunDialog(suggestion=tmp_path)
     qtbot.addWidget(d)
     assert d.folder == tmp_path and "existing Imagory library" in d.message.text()
+
+
+def test_first_run_dialog_tones_a_refused_folder(qtbot, tmp_path):
+    d = dlg.FirstRunDialog(suggestion=tmp_path / "Imagory")
+    qtbot.addWidget(d)
+    assert d.message.property("tone") != "error"
+    d.set_choice(Path(tmp_path.anchor))
+    assert d.message.property("tone") == "error"
+
+
+def test_missing_folder_dialog_enter_retries(qtbot, tmp_path):
+    d = dlg.MissingFolderDialog(tmp_path / "gone")
+    qtbot.addWidget(d)
+    d.show()
+    assert d.focusWidget().text() == "Retry"
+    QTest.keyClick(d.focusWidget(), Qt.Key.Key_Return)
+    assert d.choice == "retry"
 
 
 def test_startup_first_run_saves_choice(no_env, monkeypatch):

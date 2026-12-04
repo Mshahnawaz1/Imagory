@@ -1,9 +1,9 @@
 """The Takeout cleanup wizard (docs/takeout-cleanup.md, UI section).
 
-A non-modal window with six pages: input, output, analyse, preview, copy, done. It never calls the
-pipeline, the database or the file system itself: folder pickers only return paths, checks are
-injected callables, and everything else leaves as a signal. Text that can come from sidecars or
-paths is always shown as plain text.
+A non-modal window with six pages under a step indicator: input, output, analyse, preview, copy,
+done. It never calls the pipeline, the database or the file system itself: folder pickers only
+return paths, checks are injected callables, and everything else leaves as a signal. Text that
+can come from sidecars or paths is always shown as plain text.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from PySide6.QtCore import Qt, Signal, Slot
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QFileDialog,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QMessageBox,
@@ -26,7 +27,9 @@ from PySide6.QtWidgets import (
 )
 
 from imagory.cleanup.types import DoneResult, FolderCheck, PreviewCounts
+from imagory.ui.dialogs import set_tone, title_label
 
+STEPS = ("Input", "Output", "Analyse", "Preview", "Copy", "Done")  # one per page, in order
 PAGE_INPUT, PAGE_OUTPUT, PAGE_ANALYSE, PAGE_PREVIEW, PAGE_COPY, PAGE_DONE = range(6)
 
 MAX_LISTED = 50  # failures and unaccounted files shown on the done page
@@ -79,6 +82,35 @@ def confirm_cancel_cleanup(parent: QWidget) -> bool:
     return answer == QMessageBox.StandardButton.Yes
 
 
+class StepIndicator(QWidget):
+    """The wizard's steps in a row, marking those done and the current one. Display only."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(2)
+        self.labels: list[QLabel] = []
+        for index in range(len(STEPS)):
+            if index:
+                separator = QLabel("›")
+                separator.setObjectName("muted")
+                row.addWidget(separator)
+            label = QLabel()
+            self.labels.append(label)
+            row.addWidget(label)
+        row.addStretch(1)
+
+    def set_current(self, current: int) -> None:
+        for index, (label, name) in enumerate(zip(self.labels, STEPS, strict=True)):
+            state = "done" if index < current else "current" if index == current else "todo"
+            label.setText(f"✓ {name}" if state == "done" else f"{index + 1} {name}")
+            label.setProperty("step", state)
+            label.style().unpolish(label)
+            label.style().polish(label)
+        self.setAccessibleName(f"Step {current + 1} of {len(STEPS)}: {STEPS[current]}")
+
+
 class CleanupWizard(QWidget):
     analyse_requested = Signal(Path, Path)
     copy_requested = Signal()
@@ -114,8 +146,17 @@ class CleanupWizard(QWidget):
         self._failed = False
         self._done: DoneResult | None = None
 
+        self.steps = StepIndicator()
         self._stack = QStackedWidget()
+        self._stack.currentChanged.connect(self.steps.set_current)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 16, 24, 20)
+        layout.setSpacing(12)
+        divider = QFrame()
+        divider.setObjectName("hairline")
+        divider.setFixedHeight(1)
+        layout.addWidget(self.steps)
+        layout.addWidget(divider)
         layout.addWidget(self._stack)
         self._build_input()
         self._build_output()
@@ -123,7 +164,7 @@ class CleanupWizard(QWidget):
         self._build_preview()
         self._build_copy()
         self._build_done()
-        self._stack.setCurrentIndex(PAGE_INPUT)
+        self.steps.set_current(PAGE_INPUT)
 
     # -- helpers ---------------------------------------------------------------------------
     @staticmethod
@@ -142,12 +183,9 @@ class CleanupWizard(QWidget):
     def _add_page(self, title: str) -> QVBoxLayout:
         page = QWidget()
         box = QVBoxLayout(page)
-        heading = _label(title, wrap=False)
-        font = heading.font()
-        font.setBold(True)
-        font.setPixelSize(16)
-        heading.setFont(font)
-        box.addWidget(heading)
+        box.setContentsMargins(0, 4, 0, 0)
+        box.setSpacing(12)
+        box.addWidget(title_label(title))
         self._stack.addWidget(page)
         return box
 
@@ -160,6 +198,12 @@ class CleanupWizard(QWidget):
         return row
 
     @staticmethod
+    def _browse_button(on_click: Callable[[], None]) -> QPushButton:
+        b = QPushButton("Browse…")
+        b.clicked.connect(on_click)
+        return b
+
+    @staticmethod
     def _primary(text: str) -> QPushButton:
         b = QPushButton(text)
         b.setObjectName("primary")
@@ -167,21 +211,20 @@ class CleanupWizard(QWidget):
 
     # -- page 1: input ---------------------------------------------------------------------
     def _build_input(self) -> None:
-        box = self._add_page("1. Choose the Takeout folder")
+        box = self._add_page("Choose the Takeout folder")
         box.addWidget(_label("Pick the folder you unzipped from Google Takeout. It is only read."))
         self.input_chosen = _label("✓ Folder selected")
         self.input_chosen.setObjectName("folder-chosen")
         self.input_chosen.hide()
         self.input_path_label = _label("No folder chosen")
-        self.input_browse = QPushButton("Browse…")
-        self.input_browse.clicked.connect(self._browse_input)
+        self.input_browse = self._browse_button(self._browse_input)
         self.input_message = _label()
         self.input_next = self._primary("Next")
         self.input_next.setEnabled(False)
         self.input_next.clicked.connect(lambda: self._stack.setCurrentIndex(PAGE_OUTPUT))
         box.addWidget(self.input_chosen)
         box.addWidget(self.input_path_label)
-        box.addWidget(self.input_browse)
+        box.addWidget(self.input_browse, 0, Qt.AlignmentFlag.AlignLeft)
         box.addWidget(self.input_message)
         box.addStretch(1)
         box.addLayout(self._buttons(self.input_next))
@@ -198,6 +241,7 @@ class CleanupWizard(QWidget):
         self.input_browse.setText("Change folder…")
         ok, message = self._check_input(folder)
         self.input_message.setText(message if ok else f"Warning: {message}")
+        set_tone(self.input_message, "" if ok else "warning")
         self.input_next.setEnabled(True)
         if self._suggest_output is not None and (self._output is None or self._output_suggested):
             self._output = self._suggest_output(folder)
@@ -214,7 +258,7 @@ class CleanupWizard(QWidget):
 
     # -- page 2: output --------------------------------------------------------------------
     def _build_output(self) -> None:
-        box = self._add_page("2. Choose the output folder")
+        box = self._add_page("Choose the output folder")
         box.addWidget(
             _label(
                 "Every Takeout is cleaned into the same folder inside your Imagory folder, so "
@@ -223,8 +267,7 @@ class CleanupWizard(QWidget):
             )
         )
         self.output_path_label = _label("No folder chosen")
-        self.output_browse = QPushButton("Browse…")
-        self.output_browse.clicked.connect(self._browse_output)
+        self.output_browse = self._browse_button(self._browse_output)
         self.output_message = _label()
         self.output_back = QPushButton("Back")
         self.output_back.clicked.connect(lambda: self._stack.setCurrentIndex(PAGE_INPUT))
@@ -232,7 +275,7 @@ class CleanupWizard(QWidget):
         self.output_next.setEnabled(False)
         self.output_next.clicked.connect(self._start_analyse)
         box.addWidget(self.output_path_label)
-        box.addWidget(self.output_browse)
+        box.addWidget(self.output_browse, 0, Qt.AlignmentFlag.AlignLeft)
         box.addWidget(self.output_message)
         box.addStretch(1)
         box.addLayout(self._buttons(self.output_back, self.output_next))
@@ -255,6 +298,7 @@ class CleanupWizard(QWidget):
             check = self._check_output(self._input, self._output)
             self.output_message.setText(check.message)
             self._output_ok = check.mode != "refused"
+            set_tone(self.output_message, "" if self._output_ok else "error")
         self.output_next.setEnabled(self._output_ok)
 
     def _start_analyse(self) -> None:
@@ -262,6 +306,7 @@ class CleanupWizard(QWidget):
             return
         self._failed = False
         self.analyse_status.setText("Starting…")
+        set_tone(self.analyse_status)
         self.analyse_bar.setRange(0, 0)
         self.analyse_cancel.setText("Cancel")
         self._stack.setCurrentIndex(PAGE_ANALYSE)
@@ -282,12 +327,12 @@ class CleanupWizard(QWidget):
 
     def _build_analyse(self) -> None:
         self.analyse_status, self.analyse_bar, self.analyse_cancel = self._build_progress(
-            "3. Analysing"
+            "Analysing"
         )
         self.analyse_cancel.clicked.connect(self._cancel_clicked)
 
     def _build_copy(self) -> None:
-        self.copy_status, self.copy_bar, self.copy_cancel = self._build_progress("5. Copying")
+        self.copy_status, self.copy_bar, self.copy_cancel = self._build_progress("Copying")
         self.copy_cancel.clicked.connect(self._cancel_clicked)
 
     def _cancel_clicked(self) -> None:
@@ -326,6 +371,7 @@ class CleanupWizard(QWidget):
         bar.setRange(0, 1)
         bar.setValue(0)
         status.setText(f"Something went wrong: {message}")
+        set_tone(status, "error")
         cancel.setText("Back")
 
     @Slot()
@@ -337,7 +383,7 @@ class CleanupWizard(QWidget):
 
     # -- page 4: preview -------------------------------------------------------------------
     def _build_preview(self) -> None:
-        box = self._add_page("4. Preview")
+        box = self._add_page("Preview")
         self.preview_text = _label()
         self.preview_reason = _label()
         self.preview_start = self._primary("Start copying")
@@ -371,6 +417,7 @@ class CleanupWizard(QWidget):
         self.preview_close.setVisible(c.already_cleaned)
         if c.already_cleaned:
             self.preview_reason.setText(ALREADY_CLEANED_MESSAGE)
+            set_tone(self.preview_reason)
             self._stack.setCurrentIndex(PAGE_PREVIEW)
             return
         enough = c.bytes_to_copy <= c.free_bytes
@@ -381,10 +428,12 @@ class CleanupWizard(QWidget):
             else f"Not enough free space: {format_bytes(c.bytes_to_copy - c.free_bytes)} more "
             "is needed. Free some space or pick another output folder."
         )
+        set_tone(self.preview_reason, "" if enough else "error")
         self._stack.setCurrentIndex(PAGE_PREVIEW)
 
     def _start_copy(self) -> None:
         self.copy_status.setText("Starting…")
+        set_tone(self.copy_status)
         self.copy_bar.setRange(0, 0)
         self.copy_cancel.setText("Cancel")
         self._failed = False
@@ -393,7 +442,7 @@ class CleanupWizard(QWidget):
 
     # -- page 6: done ----------------------------------------------------------------------
     def _build_done(self) -> None:
-        box = self._add_page("6. Done")
+        box = self._add_page("Done")
         self.done_summary = _label()
         self.done_details = _label()
         self.swap_label = _label(
@@ -446,6 +495,7 @@ class CleanupWizard(QWidget):
                     more = len(items) - MAX_LISTED
                     extra = f"\n…and {more} more (see the report)" if more > 0 else ""
                     details.append(f"{title} ({len(items)}):\n{shown}{extra}")
+        set_tone(self.done_summary, "" if result.safe_to_delete else "warning")
         self.done_details.setText("\n\n".join(details))
         self.add_button.setEnabled(True)
         self.add_bar.hide()
