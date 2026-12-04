@@ -33,3 +33,22 @@ def test_unknown_family_falls_back_to_the_system_font(app, caplog):
     assert "No Such Font" in caplog.text
     assert app.font().family() != "No Such Font"
     assert app.font().pixelSize() == BODY_PX
+
+
+def test_a_new_family_reaches_widgets_under_the_style_sheet(app, qtbot):
+    from PySide6.QtWidgets import QLabel
+
+    from imagory.ui.fonts import role_font
+    from imagory.ui.theme import apply_theme
+
+    apply_theme(app, "light")
+    plain, titled = QLabel("plain"), QLabel("title")
+    titled.setFont(role_font(20))
+    for label in (plain, titled):
+        qtbot.addWidget(label)
+        label.show()
+    apply_font(app, "Inter")
+    apply_font(app, "IBM Plex Sans")  # the change the theme switch used to be needed for
+    for label in (plain, titled):
+        assert QFontInfo(label.font()).family() == "IBM Plex Sans"
+    assert titled.font().pixelSize() == 20

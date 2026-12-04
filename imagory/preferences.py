@@ -5,11 +5,16 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 from dataclasses import asdict, dataclass, fields, replace
 
 from imagory import paths
 
 log = logging.getLogger(__name__)
+
+INTERFACE_SIZES = (100, 115, 130)  # percent
+# Windows scales the interface with its display setting; Linux (WSL included) often doesn't.
+DEFAULT_INTERFACE_SIZE = 100 if sys.platform == "win32" else 115
 
 
 @dataclass(frozen=True)
@@ -20,6 +25,7 @@ class Prefs:
     thumb_size: int = 160  # px, the grid's default (``photo_grid.ICON_SIZE``)
     info_open: bool = False
     people_hint_dismissed: bool = False
+    interface_size: int = DEFAULT_INTERFACE_SIZE  # percent, one of ``INTERFACE_SIZES``
 
 
 def load() -> Prefs:

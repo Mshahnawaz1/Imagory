@@ -120,6 +120,21 @@ class SettingsPage(QWidget):
         font_row.addWidget(self.font_combo)
         font_row.addStretch(1)
         body.addLayout(font_row)
+
+        size_row = QHBoxLayout()
+        size_row.addWidget(QLabel("Interface size"))
+        self.size_combo = QComboBox()
+        for percent in preferences.INTERFACE_SIZES:
+            self.size_combo.addItem(f"{percent} %", percent)
+        self.size_combo.setCurrentIndex(max(0, self.size_combo.findData(prefs.interface_size)))
+        self.size_combo.activated.connect(self._size_chosen)
+        size_row.addWidget(self.size_combo)
+        self.size_note = QLabel("Takes effect the next time Imagory starts.")
+        self.size_note.setObjectName("muted")
+        self.size_note.hide()
+        size_row.addWidget(self.size_note)
+        size_row.addStretch(1)
+        body.addLayout(size_row)
         return card
 
     def _faces_card(self) -> QFrame:
@@ -180,6 +195,11 @@ class SettingsPage(QWidget):
         radio.blockSignals(True)
         radio.setChecked(True)
         radio.blockSignals(False)
+
+    def _size_chosen(self, _index: int) -> None:
+        percent = self.size_combo.currentData()
+        preferences.save(replace(preferences.load(), interface_size=percent))
+        self.size_note.show()
 
     def _font_chosen(self, _index: int) -> None:
         family = self.font_combo.currentText()

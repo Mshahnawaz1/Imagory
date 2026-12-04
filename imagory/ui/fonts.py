@@ -49,6 +49,8 @@ def apply_font(app: QApplication, family: str) -> None:
         font = QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont)
     font.setPixelSize(BODY_PX)
     app.setFont(font)
+    # Widgets polished by the app style sheet keep their old font until it is set again.
+    app.setStyleSheet(app.styleSheet())
 
 
 def role_font(px: int, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:

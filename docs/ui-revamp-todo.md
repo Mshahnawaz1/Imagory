@@ -363,6 +363,11 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 
 ## Open questions
 
+- **Flaky UI tests under load** (seen 2026-12-04, each passes alone): `test_filters.py::
+  test_bar_text_is_debounced`, `test_face_groups_wiring.py::test_review_suggestions_end_to_end`
+  (`_ReviewCrop already deleted` from the `crops.ready` lambda in `person_faces.py`) and
+  `test_viewer_faces.py::test_boxes_paint_and_follow_zoom_and_pan` (perhaps the viewer's
+  fading overlay buttons catching the drag). Q1 should make them deterministic.
 - **G2 at 100k (WSL offscreen, before → after):** open 0.43 → 0.55 s, first thumbnails 0.47 →
   0.58 s, wheel scroll 18 → 16 ms median, drag 42 → 29 ms, resize frame 20 → 44 ms median
   (68 p95, repaint included; reflow alone 17–25 ms), a scan batch of 200 at 95k rows 27 →
@@ -399,3 +404,4 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | Wave 3 started: F1, V1, K1 (Sonnet) and G2 (Opus) spawned in their own worktrees. Contracts: the `InfoPanel` public API (`InfoPanel(parent)`, `set_info`, `reveal_requested`) stays so G2 can host it while V1 restyles it; window.py changes come back as patches for the lead | — |
 | 2026-12-04 | K1, V1, F1 merged and wired; README and site docs say Settings › instead of Help >. All tests pass; run-app (info, people) passes in both themes | 6548239 |
 | 2026-12-04 | G2 merged and wired (justified grid, sticky month, scrubber, grid info panel). 1228 passed, 1 skipped; run-app (people, info) passes in both themes. Wave 3 done; waiting for the author's screenshot review | — |
+| 2026-12-04 | Author's first look at wave 3: search box moved right next to Filter; a font change now applies at once (the app style sheet is set again); the Font dropdown shows every family; new Interface size setting (100/115/130 %, 115 % default on Linux) | — |

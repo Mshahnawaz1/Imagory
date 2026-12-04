@@ -294,7 +294,7 @@ a tooltip.
 
 One scrolling page with sections, each a card:
 
-1. **Appearance:** Theme (System, Light, Dark) and Font (a dropdown, default Source Sans 3; the choices are in §5).
+1. **Appearance:** Theme (System, Light, Dark), Font (a dropdown, default Source Sans 3; the choices are in §5) and Interface size (100, 115 or 130 %; author, 2026-12-04). The size scales the whole interface through `QT_SCALE_FACTOR` and takes effect at the next start. It defaults to 115 % on Linux, where WSL and many desktops don't pass on the display scaling, and 100 % on Windows, which scales by itself.
 2. **Face recognition:** everything from today's Faces dialog (install from file, verify, status,
    remove, Find faces / run progress). The privacy line stays: "Runs on this PC. Nothing is
    uploaded."
@@ -420,8 +420,8 @@ and 2 stop for a screenshot review with the author.
 
 No schema change is planned.
 
-**Interface preferences (decided 2026-12-03):** these are the theme, font, sidebar collapsed, thumbnail
-size, info panel open and the dismissed People hint. They live in a separate `ui.json`, not in
+**Interface preferences (decided 2026-12-03):** these are the theme, font, interface size, sidebar
+collapsed, thumbnail size, info panel open and the dismissed People hint. They live in a separate `ui.json`, not in
 the library database, so a library opened on another PC keeps that PC's look.
 - **Location:** `ui.json` sits next to `config.json` in app data (`%LOCALAPPDATA%\Imagory\` or
   `$XDG_DATA_HOME/imagory`). When `IMAGORY_LIBRARY` is set, it goes inside that folder instead,

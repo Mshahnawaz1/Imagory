@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import sys
 
 from imagory import paths, preferences
@@ -30,6 +31,7 @@ def test_missing_file_gives_defaults_silently(caplog):
         thumb_size=160,
         info_open=False,
         people_hint_dismissed=False,
+        interface_size=100 if sys.platform == "win32" else 115,
     )
     assert caplog.records == []
     assert not paths.ui_prefs_path().exists()  # loading writes nothing
@@ -76,3 +78,19 @@ def test_wrong_types_fall_back_per_key_and_unknown_keys_are_ignored(caplog):
         prefs = preferences.load()
     assert prefs == Prefs(theme="light", info_open=True)
     assert {r.args[0] for r in caplog.records} == {"font", "sidebar_collapsed", "thumb_size"}
+
+
+def test_interface_size_scales_qt_unless_already_set(monkeypatch):
+    from imagory.app import apply_interface_size
+
+    monkeypatch.delenv("QT_SCALE_FACTOR", raising=False)
+    apply_interface_size(130)
+    assert os.environ["QT_SCALE_FACTOR"] == "1.3"
+    apply_interface_size(115)  # a scale already set (by the user) wins
+    assert os.environ["QT_SCALE_FACTOR"] == "1.3"
+    monkeypatch.delenv("QT_SCALE_FACTOR")
+    apply_interface_size(100)
+    assert "QT_SCALE_FACTOR" not in os.environ
+    apply_interface_size(7)  # not a choice: the platform default
+    expected = preferences.DEFAULT_INTERFACE_SIZE
+    assert os.environ.get("QT_SCALE_FACTOR") == (None if expected == 100 else str(expected / 100))

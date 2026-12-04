@@ -306,8 +306,9 @@ QLineEdit:disabled, QComboBox:disabled, QDateEdit:disabled, QSpinBox:disabled {{
     color: {t.text_disabled}; border-color: {t.border_subtle}; }}
 QComboBox::drop-down {{ border: 0; width: 20px; }}
 QComboBox QAbstractItemView {{ background: {t.surface_raised}; color: {t.text};
-    border: 1px solid {t.border_subtle}; border-radius: 8px; padding: 4px;
+    border: 1px solid {t.border_subtle}; border-radius: 8px;
     selection-background-color: {t.hover}; selection-color: {t.text}; outline: 0; }}
+QComboBox QAbstractItemView::item {{ padding: 4px 8px; min-height: 24px; }}
 QLabel#error {{ color: {t.error}; }}
 
 QCheckBox, QRadioButton {{ spacing: 8px; }}
