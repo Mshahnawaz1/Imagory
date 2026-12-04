@@ -366,3 +366,4 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | S1 and S2 merged; Settings wired (About dialog gone, cancel question made public); card QSS added. 1225 tests, all pass (4 skipped); run-app (shell scenario) passes in both themes at 1280×800 and 1024×720. Waiting for the author's screenshot review | — |
 | 2026-12-04 | Author review: no shell or Settings changes; strip under 1100 px confirmed; shortcut list removed from Settings › About (tooltips only). Wave 2 done | — |
 | 2026-12-04 | Next: wave 3 (F1, V1, K1 Sonnet; G2 Opus), started in a fresh lead session | — |
+| 2026-12-04 | Wave 3 started: F1, V1, K1 (Sonnet) and G2 (Opus) spawned in their own worktrees. Contracts: the `InfoPanel` public API (`InfoPanel(parent)`, `set_info`, `reveal_requested`) stays so G2 can host it while V1 restyles it; window.py changes come back as patches for the lead | — |
