@@ -413,7 +413,65 @@ def info_scenario(window, takeout: Path) -> Iterator[int]:
     shot("01-info-people")
 
 
+def albums_scenario(window, takeout: Path) -> Iterator[int]:
+    """The Albums page (PRD §8.8): the empty state, tiles, one album, rename and delete."""
+    window.source_actions.add_source(takeout, "Fake Takeout")
+    yield from scan_done(window)
+    window.sidebar.rows["albums"].click()
+    yield 500
+    if not db.list_albums(window.conn):
+        shot("01-albums-empty")
+    on_modal(type_text("02-new-album", "Trip 2024"))
+    window.albums.new_button.click()
+    yield 300
+    ids = [p.photo_id for p in window.photos]
+    trip = next(a for a in db.list_albums(window.conn) if a.name == "Trip 2024")
+    db.add_photos_to_album(window.conn, trip.id, ids[:40])
+    for i, name in enumerate(
+        ("Family", "Garden", "A very long album name that is cut short", "Pets")
+    ):
+        db.add_photos_to_album(
+            window.conn, db.create_album(window.conn, name), ids[100 * i + 50 :][:9]
+        )
+    db.create_album(window.conn, "Empty")
+    window.refresh_sidebar()
+    window.grab()  # paints the tiles, which asks for their covers
+    yield 1500
+    page = window.albums.page
+    check(len(page.tiles()) == len(db.list_albums(window.conn)), "a tile for every album")
+    tile = next(t for t in page.tiles() if t.album.id == trip.id)
+    check(page.cover_pixmap(tile.cover) is not None, "the cover has loaded")
+    window.activateWindow()
+    tile.setFocus()
+    yield 300
+    check(tile.more_button.isVisible(), "⋯ shows on the focused tile")
+    shot("03-albums")
+    menu = tile.menu()
+    check([a.text() for a in menu.actions()] == ["Rename…", "Delete…"], "the tile's menu")
+    page.albumRequested.emit(tile.album)
+    yield from until(lambda: window.grid_source.complete)
+    yield 800
+    check(window.header.breadcrumb.text() == "‹ Albums", "the album breadcrumb")
+    check(len(window.photos) == tile.album.photo_count, "the album's photos")
+    shot("04-album")
+
+    def delete_it(box):
+        shot("05-delete-confirm")
+        next(b for b in box.buttons() if b.text() == "Delete album").click()
+
+    on_modal(delete_it)
+    window.albums.delete_action.trigger()
+    yield 500
+    check(window.pages.currentWidget() is page, "back on the Albums page")
+    check(trip.id not in [a.id for a in db.list_albums(window.conn)], "the album is gone")
+    check(len(db.grid_photos(window.conn)) == len(ids), "the photos stay")
+    window.resize(1024, 720)
+    yield 800
+    shot("06-albums-narrow")
+
+
 SCENARIOS = {
+    "albums": albums_scenario,
     "info": info_scenario,
     "people": people_scenario,
     "people-page": people_page_scenario,

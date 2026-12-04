@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from imagory.db.connection import transaction, utc_now
+from imagory.db.grid import GridPhoto
 
 # Manual albums (PRD §8.8). Albums are a user action outside scans. Membership rows go away
 # through ON DELETE CASCADE when an album or a photo is deleted; photos are never touched.
@@ -41,6 +42,22 @@ def list_albums(conn: sqlite3.Connection) -> list[Album]:
         "GROUP BY a.id ORDER BY a.name COLLATE NOCASE, a.id"
     )
     return [Album(r[0], r[1], r[2], r[3]) for r in rows]
+
+
+def album_covers(conn: sqlite3.Connection) -> dict[int, GridPhoto]:
+    """Each album's newest visible photo (first in grid order), by album id. Albums with no
+    visible photo are not listed. One pass over the memberships, however many albums."""
+    cur = conn.cursor()
+    cur.row_factory = None
+    cur.execute(
+        "SELECT * FROM (SELECT ap.album_id, p.id, f.source_id, f.relative_path, p.width, "
+        "p.height, p.format, p.taken_at_local, p.date_source, p.content_hash, "
+        "ROW_NUMBER() OVER (PARTITION BY ap.album_id "
+        "ORDER BY p.taken_at_local DESC, f.relative_path, f.source_id) AS n "
+        "FROM album_photos ap JOIN photos p ON p.id = ap.photo_id "
+        "JOIN files f ON f.id = p.primary_file_id AND f.status = 'ok') WHERE n = 1"
+    )
+    return {row[0]: GridPhoto._make(row[1:-1]) for row in cur}
 
 
 def create_album(conn: sqlite3.Connection, name: str) -> int:

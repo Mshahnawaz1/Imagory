@@ -140,8 +140,16 @@ class PageHeader(QWidget):
             widget.show()
 
     def add_page_widget(self, widget: QWidget) -> None:
-        """A page's own buttons, before Filter, ⓘ and ⋯. The caller shows and hides them."""
+        """A page's own buttons, before Filter, ⓘ and ⋯, hidden until the caller shows them."""
         self._page_widgets.addWidget(widget)
+        widget.hide()
+
+    def add_icon_button(self, name: str, tip: str) -> QToolButton:
+        """Like :meth:`add_page_widget`, for a new icon button in the header's style."""
+        button = _icon_button(self, name, tip)
+        self.add_page_widget(button)
+        self._tint()
+        return button
 
     def set_menu(self, menu: QMenu | None) -> None:
         """The page's ⋯ menu; ``None`` hides ⋯."""

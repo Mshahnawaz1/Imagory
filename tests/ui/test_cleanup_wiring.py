@@ -112,7 +112,7 @@ def test_actions_follow_scan_and_cleanup(window, takeout, qtbot, tmp_path):
     assert win.cleaning
     assert not win.add_action.isEnabled()
     assert not win.rescan_action.isEnabled()
-    assert not win.manage_albums_action.isEnabled()
+    assert not win.albums.new_button.isEnabled()
     win.scan.rescan()
     assert not win.scanning
     qtbot.waitUntil(lambda: wiz.page == cw.PAGE_PREVIEW, timeout=WAIT)

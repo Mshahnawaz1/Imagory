@@ -373,6 +373,9 @@ QProgressBar#activity-bar {{ border: 0; border-radius: 2px; background: {t.surfa
 QProgressBar#activity-bar::chunk {{ background: {t.accent}; border-radius: 2px; }}
 QWidget#page-header {{ background: {t.surface}; border-bottom: 1px solid {t.border_subtle}; }}
 QToolButton#header-icon, QToolButton#activity-cancel {{ padding: 0; }}
+QToolButton#tile-menu {{ background: {t.photo_overlay}; padding: 0; }}
+QToolButton#tile-menu:hover {{ background: {t.photo_overlay}; border-color: {t.photo_accent}; }}
+QToolButton#tile-menu:focus {{ border: 2px solid {t.photo_accent}; padding: 0; }}
 QToolButton#breadcrumb {{ padding: 4px 6px; }}
 QLabel#folder-chosen {{ color: {t.accent}; font-weight: 600; }}
 QWidget#filter-bar, QWidget#person-bar {{ background: {t.surface};

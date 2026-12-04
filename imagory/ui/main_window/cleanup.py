@@ -358,7 +358,6 @@ class CleanupController:
             log.warning("Album import for %s failed: %s", add.output, exc)
             QMessageBox.warning(self.window, "Albums", f"The albums could not be created:\n{exc}")
         self.window.refresh_sidebar()
-        self.window.fill_albums_menu()
         self.window.reload_grid()
         stats = db.source_stats(self.window.conn).get(add.source_id)
         self._report_add(add, added_message(stats.photos if stats else 0, len(albums)))
@@ -390,7 +389,6 @@ class CleanupController:
             imported = imported or bool(done)
         if imported:
             self.window.refresh_sidebar()
-            self.window.fill_albums_menu()
 
     def _swap_requested(self) -> None:
         if self.window.busy:
@@ -465,7 +463,6 @@ class CleanupController:
         self.window.sources_updated()
         self.window.reload_grid()
         self.window.refresh_sidebar()
-        self.window.fill_albums_menu()
         if swapped and self.wizard is not None:
             self.wizard.swap_button.hide()
             self.wizard.swap_label.hide()

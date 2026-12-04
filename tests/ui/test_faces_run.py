@@ -308,7 +308,7 @@ def test_cleanup_and_face_runs_exclude_each_other(window, qtbot, boxes):
 def test_people_and_albums_stay_editable_during_a_run(window, qtbot):
     window.faces.start(source(window))
     assert not window.busy and not window.people_locked
-    assert window.manage_albums_action.isEnabled()
+    assert window.albums.new_button.isEnabled()
     assert window.people_page.isEnabled()
     wait_run(window, qtbot)
 

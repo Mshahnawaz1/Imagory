@@ -22,7 +22,7 @@ PATCHED = {
     mw.SourceActions: ("add_source_interactive",),
     mw.ScanController: ("rescan",),
     mw.CleanupController: ("open_wizard",),
-    mw.MainWindow: ("show_sources", "open_log_folder", "show_albums"),
+    mw.MainWindow: ("show_sources", "open_log_folder"),
 }
 
 
@@ -110,23 +110,14 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     by_text["Select all"].trigger()
     assert window.grid.selected_count() == 3
 
-    # Albums menu: the Albums row pops it up; the action bar and right-click add to albums.
+    # Albums menu: add to album from the action bar and right-click; manage and the list are
+    # the Albums page.
     assert window.add_to_album_action in header.selection_actions()
     assert window.add_to_album_action in window.build_grid_menu().actions()
     window.grid.clear_selection()
     sidebar.rows["albums"].click()
-    assert window.albums_menu.isVisible()
-    window.albums_menu.hide()
-    actions = window.albums_menu.actions()
-    for action in (
-        window.manage_albums_action,
-        window.add_to_album_action,
-        window.remove_from_album_action,
-        window.all_photos_action,
-    ):
-        assert action in actions
-    window.manage_albums_action.trigger()
-    assert calls[-1] == "show_albums"
+    assert window.pages.currentIndex() == mw.PAGE_ALBUMS
+    assert window.albums.new_button.isVisible() and window.albums.new_button.isEnabled()
 
     # People menu: the People page's ⋯ (and the Unnamed groups page from it).
     sidebar.rows["people"].click()
@@ -194,14 +185,15 @@ def test_header_follows_the_page(window, qtbot):
     album = next(a for a in db.list_albums(window.conn) if a.id == album_id)
     window.show_album(album)
     qtbot.waitUntil(lambda: window.grid_source.complete)
-    assert header.title.text() == "Trip" and header.breadcrumb.text() == "‹ All photos"
+    assert header.title.text() == "Trip" and header.breadcrumb.text() == "‹ Albums"
     assert window.sidebar.rows["albums"].isChecked()
     window.filter_bar.set_filter(db.PhotoFilter(text="nothing-like-this"))
     qtbot.waitUntil(lambda: window.grid_source.complete)
     assert header.count.text() == "0 of 1 photos"
     header.breadcrumb.click()
     qtbot.waitUntil(lambda: window.grid_source.complete)
-    assert window.album is None and header.title.text() == "All photos"
+    assert window.album is None and header.title.text() == "Albums"
+    window.sidebar.rows["photos"].click()
     window.filter_bar.clear()
     qtbot.waitUntil(lambda: window.grid_source.complete)
     window.open_viewer(0)
