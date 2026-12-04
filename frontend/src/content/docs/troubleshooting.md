@@ -54,7 +54,7 @@ People are read only from Takeout sources. If you added an extracted Takeout exp
 - **Find faces is greyed out.** Finding faces waits while a scan or a Takeout cleanup is running, and starts again after it. The dialog says which one it is waiting for.
 - **Some photos "could not be read".** They are skipped and counted. Click **Retry failed** to try them again.
 
-Imagory pauses finding faces while it scans and carries on afterwards, so the two never fight over the library. The logs, including the extension's, are in the folder that **Help > Open log folder** opens.
+Imagory pauses finding faces while it scans and carries on afterwards, so the two never fight over the library. The logs, including the extension's, are in the folder that **Settings › About › Open log folder** opens.
 
 ## Report a bug
 

@@ -94,7 +94,7 @@ can name them. It is an **optional extension**: Imagory works fully without it.
 
 - **A separate download of about 90 MB.** Get it from the
   [releases page](https://github.com/Mshahnawaz1/Imagory/releases), then choose
-  **Help > Face recognition…** and **Install extension from file…**. Imagory never downloads
+  **Settings › Face recognition** and **Install extension from file…**. Imagory never downloads
   it for you.
 - **It runs on your computer only.** No photo, face or name is uploaded, and the extension
   makes no network connections either. Your photos are only read.
@@ -260,7 +260,7 @@ back up:
 
 - `imagory.db`: the database
 - `thumbs\`: a thumbnail cache you can delete or leave out of a backup at any time
-- `logs\`: open it with **Help > Open log folder**. Logs are never sent anywhere.
+- `logs\`: open it with **Settings › About › Open log folder**. Logs are never sent anywhere.
 - `extensions\`: the face recognition extension, if you installed it. Only the program, so it
   can be left out of a backup and installed again from its file
 - `takeout-cleanup\`: where Takeout cleanup puts its clean copies by default. Every export

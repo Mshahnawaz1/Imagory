@@ -37,7 +37,6 @@ from PySide6.QtWidgets import (
 from imagory import db, paths, preferences, thumbs
 from imagory.ui.activity import Activity
 from imagory.ui.albums import AddToAlbumDialog, AlbumsDialog
-from imagory.ui.faces_dialog import FacesDialog
 from imagory.ui.filter_bar import FilterBar
 from imagory.ui.fonts import apply_font
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
@@ -185,7 +184,7 @@ class MainWindow(QMainWindow):
         )
         self.settings_page.openLogFolderRequested.connect(self.open_log_folder)
         self.settings_page.manageSourcesRequested.connect(self.show_sources)
-        self.settings_page.faceRecognitionRequested.connect(self.show_faces)
+        self.faces.attach(self.settings_page)
 
         self.pages = QStackedWidget(self)
         self.pages.addWidget(self.empty)
@@ -839,11 +838,6 @@ class MainWindow(QMainWindow):
         folder = paths.logs_dir(self.library_root)
         folder.mkdir(parents=True, exist_ok=True)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
-
-    def show_faces(self) -> None:
-        dialog = FacesDialog(self.library_root, self.faces, self)
-        dialog.exec()
-        dialog.deleteLater()
 
     # --- shutdown -----------------------------------------------------------------------
 
