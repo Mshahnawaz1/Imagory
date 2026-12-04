@@ -302,11 +302,6 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 
 ## Notes for later tasks (from wave 4)
 
-- **Destructive confirmations:** `ui/dialogs.confirm_destructive` (plan §6.7) is used for
-  Uninstall extension, Delete all face data and Replace old source. `source_actions.py`,
-  `main_window/people.py`, `main_window/face_groups.py` and `cleanup_wizard.py` still use
-  `QMessageBox.question` for some; switch the destructive ones (their tests then mock the
-  helper). Delete album has its own box. Check button order in all of them.
 - **R1:** `drive_app.py` now has `albums` and `people-page` scenarios; `PAGE_GROUPS` is gone
   (pages: empty, grid, viewer, people, settings, sources, albums).
 - **L6:** changelog bullets for the People, Albums and Sources pages, the wizard step
@@ -314,8 +309,6 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
   missing-folder dialog. README, `sources.md`, `troubleshooting.md` still say "Sources…";
   "People > Unnamed groups" and "Faces strip" need rewording. CLAUDE.md says six
   controllers (now seven). `frontend/tools/screenshots/capture.py` was edited but not run.
-- **Typo, older than the revamp:** the "Clean up first" note in `AddSourceDialog`
-  (`sources_page.py`) is missing spaces and reads badly.
 - **Real display:** the Review suggestions dialog's buttons look clipped at the bottom in the
   offscreen screenshot; check by hand.
 - Grid query failures still only log, so the grid looks empty (no error state).
@@ -432,3 +425,6 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | Wave 4 agents stopped by the usage limit, then resumed | — |
 | 2026-12-04 | N3, N2, D1, N1 merged and wired. Full tests: only the known flaky viewer test fails (passes alone); run-app albums, info, people, people-page and faces pass in both themes. Wave 4 done; waiting for the author's screenshot review | — |
 | 2026-12-04 | Next: wave 5 (R1 Haiku, Q1 Sonnet), then L6, in a fresh lead session | — |
+| 2026-12-04 | Destructive confirmations (remove source, remove missing, merge and delete person, reset all people, delete album) all use `confirm_destructive`; "Clean up first" note fixed. 1256 passed, only the known flaky viewer test failed (passes alone); run-app people and albums pass in both themes | — |
+| 2026-12-04 | Merged agent worktrees and branches removed (waves 1–4 and the older face ones); `spike/faces-eval` and the remote branches kept | — |
+| 2026-12-04 | Wave 5 started: R1 (Haiku) and Q1 (Sonnet). The author asked not to merge into `release/v0.4.0` yet: L6 stops on `feat/ui-revamp` | — |
