@@ -15,7 +15,7 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 - V1 is PRD §8, broken into tasks in `docs/tasks.md`. Work section by section, and tick a box only once the item is implemented, tested and committed.
 - **Release branch: `release/v0.4.0`** (the only place this name is set). Until 0.4.0 is released, all work branches from and merges into it, not `main`. At release it merges into `main` and is tagged; `docs/tasks.md` has the release checklist.
 - Face recognition (`docs/face-recognition.md`, todo in `docs/face-recognition-todo.md`) ships in 0.4.0. It is built and merged into the release branch; what is left before it ships is in `docs/tasks.md`.
-- Out of scope (PRD §3, §14): Takeout zips (V1.5), portable mode, a settings screen.
+- Out of scope (PRD §3, §14): Takeout zips (V1.5), portable mode, moving the data folder from the app.
 
 ## Project structure
 `imagory/` is the application package, one module per job (PRD §6.1). Add modules as the work needs them.
@@ -24,7 +24,8 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 |---|---|
 | `__main__.py` | Entry point. Calls `multiprocessing.freeze_support()` first |
 | `app.py` | Application start-up: data folder, logging, database, main window |
-| `paths.py` | Data folder resolution (`config.json`, `IMAGORY_LIBRARY`) and the bundled-resource helper (`sys._MEIPASS`) |
+| `paths.py` | Data folder resolution (`config.json`, `IMAGORY_LIBRARY`), where `ui.json` lives, and the bundled-resource helper (`sys._MEIPASS`) |
+| `preferences.py` | Interface preferences in `ui.json` (theme, font, size, sidebar, thumbnails) |
 | `data_folder.py` | The user-chosen data folder: first-run choice, validation, start-up state |
 | `logs.py` | Rotating log file in `logs/` |
 | `db/` | **All SQL**, one module per area (`connection`, `schema`, `sources`, `files`, `photos`, `grid`, `albums`, `people`, `photo_info`, `cleanup`, `cleaned`, `settings`, `faces`, `face_groups`). `db/__init__.py` re-exports every public name, so callers write `from imagory import db` and `db.<name>` |
@@ -36,7 +37,7 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 | `dates.py` | Date rules (PRD §8.4), pure functions |
 | `cleanup/` | Takeout cleanup (PRD §8.10): `types`, `checks`, `inventory`, `planning` (pure rules), `hashing`, `copying`, `export` and `pipeline` (the stages, run by `ui/cleanup_thread.py`). Its `__init__.py` imports nothing, so `db` can import `cleanup.types` without a cycle |
 | `faces/` | Face recognition (`docs/face-recognition.md`): `extension` (install, verify, remove), `protocol` and `client` (the helper program), `crops`, `pipeline` (detection runs), `grouping`, and the pure rules `assign` and `suggest` |
-| `ui/` | Main window, grid, viewer, dialogs. `ui/main_window/` holds `MainWindow` (layout, menus, grid, viewer, sidebar, albums) and the six controllers it owns: `window.source_actions`, `window.scan`, `window.cleanup`, `window.people`, `window.faces` (face runs) and `window.face_groups` (the face pages) |
+| `ui/` | Main window, sidebar pages, grid, viewer, dialogs (`docs/ui-revamp.md`). Colours only from `ui/theme.py`, icons only from `ui/icons.py`. `ui/main_window/` holds `MainWindow` (layout, shortcuts, grid, viewer, sidebar) and the seven controllers it owns: `window.source_actions`, `window.scan`, `window.cleanup`, `window.people`, `window.faces` (face runs), `window.face_groups` (the face pages) and `window.albums` |
 
 Outside the package:
 - `tests/`: pytest, in `unit/` (pure logic, no database or Qt), `integration/` (database, scans and cleanup runs, no Qt) and `ui/` (Qt widgets and window wiring). Shared helpers (`conftest.py`, `db_helpers.py`, `fs_snapshot.py`, `imaging.py`) stay in `tests/`.
@@ -60,8 +61,8 @@ Outside the package:
 
 ## Data folder (PRD §6.4)
 - The user picks it on first run. It holds `imagory.db`, `thumbs/`, `logs/` and `takeout-cleanup/`.
-- Only `config.json`, which points to it, lives in app data: `%LOCALAPPDATA%\Imagory\` on Windows, `$XDG_DATA_HOME/imagory` (default `~/.local/share/imagory`) elsewhere.
-- `IMAGORY_LIBRARY` overrides it and skips `config.json`. **Always set it in tests and dev runs** so the real library is never touched.
+- Only `config.json`, which points to it, and `ui.json` (interface preferences) live in app data: `%LOCALAPPDATA%\Imagory\` on Windows, `$XDG_DATA_HOME/imagory` (default `~/.local/share/imagory`) elsewhere.
+- `IMAGORY_LIBRARY` overrides it and skips `config.json` (`ui.json` then sits inside that folder). **Always set it in tests and dev runs** so the real library is never touched.
 - Never write data next to the executable.
 
 ## Development environment
@@ -123,7 +124,7 @@ A branch alone does not isolate agents: one folder shares its files, checked-out
 - **Done:** commit on your branch and stop. The user merges one branch at a time into the release branch (`git merge <branch>`, then the tests) and removes the worktree (`git worktree remove`, `git branch -d`).
 
 ## Keeping docs in sync
-- **Live docs:** `PRD.md`, `GLOSSARY.md`, `README.md`, `docs/` (`CHANGELOG.md`, `changelog/`, `tasks.md`, `setup.md`, `takeout-cleanup.md`, `face-recognition.md`, `architecture.md`) and `frontend/design.md`. Finished plans, agent notes and work logs go to `docs/archive/` and are not kept up to date.
+- **Live docs:** `PRD.md`, `GLOSSARY.md`, `README.md`, `docs/` (`CHANGELOG.md`, `changelog/`, `tasks.md`, `setup.md`, `takeout-cleanup.md`, `face-recognition.md`, `architecture.md`, `ui-revamp.md`) and `frontend/design.md`. Finished plans, agent notes and work logs go to `docs/archive/` and are not kept up to date.
 - **Changelog:** every user-visible change, and every schema migration, adds a bullet, written for users, to the release in progress (`docs/changelog/v<version>.md`) in the same commit. Rules, including commit hashes, are at the top of `docs/CHANGELOG.md`.
 - **PRD:** if a change alters scope, architecture, the schema or a decision, update `PRD.md` (including the §16 decisions log) in the same change, or flag the mismatch.
 - **README and site:** when user-facing behaviour, setup or build steps change, update `README.md` and the site docs in `frontend/src/content/docs/`. The README must state the offline and privacy promise prominently (PRD §11).

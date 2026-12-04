@@ -58,11 +58,14 @@ The extension is released apart from the app, under its own tag, and must be pub
 
 ## UI revamp (0.4.0, `docs/ui-revamp.md`)
 
-Redesign of the window, navigation, grid and pages (decided with the author on 2026-12-03). It is built on `feat/ui-revamp` and merges into `release/v0.4.0`. If 0.4.0 has to ship first, the grid and page waves move to the next release. The agent breakdown and status are in `docs/ui-revamp-todo.md`.
+Redesign of the window, navigation, grid and pages (decided with the author on 2026-12-03). All waves are built on `feat/ui-revamp`; it is **not yet merged** into `release/v0.4.0` (author, 2026-12-04). The agent breakdown and status are in `docs/ui-revamp-todo.md`.
 
 - [x] Plan and HTML mock-up reviewed by the author (2026-12-03)
-- [ ] Waves 1–5 merged (see the todo)
-- [ ] Windows checks: rendering, 125–200 % scaling, bundled Inter and icons in the packaged `.exe`
+- [x] Waves 1–5 merged into `feat/ui-revamp`, docs updated (2026-12-04)
+- [ ] Author review of the final screenshots, then merge into `release/v0.4.0` and move the todo to `docs/archive/`
+- [ ] Windows checks (real display): rendering in both themes, display scaling at 125–200 % with each interface size, bundled fonts and icons in the packaged `.exe`
+- [ ] Windows checks: Tab through every page (dashed ring on primary buttons), the Filter popover by keyboard and mouse, the Review suggestions dialog
+- [ ] Windows: re-measure the grid at 100,000 photos (scroll, resize with large thumbnails, a running scan)
 
 ## Release 0.4.0
 

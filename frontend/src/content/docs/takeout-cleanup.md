@@ -6,7 +6,7 @@ group: Using Imagory
 order: 3
 ---
 
-A Takeout export is messy: a JSON file next to every photo, the same photo in several album folders, cut-off file names, and file dates that are just the day you unzipped it. **Clean up Takeout…** (toolbar or File menu) makes a tidy copy in a new folder you choose.
+A Takeout export is messy: a JSON file next to every photo, the same photo in several album folders, cut-off file names, and file dates that are just the day you unzipped it. **Clean up Takeout** (in the sidebar) makes a tidy copy in a new folder you choose.
 
 > **Your original export is never changed, moved or deleted.** Imagory only reads it. The cleanup writes copies only into the output folder you pick.
 

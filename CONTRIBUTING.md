@@ -8,7 +8,7 @@ Open a [GitHub issue](https://github.com/Mshahnawaz1/Imagory/issues) with:
 
 - your Imagory version and OS (Windows 10/11, or Linux distro and version);
 - what you did, what you expected, and what happened;
-- the logs if you can (**Help > Open log folder**). They never leave your computer unless you
+- the logs if you can (**Settings › About › Open log folder**). They never leave your computer unless you
   attach them.
 
 **Don't attach your own photos or Takeout files.** Describe the file instead: format, camera

@@ -26,8 +26,8 @@ See [Windows warnings](/docs/windows-warnings).
 
 ## Some photos are missing from the grid
 
-- Photos whose files cannot be found are hidden, not deleted. **View > Only missing photos** lists them. Check that the drive is plugged in, then **Rescan all**.
-- If you moved a folder, use **Sources…** then **Relocate…**. See [Sources](/docs/sources).
+- Photos whose files cannot be found are hidden, not deleted. **Filter › Only missing photos** lists them. Check that the drive is plugged in, then **Rescan all**.
+- If you moved a folder, open **Sources**, then the source's **⋯** menu and **Relocate…**. See [Sources](/docs/sources).
 - Imagory reads JPEG, PNG, GIF and HEIC photos only. Videos and RAW files are not shown.
 
 ## A HEIC photo does not show
@@ -44,7 +44,7 @@ A library made by a test build older than 0.2.0 is not carried over. Imagory sta
 
 ## Photos from a Takeout have no people
 
-People are read only from Takeout sources. If you added an extracted Takeout export as a plain folder, open **Sources…**, select it and use **Change type…** to make it a Google Takeout export. If names are still missing, remove the source and add it again. This changes nothing in your photo folder.
+People are read only from Takeout sources. If you added an extracted Takeout export as a plain folder, open **Sources**, then its **⋯** menu and **Change type…**, to make it a Google Takeout export. If names are still missing, remove the source and add it again. This changes nothing in your photo folder.
 
 ## Face recognition will not install or start
 

@@ -27,17 +27,17 @@ Next to each photo, Google stores a small JSON file. Imagory reads these from it
 - the **people** you tagged in Google Photos;
 - when the photo was added to Google Photos.
 
-Imagory only copies names that are already in the export. It does no face recognition on its own: that is an optional extension, see [Face recognition](/docs/face-recognition). You can search and filter by person, and the sidebar has a People section.
+Imagory only copies names that are already in the export. It does no face recognition on its own: that is an optional extension, see [Face recognition](/docs/face-recognition). You can search and filter by person, and there is a People page.
 
 ## Editing people
 
 Your changes are kept in Imagory's database only. The export itself is never changed.
 
-- **Rename, merge, hide or delete** a person: right-click them in the sidebar, or use the **People** menu while their photos are shown. Renaming to a name that already exists offers to merge the two.
-- **Add to person…** (People menu or right-click on photos) tags the selected photos. **Remove from person** untags them from the person shown.
+- **Rename, merge, hide or delete** a person: use the **⋯** on their tile on the **People** page, or **Rename** and **⋯** above their photos. Renaming to a name that already exists offers to merge the two.
+- **Add to person…** (select photos, then use the bar above the grid or right-click) tags the selected photos. **Remove from person** untags them from the person shown.
 - Your edits survive rescans. A renamed or merged name keeps finding the same person, and a deleted person or a removed photo doesn't come back.
-- Hidden people are listed under **Hidden** at the bottom of People.
-- To go back to what Takeout said, use **Reset people…** in **Sources** for one export, or **People > Reset all people to Takeout** for everything. People and photos you added by hand stay.
+- Hidden people are listed on the **Hidden** tab of People.
+- To go back to what Takeout said, use **Reset people…** in a source's **⋯** menu on the **Sources** page, or **Reset all people to Takeout** in the People page's **⋯** menu for everything. People and photos you added by hand stay.
 
 ## What is skipped
 

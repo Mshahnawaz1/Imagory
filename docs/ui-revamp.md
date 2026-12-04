@@ -1,6 +1,6 @@
 # UI revamp plan
 
-Status: **approved** (2026-12-03, after the mock-up review). Branch `feat/ui-revamp`, merging into `release/v0.4.0`.
+Status: **approved** (2026-12-03, after the mock-up review) and **built** (2026-12-04); not yet merged into the release branch. Branch `feat/ui-revamp`, merging into `release/v0.4.0`.
 
 This is the source of truth for the redesign. The author's starting brief ("DESIGN_plan", not
 kept in the repo) proposed the colour tokens in §4; this plan supersedes it. The decisions below

@@ -38,7 +38,7 @@ end
 subgraph group_manage["Library management"]
   node_sources["Photo sources<br/>[sources.py]"]
   node_albums["Albums<br/>[albums.py]"]
-  node_sources_dialog["Sources dialog<br/>[sources_dialog.py]"]
+  node_sources_dialog["Sources page<br/>[sources_page.py]"]
 end
 
 node_user(("Photo browser user"))
@@ -74,7 +74,7 @@ node_viewer -->|"shows details"| node_info_panel
 node_viewer -->|"loads photo details"| node_database
 
 click node_startup "https://github.com/mshahnawaz1/imagory/blob/main/imagory/app.py"
-click node_window "https://github.com/mshahnawaz1/imagory/blob/main/imagory/ui/main_window.py"
+click node_window "https://github.com/mshahnawaz1/imagory/blob/main/imagory/ui/main_window/window.py"
 click node_scan_thread "https://github.com/mshahnawaz1/imagory/blob/main/imagory/ui/scan_thread.py"
 click node_scanner "https://github.com/mshahnawaz1/imagory/blob/main/imagory/scanner.py"
 click node_takeout "https://github.com/mshahnawaz1/imagory/blob/main/imagory/takeout.py"
@@ -93,7 +93,7 @@ click node_filter "https://github.com/mshahnawaz1/imagory/blob/main/imagory/ui/f
 click node_viewer "https://github.com/mshahnawaz1/imagory/blob/main/imagory/ui/viewer.py"
 click node_info_panel "https://github.com/mshahnawaz1/imagory/blob/main/imagory/ui/info_panel.py"
 click node_albums "https://github.com/mshahnawaz1/imagory/blob/main/imagory/ui/albums.py"
-click node_sources_dialog "https://github.com/mshahnawaz1/imagory/blob/main/imagory/ui/sources_dialog.py"
+click node_sources_dialog "https://github.com/mshahnawaz1/imagory/blob/main/imagory/ui/sources_page.py"
 click node_logs "https://github.com/mshahnawaz1/imagory/blob/main/imagory/logs.py"
 
 classDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a
@@ -118,4 +118,4 @@ The diagram above is the app without the extension. Face recognition (`docs/face
 - **Group step** (`faces/grouping.py`, rules in the pure `faces/assign.py`): streams the faces' embeddings to the helper, which joins faces to known people and groups the rest. The app then applies the answer.
 - **Apply lock:** the results go in one transaction that re-checks each face against edits made while the helper worked. People edits are locked (`MainWindow.people_locked`) only while that transaction runs, and album edits are never locked.
 - **Where the data lives:** `faces`, `face_groups`, rejections, `face_scans` and `face_runs` are in `imagory.db` (migrations 8 and 9; SQL only in `db/faces.py` and `db/face_groups.py`), with `photo_people` rows of origin `face` linking faces to People. Face crops are disposable files in `thumbs/faces/`, regenerated from the photo and the stored box. The helper's log is `logs/faces-helper.log`. **Delete all face data** removes the rows and `thumbs/faces/`.
-- **UI:** `ui/faces_section.py` (Settings › Face recognition), the Unnamed groups page `ui/face_groups_page.py`, the Faces strip and Review suggestions `ui/person_faces.py`, and the face boxes in `ui/viewer.py`. `window.faces` and `window.face_groups` wire them up.
+- **UI:** `ui/faces_section.py` (Settings › Face recognition), the Unnamed groups page `ui/face_groups_page.py`, the Faces section and Review suggestions `ui/person_faces.py`, and the face boxes in `ui/viewer.py`. `window.faces` and `window.face_groups` wire them up.

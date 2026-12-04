@@ -23,7 +23,7 @@ Photos with no real date go into an **Unknown date** section at the end of the g
 
 1. Extract all Takeout zip files into one folder, so each photo sits with its JSON.
 2. Choose **Add source…** and pick that folder. Imagory shows the photos by their real date.
-3. To get folders that match, use **Clean up first**, or run **Clean up Takeout…** from the toolbar. It copies each photo into a `YYYY/MM` folder by the date it was taken. See [Takeout cleanup](/docs/takeout-cleanup).
+3. To get folders that match, use **Clean up first**, or open **Clean up Takeout** in the sidebar. It copies each photo into a `YYYY/MM` folder by the date it was taken. See [Takeout cleanup](/docs/takeout-cleanup).
 
 ## Good to know
 

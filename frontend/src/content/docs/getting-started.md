@@ -39,7 +39,7 @@ sudo apt install libxcb-cursor0 libxkbcommon-x11-0 libegl1
 
 ## First run
 
-1. Start Imagory. The first time, it asks where to keep its data folder (see below). Pick a folder you back up, then click **Continue**. On an empty library you see **Add a photo folder…**. Click it and choose a folder of photos, or an extracted Google Takeout export.
+1. Start Imagory. The first time, it asks where to keep its data folder (see below). Pick a folder you back up, then click **Continue**. On an empty library you see **Add source**. Click it and choose a folder of photos, or an extracted Google Takeout export.
 2. Give the folder a name, such as "Phone backup". Imagory checks whether it looks like a Google Takeout export and lets you change the type.
 3. Imagory scans the folder and its subfolders in the background. Photos appear in the grid as they are processed. You can cancel at any time.
 4. Double-click a photo (or press Enter) to open it. Use the **Left** and **Right** arrow keys to move between photos, and **Back to photos** (or Esc) to return.
@@ -52,7 +52,7 @@ Imagory stores its database, thumbnail cache, logs and Takeout cleanup copies in
 
 - If the folder is missing at start-up, for example on an unplugged drive, Imagory offers **Retry** or **Choose another**.
 - A folder inside OneDrive shows a warning, because syncing can damage an open database. Drive roots like `C:\` and system folders are refused.
-- Only a small `config.json` that points to your data folder stays in `%LOCALAPPDATA%\Imagory\` on Windows, or `~/.local/share/imagory/` on Linux.
+- Only a small `config.json` that points to your data folder, and `ui.json` with your interface settings, stay in `%LOCALAPPDATA%\Imagory\` on Windows, or `~/.local/share/imagory/` on Linux.
 
 Coming from 0.2.x? Your old library is not carried over: add your sources again.
 

@@ -89,7 +89,7 @@ starts. The log at the bottom is the hand-off.
 | 4 | D1 dialogs, cleanup wizard step indicator, empty and error states | Sonnet | `feat/ui-dialogs` | L4 | [x] |
 | 4 | L5 merge wave 4, window wiring | Lead | `feat/ui-revamp` | N1, N2, N3, D1 | [x] |
 | 5 | R1 `drive_app.py` scenarios for the new navigation; screenshots at three sizes, both themes | Haiku | `feat/ui-drive` | L5 | [x] |
-| 5 | Q1 keyboard and focus pass, accessible names, shortcut tests | Sonnet | `feat/ui-a11y` | L5 | [ ] |
+| 5 | Q1 keyboard and focus pass, accessible names, shortcut tests | Sonnet | `feat/ui-a11y` | L5 | [x] |
 | 5 | L6 docs: PRD (§11 of the plan), README, site docs, changelog, `docs/tasks.md` Windows checks; 100k performance check; merge into `release/v0.4.0` | Lead | `feat/ui-revamp` | R1, Q1 | [ ] |
 
 Parallel groups (each in its own worktree): wave 1 runs A1, T1, P1 and G1 at once. Wave 3 runs
@@ -288,24 +288,30 @@ Owns `scripts/drive_app.py`.
 
 ### Q1 keyboard and focus (Sonnet, `feat/ui-a11y`)
 Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (list them).
-- [ ] Tab order, visible focus, accessible names on icon buttons, tooltips with shortcuts
+- [x] Tab order, visible focus, accessible names on icon buttons, tooltips with shortcuts
   (the only place window shortcuts are listed, plan §3: Add source and Rescan all on the Sources
   page buttons, Settings and Collapse on their sidebar rows)
-- [ ] A test that every old shortcut still fires its action
+- [x] A test that every old shortcut still fires its action
 
 ### L6 finish (lead)
-- [ ] PRD changes from plan §11, the §16 decisions, CLAUDE.md, README, site docs and
+- [x] PRD changes from plan §11, the §16 decisions, CLAUDE.md, README, site docs and
   screenshots, the `docs/changelog/v0.4.0.md` bullets
-- [ ] `docs/tasks.md`: Windows checks (rendering, scaling at 125–200 %, packaged fonts and
+- [x] `docs/tasks.md`: Windows checks (rendering, scaling at 125–200 %, packaged fonts and
   icons) for the author
-- [ ] Merge into `release/v0.4.0`. Move this file to `docs/archive/`
+- [ ] Merge into `release/v0.4.0`. Move this file to `docs/archive/` (on hold: the author
+  asked to stay on `feat/ui-revamp`, 2026-12-04)
 
-## Notes for later tasks (from wave 5)
+## Notes for the author's review (from wave 5)
 
-- **R1:** new `pages` scenario and `--size`. The "clipped Review dialog" was a screenshot
-  artifact and is fixed. For the author's review: days with few photos leave wide empty space at
-  1920 px, the Face recognition text runs very wide there, and "Manage sources ›" looks faint.
-- **L6:** Settings › About still says 0.3.0 until the version bump in the release checklist.
+- Days with few photos leave wide empty space on wide windows (a design question).
+- The Face recognition text runs very wide at 1920 px, and "Manage sources ›" looks faint.
+- Q1 gave focused primary buttons a dashed ring (QSS can't draw the plan's ring with a gap).
+  It looks perforated, for example on the empty library's Add source.
+- Settings › About still says 0.3.0 until the version bump in the release checklist.
+- Not checked offscreen: Tab through the Filter popover on a real display.
+- Grid layout benchmark re-run at 100,000 photos: reflow 7–38 ms (640 px is the slowest).
+  The full-app 100k figures are G2's, below; no later wave changed the grid's layout or
+  painting.
 
 ## Notes for later tasks (from wave 4)
 
@@ -385,11 +391,6 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 - **Suggestion counts (N1):** to show the count on a collapsed Faces section, the face helper
   now runs in the background when a person with faces is opened (cached until the next edit or
   face run; skipped while busy). Is starting it without a button press acceptable?
-- **Flaky UI tests under load** (seen 2026-12-04, each passes alone): `test_filters.py::
-  test_bar_text_is_debounced`, `test_face_groups_wiring.py::test_review_suggestions_end_to_end`
-  (`_ReviewCrop already deleted` from the `crops.ready` lambda in `person_faces.py`) and
-  `test_viewer_faces.py::test_boxes_paint_and_follow_zoom_and_pan` (perhaps the viewer's
-  fading overlay buttons catching the drag). Q1 should make them deterministic.
 - **G2 at 100k (WSL offscreen, before → after; scan batches accepted for now, author
   2026-12-04):** open 0.43 → 0.55 s, first thumbnails 0.47 →
   0.58 s, wheel scroll 18 → 16 ms median, drag 42 → 29 ms, resize frame 20 → 44 ms median
@@ -434,3 +435,5 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | Merged agent worktrees and branches removed (waves 1–4 and the older face ones); `spike/faces-eval` and the remote branches kept | — |
 | 2026-12-04 | Wave 5 started: R1 (Haiku) and Q1 (Sonnet). The author asked not to merge into `release/v0.4.0` yet: L6 stops on `feat/ui-revamp` | — |
 | 2026-12-04 | R1 merged: `pages` scenario at three sizes in both themes, `--size`; its full run had only the known flaky viewer test failing; `pages` re-run after the merge passes in both themes | — |
+| 2026-12-04 | Q1 merged: keyboard order and focus (`ui/tab_order.py`), every old shortcut tested, the flaky tests fixed (a leaked `QT_SCALE_FACTOR`, WSL clock steps in `waitUntil`), a stray chip window fixed. 1279 passed, 1 skipped; all six run-app scenarios pass in both themes | — |
+| 2026-12-04 | L6 docs: PRD, CLAUDE.md, README, site docs and screenshots, changelog, tasks. Not merged into `release/v0.4.0`. Next: the author's review | — |

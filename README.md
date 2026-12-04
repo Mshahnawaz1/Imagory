@@ -21,7 +21,7 @@ with dates, places, albums, and people, all without an internet connection.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="frontend/src/assets/screenshots/main-dark.png">
-    <img src="frontend/src/assets/screenshots/main-light.png" alt="The Imagory grid: photos grouped by month, with albums and people in the sidebar" width="800">
+    <img src="frontend/src/assets/screenshots/main-light.png" alt="The Imagory grid: photos grouped by month, with the page sidebar" width="800">
   </picture>
 </p>
 
@@ -64,7 +64,7 @@ Imagory reads them, so a Takeout export opens the way it looked in Google Photos
 
 - **Dates taken**, even when the file's own date is just the time you unzipped the export.
 - **Locations** (the GPS position saved in Google Photos), shown in the photo's info panel.
-- **Albums**, rebuilt in the sidebar from the album folders in the export.
+- **Albums**, rebuilt on the Albums page from the album folders in the export.
 - **People's faces from Google Photos:** the face groups you named in Google Photos come
   across as people you can browse and filter by. Imagory uses Google's people data as it is
   in the export. (Finding faces yourself is an optional extension, see below.) You can rename, merge, hide and
@@ -99,9 +99,9 @@ can name them. It is an **optional extension**: Imagory works fully without it.
 - **It runs on your computer only.** No photo, face or name is uploaded, and the extension
   makes no network connections either. Your photos are only read.
 - **Your data stays in your library folder.** Face data lives in `imagory.db`, so a backup of
-  that folder includes it. **Delete all face data…** in the same dialog removes it.
+  that folder includes it. **Delete all face data…** on the same page removes it.
 - **You decide the names.** Click **Find faces**, then name the groups under
-  **People > Unnamed groups**. Imagory can suggest a name from your Takeout export, and
+  **People › Unnamed groups**. Imagory can suggest a name from your Takeout export, and
   nothing is named without you. It can be paused at any time, and carries on where it stopped.
 - **Antivirus may complain.** Like Imagory itself, the extension is not code-signed, so
   Windows SmartScreen or an antivirus tool may flag it. See the
@@ -126,7 +126,7 @@ cancelled at any time, and carry on where they stopped.
 ## Get started in three steps
 
 1. **Install** Imagory (below). There is no installer: it's a single file you double-click.
-2. Click **Add a folder…** and pick a photo folder or an **extracted** Google Takeout folder.
+2. Click **Add source** and pick a photo folder or an **extracted** Google Takeout folder.
    Imagory detects which kind it is. Photos appear while the scan runs.
 3. Browse. Double-click a photo to view it, use **Left** and **Right** to move between photos,
    and press **Esc** to return to the grid.
@@ -211,38 +211,40 @@ tar -xzf Imagory-0.3.0-linux-x86_64.tar.gz
 
 ### Adding and browsing photos
 
-1. **Add a folder:** click **Add a folder…** and give the source a label, such as "Phone
+1. **Add a folder:** click **Add source** (on the first start, or on the **Sources** page) and give the source a label, such as "Phone
    backup". Imagory detects whether it is a Takeout export; you can change the type.
-2. **Browse:** photos appear in the grid, newest first with month headers, while the scan runs
-   in the background. You can cancel at any time.
-3. **Find photos:** use the search box and filters in the toolbar, or pick an album or a
-   person in the sidebar. The View menu shows only photos with duplicates, or only missing
-   ones. Right-click a person to rename, merge, hide or delete them; **Add to person…**
-   tags the selected photos.
+2. **Browse:** photos appear in the grid, newest first, grouped by month and day, while the
+   scan runs in the background. You can cancel at any time. The years down the right edge jump
+   through your library, and Ctrl+scroll changes the thumbnail size.
+3. **Find photos:** use the search box and the **Filter** button above the grid (source,
+   folder, person, dates, only duplicates, only missing). **People** and **Albums** in the
+   sidebar have their own pages. Select photos to add them to an album or a person.
 4. **View:** double-click a thumbnail or press Enter. **Left** and **Right** move between
    photos. Esc returns to the grid. The info panel shows the date, place, camera and exposure,
    people, and file details.
-5. **Rescan all:** finds new, changed, and missing photos in every source, and carries on
+5. **Rescan all** (the Sources page, or F5): finds new, changed, and missing photos in every source, and carries on
    where a cancelled scan stopped.
 
 ### Managing sources
 
-**Sources…** lists your sources with their photo and missing counts.
+The **Sources** page lists your sources with their photo and missing counts. Each has a
+**Rescan** button and a **⋯** menu.
 
 | Action | What it does |
 |---|---|
 | **Rescan** | Picks up new, changed, and missing photos in that source |
-| **Rename** / **Change type…** | Changes the label, or switches between plain folder and Takeout |
+| **Rename…** / **Change type…** | Changes the label, or switches between plain folder and Takeout |
 | **Relocate…** | Points a source at its new folder (a moved folder or a new drive letter) without a full rescan |
 | **Remove missing…** | Forgets the source's missing files, after you confirm |
-| **Remove…** | Forgets the whole source, its thumbnails, and any albums it leaves empty, after you confirm |
+| **Reset people…** | Puts back the Takeout people you removed from that source's photos |
+| **Remove from library…** | Forgets the whole source, its thumbnails, and any albums it leaves empty, after you confirm |
 
 None of these touch the photos on disk. A source whose folder is unavailable (an unplugged
 drive, for example) is reported, and the other sources are still scanned.
 
 ### Cleaning up a Google Takeout export
 
-Open **Clean up Takeout…** (toolbar or File menu), pick the extracted export and an empty
+Open **Clean up Takeout** in the sidebar, pick the extracted export and an empty
 output folder, and follow the wizard. It shows what it will copy and the space needed, and
 copies nothing until you click **Start copying**. You can cancel at any time and carry on
 later. When it finishes, **Add to library** adds the clean copy as a source, with its albums.
@@ -251,6 +253,11 @@ Your original export is never changed, moved, or deleted.
 
 Step-by-step guide: [Takeout cleanup](https://imagory.mshahnawaz.me/docs/takeout-cleanup) on
 the website.
+
+### Settings
+
+**Settings** in the sidebar (Ctrl+,) has the theme, font and interface size, face recognition,
+the data folder, the log folder and the licences. Ctrl+B collapses the sidebar.
 
 ### Where Imagory keeps its data
 
@@ -269,7 +276,7 @@ back up:
 
 If you choose a folder that already has other files in it, Imagory makes an `Imagory` folder inside it.
 Imagory remembers your choice in a small `config.json` in `%LOCALAPPDATA%\Imagory\`
-(`~/.local/share/imagory/` on Linux), which is the only thing kept there. If the folder can't
+(`~/.local/share/imagory/` on Linux), next to `ui.json`, which holds your interface settings. Nothing else is kept there. If the folder can't
 be found at start (for example an unplugged drive), Imagory asks you to retry or choose it again;
 it never starts an empty library on its own. To move the folder, copy it, then choose the copy
 when Imagory can't find the old one.

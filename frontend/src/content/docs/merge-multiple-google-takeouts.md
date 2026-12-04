@@ -20,7 +20,7 @@ If an album name is already taken, the new one gets "(Takeout)" added, and exist
 
 ## Option 2: several sources in one library
 
-You can also add each export (or any photo folder) as its own **source** with **Add source…**. All sources live in one library, and identical files appear once in the grid, wherever they are. Choose this when you only want to browse, not make a merged copy. See [Sources](/docs/sources).
+You can also add each export (or any photo folder) as its own **source** with **Add source** on the Sources page. All sources live in one library, and identical files appear once in the grid, wherever they are. Choose this when you only want to browse, not make a merged copy. See [Sources](/docs/sources).
 
 ## Good to know
 

@@ -10,7 +10,7 @@ A **source** is a folder you add to Imagory and give a name, such as "Phone back
 
 ## Add a source
 
-Choose **Add source…** from the toolbar or the File menu (on an empty library, **Add a photo folder…**). Pick the folder and give it a name. Imagory scans it and its subfolders for JPEG, PNG, GIF and HEIC photos. Other files, such as videos and RAW files, are skipped.
+Open **Sources** in the sidebar and click **Add source**, or press **Ctrl+O** (an empty library has the same button). Pick the folder and give it a name. Imagory scans it and its subfolders for JPEG, PNG, GIF and HEIC photos. Other files, such as videos and RAW files, are skipped.
 
 You can add ordinary photo folders and **extracted** Google Takeout exports. Zip files from Google must be extracted first (see [Takeout import](/docs/takeout-import)).
 
@@ -29,23 +29,24 @@ Imagory shows what it thinks the folder is, and you can change it.
 
 ## Manage sources
 
-Open **Sources…** (also in the sidebar as **Manage sources…**) to see each source with its photo and missing counts.
+The **Sources** page shows each source with its photo and missing counts, a **Rescan** button and a **⋯** menu.
 
-- **Rescan:** looks for new, changed and missing photos. Unchanged photos are skipped, so it is quick. **Rescan all** in the toolbar does this for every source.
+- **Rescan:** looks for new, changed and missing photos. Unchanged photos are skipped, so it is quick. **Rescan all** at the top of the page (or **F5**) does this for every source.
 - **Rename…:** changes the name Imagory shows.
 - **Change type…:** switches between plain folder and Takeout. Imagory works out the dates again.
 - **Relocate…:** use this when a drive letter changes or you moved the folder. Point the source at its new place and Imagory carries on without scanning from scratch.
 - **Remove missing…:** makes Imagory forget the files it can no longer find in that source, after you confirm.
-- **Remove…:** makes Imagory forget the whole source and its thumbnails, after you confirm. Albums whose photos all came from that source are deleted too; the confirmation names them.
+- **Reset people…:** puts back the Takeout people you removed from that source's photos.
+- **Remove from library…:** makes Imagory forget the whole source and its thumbnails, after you confirm. Albums whose photos all came from that source are deleted too; the confirmation names them.
 
 Removing only affects Imagory's own database. **Your photos are never touched.**
 
 ## Missing files
 
-If a file disappears from a source, Imagory hides it but does not forget it. **View > Only missing photos** shows them. It comes back if the file returns. This matters because an unplugged drive looks the same as deleted photos. If a whole source's folder is unavailable, Imagory tells you and still scans your other sources.
+If a file disappears from a source, Imagory hides it but does not forget it. **Filter › Only missing photos** shows them. It comes back if the file returns. This matters because an unplugged drive looks the same as deleted photos. If a whole source's folder is unavailable, Imagory tells you and still scans your other sources.
 
 If you move a file to another folder inside the same source, Imagory recognises it, and the photo keeps its place and its albums.
 
 ## Duplicates
 
-Identical files, with exactly the same contents, show **once** in the grid, even when they sit in different folders or sources. Imagory hides the extra copies and never deletes them. The viewer lists every place the photo was found. To see only photos that have copies, use **View > Only photos with duplicates**.
+Identical files, with exactly the same contents, show **once** in the grid, even when they sit in different folders or sources. Imagory hides the extra copies and never deletes them. The viewer lists every place the photo was found. To see only photos that have copies, use **Filter › Only photos with duplicates**.
