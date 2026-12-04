@@ -45,6 +45,7 @@ done
 ```
 
 - The exit code is the number of failed checks. Every `DRIVE: FAIL` line says what failed.
+- Scenarios: `pages` (every main page from the sidebar, for the screenshots), `people`, `people-page`, `albums`, `info`, `faces`. `--size WxH` sets the window size (default 1300x850); screenshots are exact pixels at that size. For the three review sizes, run `pages` at 1024x720, 1280x800 and 1920x1080 in both themes.
 - **Open the screenshots with Read and look at them**, in both themes. Report what you saw, not only the exit code.
 - For loading, grid or performance work, make a bigger one-off export in the scratchpad (`make_fake_library.py --takeout --count 3000`).
 - To see the old-database notice, put a SQLite file with `PRAGMA user_version = 5` at `$S/lib/imagory.db` first.
