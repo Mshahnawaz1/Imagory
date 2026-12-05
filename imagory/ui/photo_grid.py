@@ -18,6 +18,7 @@ from collections.abc import Callable, Hashable, Sequence
 from typing import Protocol
 
 from PySide6.QtCore import (
+    QEasingCurve,
     QEvent,
     QObject,
     QPointF,
@@ -27,6 +28,7 @@ from PySide6.QtCore import (
     Qt,
     QThreadPool,
     QTimer,
+    QVariantAnimation,
     Signal,
 )
 from PySide6.QtGui import (
@@ -45,7 +47,7 @@ from PySide6.QtGui import (
     QResizeEvent,
     QWheelEvent,
 )
-from PySide6.QtWidgets import QAbstractScrollArea, QToolTip, QWidget
+from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QToolTip, QWidget
 
 from imagory.ui import theme
 from imagory.ui.fonts import role_font
@@ -65,6 +67,7 @@ CORNER_RADIUS = 4
 TOP_MARGIN = 16  # above the widget at the top of the photos
 CHECK_SIZE, CHECK_INSET = 24, 6  # the ◯ in a photo's top-left corner
 FADE_MS = 150  # a loaded thumbnail fades in over this long
+GLIDE_MS = 180  # how long one mouse wheel scroll takes
 SCRUBBER_WIDTH = 40
 SCRUBBER_MARGIN = 12  # above and below the scrubber's track
 CACHE_ITEMS = 1000  # about 140 KB each at 160 px rows
@@ -291,6 +294,11 @@ class PhotoGrid(QAbstractScrollArea):
         self._fade_timer = QTimer(self)
         self._fade_timer.setInterval(16)
         self._fade_timer.timeout.connect(self._advance_fades)
+        self._glide = QVariantAnimation(self)  # a mouse wheel scroll under way
+        self._glide.setDuration(GLIDE_MS)
+        self._glide.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._glide.valueChanged.connect(self._glide_to)
+        self._glide_at = 0  # where the glide last put the scroll bar
         self._empty_text = ""
         # Always on, so the width never changes with the content and reflows.
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
@@ -904,7 +912,12 @@ class PhotoGrid(QAbstractScrollArea):
 
     def wheelEvent(self, event: QWheelEvent) -> None:
         if not event.modifiers() & _CTRL:
-            super().wheelEvent(event)
+            # A touchpad sends pixels and is smooth already; a wheel jumps in notches.
+            if event.pixelDelta().isNull() and event.angleDelta().y():
+                self._scroll_wheel(event.angleDelta().y())
+                event.accept()
+            else:
+                super().wheelEvent(event)
             return
         self._wheel_zoom += event.angleDelta().y()
         while abs(self._wheel_zoom) >= 120:  # one notch of a mouse wheel
@@ -912,6 +925,27 @@ class PhotoGrid(QAbstractScrollArea):
             self._wheel_zoom -= 120 * step
             self.step_thumbnail_size(step)
         event.accept()
+
+    def _scroll_wheel(self, delta: int) -> None:
+        """Glide as far as Qt would jump for ``delta``, adding to a glide under way."""
+        bar = self.verticalScrollBar()
+        gliding = self._glide.state() == QVariantAnimation.State.Running
+        start = self._glide.endValue() if gliding else bar.value()
+        step = delta / 120 * QApplication.wheelScrollLines() * bar.singleStep()
+        end = min(bar.maximum(), max(bar.minimum(), round(start - step)))
+        self._glide.stop()
+        self._glide_at = bar.value()
+        self._glide.setStartValue(bar.value())
+        self._glide.setEndValue(end)
+        self._glide.start()
+
+    def _glide_to(self, value: int) -> None:
+        bar = self.verticalScrollBar()
+        if bar.value() != self._glide_at:  # something else scrolled: it wins
+            self._glide.stop()
+            return
+        bar.setValue(value)
+        self._glide_at = bar.value()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         key, mods = event.key(), event.modifiers()

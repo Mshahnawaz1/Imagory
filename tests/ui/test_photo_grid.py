@@ -356,6 +356,44 @@ def test_thumbnail_sizes_keep_current_in_view(qtbot, grid):
         grid.set_thumbnail_size("huge")
 
 
+def spin_wheel(grid, delta):
+    here = QPointF(10, 10)
+    event = QWheelEvent(
+        here,
+        here,
+        QPoint(),
+        QPoint(0, delta),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    grid.wheelEvent(event)
+
+
+def test_the_wheel_glides_and_notches_add_up(qtbot, grid):
+    grid.set_data_source(ListSource([((2020, 1, 1), 500)]))
+    bar = grid.verticalScrollBar()
+    notch = QApplication.wheelScrollLines() * bar.singleStep()
+
+    spin_wheel(grid, -120)
+    spin_wheel(grid, -120)
+
+    assert bar.value() < 2 * notch  # not there at once
+    qtbot.waitUntil(lambda: bar.value() == 2 * notch)
+
+
+def test_scrolling_another_way_ends_a_glide(qtbot, grid):
+    grid.set_data_source(ListSource([((2020, 1, 1), 500)]))
+    bar = grid.verticalScrollBar()
+    spin_wheel(grid, -1200)
+
+    bar.setValue(7)
+
+    qtbot.wait(300)
+    assert bar.value() == 7
+
+
 def test_ctrl_keys_and_ctrl_wheel_change_the_size(qtbot, grid):
     grid.set_data_source(ListSource([((2020, 1, 1), 50)]))
     qtbot.keyClick(grid, Qt.Key.Key_Equal, CTRL)
