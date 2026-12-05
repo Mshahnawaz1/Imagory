@@ -64,7 +64,8 @@ jobs:
           sha256sum "$(basename "${{ steps.archive.outputs.path }}")" | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.archive.outputs.name }}
+          # Not the archive's own name: GitHub zips the artifact, and unzipping would clash.
+          name: ${{ steps.archive.outputs.name }}-build
           path: |
             ${{ steps.archive.outputs.path }}
             extensions/faces/dist/SHA256SUMS
