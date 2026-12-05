@@ -37,7 +37,8 @@ jobs:
           enable-cache: true
       - run: uv sync --all-packages --frozen
       - name: Helper tests
-        run: uv run --all-packages pytest -q extensions/faces/tests
+        # No pytest-qt: the helper has no Qt, and loading Qt needs system libraries the runner lacks.
+        run: uv run --all-packages pytest -q -p no:pytestqt extensions/faces/tests
       - name: Fetch and prepare the models
         run: uv run --package imagory-faces --group build python extensions/faces/build_models.py
       - name: Build the helper and pack the archive

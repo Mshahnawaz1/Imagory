@@ -36,7 +36,7 @@ jobs:
           uv run ruff format --check .
       - name: Tests
         if: ${{ github.event_name == 'push' || inputs.run_tests }}
-        run: uv run pytest -q
+        run: uv run pytest -q tests  # the faces helper's tests run in faces-build.yml
       - name: Build Imagory-<version>.exe
         run: uv run pyinstaller --noconfirm --clean imagory.spec
       - name: Smoke test (the exe starts and stays up)
