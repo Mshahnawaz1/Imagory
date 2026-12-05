@@ -169,7 +169,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     window.people.rename_interactive(b)
     yield 300
     check(b.name not in [p[0] for p in people()], "renaming onto a name merges")
-    check(window.filter_bar.filter().person_id == a.id, "the view follows the merged person")
+    check(window.filter_bar.filter().person_ids == {a.id}, "the view follows the merged person")
 
     window.filter_bar.clear()
     yield from until(lambda: window.grid_source.complete)

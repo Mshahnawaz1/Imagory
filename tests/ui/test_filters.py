@@ -20,6 +20,17 @@ def conn(tmp_path):
     c.close()
 
 
+def test_a_folder_filters_without_checking_the_only_source(qtbot):
+    from imagory.ui.filter_bar import FilterBar
+
+    bar = FilterBar(sources=lambda: [(7, "A")], folders=lambda _source: ["Trips"])
+    qtbot.addWidget(bar)
+
+    bar._folder.setCurrentIndex(1)
+
+    assert bar.filter().folder == (7, "Trips")
+
+
 def add_source(conn, label="S") -> int:
     return conn.execute(
         "INSERT INTO sources (label, root_path, added_at) VALUES (?, ?, '2020-01-01T00:00:00Z')",

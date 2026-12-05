@@ -168,12 +168,13 @@ class FilterBar(QWidget):
         """The filter the controls currently show (the text is not debounced here)."""
         folder = self._folder_data()
         source_ids = self._checked_source_ids()
+        scope = self._scope_source()  # the only source counts without being checked
         return PhotoFilter(
             text=self._text.text().strip(),
             date_from=self._date_value(self._date_from),
             date_to=self._date_value(self._date_to),
             source_ids=frozenset(source_ids),
-            folder=(source_ids[0], folder) if folder and len(source_ids) == 1 else None,
+            folder=(scope, folder) if folder and scope is not None else None,
             has_duplicates=self.duplicates_action.isChecked(),
             missing=self.missing_action.isChecked(),
             person_ids=frozenset(self._chosen),
