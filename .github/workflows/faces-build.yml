@@ -31,8 +31,8 @@ jobs:
     env:
       UV_FROZEN: "1"  # never re-lock in CI; uv.lock is the source of truth
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2  # no short tags since v8: bump by hand
         with:
           enable-cache: true
       - run: uv sync --all-packages --frozen
@@ -62,7 +62,7 @@ jobs:
         run: |
           cd extensions/faces/dist
           sha256sum "$(basename "${{ steps.archive.outputs.path }}")" | tee SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.archive.outputs.name }}
           path: |
