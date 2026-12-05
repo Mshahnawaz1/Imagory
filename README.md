@@ -195,8 +195,8 @@ Download `Imagory-<version>-linux-x86_64.tar.gz` from the
 [releases page](https://github.com/Mshahnawaz1/Imagory/releases), then:
 
 ```sh
-tar -xzf Imagory-0.3.0-linux-x86_64.tar.gz
-./Imagory-0.3.0-linux-x86_64/Imagory-0.3.0
+tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
+./Imagory-0.4.0-linux-x86_64/Imagory-0.4.0
 ```
 
 - Runs on Ubuntu 22.04 or newer (x86_64) and other distros of the same age.
