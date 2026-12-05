@@ -188,7 +188,7 @@ Each message is one line of UTF-8 JSON. Embeddings are base64 of little-endian f
 | app → helper | `bye` | exit |
 
 - Versioned: the app refuses a helper whose protocol range doesn't include its own, and says which version to download.
-- Batches of 32 photos. The app always has one batch queued ahead so the helper never idles.
+- Batches of 32 photos, one with the helper at a time. Queuing a second one deadlocked on Windows: the app blocked writing it while the helper blocked writing its reply into a 4 KB pipe (changed 2026-12-05).
 - **No cancel message (2026-11-28):** Pause stops sending batches; what is in flight finishes and is committed. Closing the app kills the helper, and the next run redoes the uncommitted batch. `progress` and `log` messages were dropped too: the app counts finished batches, and the helper logs to stderr.
 - Message types live in `imagory/faces/protocol.py`, the shared crop rule in `imagory/faces/crops.py`; the helper bundles both (one copy each).
 - One bad image returns an error for that item, is logged and counted, and never stops the run (CLAUDE.md rule). Its photo is recorded as `error` so it is not retried on every run; **Retry failed** in the dialog clears those.

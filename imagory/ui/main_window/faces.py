@@ -248,7 +248,8 @@ class FacesController(QObject):
         if self.window.closing or self._then is not None:
             return  # the scan that paused it reports instead
         counts = self.counts
-        if result.stopped:
+        # A pause during the last batch leaves nothing to detect but still skips grouping.
+        if result.stopped or self.thread.pause_requested:
             text = "Finding faces paused"
             if counts is not None:
                 text += f" at {progress_text(counts)}"

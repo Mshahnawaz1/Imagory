@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -22,8 +21,6 @@ from imagory.faces.protocol import Detect, Detected, DetectItem
 log = logging.getLogger(__name__)
 
 BATCH_SIZE = 32
-# One batch queued ahead, so the helper never waits while the app saves the previous one.
-_IN_FLIGHT = 2
 
 
 @dataclass(frozen=True)
@@ -46,36 +43,30 @@ def run_detection(
 ) -> RunResult:
     """Look for faces in every photo ``model_id`` hasn't looked at (in one source, if given),
     committing each batch,
-    and record the run in ``face_runs``. When ``should_stop`` turns true, stop sending,
-    save the batch in flight and return ``stopped=True``. A ``HelperError`` propagates with
-    the batch in flight unsaved; the next run does it again."""
+    and record the run in ``face_runs``. When ``should_stop`` turns true, send no further
+    batch and return ``stopped=True``. A ``HelperError`` propagates with the batch in flight
+    unsaved; the next run does it again.
+
+    One batch is with the helper at a time. Queuing a second one deadlocks: the app blocks
+    writing it while the helper blocks writing a reply larger than the pipe (4 KB on
+    Windows)."""
     run_id = db.start_face_run(conn, model_id, "detect")
     counts = db.face_counts(conn, model_id, source_id)
     on_progress(counts)
-    batches = _batches(conn, model_id, crops_dir, max_edge, source_id)
-    in_flight: deque[Detect] = deque()
     photos = faces = errors = 0
     stopped = False
     status = "failed"
     try:
-        while True:
-            while len(in_flight) < _IN_FLIGHT and not stopped:
-                request = next(batches, None)
-                if request is None:
-                    break
-                if should_stop():
-                    stopped = True
-                    break
-                helper.send(request)
-                in_flight.append(request)
-            if not in_flight:
+        for request in _batches(conn, model_id, crops_dir, max_edge, source_id):
+            if should_stop():
+                stopped = True
                 break
-            sent = in_flight.popleft()
-            reply = _receive(helper, sent)
+            helper.send(request)
+            reply = _receive(helper, request)
             with db.transaction(conn):
                 db.save_detected(conn, model_id, reply.items)
             found = sum(len(item.faces) for item in reply.items if item.error is None)
-            failed = _log_errors(sent, reply)
+            failed = _log_errors(request, reply)
             photos += len(reply.items)
             faces += found
             errors += failed
@@ -107,8 +98,7 @@ def _batches(
     max_edge: int,
     source_id: int | None,
 ) -> Iterator[Detect]:
-    """The run's batches, each read only when it is about to be sent, so it starts after the
-    photos already handed out but not yet saved."""
+    """The run's batches, each read only when it is about to be sent."""
     after_id = 0
     batch_id = 0
     while work := db.face_work(conn, model_id, BATCH_SIZE, after_id, source_id):

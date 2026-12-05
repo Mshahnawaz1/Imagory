@@ -1,5 +1,5 @@
 """Detection runs (docs/face-recognition.md, "Process and threads") with the fake helper on a
-scanned library: batching one ahead, a commit per batch, stop and resume, bad images,
+scanned library: one batch at a time, a commit per batch, stop and resume, bad images,
 helper crashes, duplicates, progress, crops, and an untouched source folder."""
 
 from __future__ import annotations
@@ -122,22 +122,14 @@ def test_a_run_finds_faces_in_every_photo_once(lib, start):
     assert looked_at == sorted(looked_at) and len(progress) == 1 + -(-UNIQUE // BATCH)
 
 
-def test_one_batch_is_queued_ahead(lib, start):
+def test_a_batch_is_sent_only_once_the_last_one_is_answered(lib, start):
+    """A second batch in flight deadlocks the pipes when a reply is large (Windows: 4 KB)."""
     root, conn = lib
     recorder = Recorder(start())
 
     run(root, conn, recorder)
 
-    assert recorder.events == [
-        ("send", 1),
-        ("send", 2),
-        ("receive", 1),
-        ("send", 3),
-        ("receive", 2),
-        ("send", 4),
-        ("receive", 3),
-        ("receive", 4),
-    ]
+    assert recorder.events == [(kind, n) for n in (1, 2, 3, 4) for kind in ("send", "receive")]
 
 
 def test_crops_are_written_under_the_crops_folder(lib, start):
@@ -156,13 +148,13 @@ def test_stop_saves_the_batch_in_flight_and_the_next_run_does_the_rest(lib, star
     root, conn = lib
     progress: list[db.FaceCounts] = []
 
-    # Stop once the first batch is saved; the second is already with the helper.
+    # Asked to stop while the first batch is with the helper: it is saved, no second one sent.
     first = run(root, conn, start(), lambda: len(progress) > 1, progress.append)
 
-    assert first.stopped and first.photos == 2 * BATCH
-    assert sum(scans(conn).values()) == 2 * BATCH
+    assert first.stopped and first.photos == BATCH
+    assert sum(scans(conn).values()) == BATCH
     second = run(root, conn, start())
-    assert not second.stopped and second.photos == UNIQUE - 2 * BATCH
+    assert not second.stopped and second.photos == UNIQUE - BATCH
     assert sum(scans(conn).values()) == UNIQUE
     assert [r[0] for r in runs(conn)] == ["stopped", "done"]
 
@@ -170,7 +162,7 @@ def test_stop_saves_the_batch_in_flight_and_the_next_run_does_the_rest(lib, star
 def test_a_helper_crash_keeps_saved_batches_and_the_next_run_redoes_the_rest(lib, start):
     root, conn = lib
 
-    # The helper answers batch 1, then dies on batch 2 while batch 3 is queued.
+    # The helper answers batch 1, then dies on batch 2.
     with pytest.raises(client.HelperError):
         run(root, conn, start("crash-after-2"))
 
