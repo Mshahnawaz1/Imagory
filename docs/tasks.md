@@ -52,7 +52,7 @@ On real Windows, not WSL, with the `.exe` and the Windows extension archive from
 The extension is released apart from the app, under its own tag, and must be published before or with 0.4.0.
 
 - [ ] Versions match in `extensions/faces/pyproject.toml` and `imagory_faces/__init__.py` (a test checks)
-- [ ] Push the branch, run **Faces build** in Actions (Windows and Linux); both smoke tests pass
+- [ ] Push the branch (this runs **Faces extension build** in Actions, Windows and Linux); both smoke tests pass
 - [ ] Tag `faces-v0.1.0`, publish a GitHub release with both archives and `SHA256SUMS` in its notes (mark it not latest, so the app's release stays the latest)
 - [ ] Install each published archive once (Windows and Linux) and check the SHA-256 the dialog shows matches `SHA256SUMS`
 
@@ -77,7 +77,7 @@ Steps in order, on `release/v0.4.0`. Notes: `docs/changelog/v0.4.0.md`.
 - [x] Bump the version to 0.4.0 in `pyproject.toml` and `imagory/__init__.py` (`76b9038`)
 - [ ] Check every bullet in `docs/changelog/v0.4.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
 - [ ] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.4.0.md` entry (the notes without hashes), and the site docs
-- [ ] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both
+- [ ] Push the branch (this runs **Windows build** and **Linux build** in Actions), smoke test both
 - [ ] Merge into `main`, tag `v0.4.0`, push, publish the GitHub release with both files
 - [ ] Start the next release branch and point CLAUDE.md at it
 

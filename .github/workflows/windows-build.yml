@@ -1,9 +1,8 @@
 name: Windows build
 
 # Builds Imagory-<version>.exe with PyInstaller on a real Windows runner and uploads it as a
-# downloadable artifact. Run it by hand: Actions > Windows build > Run workflow, then pick the
-# branch. (GitHub lists a manual workflow only once the file is on the default branch; until
-# then, push a branch named build/<anything> to trigger it.)
+# downloadable artifact. Runs on every push to main or a release/** branch; for any other
+# branch: Actions > Windows build > Run workflow, then pick the branch.
 on:
   workflow_dispatch:
     inputs:
@@ -12,7 +11,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: ["build/**"]
+    branches: [main, "release/**"]
 
 permissions:
   contents: read

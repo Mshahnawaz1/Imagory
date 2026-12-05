@@ -1,8 +1,8 @@
 name: Linux build
 
 # Builds the single-file Linux binary with PyInstaller and uploads it as a downloadable
-# artifact (a .tar.gz, so the file keeps its executable bit). Run it by hand: Actions >
-# Linux build > Run workflow, then pick the branch, or push a branch named build/<anything>.
+# artifact (a .tar.gz, so the file keeps its executable bit). Runs on every push to main or a
+# release/** branch; for any other branch: Actions > Linux build > Run workflow.
 #
 # Built on the oldest supported Ubuntu runner on purpose: a PyInstaller binary runs only on
 # systems with the same or a newer glibc than the one it was built on (PRD section 13).
@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: ["build/**"]
+    branches: [main, "release/**"]
 
 permissions:
   contents: read
