@@ -79,6 +79,10 @@ def face_photos(conn: sqlite3.Connection, n: int, quality: float = 0.5) -> list[
 
 def start_group_step(conn: sqlite3.Connection, regroup: bool) -> tuple[int, list[FaceVector]]:
     """Record a group run and read what it sends, as the face thread does."""
+    # Faces saved before the step must look older than it; the Windows clock ticks in ~16 ms.
+    before = db.utc_now()
+    while db.utc_now() == before:
+        pass
     run = db.start_face_run(conn, FACE_MODEL, "group")
     return run, db.grouping_faces(conn, FACE_MODEL, regroup)
 
