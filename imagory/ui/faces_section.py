@@ -172,7 +172,6 @@ class FacesSection(QWidget):
         for widget in (self.find_button, self.retry_button, self.low_impact):
             run_row.addWidget(widget)
         run_row.addStretch(1)
-        run_row.addWidget(self.delete_button)
         regroup_row = QHBoxLayout()
         regroup_row.addWidget(self.regroup_button)
         regroup_row.addWidget(self.regroup_note, 1)
@@ -180,6 +179,7 @@ class FacesSection(QWidget):
         for button in self.action_buttons:
             row.addWidget(button)
         row.addStretch(1)
+        row.addWidget(self.delete_button)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)

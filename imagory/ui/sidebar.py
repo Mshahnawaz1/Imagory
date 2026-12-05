@@ -156,6 +156,7 @@ class Sidebar(QFrame):
         header.setFixedHeight(ROW_HEIGHT + 8)
         logo = QLabel(header)
         logo.setPixmap(app_icon().pixmap(24, 24))
+        logo.setObjectName("sidebar-logo")
         logo.setFixedSize(24, 24)
         self._name = QLabel("Imagory", header)
         self._name.setFont(role_font(16, QFont.Weight.DemiBold))
@@ -163,7 +164,8 @@ class Sidebar(QFrame):
         row.setContentsMargins(8, 0, 0, 0)  # centres the 24 px mark on the 18 px icons
         row.setSpacing(10)
         row.addWidget(logo)
-        row.addWidget(self._name, 1)
+        row.addWidget(self._name)
+        row.addStretch(1)  # stays when the name hides, so the mark never re-centres
         return header
 
     def _row(self, key: str, label: str, icon_name: str) -> NavRow:

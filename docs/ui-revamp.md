@@ -36,7 +36,7 @@ only new browsing features), a custom title bar, and editing.
 | Pages | Photos, People, Albums · Sources, Clean up Takeout · Settings (pinned to the bottom) |
 | Progress | Scan, cleanup and face-run activity show in the sidebar footer, above Settings. The status bar is removed |
 | Page header | One row: title and count, search, Filter (n), ⓘ, ⋯. Active filters show as small chips under the title |
-| Filters | A popover: source, folder, person, date range, Only duplicates, Only missing |
+| Filters | A popover: source, folder, person, date range, and Show only: Duplicates, Missing |
 | Selection | A tick circle appears on a hovered thumbnail and starts selection mode. While anything is selected, the header becomes the action bar ("3 selected"). Ctrl/Shift-click, Ctrl+A and the keys keep working |
 | Grid | Justified rows at true aspect ratio, no filenames (shown in the tooltip and info panel), day groups inside months, a sticky month header and a year scrubber on the right |
 | Thumbnail size | Ctrl+scroll, Ctrl+= / Ctrl+− / Ctrl+0, and the Photos ⋯ menu. No visible slider. Remembered |

@@ -217,7 +217,7 @@ tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
    scan runs in the background. You can cancel at any time. The years down the right edge jump
    through your library, and Ctrl+scroll changes the thumbnail size.
 3. **Find photos:** use the search box and the **Filter** button above the grid (source,
-   folder, person, dates, only duplicates, only missing). **People** and **Albums** in the
+   folder, person, dates, show only duplicates or missing). **People** and **Albums** in the
    sidebar have their own pages. Select photos to add them to an album or a person.
 4. **View:** double-click a thumbnail or press Enter. **Left** and **Right** move between
    photos. Esc returns to the grid. The info panel shows the date, place, camera and exposure,

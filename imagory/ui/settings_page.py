@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -36,6 +37,42 @@ THEME_LABELS = {theme.SYSTEM: "System", theme.LIGHT_MODE: "Light", theme.DARK_MO
 PRIVACY_PROMISE = (
     "Imagory only reads your photos and never changes, moves, or deletes them. "
     "It makes no network connections."
+)
+# (group, ((keys, what they do), ...)); a test checks the window's own shortcuts are here.
+SHORTCUTS = (
+    (
+        "Anywhere",
+        (
+            ("Ctrl+O", "Add source"),
+            ("F5", "Rescan all"),
+            ("Ctrl+B", "Collapse or expand the sidebar"),
+            ("Ctrl+,", "Settings"),
+            ("Ctrl+Q", "Quit"),
+        ),
+    ),
+    (
+        "Photo grid",
+        (
+            ("Arrows, Home, End", "Move between photos; with Shift, select"),
+            ("Enter", "Open the photo"),
+            ("Ctrl+Space", "Select or unselect the photo"),
+            ("Ctrl+A", "Select all"),
+            ("Esc", "Clear the selection"),
+            ("Ctrl+Plus, Ctrl+Minus, Ctrl+scroll", "Larger or smaller thumbnails"),
+            ("Ctrl+0", "Default thumbnail size"),
+            ("I", "Show or hide the photo details"),
+        ),
+    ),
+    (
+        "Photo viewer",
+        (
+            ("Left, Right", "Previous or next photo"),
+            ("Plus, Minus, 0", "Zoom in, zoom out, fit"),
+            ("I", "Show or hide the photo details"),
+            ("F", "Show or hide face boxes"),
+            ("Esc, Backspace", "Back to the photos"),
+        ),
+    ),
 )
 
 
@@ -70,6 +107,7 @@ class SettingsPage(QWidget):
         column.addWidget(self._appearance_card(prefs))
         column.addWidget(self._faces_card())
         column.addWidget(self._library_card())
+        column.addWidget(self._shortcuts_card())
         column.addWidget(self._about_card())
         column.addStretch(1)
 
@@ -164,6 +202,25 @@ class SettingsPage(QWidget):
         sources = _button("Manage sources ›", "ghost")
         sources.clicked.connect(self.manageSourcesRequested)
         body.addWidget(sources, alignment=Qt.AlignmentFlag.AlignLeft)
+        return card
+
+    def _shortcuts_card(self) -> QFrame:
+        card, body = self._card("Keyboard shortcuts")
+        for title, rows in SHORTCUTS:
+            heading = QLabel(title)
+            heading.setObjectName("card-subheading")
+            body.addWidget(heading)
+            grid = QGridLayout()
+            grid.setHorizontalSpacing(24)
+            grid.setVerticalSpacing(4)
+            grid.setColumnMinimumWidth(0, 240)
+            grid.setColumnStretch(1, 1)
+            for row, (keys, what) in enumerate(rows):
+                for column, text in enumerate((keys, what)):
+                    label = QLabel(text)
+                    label.setWordWrap(True)
+                    grid.addWidget(label, row, column)
+            body.addLayout(grid)
         return card
 
     def _about_card(self) -> QFrame:

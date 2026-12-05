@@ -9,10 +9,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QKeySequence  # noqa: E402
-from PySide6.QtWidgets import QCheckBox, QMessageBox, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QCheckBox, QMessageBox, QWidget  # noqa: E402
 
 from imagory import db, paths, preferences  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
+from imagory.ui import settings_page  # noqa: E402
 from imagory.ui import sidebar as sidebar_module  # noqa: E402
 from imagory.ui.activity import Activity  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
@@ -53,6 +54,29 @@ def window(qtbot, tmp_path, calls):
     yield win
     win.close()
     conn.close()
+
+
+def test_every_window_shortcut_is_listed_in_settings(window):
+    listed = {keys for _group, rows in settings_page.SHORTCUTS for keys, _what in rows}
+    wanted = {
+        a.shortcut().toString(QKeySequence.SequenceFormat.PortableText) for a in window.actions()
+    } - {""}
+    assert wanted and wanted <= listed
+
+
+def test_the_logo_keeps_its_place_in_the_strip(window, qtbot):
+    logo = window.sidebar.findChild(QWidget, "sidebar-logo")
+    before = logo.x()
+    for width in (150, sidebar_module.STRIP_WIDTH):  # mid-animation, then the strip
+        window.sidebar._show_labels(False)
+        window.sidebar.setFixedWidth(width)
+        QApplication.processEvents()
+        assert logo.x() == before
+        icons = [
+            row.mapTo(window.sidebar, row.rect().topLeft()).x()
+            for row in window.sidebar.rows.values()
+        ]
+        assert len(set(icons)) == 1
 
 
 def shortcut(action) -> str:
@@ -97,7 +121,7 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     assert menu is window.photos_menu and not header.more_button.isHidden()
     # Only duplicates / Only missing moved into the Filter popover.
     form = header.filter_button.menu().actions()[0].defaultWidget()
-    assert {b.text() for b in form.findChildren(QCheckBox)} == {"Only duplicates", "Only missing"}
+    assert {b.text() for b in form.findChildren(QCheckBox)} == {"Duplicates", "Missing"}
     by_text = {a.text(): a for a in menu.actions()}
     by_text["Larger thumbnails"].trigger()
     assert window.grid.thumbnail_size == "large"

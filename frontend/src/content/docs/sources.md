@@ -43,7 +43,7 @@ Removing only affects Imagory's own database. **Your photos are never touched.**
 
 ## Missing files
 
-If a file disappears from a source, Imagory hides it but does not forget it. **Filter › Only missing photos** shows them. It comes back if the file returns. This matters because an unplugged drive looks the same as deleted photos. If a whole source's folder is unavailable, Imagory tells you and still scans your other sources.
+If a file disappears from a source, Imagory hides it but does not forget it. **Filter › Show only: Missing** shows them. It comes back if the file returns. This matters because an unplugged drive looks the same as deleted photos. If a whole source's folder is unavailable, Imagory tells you and still scans your other sources.
 
 If you move a file to another folder inside the same source, Imagory recognises it, and the photo keeps its place and its albums.
 
