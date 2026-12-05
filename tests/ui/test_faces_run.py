@@ -218,6 +218,28 @@ def test_pause_then_find_faces_resumes(window, qtbot):
     assert run_statuses(window, "group") == ["done"]
 
 
+def test_a_pause_during_the_last_batch_says_it_paused(window, monkeypatch):
+    class Paused:
+        pause_requested = True
+
+    with monkeypatch.context() as patch:  # undone before the window closes
+        patch.setattr(window.faces, "thread", Paused())
+        window.faces._on_succeeded(pipeline.RunResult(photos=1, faces=0, errors=0, stopped=False))
+    assert "Finding faces paused" in window.activity.message()
+
+
+def test_a_big_helper_log_is_moved_aside(tmp_path, monkeypatch):
+    monkeypatch.setattr(faces_thread, "HELPER_LOG_MAX", 10)
+    logs = paths.logs_dir(tmp_path)
+    logs.mkdir(parents=True)
+    (logs / faces_thread.HELPER_LOG).write_text("x" * 20)
+
+    faces_thread._start_helper(tmp_path, command()).close()
+
+    assert (logs / f"{faces_thread.HELPER_LOG}.1").read_text() == "x" * 20
+    assert (logs / faces_thread.HELPER_LOG).stat().st_size < 20
+
+
 def test_pause_from_the_activity_item(window, qtbot):
     window.faces.start(source(window))
     window.activity.cancel_button.click()  # ✕ pauses a face run

@@ -173,7 +173,7 @@ ui/people_view.py    unnamed groups, person faces
 
 ### Protocol (JSON lines over stdin and stdout)
 
-Each message is one line of UTF-8 JSON. Embeddings are base64 of little-endian float16. stderr goes to `logs/faces-helper.log` (rotated by the app).
+Each message is one line of UTF-8 JSON. Embeddings are base64 of little-endian float16. stderr goes to `logs/faces-helper.log` (the app keeps one older file, `.1`, once it passes 1 MB).
 
 | Direction | Message | Content |
 | --- | --- | --- |

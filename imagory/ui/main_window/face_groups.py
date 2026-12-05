@@ -190,7 +190,7 @@ class FaceGroupsController:
                 _YES | _CANCEL,
                 _CANCEL,
             )
-            if answer != _YES:
+            if answer != _YES or self.window.people_locked:  # locked while it was asking
                 return
             person_id = existing.id
         for group_id in group_ids:

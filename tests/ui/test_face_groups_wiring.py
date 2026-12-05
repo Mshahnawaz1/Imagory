@@ -131,6 +131,20 @@ def test_naming_a_group_with_a_new_name(faced, boxes):
     assert window.people_page.tabs.tabText(GROUPS_TAB) == "Unnamed groups  1"
 
 
+def test_a_join_confirmed_after_edits_locked_changes_nothing(faced, monkeypatch):
+    db.find_or_create_person(faced.conn, "Ana")
+
+    def yes_but_locked(*_args):  # a group step started writing while the box was open
+        faced.faces._applying = True
+        return QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(QMessageBox, "question", yes_but_locked)
+    faced.face_groups.name_groups([groups(faced)[0].id], "Ana")
+
+    faced.faces._applying = False
+    assert len(groups(faced)) == 2
+
+
 def test_naming_a_group_with_an_existing_name_asks_first(faced, boxes, monkeypatch):
     window = faced
     tag(window.conn, "nobody.jpg", "Ana")  # people are listed once they have a photo

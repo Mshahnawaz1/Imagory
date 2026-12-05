@@ -10,6 +10,7 @@ does it again.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import shutil
@@ -28,6 +29,7 @@ log = logging.getLogger(__name__)
 # otherwise).
 MAX_EDGE = 1024
 HELPER_LOG = "faces-helper.log"
+HELPER_LOG_MAX = 1_000_000  # bytes; a bigger log is moved aside before the next helper
 
 # Settings
 ACTIVE_MODEL = "faces.active_model"  # the model the library's face data comes from
@@ -71,7 +73,11 @@ def delete_all_face_data(library_root: Path) -> list[str]:
 def _start_helper(library_root: Path, command: list[str]) -> client.Helper:
     logs = paths.logs_dir(library_root)
     logs.mkdir(parents=True, exist_ok=True)
-    return client.Helper(command, logs / HELPER_LOG)
+    log_file = logs / HELPER_LOG
+    with contextlib.suppress(OSError):  # no log yet, or another helper holds it (Windows)
+        if log_file.stat().st_size > HELPER_LOG_MAX:
+            log_file.replace(log_file.with_name(f"{HELPER_LOG}.1"))
+    return client.Helper(command, log_file)
 
 
 class FacesThread(QThread):
