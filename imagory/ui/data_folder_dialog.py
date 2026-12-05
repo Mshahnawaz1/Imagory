@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
@@ -17,6 +18,8 @@ from PySide6.QtWidgets import (
 )
 
 from imagory import data_folder
+from imagory.ui.dialogs import set_tone, title_label
+from imagory.ui.icons import app_icon
 
 INTRO = (
     "Imagory keeps everything it knows about your photos in one folder: the library database, "
@@ -26,9 +29,23 @@ INTRO = (
 
 
 def _label(text: str = "") -> QLabel:
+    """Wrapped text, shown as plain text because it may hold a path."""
     label = QLabel(text)
+    label.setTextFormat(Qt.TextFormat.PlainText)
     label.setWordWrap(True)
     return label
+
+
+def _column(dialog: QDialog, heading: str) -> QVBoxLayout:
+    """The dialog's layout, opening with the app icon and ``heading``."""
+    layout = QVBoxLayout(dialog)
+    layout.setContentsMargins(24, 24, 24, 20)
+    layout.setSpacing(12)
+    logo = QLabel()
+    logo.setPixmap(app_icon().pixmap(40, 40))
+    layout.addWidget(logo)
+    layout.addWidget(title_label(heading))
+    return layout
 
 
 def _fit_height(dialog: QDialog) -> None:
@@ -54,7 +71,6 @@ class FirstRunDialog(QDialog):
         self._pick_folder = pick_folder or (lambda p, t: QFileDialog.getExistingDirectory(p, t))
         self.folder: Path | None = None
 
-        title = _label(f"<h3>{heading}</h3>")
         self.path_edit = QLineEdit()
         self.path_edit.setReadOnly(True)
         self.browse = QPushButton("Browse…")
@@ -73,11 +89,11 @@ class FirstRunDialog(QDialog):
         buttons.addStretch(1)
         buttons.addWidget(self.quit_button)
         buttons.addWidget(self.continue_button)
-        layout = QVBoxLayout(self)
-        for item in (title, _label(INTRO)):
-            layout.addWidget(item)
+        layout = _column(self, heading)
+        layout.addWidget(_label(INTRO))
         layout.addLayout(row)
         layout.addWidget(self.message)
+        layout.addSpacing(8)
         layout.addLayout(buttons)
         self.set_choice(suggestion or data_folder.default_suggestion())
         _fit_height(self)
@@ -103,6 +119,7 @@ class FirstRunDialog(QDialog):
         if check.warning:
             text += f"\n\nWarning: {check.warning}"
         self.message.setText(text)
+        set_tone(self.message, "error" if check.error else "warning" if check.warning else "")
         self.folder = None if check.error else folder
         self.continue_button.setEnabled(self.folder is not None)
 
@@ -115,11 +132,14 @@ class MissingFolderDialog(QDialog):
         self.setWindowTitle("Imagory")
         self.setMinimumWidth(480)
         self.choice = "quit"
-        layout = QVBoxLayout(self)
-        layout.addWidget(_label("<h3>Can't find your Imagory folder</h3>"))
+        layout = _column(self, "Can't find your Imagory folder")
+        path = _label(str(folder))
+        path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        set_tone(path, "error")
+        layout.addWidget(path)
         layout.addWidget(
             _label(
-                f"{folder}\n\nIf it is on a drive that isn't connected, connect it and retry. "
+                "If it is on a drive that isn't connected, connect it and retry. "
                 "If you moved or copied the folder, choose its new location. Nothing is "
                 "created or deleted until you decide."
             )
@@ -136,7 +156,10 @@ class MissingFolderDialog(QDialog):
             buttons.addWidget(button)
             if choice == "retry":
                 button.setDefault(True)
+                retry = button
+        layout.addSpacing(8)
         layout.addLayout(buttons)
+        retry.setFocus()  # or Quit takes the focus, and Enter with it
         _fit_height(self)
 
     def _done(self, choice: str) -> None:

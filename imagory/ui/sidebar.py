@@ -1,282 +1,226 @@
-"""The left sidebar: All photos, people, albums, and sources. No database access.
+"""The left sidebar: page navigation (docs/ui-revamp.md §3). No database access.
 
-The window feeds it albums, people and sources through setters and listens to its signals.
+Groups "Library" (Photos, People, Albums) and "Manage" (Sources, Clean up Takeout), then the
+footer: the activity item, Settings and the Collapse sidebar row. It collapses to a 56 px icon
+strip without moving anything vertically; every icon stays at x = 19.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-
-from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal
+from PySide6.QtCore import QEasingCurve, QEvent, QSize, Qt, QVariantAnimation, Signal
+from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import (
     QFrame,
+    QHBoxLayout,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
-KIND_ROLE = Qt.ItemDataRole.UserRole
-VALUE_ROLE = Qt.ItemDataRole.UserRole + 1
-SECTION_ROLE = Qt.ItemDataRole.UserRole + 2
+from imagory.ui import theme
+from imagory.ui.activity import Activity
+from imagory.ui.fonts import role_font
+from imagory.ui.icons import app_icon, icon
 
-# Collapsible sections and whether each starts open. People starts closed; it can be long.
-# "hidden" is the hidden people inside People.
-SECTION_DEFAULTS = {"people": False, "hidden": False, "albums": True, "sources": True}
-ARROW_WIDTH = 24  # a click this close to a header's left edge only opens or closes it
+WIDTH = 232
+STRIP_WIDTH = 56
+ANIMATION_MS = 160
+ICON_SIZE = 18
+ROW_HEIGHT = 36
+HEADING_HEIGHT = 28
+
+# (key, label, Lucide icon) per group; the keys are what pageRequested sends.
+GROUPS = (
+    ("Library", (("photos", "Photos", "image"), ("people", "People", "users"),
+                 ("albums", "Albums", "book-image"))),
+    ("Manage", (("sources", "Sources", "folder"), ("cleanup", "Clean up Takeout", "sparkles"))),
+)  # fmt: skip
+SETTINGS = ("settings", "Settings", "settings")
+SHORTCUTS = {"settings": "Ctrl+,"}
+
+
+class NavRow(QPushButton):
+    """One page link: an icon, its label and, for Photos, a count on the right."""
+
+    def __init__(self, key: str, label: str, icon_name: str, parent: QWidget) -> None:
+        super().__init__(label, parent)
+        self.key = key
+        self.label = label
+        self.icon_name = icon_name
+        self.setProperty("nav", "true")
+        self.setCheckable(True)
+        self.setFixedHeight(ROW_HEIGHT)
+        self.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
+        self.setFont(role_font(13, QFont.Weight.Medium))
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.setAccessibleName(label)
+        shortcut = SHORTCUTS.get(key)
+        self.setToolTip(f"{label} ({shortcut})" if shortcut else label)
+        self.count = QLabel(self)
+        self.count.setObjectName("muted")
+        self.count.setFont(role_font(12))
+        self.count.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.count.setVisible(False)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 12, 0)
+        row.addStretch(1)
+        row.addWidget(self.count)
+
+    def nextCheckState(self) -> None:
+        """A click doesn't check the row: the window does once the page shows."""
+
+    def set_label_shown(self, shown: bool) -> None:
+        self.setText(self.label if shown else "")
+        self.count.setVisible(shown and bool(self.count.text()))
+
+    def tint(self) -> None:
+        t = theme.tokens()
+        both = QIcon()
+        for colour, state in (
+            (t.text_secondary, QIcon.State.Off),
+            (t.selected_text, QIcon.State.On),
+        ):
+            pixmap = icon(self.icon_name, colour, ICON_SIZE).pixmap(ICON_SIZE, ICON_SIZE)
+            both.addPixmap(pixmap, QIcon.Mode.Normal, state)
+        self.setIcon(both)
+
+
+class _Heading(QWidget):
+    """A group heading. In the strip it becomes a hairline of the same height."""
+
+    def __init__(self, text: str, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setFixedHeight(HEADING_HEIGHT)
+        self.label = QLabel(text, self)
+        self.label.setObjectName("sidebar-heading")
+        self.label.setFont(role_font(12))
+        self.line = QFrame(self)
+        self.line.setObjectName("hairline")
+        self.line.setFixedHeight(1)
+        self.line.setVisible(False)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(11, 0, 8, 0)
+        row.addWidget(self.label)
+        row.addWidget(self.line, 1)
+
+    def set_label_shown(self, shown: bool) -> None:
+        self.label.setVisible(shown)
+        self.line.setVisible(not shown)
 
 
 class Sidebar(QFrame):
-    allPhotosRequested = Signal()
-    albumRequested = Signal(int)  # album id
-    peopleRequested = Signal()  # the People page
-    groupsRequested = Signal()  # the Unnamed groups page
-    personRequested = Signal(int)  # person id
-    personMenuRequested = Signal(int, QPoint)  # person id, global position of a right-click
-    sourceRequested = Signal(int)  # source id
-    manageAlbumsRequested = Signal()
-    manageSourcesRequested = Signal()
+    """Page links; the window opens the pages and tells it which one is current."""
 
-    WIDTH = 200
+    pageRequested = Signal(str)  # photos, people, albums, sources, cleanup or settings
+    collapseRequested = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, activity: Activity, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("sidebar")
-        self.setFixedWidth(self.WIDTH)
-        self._list = QListWidget(self)
-        self._list.setFrameShape(QFrame.Shape.NoFrame)
-        self._list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self._list.itemClicked.connect(self._on_clicked)
-        self._list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self._list.customContextMenuRequested.connect(self._on_context_menu)
-        self._list.viewport().installEventFilter(self)
-        self._on_arrow = False  # the last press was on a header's arrow
-        self._albums: list[tuple[int, str, int]] = []
-        self._people: list[tuple[int, str, int]] = []
-        self._hidden_people: list[tuple[int, str, int]] = []
-        self._people_enabled = True
-        self._groups_available = False
-        self._sources: list[tuple[int, str]] = []
-        self._current: tuple[str, int | None] = ("all", None)
-        self._expanded = dict(SECTION_DEFAULTS)
-        self._pinned_section: str | None = None  # header the user last clicked, if any
+        self.setFixedWidth(WIDTH)
+        self.activity = activity
+        self.collapsed = False
+        self.rows: dict[str, NavRow] = {}
+        self._headings: list[_Heading] = []
+        self._animation = QVariantAnimation(self)
+        self._animation.setDuration(ANIMATION_MS)
+        self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._animation.valueChanged.connect(lambda width: self.setFixedWidth(int(width)))
 
-        manage_albums = QPushButton("Manage albums…", self)
-        manage_albums.clicked.connect(self.manageAlbumsRequested)
-        manage_sources = QPushButton("Manage sources…", self)
-        manage_sources.clicked.connect(self.manageSourcesRequested)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(6)
-        layout.addWidget(self._list, 1)
-        layout.addWidget(manage_albums)
-        layout.addWidget(manage_sources)
-        self._rebuild()
+        column = QVBoxLayout(self)
+        column.setContentsMargins(8, 8, 8, 8)
+        column.setSpacing(2)
+        column.addWidget(self._header())
+        for title, rows in GROUPS:
+            heading = _Heading(title, self)
+            self._headings.append(heading)
+            column.addSpacing(6)
+            column.addWidget(heading)
+            for key, label, icon_name in rows:
+                column.addWidget(self._row(key, label, icon_name))
+        column.addStretch(1)
+        column.addWidget(activity)
+        column.addWidget(self._row(*SETTINGS))
+        self.collapse_row = NavRow("collapse", "Collapse sidebar", "panel-left-close", self)
+        self.collapse_row.setCheckable(False)
+        self.collapse_row.clicked.connect(self.collapseRequested)
+        column.addWidget(self.collapse_row)
+        self._tint()
+        self._show_labels(True)
+
+    def _header(self) -> QWidget:
+        """The app mark and name; the mark keeps its place and size in the strip."""
+        header = QWidget(self)
+        header.setFixedHeight(ROW_HEIGHT + 8)
+        logo = QLabel(header)
+        logo.setPixmap(app_icon().pixmap(24, 24))
+        logo.setFixedSize(24, 24)
+        self._name = QLabel("Imagory", header)
+        self._name.setFont(role_font(16, QFont.Weight.DemiBold))
+        row = QHBoxLayout(header)
+        row.setContentsMargins(8, 0, 0, 0)  # centres the 24 px mark on the 18 px icons
+        row.setSpacing(10)
+        row.addWidget(logo)
+        row.addWidget(self._name, 1)
+        return header
+
+    def _row(self, key: str, label: str, icon_name: str) -> NavRow:
+        row = NavRow(key, label, icon_name, self)
+        row.clicked.connect(lambda _checked=False, k=key: self.pageRequested.emit(k))
+        self.rows[key] = row
+        return row
 
     # --- public API ----------------------------------------------------------------------
 
-    def set_albums(self, albums: Iterable[tuple[int, str, int]]) -> None:
-        """``(album id, name, photo count)`` rows."""
-        self._albums = list(albums)
-        self._rebuild()
+    def set_current(self, key: str | None) -> None:
+        """Highlight the page shown (``None``: none of these pages)."""
+        for row_key, row in self.rows.items():
+            row.setChecked(row_key == key)
 
-    def set_people(
-        self,
-        people: Iterable[tuple[int, str, int]],
-        hidden: Iterable[tuple[int, str, int]] = (),
-    ) -> None:
-        """``(person id, name, photo count)`` rows, and the hidden people listed after them
-        in a closed sub-section. The People label is always shown."""
-        self._people = list(people)
-        self._hidden_people = list(hidden)
-        self._rebuild()
+    def set_photo_count(self, count: int | None) -> None:
+        """The Photos row's count; ``None`` hides it."""
+        row = self.rows["photos"]
+        row.count.setText("" if count is None else f"{count:,}")
+        row.set_label_shown(not self.collapsed)
 
-    def set_groups_available(self, available: bool) -> None:
-        """Show the Unnamed groups entry inside People, only when there are groups to name."""
-        if available != self._groups_available:
-            self._groups_available = available
-            self._rebuild()
-
-    def set_people_enabled(self, enabled: bool) -> None:
-        """Like albums, people are locked while a scan runs."""
-        if enabled != self._people_enabled:
-            self._people_enabled = enabled
-            self._rebuild()
-
-    def set_sources(self, sources: Iterable[tuple[int, str]]) -> None:
-        """``(source id, label)`` rows."""
-        self._sources = list(sources)
-        self._rebuild()
-
-    def set_section_expanded(self, section: str, expanded: bool) -> None:
-        """Open or close ``"people"``, ``"albums"`` or ``"sources"``."""
-        if self._expanded.get(section) != expanded:
-            self._expanded[section] = expanded
-            self._rebuild()
-
-    def is_section_expanded(self, section: str) -> bool:
-        return self._expanded.get(section, True)
-
-    def set_current(self, kind: str, value: int | None = None) -> None:
-        """Highlight ``"all"``, ``"people"`` (the People page), ``"groups"`` (Unnamed groups), or
-        a kind (``"album"``, ``"person"``, ``"source"``) with its id."""
-        self._current = (kind, value)
-        self._pinned_section = None
-        if kind == "person" and not self._is_listed(value):  # never hide the highlighted row
-            self._expanded["people"] = True
-            self._expanded["hidden"] |= any(p[0] == value for p in self._hidden_people)
-            self._rebuild()
+    def set_collapsed(self, collapsed: bool, animate: bool = True) -> None:
+        """Become the icon strip, or the labelled sidebar again, over ``ANIMATION_MS``."""
+        if collapsed == self.collapsed:
+            return
+        self.collapsed = collapsed
+        self._show_labels(not collapsed)
+        target = STRIP_WIDTH if collapsed else WIDTH
+        self._animation.stop()
+        if animate:
+            self._animation.setStartValue(self.width())
+            self._animation.setEndValue(target)
+            self._animation.start()
         else:
-            self._select_current()
+            self.setFixedWidth(target)
 
     # --- internals -----------------------------------------------------------------------
 
-    def _heading(self, text: str) -> None:
-        item = QListWidgetItem()
-        item.setFlags(Qt.ItemFlag.NoItemFlags)
-        self._list.addItem(item)
-        label = QLabel(text.upper())
-        label.setObjectName("sidebar-heading")
-        item.setSizeHint(QSize(0, 30))
-        self._list.setItemWidget(item, label)
+    def _show_labels(self, shown: bool) -> None:
+        self._name.setVisible(shown)
+        for heading in self._headings:
+            heading.set_label_shown(shown)
+        for row in (*self.rows.values(), self.collapse_row):
+            row.set_label_shown(shown)
+        self.activity.set_collapsed(not shown)
+        self.collapse_row.label = "Collapse sidebar" if shown else "Expand sidebar"
+        self.collapse_row.icon_name = "panel-left-close" if shown else "panel-left-open"
+        self.collapse_row.setText(self.collapse_row.label if shown else "")
+        self.collapse_row.setToolTip(f"{self.collapse_row.label} (Ctrl+B)")
+        self.collapse_row.setAccessibleName(self.collapse_row.label)
+        self.collapse_row.tint()
 
-    def _section(self, title: str, key: str) -> None:
-        """A clickable header that opens or closes its section."""
-        arrow = "▾" if self._expanded[key] else "▸"
-        item = QListWidgetItem(f"{arrow}  {title.upper()}")
-        item.setData(KIND_ROLE, "section")
-        item.setData(SECTION_ROLE, key)
-        font = item.font()
-        font.setBold(True)
-        font.setPointSizeF(max(font.pointSizeF() - 1.5, 7.0))
-        item.setFont(font)
-        item.setForeground(self.palette().placeholderText())
-        item.setSizeHint(QSize(0, 30))
-        verb = "collapse" if self._expanded[key] else "expand"
-        if key == "people":
-            item.setToolTip(f"Click to show all people; click the arrow to {verb}")
-        else:
-            item.setToolTip(f"Click to {verb}")
-        self._list.addItem(item)
+    def _tint(self) -> None:
+        for row in (*self.rows.values(), self.collapse_row):
+            row.tint()
 
-    def _add(
-        self,
-        text: str,
-        kind: str,
-        value: int | None = None,
-        muted: bool = False,
-        enabled: bool = True,
-    ) -> None:
-        item = QListWidgetItem(text)
-        item.setData(KIND_ROLE, kind)
-        item.setData(VALUE_ROLE, value)
-        if not enabled:
-            item.setFlags(Qt.ItemFlag.NoItemFlags)
-        if muted or not enabled:
-            item.setForeground(self.palette().placeholderText())
-        self._list.addItem(item)
-
-    def _rebuild(self) -> None:
-        self._list.blockSignals(True)
-        self._list.clear()
-        self._heading("Library")
-        self._add("All photos", "all")
-        self._section("People", "people")
-        if self._expanded["people"]:
-            if self._groups_available:
-                self._add("Unnamed groups", "groups", enabled=self._people_enabled)
-            for person_id, name, count in self._people:
-                self._add(f"{name}   {count:,}", "person", person_id, enabled=self._people_enabled)
-            if not self._people and not self._hidden_people:
-                self._add("No people yet", "none", muted=True)
-            if self._hidden_people:
-                arrow = "▾" if self._expanded["hidden"] else "▸"
-                self._add(f"{arrow} Hidden   {len(self._hidden_people):,}", "hidden", muted=True)
-            if self._expanded["hidden"]:
-                for person_id, name, count in self._hidden_people:
-                    self._add(
-                        f"   {name}   {count:,}",
-                        "person",
-                        person_id,
-                        muted=True,
-                        enabled=self._people_enabled,
-                    )
-        self._section("Albums", "albums")
-        if self._expanded["albums"]:
-            for album_id, name, count in self._albums:
-                self._add(f"{name}   {count:,}", "album", album_id)
-            if not self._albums:
-                self._add("No albums yet", "none", muted=True)
-        self._section("Sources", "sources")
-        if self._expanded["sources"]:
-            for source_id, label in self._sources:
-                self._add(label, "source", source_id)
-        self._list.blockSignals(False)
-        self._select_current()
-
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.MouseButtonPress:
-            self._on_arrow = event.position().x() < ARROW_WIDTH
-        return super().eventFilter(watched, event)
-
-    def _is_listed(self, person_id: int | None) -> bool:
-        if not self._expanded["people"]:
-            return False
-        return self._expanded["hidden"] or all(p[0] != person_id for p in self._hidden_people)
-
-    def _on_context_menu(self, pos: QPoint) -> None:
-        item = self._list.itemAt(pos)
-        if item is not None and item.data(KIND_ROLE) == "person" and self._people_enabled:
-            self.personMenuRequested.emit(
-                item.data(VALUE_ROLE), self._list.viewport().mapToGlobal(pos)
-            )
-
-    def _select_current(self) -> None:
-        kind, value = self._current
-        self._list.blockSignals(True)
-        self._list.clearSelection()
-        for i in range(self._list.count()):
-            item = self._list.item(i)
-            if self._pinned_section is not None:
-                match = item.data(SECTION_ROLE) == self._pinned_section
-            elif kind == "people":
-                match = item.data(SECTION_ROLE) == "people"
-            else:
-                match = item.data(KIND_ROLE) == kind and item.data(VALUE_ROLE) == value
-            if match:
-                item.setSelected(True)
-                break
-        self._list.blockSignals(False)
-
-    def _on_clicked(self, item: QListWidgetItem) -> None:
-        kind, value = item.data(KIND_ROLE), item.data(VALUE_ROLE)
-        if kind != "section":
-            self._pinned_section = None
-        if kind == "all":
-            self.allPhotosRequested.emit()
-        elif kind == "album":
-            self.albumRequested.emit(value)
-        elif kind == "section" and item.data(SECTION_ROLE) == "people" and not self._on_arrow:
-            self._expanded["people"] = True
-            self._current = ("people", None)
-            self._rebuild()
-            self.peopleRequested.emit()
-        elif kind == "section":
-            key = item.data(SECTION_ROLE)
-            self._pinned_section = key  # the highlight stays on the header just clicked
-            self._expanded[key] = not self._expanded[key]
-            self._rebuild()
-        elif kind == "hidden":
-            self._expanded["hidden"] = not self._expanded["hidden"]
-            self._rebuild()
-        elif kind == "groups":
-            self.groupsRequested.emit()
-        elif kind == "person":
-            self.personRequested.emit(value)
-        elif kind == "source":
-            self.sourceRequested.emit(value)
-        else:
-            self._select_current()
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange):
+            self._tint()

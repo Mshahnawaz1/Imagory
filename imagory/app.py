@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
+import os
 import sqlite3
 import sys
 from pathlib import Path
 
-from imagory import __version__, data_folder, db, paths, thumbs
+from imagory import __version__, data_folder, db, paths, preferences, thumbs
 from imagory.logs import setup_logging
 
 log = logging.getLogger(__name__)
@@ -56,18 +57,30 @@ def ensure_data_folder() -> bool:
         data_folder.set_data_folder(folder)
 
 
+def apply_interface_size(percent: int) -> None:
+    """Scale the whole interface by ``percent`` (Settings › Appearance). Qt reads it once, so
+    call this before the QApplication exists. A QT_SCALE_FACTOR already set wins."""
+    if percent not in preferences.INTERFACE_SIZES:
+        percent = preferences.DEFAULT_INTERFACE_SIZE
+    if percent != 100:
+        os.environ.setdefault("QT_SCALE_FACTOR", str(percent / 100))
+
+
 def run(argv: list[str] | None = None) -> int:
     from PySide6.QtWidgets import QApplication, QMessageBox
 
+    from imagory.ui.fonts import apply_font
     from imagory.ui.icons import app_icon
     from imagory.ui.main_window import MainWindow
     from imagory.ui.theme import apply_theme, load_mode, on_os_scheme_changed
 
+    apply_interface_size(preferences.load().interface_size)
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName("Imagory")
     app.setApplicationVersion(__version__)
     app.setWindowIcon(app_icon())
     apply_theme(app)  # System until the saved choice is read below
+    apply_font(app, preferences.load().font)
     app.styleHints().colorSchemeChanged.connect(lambda _scheme: on_os_scheme_changed(app))
 
     if not ensure_data_folder():

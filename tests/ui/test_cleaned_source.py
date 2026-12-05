@@ -667,7 +667,7 @@ def test_dialogs_show_cleaned_type_without_change_type(qtbot, output, lib, monke
     from PySide6.QtWidgets import QMessageBox
 
     from imagory.ui import main_window as mw
-    from imagory.ui.sources_dialog import TYPE_NAMES, AddSourceDialog, SourcesDialog
+    from imagory.ui.sources_page import TYPE_NAMES, AddSourceDialog
 
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
     monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
@@ -692,14 +692,11 @@ def test_dialogs_show_cleaned_type_without_change_type(qtbot, output, lib, monke
     assert_unchanged(output, before)
     assert len(window.photos) == 4
 
-    dialog = SourcesDialog(window)
-    qtbot.addWidget(dialog)
-    rows = {dialog.table.item(r, 0).text(): r for r in range(dialog.table.rowCount())}
-    assert dialog.table.item(rows["Clean"], 1).text() == TYPE_NAMES["cleaned"]
-    dialog.table.selectRow(rows["Clean"])
-    assert dialog.type_button.isHidden()
-    dialog.table.selectRow(rows["Plain"])
-    assert not dialog.type_button.isHidden()
+    window.show_sources()
+    cards = {c.source.label: c for c in window.sources_page.cards.values()}
+    assert cards["Clean"].type_name.text().startswith(TYPE_NAMES["cleaned"])
+    assert not cards["Clean"].type_action.isVisible()
+    assert cards["Plain"].type_action.isVisible()
     window.close()
 
 

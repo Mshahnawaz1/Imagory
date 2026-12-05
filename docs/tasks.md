@@ -56,6 +56,17 @@ The extension is released apart from the app, under its own tag, and must be pub
 - [ ] Tag `faces-v0.1.0`, publish a GitHub release with both archives and `SHA256SUMS` in its notes (mark it not latest, so the app's release stays the latest)
 - [ ] Install each published archive once (Windows and Linux) and check the SHA-256 the dialog shows matches `SHA256SUMS`
 
+## UI revamp (0.4.0, `docs/ui-revamp.md`)
+
+Redesign of the window, navigation, grid and pages (decided with the author on 2026-12-03). All waves are built on `feat/ui-revamp`; it is **not yet merged** into `release/v0.4.0` (author, 2026-12-04). The agent breakdown and status are in `docs/ui-revamp-todo.md`.
+
+- [x] Plan and HTML mock-up reviewed by the author (2026-12-03)
+- [x] Waves 1–5 merged into `feat/ui-revamp`, docs updated (2026-12-04)
+- [ ] Author review of the final screenshots, then merge into `release/v0.4.0` and move the todo to `docs/archive/`
+- [ ] Windows checks (real display): rendering in both themes, display scaling at 125–200 % with each interface size, bundled fonts and icons in the packaged `.exe`
+- [ ] Windows checks: Tab through every page (dashed ring on primary buttons), the Filter popover by keyboard and mouse, the Review suggestions dialog
+- [ ] Windows: re-measure the grid at 100,000 photos (scroll, resize with large thumbnails, a running scan)
+
 ## Release 0.4.0
 
 Steps in order, on `release/v0.4.0`. Notes: `docs/changelog/v0.4.0.md`.

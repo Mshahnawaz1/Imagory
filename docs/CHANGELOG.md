@@ -17,6 +17,7 @@ How to keep it up to date:
 
 ## 0.4.0 (unreleased, branch `release/v0.4.0`)
 
+- A redesigned window: sidebar pages, a Settings page, a justified photo grid with day groups, new colours, icons and fonts.
 - Optional on-device face recognition: find faces, name face groups, Takeout name suggestions, round face avatars.
 
 [Details](changelog/v0.4.0.md)

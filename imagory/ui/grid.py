@@ -1,11 +1,11 @@
-"""The database side of the photo grid (PRD §8.6): rows, month counts, and thumbnails.
+"""The database side of the photo grid (PRD §8.6): rows, day counts, and thumbnails.
 
 ``PhotoGrid`` (``photo_grid.py``) knows nothing about the database. This module gives it:
 
 - ``PhotoDataSource``, a ``GridDataSource`` over grid rows. The first screen is queried
   directly, the rest on a background read-only connection (``grid_query.py``), so the
   first screen shows within a second at 100,000 photos (PRD §10). Photos a running scan
-  commits are inserted in grid order. Rows and month counts come from injected callables,
+  commits are inserted in grid order. Rows and day counts come from injected callables,
   so a filtered or album view can reuse it.
 - ``PhotoThumbnails``, a thumbnail provider with a size-limited memory cache that loads
   cached thumbnails off the UI thread and regenerates missing ones (they are disposable).
@@ -19,12 +19,12 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import cmp_to_key
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, QSize, Signal
 from PySide6.QtGui import QImage, QImageReader, QPixmap
 
 from imagory import db, thumbs
 from imagory.db import GridPhoto, Source
-from imagory.ui.grid_layout import MonthKey, month_key
+from imagory.ui.grid_layout import DayKey, day_key
 from imagory.ui.grid_query import GridQuery
 from imagory.ui.photo_grid import ICON_SIZE, PooledThumbnailProvider
 
@@ -72,13 +72,13 @@ def photo_matches(f: db.PhotoFilter, photo: GridPhoto) -> bool:
 def view_queries(
     f: db.PhotoFilter,
 ) -> tuple[RowsQuery, CountsQuery, Callable[[GridPhoto], bool] | None]:
-    """The rows query, month counts query and scan-row ``accepts`` for the filter ``f``.
+    """The rows query, day counts query and scan-row ``accepts`` for the filter ``f``.
     The empty filter uses the plain, faster queries."""
     if f.is_empty:
-        return all_rows, db.month_counts, None
+        return all_rows, db.day_counts, None
     return (
         lambda conn, limit, offset: db.filtered_grid_photos(conn, f, limit, offset),
-        lambda conn: db.filtered_month_counts(conn, f),
+        lambda conn: db.filtered_day_counts(conn, f),
         lambda photo: photo_matches(f, photo),
     )
 
@@ -125,23 +125,19 @@ def insertion_index(photos: list[GridPhoto], photo: GridPhoto, lo: int = 0) -> i
 _grid_order = cmp_to_key(lambda a, b: -1 if sorts_before(a, b) else int(sorts_before(b, a)))
 
 
-def month_counts_of(photos: Iterable[GridPhoto]) -> dict[MonthKey, int]:
-    """Photos per grid section, counted from the rows themselves."""
-    by_prefix = Counter(p.taken_at_local[:7] if p.taken_at_local else None for p in photos)
-    counts: dict[MonthKey, int] = {}
-    for prefix, n in by_prefix.items():
-        key = month_key(prefix)
-        counts[key] = counts.get(key, 0) + n
-    return counts
+def _day(taken_at_local: str | None) -> str | None:
+    """The day a photo is counted under: ``"YYYY-MM-DD"``, or None for no date."""
+    return taken_at_local[:10] if taken_at_local else None
 
 
-def parse_month_counts(rows: Iterable[tuple[str | None, int]]) -> dict[MonthKey, int]:
-    """``db.month_counts`` rows (``"YYYY-MM"`` or None) as grid section keys."""
-    counts: dict[MonthKey, int] = {}
-    for prefix, n in rows:
-        key = month_key(prefix)
-        counts[key] = counts.get(key, 0) + n
-    return counts
+def day_counts_of(photos: Iterable[GridPhoto]) -> dict[str | None, int]:
+    """Photos per day, counted from the rows themselves."""
+    return dict(Counter(_day(p.taken_at_local) for p in photos))
+
+
+def aspect(photo: GridPhoto) -> float | None:
+    """Width over height as stored (EXIF orientation applied), or None if not known."""
+    return photo.width / photo.height if photo.width and photo.height else None
 
 
 class PhotoDataSource(QObject):
@@ -150,7 +146,7 @@ class PhotoDataSource(QObject):
     ``photos`` holds the loaded rows in grid order and is only ever changed in place, so
     the viewer can keep a reference; grid index ``i`` is ``photos[i]`` once loaded.
     Until the background query finishes, items past the first page are unknown (None)
-    and the month counts come from ``counts``; afterwards they are counted from the rows.
+    and the day counts come from ``counts``; afterwards they are counted from the rows.
 
     ``rows(conn, limit, offset)`` and ``counts(conn)`` must give the same set of photos in
     ``db.grid_photos`` order. ``rows`` also runs on a pool thread with its own read-only
@@ -158,7 +154,7 @@ class PhotoDataSource(QObject):
     scan just added belongs in this view (all do by default).
     """
 
-    # The rest of the rows arrived; the month counts may have changed. Carries the indexes
+    # The rest of the rows arrived; the day counts may have changed. Carries the indexes
     # of photos a scan added meanwhile that were held back (for PhotoGrid.items_inserted).
     completed = Signal(list)
 
@@ -168,7 +164,7 @@ class PhotoDataSource(QObject):
         db_file: Path,
         *,
         rows: RowsQuery = all_rows,
-        counts: CountsQuery = db.month_counts,
+        counts: CountsQuery = db.day_counts,
         accepts: Callable[[GridPhoto], bool] | None = None,
         first_page: int | None = None,
         parent: QObject | None = None,
@@ -182,7 +178,7 @@ class PhotoDataSource(QObject):
         self.photos: list[GridPhoto] = []
         self._ids: set[int] = set()
         self._index: dict[int, int] | None = {}  # photo id -> index; None until rebuilt
-        self._counts: dict[MonthKey, int] = {}
+        self._counts: dict[str | None, int] = {}  # "YYYY-MM-DD" (or None) -> photos
         self._pending: dict[int, GridPhoto] = {}  # scan rows past the loaded rows
         self._recount = False
         self._complete = True
@@ -204,7 +200,7 @@ class PhotoDataSource(QObject):
         self._pending.clear()
         self._recount = False
         self._complete = complete
-        self._counts = month_counts_of(first) if counts is None else parse_month_counts(counts)
+        self._counts = day_counts_of(first) if counts is None else dict(counts)
         if not complete:
             offset, token, query = len(first), self._token, self.rows_query
             self._query.start(lambda conn: query(conn, None, offset), token)
@@ -248,7 +244,7 @@ class PhotoDataSource(QObject):
         self._complete = True
         positions = self._insert_sorted(pending, count=False)
         if self._recount or sum(self._counts.values()) != len(self.photos):
-            self._counts = month_counts_of(self.photos)
+            self._counts = day_counts_of(self.photos)
         self._recount = False
         self.completed.emit(positions)
 
@@ -279,7 +275,7 @@ class PhotoDataSource(QObject):
                     self._pending[p.photo_id] = p  # its place is not loaded yet
                 else:
                     loaded.append(p)
-                key = month_key(p.taken_at_local)
+                key = _day(p.taken_at_local)
                 self._counts[key] = self._counts.get(key, 0) + 1
             return self._insert_sorted(loaded, count=False)
         return self._insert_sorted(new)
@@ -295,7 +291,7 @@ class PhotoDataSource(QObject):
             positions.append(row)
             lo = row + 1
             if count:
-                key = month_key(p.taken_at_local)
+                key = _day(p.taken_at_local)
                 self._counts[key] = self._counts.get(key, 0) + 1
         if positions:
             self._index = None  # indexes after each insertion point moved
@@ -303,18 +299,21 @@ class PhotoDataSource(QObject):
 
     # GridDataSource ----------------------------------------------------------------
 
-    def month_counts(self) -> list[tuple[MonthKey, int]]:
-        return list(self._counts.items())
+    def day_counts(self) -> list[tuple[DayKey, int]]:
+        dated = sorted((day for day, n in self._counts.items() if day and n), reverse=True)
+        counts = [(day_key(day), self._counts[day]) for day in dated]
+        if self._counts.get(None):
+            counts.append((None, self._counts[None]))
+        return counts
+
+    def aspects(self) -> list[float | None]:
+        return [aspect(p) for p in self.photos]
 
     def count(self) -> int:
         return sum(self._counts.values())
 
     def item(self, index: int) -> GridPhoto | None:
         return self.photos[index] if 0 <= index < len(self.photos) else None
-
-    def caption(self, index: int) -> str:
-        photo = self.item(index)
-        return display_name(photo) if photo is not None else ""
 
     def tooltip(self, index: int) -> str:
         photo = self.item(index)
@@ -339,15 +338,17 @@ def thumbnail_file(thumbs_root: Path, source: Source, photo: GridPhoto) -> Path 
     )
 
 
-def load_thumbnail(path: Path, size: int) -> QImage:
-    """Decode a cached thumbnail at display size, almost entirely in C++.
+def load_thumbnail(path: Path, height: int) -> QImage:
+    """Decode a cached thumbnail at no more than ``height`` pixels high, almost entirely
+    in C++. Rows have one height and any width, so the height decides the size.
 
     Qt releases the GIL while reading, so loader threads barely stall the UI thread.
     """
     reader = QImageReader(str(path))
     original = reader.size()
-    if original.isValid() and max(original.width(), original.height()) > size:
-        reader.setScaledSize(original.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio))
+    if original.isValid() and original.height() > height:
+        width = max(1, round(original.width() * height / original.height()))
+        reader.setScaledSize(QSize(width, height))
     image = reader.read()
     if image.isNull():
         return image
@@ -356,7 +357,8 @@ def load_thumbnail(path: Path, size: int) -> QImage:
 
 
 class PhotoThumbnails(PooledThumbnailProvider):
-    """Thumbnails of ``GridPhoto`` items, cached in memory by photo id.
+    """Thumbnails of ``GridPhoto`` items, cached in memory by photo id, decoded at
+    ``icon_size`` (or the grid's row height) high.
 
     ``sources`` maps source ids to sources and is read on the UI thread only, when a
     load is queued; the loader thread gets the source it needs with the task.
@@ -383,6 +385,12 @@ class PhotoThumbnails(PooledThumbnailProvider):
             **extra,
         )
         self._sources = sources
+
+    def set_height(self, height: int) -> None:
+        pixel_size = round(height * self.device_pixel_ratio)
+        if pixel_size != self.pixel_size:
+            self.pixel_size = pixel_size
+            self.reset()
 
     def thumbnail(self, index: int, item: object) -> QPixmap | None:
         if not isinstance(item, GridPhoto):

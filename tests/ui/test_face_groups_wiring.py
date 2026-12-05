@@ -1,5 +1,5 @@
-"""The face pages wired into the main window with the fake helper: the Unnamed groups entry and
-page, naming, Takeout chips, hide and unhide, the person's Faces strip, Choose cover face,
+"""The face pages wired into the main window with the fake helper: the Unnamed groups tab,
+naming, Takeout chips, hide and unhide, the person's Faces section, Choose cover face,
 Review suggestions end to end, and the lock while results are applied (offscreen Qt)."""
 
 import os
@@ -13,8 +13,8 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 from imagory import db  # noqa: E402
 from imagory.faces import extension  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
+from imagory.ui.people_page import GROUPS_TAB  # noqa: E402
 from imagory.ui.person_faces import ReviewSuggestionsDialog  # noqa: E402
-from imagory.ui.sidebar import KIND_ROLE  # noqa: E402
 from tests.fake_faces_helper import FAKE_MODEL, command  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
 from tests.ui import test_faces_run as run  # noqa: E402
@@ -74,15 +74,10 @@ def group_faces(window, group: db.FaceGroup) -> list[int]:
     return [r[0] for r in rows]
 
 
-def groups_item(window):
-    window.sidebar.set_section_expanded("people", True)
-    lst = window.sidebar._list
-    items = [lst.item(i) for i in range(lst.count())]
-    return next((i for i in items if i.data(KIND_ROLE) == "groups"), None)
-
-
 def open_page(window):
-    window.sidebar._on_clicked(groups_item(window))
+    """The Unnamed groups tab of the People page."""
+    window.show_people_page()
+    window.people_page.show_tab(GROUPS_TAB)
     return window.face_groups.page
 
 
@@ -104,19 +99,20 @@ def show_person(window, qtbot, person_id: int) -> None:
     qtbot.waitUntil(lambda: window.grid_source.complete)
 
 
-def test_the_sidebar_entry_shows_with_groups_and_opens_the_page(window, qtbot):
-    assert groups_item(window) is None
+def test_the_unnamed_groups_tab_counts_and_lists_the_groups(window, qtbot):
+    page = open_page(window)
+    assert page.empty.isVisible()
+    assert window.people_page.tabs.tabText(GROUPS_TAB) == "Unnamed groups  0"
     window.faces.start(run.source(window))
     run.wait_run(window, qtbot)
 
-    assert groups_item(window) is not None
-    page = open_page(window)
-    assert window.pages.currentWidget() is page and window.pages.currentIndex() == mw.PAGE_GROUPS
+    assert window.people_page.tabs.tabText(GROUPS_TAB) == "Unnamed groups  2"
+    assert window.pages.currentIndex() == mw.PAGE_PEOPLE and page.isVisible()
     assert sorted(t.group.faces for t in page.tiles()) == [3, 3]
-    assert not window.person_bar.isVisible() and not window.face_groups.strip.isVisible()
-    assert window.sidebar._list.selectedItems()[0].data(KIND_ROLE) == "groups"
-    window.sidebar.allPhotosRequested.emit()  # leaving the page shows the grid again
-    assert window.pages.currentWidget() is window.grid
+    assert not window.face_groups.strip.isVisible()
+    assert window.sidebar.rows["people"].isChecked()
+    window.sidebar.rows["photos"].click()  # leaving the page shows the grid again
+    assert window.pages.currentWidget() is window.grid_page
 
 
 def test_naming_a_group_with_a_new_name(faced, boxes):
@@ -131,8 +127,8 @@ def test_naming_a_group_with_a_new_name(faced, boxes):
     assert [g.id for g in groups(window)] == [group_of(window, "person-2").id]
     assert [f.assignment for f in db.person_faces(window.conn, ana.id, MODEL)] == ["confirmed"] * 3
     assert [t.group.faces for t in window.face_groups.page.tiles()] == [3]
-    assert window.statusBar().currentMessage() == "Named 1 group “Ana”."
-    assert groups_item(window) is not None
+    assert window.activity.message() == "Named 1 group “Ana”."
+    assert window.people_page.tabs.tabText(GROUPS_TAB) == "Unnamed groups  1"
 
 
 def test_naming_a_group_with_an_existing_name_asks_first(faced, boxes, monkeypatch):
@@ -192,7 +188,7 @@ def test_name_these_names_every_selected_group(faced):
 
     assert groups(window) == []
     assert len(db.person_faces(window.conn, person(window, "Twins").id, MODEL)) == 6
-    assert groups_item(window) is None  # nothing left to name
+    assert window.people_page.tabs.tabText(GROUPS_TAB) == "Unnamed groups  0"
     assert page.empty.isVisible() or not page.tiles()
 
 
@@ -253,7 +249,7 @@ def test_hide_and_unhide_a_group(faced):
     assert page.hidden.flow.tiles == []
 
 
-def test_the_person_strip_rejects_faces_and_sets_the_cover(faced, qtbot):
+def test_the_person_section_rejects_faces_and_sets_the_cover(faced, qtbot):
     window = faced
     ana = db.find_or_create_person(window.conn, "Ana")
     ids = group_faces(window, group_of(window, "person-1"))
@@ -264,10 +260,10 @@ def test_the_person_strip_rejects_faces_and_sets_the_cover(faced, qtbot):
     strip = window.face_groups.strip
     assert strip.isVisible() and [t.crop.face_id for t in strip.tiles()] == ids
     assert strip.reject_button.text() == "Not Ana"
-    assert window.person_bar.cover.face_id == ids[0]  # the best face, until one is chosen
+    assert window.people.avatar.cover.face_id == ids[0]  # the best face, until one is chosen
 
     window.face_groups.use_as_cover(ids[2])
-    assert window.person_bar.cover.face_id == ids[2]
+    assert window.people.avatar.cover.face_id == ids[2]
     assert window.people.with_covers()[0][1].face_id == ids[2]
 
     select_tile(strip, 0)
@@ -292,12 +288,54 @@ def test_choose_cover_face_uses_the_selected_face(faced, qtbot):
 
     labels = [text for text, _slot in window.people.person_actions(person(window, "Ana"))]
     assert "Choose cover face…" in labels
+    assert not strip.expanded
     window.face_groups.choose_cover(person(window, "Ana"))  # nothing selected
-    assert "click one face" in window.statusBar().currentMessage()
+    assert "click one face" in window.activity.message()
+    assert strip.expanded
 
     select_tile(strip, 1)
     window.face_groups.choose_cover(person(window, "Ana"))
-    assert window.person_bar.cover.face_id == ids[1]
+    assert window.people.avatar.cover.face_id == ids[1]
+
+
+def test_the_section_scrolls_with_the_photos_and_counts_suggestions(faced, qtbot):
+    window = faced
+    ana = db.find_or_create_person(window.conn, "Ana")
+    ones = group_faces(window, group_of(window, "person-1"))
+    db.confirm_faces(window.conn, ana, ones[:1])
+    window.refresh_sidebar()
+    show_person(window, qtbot, ana)
+    grid, strip = window.grid, window.face_groups.strip
+
+    assert strip.parentWidget() is grid.viewport() and not strip.expanded
+    assert grid.visual_rect(0).top() > strip.geometry().bottom()
+    qtbot.waitUntil(lambda: "to review" in strip.header_button.text(), timeout=run.WAIT)
+    assert strip.header_button.text() == "Faces  ·  1 face  ·  2 suggestions to review"
+
+    top = grid.visual_rect(0).top()
+    strip.header_button.click()
+    qtbot.waitUntil(lambda: grid.visual_rect(0).top() > top)  # the photos move down
+    assert grid.visual_rect(0).top() > strip.geometry().bottom()
+
+    db.confirm_faces(window.conn, ana, ones[1:])
+    window.people.changed()  # an edit counts again
+    qtbot.waitUntil(lambda: strip.header_button.text().endswith("no suggestions"), timeout=run.WAIT)
+
+    window.sidebar.rows["photos"].click()
+    qtbot.waitUntil(lambda: window.grid_source.complete)
+    assert not strip.isVisible()
+    assert grid.visual_rect(0).top() == top - strip_space(window, ana, qtbot)
+
+
+def strip_space(window, person_id, qtbot) -> int:
+    """The height the collapsed section takes above a person's photos."""
+    show_person(window, qtbot, person_id)
+    window.face_groups.strip.set_expanded(False)
+    window.grid.fit_top_widget()
+    space = window.grid.visual_rect(0).top()
+    window.sidebar.rows["photos"].click()
+    qtbot.waitUntil(lambda: window.grid_source.complete)
+    return space - window.grid.visual_rect(0).top()
 
 
 def wait_review(window, qtbot) -> ReviewSuggestionsDialog:
@@ -391,7 +429,7 @@ def test_every_edit_is_off_while_results_are_applied(faced, qtbot):
     window.face_groups.review_suggestions()
     assert len(db.person_faces(window.conn, ana, MODEL)) == 2
     assert window.findChildren(ReviewSuggestionsDialog) == []
-    assert not any(b.isEnabled() for b in window.person_bar.buttons)
+    assert not window.people.rename_action.isEnabled()
 
     window.faces._on_applying(False)
     assert strip.review_button.isEnabled() and page.actions_enabled

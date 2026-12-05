@@ -15,5 +15,5 @@ Run both from the repo root (they need the app's `.venv`; Pillow is already ther
 `capture.py` sets `QT_QPA_PLATFORM=offscreen` and `IMAGORY_LIBRARY=$S/library`, so the real
 library is never touched, scans the two folders, and grabs each window. The app only reads `data/`.
 
-Scratch paths shown in the Sources dialog and the viewer's info panel are replaced by neutral
+Scratch paths shown on the Sources page and the viewer's info panel are replaced by neutral
 `C:\Users\Sam\...` text in the capture only. Delete `$S/library` before re-running.

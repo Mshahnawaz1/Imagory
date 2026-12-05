@@ -1,6 +1,7 @@
 """Offscreen smoke tests for the main window: choose folder, scan, grid, viewer, reopen."""
 
 import os
+from datetime import UTC, datetime
 
 import pytest
 
@@ -13,7 +14,9 @@ from imagory import db, paths, thumbs  # noqa: E402
 from imagory.scanner import ScanSummary  # noqa: E402
 from imagory.ui import grid  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
-from imagory.ui.sources_dialog import TYPE_NAMES  # noqa: E402
+from imagory.ui.main_window import source_actions  # noqa: E402
+from imagory.ui.sources_page import TYPE_NAMES, scanned_text  # noqa: E402
+from tests.destructive import answer_destructive  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
 
 
@@ -118,7 +121,8 @@ def test_two_sources_remove_one(qtbot, photos, tmp_path, no_dialogs):
     assert [s.label for s in window.sources] == ["Phone", "Camera"]
     names = [p.relative_path for p in window.photos]
     assert names == ["new.jpg", "mid.png", "x.jpg", "old.jpg"]
-    assert "4 photos in 2 sources" in window.status_label.text()
+    assert window.header.count.text() == "4 photos"  # was the status bar's "in 2 sources"
+    assert window.sidebar.rows["photos"].count.text() == "4"
 
     # The viewer finds each photo in its own source and names the source.
     window.open_viewer(2)
@@ -231,30 +235,98 @@ def test_change_type_recomputes_dates_and_reorders_grid(qtbot, tmp_path, no_dial
     conn.close()
 
 
-def test_sources_dialog_lists_sources(qtbot, photos, no_dialogs):
-    from imagory.ui.sources_dialog import SourcesDialog
-
+def test_sources_page_lists_sources(qtbot, photos, no_dialogs):
     window, conn = open_window(qtbot)
     window.source_actions.add_source(photos, "Phone")
     assert window.scanning
-    dialog = SourcesDialog(window)
-    qtbot.addWidget(dialog)
-    assert dialog.table.rowCount() == 1
-    assert dialog.selected_source().label == "Phone"
-    assert not dialog.remove_button.isEnabled()  # not while a scan writes
+    window.show_sources()
+    page = window.sources_page
+    assert window.pages.currentWidget() is page and window.sidebar.rows["sources"].isChecked()
+    assert (window.header.title.text(), window.header.count.text()) == ("Sources", "1 source")
+    assert page.header_buttons.isVisible()
+    card = page.cards[window.sources[0].id]
+    assert list(page.cards) == [window.sources[0].id] and card.name.full_text == "Phone"
+    locked = (card.remove_action, card.rescan_button, page.add_button, page.rescan_all_button)
+    assert not any(c.isEnabled() for c in locked)  # not while a scan writes
     wait_scan(qtbot, window)
-    assert dialog.remove_button.isEnabled()
-    assert dialog.table.item(0, 3).text() == "3"
-    assert dialog.table.item(0, 5).text() != "Never"
+    assert all(c.isEnabled() for c in locked)
+    assert card.counts.text() == "3 photos · 0 missing"
+    assert card.scanned.text() == "Scanned just now" and card.progress.isHidden()
+    assert card.path.full_text == str(photos) and card.not_found.isHidden()
+    menu = card.more_button.menu()
+    assert [a.text() for a in menu.actions() if a.isVisible() and not a.isSeparator()] == [
+        "Rename…",
+        "Change type…",
+        "Relocate…",
+        "Remove missing…",
+        "Remove from library…",
+    ]
+    assert menu.defaultAction() is card.remove_action  # drawn in the error colour
     window.source_actions.rename_source(window.sources[0].id, "Phone backup")
-    assert dialog.table.item(0, 0).text() == "Phone backup"
+    assert card.name.full_text == "Phone backup"
+    window.sidebar.rows["photos"].click()
+    assert window.pages.currentIndex() == mw.PAGE_GRID and not page.header_buttons.isVisible()
     window.close()
     conn.close()
 
 
+def test_source_card_shows_the_scan_then_a_lost_folder(qtbot, photos, tmp_path, no_dialogs):
+    window, conn = open_window(qtbot)
+    window.show_sources()
+    page = window.sources_page
+    assert page.empty_label.isVisible()
+    source = window.source_actions.add_source(photos, "Phone")
+    assert window.pages.currentWidget() is page  # adding and scanning don't leave it
+    card = page.cards[source.id]
+    page.show_progress(source.id, 1, 4)
+    assert not card.progress.isHidden() and card.percent.text() == "25%"
+    assert card.scanned.isHidden()
+    wait_scan(qtbot, window)
+    assert card.progress.isHidden() and card.percent.isHidden()
+
+    photos.rename(tmp_path / "unplugged")
+    page.refresh()
+    assert not card.not_found.isHidden() and not card.relocate_button.isHidden()
+    assert card.scanned.isHidden()
+    album_id = db.create_album(conn, "Trip")
+    db.add_photos_to_album(conn, album_id, [p.photo_id for p in window.photos])
+    window.show_album(next(a for a in db.list_albums(conn) if a.id == album_id))
+    window.show_sources()
+    window.source_actions.remove_source(source.id)  # takes the album being shown with it
+    assert window.pages.currentWidget() is page and window.album is None
+    assert page.cards == {} and window.header.count.text() == "0 sources"
+    window.close()
+    conn.close()
+
+
+def test_ctrl_o_opens_the_sources_page_then_adds(qtbot, photos, no_dialogs, monkeypatch):
+    window, conn = open_window(qtbot)
+    added = []
+    monkeypatch.setattr(
+        window.source_actions,
+        "add_source_interactive",
+        lambda: added.append(window.pages.currentWidget()),
+    )
+    window.add_action.trigger()
+    window.sources_page.add_button.click()
+    assert added == [window.sources_page] * 2
+    window.close()
+    conn.close()
+
+
+def test_scanned_text():
+    now = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
+    assert scanned_text(None, now) == "Never scanned"
+    assert scanned_text("2026-12-04T11:59:30.123456Z", now) == "Scanned just now"
+    assert scanned_text("2026-12-04T11:59:00Z", now) == "Scanned 1 minute ago"
+    assert scanned_text("2026-12-04T10:00:00Z", now) == "Scanned 2 hours ago"
+    assert scanned_text("2026-12-01T10:00:00Z", now) == "Scanned 3 days ago"
+    assert scanned_text("2026-10-31T09:15:00Z", now) == "Scanned on 2026-10-31"
+
+
 def test_add_source_dialog_shows_detection(qtbot, tmp_path):
     from imagory.takeout import Detection
-    from imagory.ui.sources_dialog import AddSourceDialog
+    from imagory.ui.sources_page import AddSourceDialog
 
     folder = tmp_path / "Takeout"
     dialog = AddSourceDialog(folder, Detection("takeout", "It contains a folder."))
@@ -267,7 +339,7 @@ def test_add_source_dialog_shows_detection(qtbot, tmp_path):
 
 def test_add_source_dialog_offers_cleanup_for_takeout(qtbot, tmp_path):
     from imagory.takeout import Detection
-    from imagory.ui.sources_dialog import AddSourceDialog
+    from imagory.ui.sources_page import AddSourceDialog
 
     dialog = AddSourceDialog(tmp_path / "Takeout", Detection("takeout", "It contains a folder."))
     qtbot.addWidget(dialog)
@@ -424,16 +496,10 @@ def test_remove_asks_first_and_says_files_are_kept(qtbot, photos, monkeypatch, n
     window, conn = open_window(qtbot)
     source = window.source_actions.add_source(photos, "Phone")
     wait_scan(qtbot, window)
-    asked = []
-
-    def answer(_parent, title, text, *args):
-        asked.append((title, text))
-        return QMessageBox.StandardButton.Cancel
-
-    monkeypatch.setattr(QMessageBox, "question", answer)
+    asked = answer_destructive(monkeypatch, source_actions, False)
     window.source_actions.remove_source_interactive(source)
     title, text = asked[0]
-    assert title == "Remove source" and "“Phone”" in text
+    assert title == "Remove “Phone” from Imagory?"
     assert "3 photos" in text and "Your photos on disk are not touched" in text
     assert [s.id for s in window.sources] == [source.id]  # cancelled: kept
     assert len(window.photos) == 3
@@ -450,37 +516,36 @@ def test_remove_source_deletes_and_names_the_albums_it_empties(
     album_id = db.create_album(conn, "Trip")
     db.add_photos_to_album(conn, album_id, [p.photo_id for p in window.photos])
     window.show_album(next(a for a in db.list_albums(conn) if a.id == album_id))
-    asked = []
-
-    def answer(_parent, title, text, *args):
-        asked.append(text)
-        return QMessageBox.StandardButton.Yes
-
-    monkeypatch.setattr(QMessageBox, "question", answer)
+    asked = answer_destructive(monkeypatch, source_actions)
     window.source_actions.remove_source_interactive(source)
-    assert "The album “Trip” would be left empty and will be deleted too." in asked[0]
+    assert "The album “Trip” would be left empty and will be deleted too." in asked[0][1]
     assert db.list_albums(conn) == []
     assert window.album is None  # the album being shown went with the source
     window.close()
     conn.close()
 
 
-def test_sidebar_toggle_and_setting(qtbot, tmp_path, monkeypatch):
+def test_sidebar_collapse_is_remembered(qtbot, tmp_path, monkeypatch):
+    from imagory import preferences
+
     monkeypatch.setenv("IMAGORY_LIBRARY", str(tmp_path / "lib"))
     window, conn = open_window(qtbot)
-    window.sidebar_action.setChecked(False)
-    assert db.get_setting(conn, mw.SIDEBAR_SETTING) == "0"
-    window.sidebar_action.setChecked(True)
-    assert db.get_setting(conn, mw.SIDEBAR_SETTING) == "1"
-    assert window.sidebar.isHidden()  # no sources yet, so there is nothing to browse
+    window.resize(1280, 800)
+    assert not window.sidebar.collapsed
+    window.sidebar_action.trigger()
+    assert window.sidebar.collapsed and preferences.load().sidebar_collapsed
+    window.sidebar.collapse_row.click()
+    assert not window.sidebar.collapsed and not preferences.load().sidebar_collapsed
+    assert window.sidebar.isVisible()  # navigation and Settings, even with no sources yet
+    window.close()
+    conn.close()
 
 
-def test_sidebar_action_is_in_view_menu_not_toolbar(qtbot, tmp_path, monkeypatch):
+def test_sidebar_shortcut_is_a_window_action(qtbot, tmp_path, monkeypatch):
     monkeypatch.setenv("IMAGORY_LIBRARY", str(tmp_path / "lib"))
     window, conn = open_window(qtbot)
-    view_menu = next(a.menu() for a in window.menuBar().actions() if a.text() == "&View")
-    assert window.sidebar_action in view_menu.actions()
+    assert window.menuBar().actions() == []  # no menu bar, toolbar or status bar
+    assert window.sidebar_action in window.actions()
     assert window.sidebar_action.shortcut().toString() == "Ctrl+B"
-    assert window.sidebar_action not in window.toolbar.actions()
     window.close()
     conn.close()

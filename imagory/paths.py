@@ -14,6 +14,7 @@ LIBRARY_ENV = "IMAGORY_LIBRARY"
 DB_NAME = "imagory.db"
 CONFIG_NAME = "config.json"
 CONFIG_KEY = "data_folder"
+UI_PREFS_NAME = "ui.json"
 CLEANUP_DIR_NAME = ".imagory"
 CLEANUP_OUTPUTS_NAME = "takeout-cleanup"
 
@@ -25,8 +26,9 @@ def env_override() -> Path | None:
 
 
 def config_dir() -> Path:
-    """The platform app-data folder. It holds only ``config.json``, the pointer to the data
-    folder; the data itself lives in the folder the user chose."""
+    """The platform app-data folder. It holds ``config.json``, the pointer to the data folder,
+    and ``ui.json``, the interface preferences; the data itself lives in the folder the user
+    chose."""
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
         return Path(base) / "Imagory"
@@ -36,6 +38,21 @@ def config_dir() -> Path:
 
 def config_path() -> Path:
     return config_dir() / CONFIG_NAME
+
+
+def ui_prefs_path() -> Path:
+    """``ui.json``, the interface preferences: next to ``config.json``, or inside the
+    ``IMAGORY_LIBRARY`` folder when that is set, so tests and dev runs never touch app data."""
+    return (env_override() or config_dir()) / UI_PREFS_NAME
+
+
+def write_json_atomic(target: Path, data: dict) -> None:
+    """Write ``data`` as JSON to ``target`` through a temporary file, so a crash never leaves
+    a half-written file behind."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp, target)
 
 
 def read_configured_folder() -> Path | None:
@@ -50,12 +67,8 @@ def read_configured_folder() -> Path | None:
 
 
 def write_configured_folder(folder: Path) -> None:
-    """Save the data folder to ``config.json`` (atomically; the only file written to app data)."""
-    target = config_path()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_name(target.name + ".tmp")
-    tmp.write_text(json.dumps({CONFIG_KEY: str(folder)}, indent=2), encoding="utf-8")
-    os.replace(tmp, target)
+    """Save the data folder to ``config.json``, atomically."""
+    write_json_atomic(config_path(), {CONFIG_KEY: str(folder)})
     log.info("Data folder set to %s", folder)
 
 

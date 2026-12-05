@@ -18,14 +18,17 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Scale 1:1, so a screenshot has the window size in pixels (the offscreen default is 1.15).
+os.environ.setdefault("QT_SCALE_FACTOR", "1")
 
-from PySide6.QtCore import Qt, QTimer  # noqa: E402
+from PySide6.QtCore import QPoint, QRect, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QPainter  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
 
 from imagory import app as imagory_app  # noqa: E402
 from imagory import db  # noqa: E402
+from imagory.ui.people_page import GROUPS_TAB, HIDDEN_TAB, PEOPLE_TAB  # noqa: E402
 
 SHOTS = Path(".")
 FAILED: list[str] = []
@@ -59,9 +62,11 @@ def shot(name: str) -> None:
     image = window.grab() if window is not None else dialog.grab()
     if window is not None and dialog is not None:
         top = dialog.grab()
+        # Where the dialog really is in the window, so the grab shows what a person sees.
+        at = dialog.mapToGlobal(QPoint(0, 0)) - window.mapToGlobal(QPoint(0, 0))
         painter = QPainter(image)
         painter.fillRect(image.rect(), QColor(0, 0, 0, 90))
-        painter.drawPixmap((image.width() - top.width()) // 2, image.height() // 4, top)
+        painter.drawPixmap(at, top)
         painter.end()
     image.save(str(SHOTS / f"{name}.png"))
     log(f"screenshot {SHOTS / name}.png")
@@ -86,12 +91,16 @@ def on_modal(handler: Callable, delay: int = 300) -> None:
 
 
 def answer(name: str, button=YES) -> Callable:
-    """A handler that screenshots a message box and presses ``button``."""
+    """A handler that screenshots a message box and presses ``button``: a standard button, or
+    the label of a destructive confirmation's action."""
 
     def handler(box: QMessageBox) -> None:
         log(f"dialog {box.windowTitle()!r}: {box.text().splitlines()[0]}")
         shot(name)
-        box.button(button).click()
+        if isinstance(button, str):
+            next(b for b in box.buttons() if b.text() == button).click()
+        else:
+            box.button(button).click()
 
     return handler
 
@@ -143,7 +152,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     yield from scan_done(window)
     original = people()
     check(len(original) >= 4, f"Takeout people found: {original}")
-    window.sidebar.set_section_expanded("people", True)
+    window.sidebar.rows["people"].click()
     shot("01-people")
     a, b, c, d = db.list_people(window.conn)[:4]
 
@@ -156,7 +165,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     check(by_name("Renamed").id == a.id, "rename keeps the person")
 
     on_modal(type_text("03-rename-clash", "renamed"))
-    on_modal(answer("04-merge-confirm"), delay=1000)
+    on_modal(answer("04-merge-confirm", "Merge people"), delay=1000)
     window.people.rename_interactive(b)
     yield 300
     check(b.name not in [p[0] for p in people()], "renaming onto a name merges")
@@ -164,26 +173,27 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
 
     window.filter_bar.clear()
     yield from until(lambda: window.grid_source.complete)
-    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(0)
     window.grid.click(1, Qt.KeyboardModifier.ShiftModifier)
     on_modal(type_text("05-add-to-person", "Zed"))
     window.people.add_action.trigger()
     check(by_name("Zed").photo_count == 2, "Add to person creates Zed with 2 photos")
 
     window.people.toggle_hidden(c)
-    window.sidebar.set_section_expanded("hidden", True)
+    window.sidebar.rows["people"].click()
+    window.people_page.show_tab(HIDDEN_TAB)
     yield 300
     shot("06-hidden")
 
     window.show_person(a.id)
     yield from until(lambda: window.grid_source.complete)
     before = len(window.photos)
-    window.grid.click(0, Qt.KeyboardModifier.NoModifier)
+    window.grid.toggle(0)
     window.people.remove_action.trigger()
     yield from until(lambda: window.grid_source.complete)
     check(len(window.photos) == before - 1, "Remove from person drops one photo")
 
-    on_modal(answer("07-delete-confirm"))
+    on_modal(answer("07-delete-confirm", "Delete person"))
     window.people.delete_interactive(d)
     edited = people()
 
@@ -191,19 +201,14 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
     yield from scan_done(window)
     check(people() == edited, "edits survive Rescan all")
 
-    from imagory.ui.sources_dialog import SourcesDialog
-
-    dialog = SourcesDialog(window)
-    dialog.show()
-    dialog.table.selectRow(0)
+    window.sidebar.rows["sources"].click()
     yield 300
-    dialog.grab().save(str(SHOTS / "08-sources.png"))
+    shot("08-sources")
     on_modal(answer("09-reset-source-confirm"))
-    dialog.reset_people_button.click()
-    dialog.close()
+    window.sources_page.cards[window.sources[0].id].reset_people_action.trigger()
     check(by_name("Renamed").photo_count == before, "Reset people restores the removed photo")
 
-    on_modal(answer("10-reset-all-confirm"))
+    on_modal(answer("10-reset-all-confirm", "Reset all people"))
     window.people.reset_all_action.trigger()
     yield 300
     check(sorted(p for p in people() if p[0] != "Zed") == sorted(original), "Reset all")
@@ -212,7 +217,7 @@ def people_scenario(window, takeout: Path) -> Iterator[int]:
 
 
 def people_page_scenario(window, takeout: Path) -> Iterator[int]:
-    """The People page (PRD §8.9): tiles, a person's photos with the person bar, hidden people."""
+    """The People page (PRD §8.9): tiles, the Hidden tab, a person's photos and breadcrumb."""
     window.source_actions.add_source(takeout, "Fake Takeout")
     yield from scan_done(window)
     people = db.list_people(window.conn)
@@ -222,25 +227,28 @@ def people_page_scenario(window, takeout: Path) -> Iterator[int]:
     yield 1500
     page = window.people_page
     check(len(page.shown.tiles) == len(people) - 1, "a tile for every shown person")
-    check(len(page.hidden.tiles) == 1, "the hidden person waits in Hidden people")
+    check(len(page.hidden.tiles) == 1, "the hidden person waits in the Hidden tab")
+    check(page.hint.isVisible(), "the face recognition hint shows without the extension")
     shot("01-people-page")
-    page.hidden_toggle.click()
+    page.show_tab(HIDDEN_TAB)
     yield 500
-    shot("02-hidden-open")
+    shot("02-hidden-tab")
+    page.show_tab(PEOPLE_TAB)
     page.personRequested.emit(people[0].id)
     yield from until(lambda: window.grid_source.complete)
     yield 800
-    check(window.person_bar.isVisible(), "the person bar shows above the grid")
+    check(window.header.breadcrumb.isVisible(), "the person's page has a breadcrumb")
+    check(window.people.avatar.isVisible(), "and the person's picture in the header")
     shot("03-person")
-    window.person_bar.backRequested.emit()
+    window.header.breadcrumb.click()
     yield 300
     check(window.pages.currentIndex() == 3, "‹ People goes back to the page")
 
 
 def faces_scenario(window, takeout: Path) -> Iterator[int]:
     """The face pages (docs/face-recognition.md, "People section") with the fake helper standing
-    in for the installed extension: Find faces with grouping, the Unnamed groups page, naming,
-    the People page with face avatars, a person's Faces strip and Review suggestions."""
+    in for the installed extension: Find faces with grouping, the Unnamed groups tab, naming,
+    the People page with face avatars, a person's Faces section and Review suggestions."""
     import tempfile
 
     from PIL import Image
@@ -299,18 +307,18 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
         rows = conn.execute("SELECT id FROM faces WHERE group_id = ? ORDER BY id", (group.id,))
         return [r[0] for r in rows]
 
-    check(window.sidebar._list.count() > 0, "the window is up")
+    check(window.sidebar.isVisible(), "the window is up")
     window.faces.start(db.list_sources(window.conn)[0].id)
     yield from until(lambda: not window.faces.running, 600_000)
-    log(f"status: {window.status_label.text()}")
+    log(f"status: {window.activity.message()}")
     check(len(db.list_face_groups(conn, model)) == 4, "four groups made (a single face has none)")
 
-    window.sidebar.set_section_expanded("people", True)
-    window.show_face_groups_page()
+    window.sidebar.rows["people"].click()
+    window.people_page.show_tab(GROUPS_TAB)
     window.grab()  # paints the tiles, which asks for their crops
     yield 1500
     page = window.face_groups.page
-    check(window.pages.currentWidget() is page, "Unnamed groups page shown")
+    check(page.isVisible(), "Unnamed groups tab shown")
     ana_tile = next(t for t in page.tiles() if t.group.id == group_of(1).id)
     check(ana_tile.suggestion is not None, "a Takeout chip on the first group")
     shot("01-unnamed-groups")
@@ -322,11 +330,17 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
     check(len(page.tiles()) == 2, "two groups left to name")
     shot("02-groups-after-naming")
 
-    window.show_people_page()
+    window.people_page.show_tab(PEOPLE_TAB)
     window.grab()
     yield 1500
     check(len(window.people_page.tiles()) == 2, "People page: Ana and Bo")
     shot("03-people-avatars")
+
+    window.sidebar.rows["settings"].click()
+    yield 500
+    shot("03a-settings-face-recognition")
+    window.sidebar.rows["people"].click()
+    yield 300
 
     cy = db.find_or_create_person(conn, "Cy")
     db.confirm_faces(conn, cy, face_ids(group_of(3))[:1])
@@ -336,8 +350,15 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
     window.grab()
     yield 1500
     strip = window.face_groups.strip
-    check(strip.isVisible() and len(strip.tiles()) == 1, "the Faces strip shows Cy's face")
-    shot("04-person-faces-strip")
+    check(strip.isVisible() and len(strip.tiles()) == 1, "the Faces section has Cy's face")
+    check(not strip.expanded, "the section starts collapsed")
+    yield from until(lambda: "suggestion" in strip.header_button.text())
+    log(f"section header: {strip.header_button.text()}")
+    shot("04a-person-faces-collapsed")
+    strip.header_button.click()
+    window.grab()
+    yield 800
+    shot("04-person-faces-open")
 
     strip.review_button.click()
     yield from until(
@@ -353,6 +374,13 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
     check(
         len(dialog.tiles()) >= 2, f"Review suggestions lists the other faces: {len(dialog.tiles())}"
     )
+    window_rect = QRect(window.mapToGlobal(QPoint(0, 0)), window.size())
+    done = dialog.done_button
+    corners = (done.mapToGlobal(QPoint(0, 0)), done.mapToGlobal(done.rect().bottomRight()))
+    check(
+        all(window_rect.contains(corner) for corner in corners),
+        "the Review suggestions Done button is inside the window",
+    )
     dialog.tiles()[0].cycle()
     shot("05-review-suggestions")
     dialog.done_button.click()
@@ -362,7 +390,7 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
 
     # The viewer with face boxes on (F): Ana's confirmed face, then one made auto here so the
     # lighter name shows, then an Unnamed group's face.
-    window.sidebar.allPhotosRequested.emit()
+    window.sidebar.rows["photos"].click()
     yield from until(lambda: window.grid_source.complete)
     viewer = window.viewer
 
@@ -418,8 +446,107 @@ def info_scenario(window, takeout: Path) -> Iterator[int]:
     shot("01-info-people")
 
 
+def albums_scenario(window, takeout: Path) -> Iterator[int]:
+    """The Albums page (PRD §8.8): the empty state, tiles, one album, rename and delete."""
+    window.source_actions.add_source(takeout, "Fake Takeout")
+    yield from scan_done(window)
+    window.sidebar.rows["albums"].click()
+    yield 500
+    if not db.list_albums(window.conn):
+        shot("01-albums-empty")
+    on_modal(type_text("02-new-album", "Trip 2024"))
+    window.albums.new_button.click()
+    yield 300
+    ids = [p.photo_id for p in window.photos]
+    trip = next(a for a in db.list_albums(window.conn) if a.name == "Trip 2024")
+    db.add_photos_to_album(window.conn, trip.id, ids[:40])
+    for i, name in enumerate(
+        ("Family", "Garden", "A very long album name that is cut short", "Pets")
+    ):
+        db.add_photos_to_album(
+            window.conn, db.create_album(window.conn, name), ids[100 * i + 50 :][:9]
+        )
+    db.create_album(window.conn, "Empty")
+    window.refresh_sidebar()
+    window.grab()  # paints the tiles, which asks for their covers
+    yield 1500
+    page = window.albums.page
+    check(len(page.tiles()) == len(db.list_albums(window.conn)), "a tile for every album")
+    tile = next(t for t in page.tiles() if t.album.id == trip.id)
+    check(page.cover_pixmap(tile.cover) is not None, "the cover has loaded")
+    window.activateWindow()
+    tile.setFocus()
+    yield 300
+    check(tile.more_button.isVisible(), "⋯ shows on the focused tile")
+    shot("03-albums")
+    menu = tile.menu()
+    check([a.text() for a in menu.actions()] == ["Rename…", "Delete…"], "the tile's menu")
+    page.albumRequested.emit(tile.album)
+    yield from until(lambda: window.grid_source.complete)
+    yield 800
+    check(window.header.breadcrumb.text() == "‹ Albums", "the album breadcrumb")
+    check(len(window.photos) == tile.album.photo_count, "the album's photos")
+    shot("04-album")
+
+    def delete_it(box):
+        shot("05-delete-confirm")
+        next(b for b in box.buttons() if b.text() == "Delete album").click()
+
+    on_modal(delete_it)
+    window.albums.delete_action.trigger()
+    yield 500
+    check(window.pages.currentWidget() is page, "back on the Albums page")
+    check(trip.id not in [a.id for a in db.list_albums(window.conn)], "the album is gone")
+    check(len(db.grid_photos(window.conn)) == len(ids), "the photos stay")
+    window.resize(1024, 720)
+    yield 800
+    shot("06-albums-narrow")
+
+
+def pages_scenario(window, takeout: Path) -> Iterator[int]:
+    """Every main page in turn, from the sidebar: the empty library, Photos, the viewer, People,
+    Albums, Sources and Settings. The screenshots for the design review."""
+    yield 500
+    check(window.pages.currentWidget() is window.empty, "an empty library shows the start page")
+    shot("01-empty-library")
+    window.source_actions.add_source(takeout, "Fake Takeout")
+    yield from scan_done(window)
+    window.sidebar.rows["photos"].click()
+    yield from until(lambda: window.grid_source.complete)
+    yield 500
+    shot("02-photos")
+    window.open_viewer(0)
+    yield from until(lambda: not window.viewer.canvas._image.isNull())
+    yield 300
+    shot("03-viewer")
+    window.sidebar.rows["photos"].click()  # leaves the viewer
+    yield 300
+    window.sidebar.rows["people"].click()
+    window.grab()  # paints the tiles, which asks for their covers
+    yield 1500
+    shot("04-people")
+    window.sidebar.rows["albums"].click()
+    for i, name in enumerate(("Family", "Garden", "Pets")):
+        album = db.create_album(window.conn, name)
+        ids = [p.photo_id for p in window.photos]
+        db.add_photos_to_album(window.conn, album, ids[60 * i : 60 * i + 20])
+    window.refresh_sidebar()
+    window.grab()
+    yield 1500
+    shot("05-albums")
+    window.sidebar.rows["sources"].click()
+    yield 500
+    shot("06-sources")
+    window.sidebar.rows["settings"].click()
+    yield 500
+    check(window.pages.currentWidget() is window.settings_page, "Settings is a page")
+    shot("07-settings")
+
+
 SCENARIOS = {
+    "albums": albums_scenario,
     "info": info_scenario,
+    "pages": pages_scenario,
     "people": people_scenario,
     "people-page": people_page_scenario,
     "faces": faces_scenario,
@@ -429,12 +556,13 @@ SCENARIOS = {
 # --- runner -------------------------------------------------------------------------------
 
 
-def run(scenario: str, takeout: Path, theme: str) -> int:
+def run(scenario: str, takeout: Path, theme: str, size: tuple[int, int]) -> int:
     def drive() -> Iterator[int]:
         yield from until(lambda: main_window() is not None)
         window = main_window()
-        window.resize(1300, 850)
+        window.resize(*size)
         window.set_theme(theme)
+        window.settings_page.set_theme_mode(theme)  # the Settings radio shows the same mode
         yield from SCENARIOS[scenario](window, takeout)
         window.close()
 
@@ -461,6 +589,15 @@ def run(scenario: str, takeout: Path, theme: str) -> int:
     return len(FAILED)
 
 
+def parse_size(text: str) -> tuple[int, int]:
+    """``1024x720`` to ``(1024, 720)``."""
+    try:
+        width, height = (int(n) for n in text.lower().split("x"))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected WxH, such as 1280x800: {text!r}") from None
+    return width, height
+
+
 if __name__ == "__main__":  # scan workers re-import this module: never start a second app
     import multiprocessing
 
@@ -470,9 +607,10 @@ if __name__ == "__main__":  # scan workers re-import this module: never start a 
     parser.add_argument("takeout", type=Path, help="a Takeout folder (make_fake_library.py)")
     parser.add_argument("--shots", type=Path, required=True, help="folder for screenshots")
     parser.add_argument("--theme", choices=("light", "dark"), default="light")
+    parser.add_argument("--size", type=parse_size, default=(1300, 850), help="window WxH")
     args = parser.parse_args()
     if not os.environ.get("IMAGORY_LIBRARY"):
         sys.exit("Set IMAGORY_LIBRARY to a scratch folder: this never touches the real library.")
     args.shots.mkdir(parents=True, exist_ok=True)
     SHOTS = args.shots
-    sys.exit(run(args.scenario, args.takeout.resolve(), args.theme))
+    sys.exit(run(args.scenario, args.takeout.resolve(), args.theme, args.size))

@@ -1,5 +1,6 @@
-"""The Unnamed groups page: one round tile per Face group, to name, hide or join to a person.
-No database or file access: the window passes groups in and listens to the signals.
+"""The Unnamed groups tab of the People page: one round tile per Face group, to name, hide or
+join to a person. No database or file access: the window passes groups in and listens to the
+signals.
 """
 
 from __future__ import annotations
@@ -7,16 +8,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from html import escape
 
-from PySide6.QtCore import QPoint, QRect, QRectF, QSize, QStringListModel, Qt, Signal
-from PySide6.QtGui import (
-    QAction,
-    QContextMenuEvent,
-    QMouseEvent,
-    QPainter,
-    QPaintEvent,
-    QPalette,
-    QResizeEvent,
-)
+from PySide6.QtCore import QPoint, QStringListModel, Qt, Signal
+from PySide6.QtGui import QAction, QKeyEvent, QMouseEvent, QPainter, QPaintEvent
 from PySide6.QtWidgets import (
     QCompleter,
     QFrame,
@@ -27,38 +20,36 @@ from PySide6.QtWidgets import (
     QMenu,
     QPushButton,
     QScrollArea,
-    QSizePolicy,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from imagory.db import FaceGroup
-from imagory.ui.people_page import MENU_STYLE, draw_cover
+from imagory.ui.people_page import AVATAR, CoverTile, TileFlow
 from imagory.ui.photo_grid import ThumbnailProvider
 
 GroupTile = tuple[FaceGroup, tuple[int, str] | None]  # the group and its suggestion (id, name)
 
-TILE_WIDTH, AVATAR, GAP = 168, 128, 8
+TILE_WIDTH = 168
 
 
 def _faces(n: int) -> str:
     return f"{n:,} face" if n == 1 else f"{n:,} faces"
 
 
-class _GroupTile(QWidget):
+class _GroupTile(CoverTile):
     """A group's round cover, face count, name box, suggestion chip and menu."""
 
     def __init__(
         self, page: FaceGroupsPage, group: FaceGroup, suggestion: tuple[int, str] | None
     ) -> None:
-        super().__init__()
+        super().__init__(TILE_WIDTH, "Group actions")
         self.page = page
         self.group = group
         self.selected = False
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setFixedWidth(TILE_WIDTH)
         self.setToolTip(f"{_faces(group.faces)} in {group.photos:,} photos")
+        self.setAccessibleName(f"Face group, {self.toolTip()}")
 
         column = QVBoxLayout(self)
         column.setContentsMargins(8, 8, 8, 8)
@@ -66,11 +57,12 @@ class _GroupTile(QWidget):
         column.addSpacing(AVATAR)  # the cover is painted here
         count = QLabel(_faces(group.faces), self)
         count.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        count.setStyleSheet("color: palette(placeholder-text);")
+        count.setObjectName("muted")
         column.addWidget(count)
 
         self.name_box = QLineEdit(self)
         self.name_box.setPlaceholderText("Name")
+        self.name_box.setAccessibleName("Name this group")
         self.name_box.setClearButtonEnabled(True)
         completer = QCompleter(page.names_model, self.name_box)
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
@@ -87,17 +79,7 @@ class _GroupTile(QWidget):
 
         self.hide_action = QAction("Unhide" if group.hidden else "Not a person / Hide", self)
         self.hide_action.triggered.connect(self._hide_or_unhide)
-        self.menu_button = QToolButton(self)
-        self.menu_button.setText("⋮")
-        self.menu_button.setToolTip("Group actions")
-        self.menu_button.setFixedSize(28, 28)
-        self.menu_button.setStyleSheet(MENU_STYLE)
-        self.menu_button.setCursor(Qt.CursorShape.ArrowCursor)
-        self.menu_button.move(TILE_WIDTH - 28 - 12, 12)
-        self.menu_button.clicked.connect(
-            lambda: self._menu(self.menu_button.mapToGlobal(self.menu_button.rect().bottomLeft()))
-        )
-        self.menu_button.hide()
+        self.menu_button.raise_()  # above the widgets added after it
         self.set_actions_enabled(page.actions_enabled)
 
     def _make_chip(self) -> QWidget:
@@ -154,106 +136,27 @@ class _GroupTile(QWidget):
                 self.page.selected_ids() if self.selected else [self.group.id]
             )
 
-    def _menu(self, pos: QPoint) -> None:
+    def open_menu(self, pos: QPoint) -> None:
         if not self.page.actions_enabled:
             return
         menu = QMenu(self)
         menu.addAction(self.hide_action)
         menu.exec(pos)
 
-    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
-        self._menu(event.globalPos())
-
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self.setFocus()
             self.page.tile_clicked(self, event.modifiers())
 
-    def enterEvent(self, event) -> None:
-        self.menu_button.show()
-        super().enterEvent(event)
-
-    def leaveEvent(self, event) -> None:
-        self.menu_button.setVisible(self.hasFocus())
-        super().leaveEvent(event)
-
-    def focusInEvent(self, event) -> None:
-        self.menu_button.show()
-        super().focusInEvent(event)
-
-    def focusOutEvent(self, event) -> None:
-        self.menu_button.setVisible(self.underMouse())
-        super().focusOutEvent(event)
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.page.tile_clicked(self, event.modifiers())  # like a click: select
+        else:
+            super().keyPressEvent(event)
 
     def paintEvent(self, _event: QPaintEvent) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        palette = self.palette()
-        highlight = palette.color(QPalette.ColorRole.Highlight)
-        frame = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        if self.selected:
-            painter.setOpacity(0.18)
-            painter.setBrush(highlight)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawRoundedRect(frame, 10, 10)
-            painter.setOpacity(1)
-        if self.selected or self.hasFocus():
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(highlight)
-            painter.drawRoundedRect(frame, 10, 10)
-        if self.group.hidden or not self.isEnabled():
-            painter.setOpacity(0.5)
-        rect = QRect((TILE_WIDTH - AVATAR) // 2, 8, AVATAR, AVATAR)
         pixmap = self.page.crops.thumbnail(0, self.group.cover)
-        draw_cover(painter, rect, pixmap, "?", palette, AVATAR / 2)
-
-
-class _Flow(QWidget):
-    """Tiles of one size in rows that fill the width."""
-
-    def __init__(self, parent: QWidget) -> None:
-        super().__init__(parent)
-        self.tiles: list[_GroupTile] = []
-        policy = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
-        policy.setHeightForWidth(True)
-        self.setSizePolicy(policy)
-
-    def set_tiles(self, tiles: list[_GroupTile]) -> None:
-        for tile in self.tiles:
-            tile.deleteLater()
-        self.tiles = tiles
-        for tile in tiles:
-            tile.setParent(self)
-            tile.show()
-        self._place()
-        self.updateGeometry()
-
-    @staticmethod
-    def _columns(width: int) -> int:
-        return max(1, (width + GAP) // (TILE_WIDTH + GAP))
-
-    def hasHeightForWidth(self) -> bool:
-        return True
-
-    def heightForWidth(self, width: int) -> int:
-        if not self.tiles:
-            return 0
-        rows = -(-len(self.tiles) // self._columns(width))
-        return rows * self.tiles[0].height() + (rows - 1) * GAP
-
-    def sizeHint(self) -> QSize:
-        return QSize(TILE_WIDTH * 4, self.heightForWidth(TILE_WIDTH * 4))
-
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        self._place()
-        super().resizeEvent(event)
-
-    def _place(self) -> None:
-        columns = self._columns(self.width())
-        for i, tile in enumerate(self.tiles):
-            row, column = divmod(i, columns)
-            tile.move(column * (TILE_WIDTH + GAP), row * (tile.height() + GAP))
+        self.paint_tile(QPainter(self), pixmap, "?", self.group.hidden, self.selected)
 
 
 class _Section(QWidget):
@@ -267,7 +170,7 @@ class _Section(QWidget):
         self.toggle = QToolButton(self)
         self.toggle.setCheckable(True)
         self.toggle.toggled.connect(self._refresh)
-        self.flow = _Flow(self)
+        self.flow = TileFlow(self)
         column.addWidget(self.toggle, 0, Qt.AlignmentFlag.AlignLeft)
         column.addWidget(self.flow)
 
@@ -284,6 +187,7 @@ class _Section(QWidget):
 class FaceGroupsPage(QScrollArea):
     """Face groups as round tiles, largest first, to name, hide or join to a person."""
 
+    countChanged = Signal(int)  # groups to name (hidden ones left out)
     nameEntered = Signal(list, str)  # group ids (one, or the selection), the name typed
     suggestionAnswered = Signal(int, int, bool)  # group id, person id, yes
     hideRequested = Signal(list)  # group ids: Not a person / Hide
@@ -294,6 +198,7 @@ class FaceGroupsPage(QScrollArea):
         self.setObjectName("face-groups-page")
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Tab goes to the groups
         self.crops = crops
         crops.ready.connect(self._on_crop_ready)
         self.names_model = QStringListModel(self)
@@ -302,22 +207,25 @@ class FaceGroupsPage(QScrollArea):
 
         content = QWidget(self)
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(12)
+        layout.setContentsMargins(24, 16, 24, 24)
+        layout.setSpacing(16)
         header = QHBoxLayout()
-        title = QLabel("Unnamed groups", content)
-        title.setObjectName("page-title")
+        self.intro = QLabel(
+            "Faces that look like the same person. Name a group to add it to People.", content
+        )
+        self.intro.setWordWrap(True)
         self.name_these = QPushButton("Name these…", content)
         self.name_these.setToolTip("Give the selected groups one name")
         self.name_these.clicked.connect(self._name_selection)
         self.name_these.hide()
-        header.addWidget(title)
-        header.addStretch(1)
+        header.addWidget(self.intro, 1)
         header.addWidget(self.name_these)
-        self.empty = QLabel("No face groups yet. Find faces in Help > Face recognition…", content)
+        self.empty = QLabel(
+            "No face groups yet. Find faces in Settings › Face recognition.", content
+        )
         self.empty.setWordWrap(True)
-        self.empty.setStyleSheet("color: palette(placeholder-text);")
-        self.main = _Flow(content)
+        self.empty.setObjectName("muted")
+        self.main = TileFlow(content)
         self.other = _Section("Other faces", content)
         self.hidden = _Section("Hidden groups", content)
         layout.addLayout(header)
@@ -337,7 +245,9 @@ class FaceGroupsPage(QScrollArea):
         self.other.set_tiles([t for t in shown if t.group.faces < 3])
         self.hidden.set_tiles([t for t in built if t.group.hidden])
         self.empty.setVisible(not built)
+        self.intro.setVisible(bool(built))
         self._update_button()
+        self.countChanged.emit(len(shown))
 
     def set_people_names(self, names: Sequence[str]) -> None:
         self.names_model.setStringList(list(names))

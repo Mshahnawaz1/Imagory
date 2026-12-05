@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QMessageBox
 
 from imagory import db, sources
-from imagory.ui.sources_dialog import TYPE_NAMES, AddSourceDialog, default_label
+from imagory.ui.dialogs import confirm_destructive
+from imagory.ui.sources_page import TYPE_NAMES, AddSourceDialog, default_label
 
 if TYPE_CHECKING:
     from imagory.ui.main_window.window import MainWindow
@@ -66,6 +67,11 @@ class SourceActions:
             )
             return answer == QMessageBox.StandardButton.Yes
         return True
+
+    def open_add_source(self) -> None:
+        """Ctrl+O from anywhere: the Sources page, then its Add source dialogs."""
+        self.window.show_sources()
+        self.add_source_interactive()
 
     def add_source_interactive(self) -> None:
         if self.window.busy:
@@ -199,17 +205,15 @@ class SourceActions:
         if self.window.busy:
             return
         stats = self.source_stats().get(source.id, db.SourceStats())
-        answer = QMessageBox.question(
+        if confirm_destructive(
             self.window,
-            "Remove source",
-            f"Remove “{source.label}” from Imagory?\n\n{source.root_path}\n\n"
+            f"Remove “{source.label}” from Imagory?",
+            f"{source.root_path}\n\n"
             f"Imagory will forget its {stats.photos + stats.missing:,} photos and delete their "
             f"thumbnails.{emptied_albums_note(self.window.conn, source.id)}\n\n"
             "Your photos on disk are not touched.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Cancel,
-        )
-        if answer == QMessageBox.StandardButton.Yes:
+            "Remove source",
+        ):
             self.remove_source(source.id)
 
     def remove_source(self, source_id: int) -> None:
@@ -221,9 +225,24 @@ class SourceActions:
         self.window.sources_updated()
         self.window.reload_grid()
 
+    def remove_missing_interactive(self, source: db.Source) -> None:
+        """Ask first: forgetting missing items is never automatic (PRD §8.2)."""
+        if self.window.busy:
+            return
+        count = self.source_stats().get(source.id, db.SourceStats()).missing
+        if confirm_destructive(
+            self.window,
+            f"Forget the {count:,} missing files of “{source.label}”?",
+            "These files were not found at the last scan, for example because they were "
+            "deleted or their drive is unplugged. Photos with no other copy disappear from "
+            "Imagory. Files on disk are not touched.",
+            "Remove missing items",
+        ):
+            self.remove_missing_items(source.id)
+
     def remove_missing_items(self, source_id: int) -> db.RemovedMissing:
         """Forget the source's missing files and photos left without files. Only after the
-        user confirms (in the sources dialog)."""
+        user confirms."""
         assert not self.window.busy
         removed = sources.remove_missing(self.window.conn, self.window.thumbs_root, source_id)
         self.window.sources_updated()

@@ -1,4 +1,4 @@
-"""The face pages in the main window: the Unnamed groups page, the Faces strip above a person's
+"""The face pages in the main window: the Unnamed groups tab, the Faces section above a person's
 photos, Review suggestions, Choose cover face (docs/face-recognition.md, "People section"),
 and the face boxes in the viewer ("Viewer").
 
@@ -48,6 +48,9 @@ class FaceGroupsController:
         self.strip.coverRequested.connect(self.use_as_cover)
         self.strip.reviewRequested.connect(self.review_suggestions)
         self.similar: SimilarThread | None = None  # the ranking behind the open review dialog
+        self.counting: SimilarThread | None = None  # the ranking behind the section's count
+        self._suggestions: dict[int, int | None] = {}  # person id -> suggestions, until an edit
+        self._edits = 0  # a count that started before the last edit is dropped
         window.faces.changed.connect(self.window.refresh_sidebar)
 
     # --- state --------------------------------------------------------------------------
@@ -86,22 +89,19 @@ class FaceGroupsController:
     # --- showing ------------------------------------------------------------------------
 
     def refresh(self) -> None:
-        """After a face run, a group step or any edit: the sidebar entry, the page (when it
-        is shown) and the strip."""
-        model_id = self.model_id()
-        groups = [] if model_id is None else db.list_face_groups(self.window.conn, model_id)
-        self.window.sidebar.set_groups_available(bool(groups))
-        if self.window.pages.currentWidget() is self.page:
-            self.show_page(groups, model_id)
+        """After a face run, a group step or any edit: the groups tab (when the People page is
+        shown), the Faces section and the viewer's boxes."""
+        self._suggestions.clear()
+        self._edits += 1
+        if self.window.pages.currentWidget() is self.window.people_page:
+            self.show_page()
         self.refresh_strip()
         self.refresh_viewer_faces()
 
-    def show_page(
-        self, groups: list[db.FaceGroup] | None = None, model_id: str | None = None
-    ) -> None:
-        model_id = model_id or self.model_id()
-        if groups is None:
-            groups = [] if model_id is None else db.list_face_groups(self.window.conn, model_id)
+    def show_page(self) -> None:
+        """Fill the Unnamed groups tab."""
+        model_id = self.model_id()
+        groups = [] if model_id is None else db.list_face_groups(self.window.conn, model_id)
         tiles = self.tiles(groups, model_id) if model_id else []
         self.page.set_groups(tiles)
         names = sorted((p.name for p in db.list_people(self.window.conn)), key=str.casefold)
@@ -110,20 +110,66 @@ class FaceGroupsController:
     def refresh_strip(self) -> None:
         """The faces of the person the grid shows; hidden when there are none."""
         window = self.window
-        in_grid = bool(window.sources) and window.pages.currentWidget() is window.grid
+        in_grid = bool(window.sources) and window.pages.currentWidget() is window.grid_page
         person = window.people.shown_person() if in_grid else None
         model_id = self.model_id()
         faces = []
         if person is not None and model_id is not None:
             faces = db.person_faces(window.conn, person.id, model_id)
         self.strip.set_person(person.name if person else "", faces)
+        if faces:
+            self._show_suggestion_count(person.id)
+        window.grid.fit_top_widget()
+
+    def _show_suggestion_count(self, person_id: int) -> None:
+        """Put the person's number of suggestions in the section's header. Suggestions are not
+        stored, so the helper ranks them in the background, once until the next edit."""
+        self.strip.set_suggestions(self._suggestions.get(person_id))
+        window = self.window
+        if person_id in self._suggestions or self.counting is not None:
+            return
+        if window.closing or window.busy or window.faces.running:
+            return
+        ready = window.faces.ready()
+        thread = None if ready is None else self._ranking(*ready, person_id)
+        if thread is None:
+            return
+        edits = self._edits
+        thread.ranked.connect(lambda matches: self._counted(edits, person_id, len(matches)))
+        thread.failed.connect(lambda _message: self._counted(edits, person_id, None))
+        thread.finished.connect(self._counting_finished)
+        self.counting = thread
+        thread.start()
+
+    def _counted(self, edits: int, person_id: int, count: int | None) -> None:
+        if edits == self._edits:
+            self._suggestions[person_id] = count
+
+    def _counting_finished(self) -> None:
+        if self.counting is not None:
+            self.counting.deleteLater()
+        self.counting = None
+        if not self.window.closing:
+            self.refresh_strip()  # shows the count, or starts on the person now shown
+
+    def _ranking(
+        self, inst: extension.Installed, model_id: str, person_id: int
+    ) -> SimilarThread | None:
+        """A thread that ranks the person's suggestions; None without a threshold."""
+        threshold = self.window.faces.thresholds(inst, model_id).get("suggest")
+        if threshold is None:
+            return None
+        command = extension.helper_command(inst)
+        return SimilarThread(
+            self.window.library_root, command, model_id, person_id, threshold, self.window
+        )
 
     def update_actions(self) -> None:
         idle = not self.window.people_locked
         self.page.set_actions_enabled(idle)
         self.strip.set_actions_enabled(idle)
 
-    # --- the groups page ----------------------------------------------------------------
+    # --- the groups tab -----------------------------------------------------------------
 
     def name_groups(self, group_ids: list[int], name: str) -> None:
         """Give the groups one name: a new person, or an existing one after a confirmation."""
@@ -193,13 +239,15 @@ class FaceGroupsController:
         self.window.people.changed()
 
     def choose_cover(self, person: db.Person) -> None:
-        """Choose cover face…: the face selected in the strip becomes the cover; with none
-        selected, say how to pick one. The strip shows the shown person's faces, so the
-        person has to be the one shown."""
+        """Choose cover face…: the face selected in the Faces section becomes the cover; with
+        none selected, open the section and say how to pick one. The section holds the shown
+        person's faces, so the person has to be the one shown."""
         selected = self.strip.selected_ids()
         if self.window.people.shown_person() != person or len(selected) != 1:
-            self.window.statusBar().showMessage(
-                f"Open “{person.name}” and click one face in the Faces strip first.", 6000
+            self.strip.set_expanded(True)
+            self.window.grid.verticalScrollBar().setValue(0)
+            self.window.show_message(
+                f"Open “{person.name}” and click one face in the Faces section first."
             )
             return
         self.use_as_cover(selected[0])
@@ -295,28 +343,19 @@ class FaceGroupsController:
         if ready is None:
             self._message(
                 "Review suggestions needs the face recognition extension. "
-                "Install it in Help > Face recognition…"
+                "Install it in Settings › Face recognition."
             )
             return
         if window.faces.running:
             self._message("Review suggestions can start once the face run has finished.")
             return
-        inst, model_id = ready
         dialog = ReviewSuggestionsDialog(person.name, self.crops, window)
         dialog.set_busy(f"Looking for faces like {person.name}…")
         dialog.answered.connect(lambda yes, no: self._answered(person, yes, no))
-        threshold = window.faces.thresholds(inst, model_id).get("suggest")
-        if threshold is None:
+        thread = self._ranking(*ready, person.id)
+        if thread is None:
             dialog.set_busy("The extension has no suggestion threshold. Install it again.")
         else:
-            thread = SimilarThread(
-                window.library_root,
-                extension.helper_command(inst),
-                model_id,
-                person.id,
-                threshold,
-                window,
-            )
             thread.ranked.connect(lambda matches: self._ranked(dialog, matches))
             thread.failed.connect(lambda message: dialog.set_busy(message))
             thread.finished.connect(self._similar_finished)
@@ -331,7 +370,7 @@ class FaceGroupsController:
 
     def _answered(self, person: db.Person, yes: list[int], no: list[int]) -> None:
         if self.window.people_locked:
-            self.window.statusBar().showMessage("Your answers were not saved: try again.", 6000)
+            self.window.show_message("Your answers were not saved: try again.")
             return
         conn = self.window.conn
         if yes:
@@ -357,7 +396,8 @@ class FaceGroupsController:
         QMessageBox.information(self.window, "Review suggestions", text)
 
     def stop(self) -> None:
-        """Kill a ranking and wait for its thread (the window is closing)."""
-        if self.similar is not None:
-            self.similar.kill()
-            self.similar.wait()
+        """Kill the rankings and wait for their threads (the window is closing)."""
+        for thread in (self.similar, self.counting):
+            if thread is not None:
+                thread.kill()
+                thread.wait()

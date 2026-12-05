@@ -1,4 +1,4 @@
-"""The Face recognition dialog: each state and flow, with the extension functions faked."""
+"""The Face recognition section of Settings: each state and flow, extension functions faked."""
 
 import os
 
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from imagory import db, paths  # noqa: E402
 from imagory.faces import extension  # noqa: E402
-from imagory.ui import faces_dialog, faces_thread  # noqa: E402
+from imagory.ui import faces_section, faces_thread  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("qapp")
@@ -67,8 +67,14 @@ def fake(monkeypatch, tmp_path):
         return f.answer
 
     monkeypatch.setattr(QMessageBox, "question", question)
+
+    def destructive(parent, title, text, action):
+        f.asked.append(f"{title}\n\n{text}")
+        return f.answer == YES
+
+    monkeypatch.setattr(faces_section, "confirm_destructive", destructive)
     monkeypatch.setattr(
-        faces_dialog.QFileDialog, "getOpenFileName", lambda *a, **k: (str(tmp_path / "x.zip"), "")
+        faces_section.QFileDialog, "getOpenFileName", lambda *a, **k: (str(tmp_path / "x.zip"), "")
     )
     return f
 
@@ -88,7 +94,7 @@ def window(qtbot):
 def dialog(qtbot, window, fake):
     for label in ("Phone", "Camera"):
         db.create_source(window.conn, f"/x/{label}", label, "plain")
-    d = faces_dialog.FacesDialog(window.library_root, window.faces)
+    d = faces_section.FacesSection(window.library_root, window.faces)
     qtbot.addWidget(d)
     d.show()
     return d
@@ -107,13 +113,13 @@ def test_not_installed_explains_and_offers_install(dialog):
 def test_unsupported_platform_cannot_install(dialog, monkeypatch):
     monkeypatch.setattr(extension, "current_platform", lambda: None)
     dialog.refresh()
-    assert faces_dialog.UNSUPPORTED in dialog.details.text()
+    assert faces_section.UNSUPPORTED in dialog.details.text()
     assert not dialog.install_button.isEnabled()
 
 
 def test_download_page_opens_only_the_release_url(dialog, monkeypatch):
     opened = []
-    monkeypatch.setattr(faces_dialog.QDesktopServices, "openUrl", opened.append)
+    monkeypatch.setattr(faces_section.QDesktopServices, "openUrl", opened.append)
     dialog.download_button.click()
     assert [u.toString() for u in opened] == [extension.DOWNLOAD_PAGE]
 
@@ -154,13 +160,12 @@ def test_install_error_is_shown_and_state_stays(qtbot, dialog, fake):
     assert dialog.install_button.isVisible() and not dialog.uninstall_button.isVisible()
 
 
-def test_busy_disables_buttons_and_ignores_close(qtbot, dialog):
+def test_busy_disables_buttons(qtbot, dialog):
     dialog._start(lambda: None, "Working…", lambda _result: None)
-    assert dialog.busy and not dialog.close_button.isEnabled()
-    dialog.reject()
-    assert dialog.isVisible()
+    assert dialog.busy and not dialog.install_button.isEnabled()
+    dialog.wait_for_job()
     idle(qtbot, dialog)
-    assert dialog.close_button.isEnabled()
+    assert dialog.install_button.isEnabled()
 
 
 def test_verify_ok_then_changed_files(qtbot, dialog, fake):
@@ -201,12 +206,16 @@ def test_declined_uninstall_changes_nothing(dialog, fake):
     assert fake.calls == [] and not dialog.busy
 
 
-def test_help_menu_opens_the_dialog(window, fake, monkeypatch):
-    opened = []
-    monkeypatch.setattr(faces_dialog.FacesDialog, "exec", lambda self: opened.append(self))
-    window.faces_action.trigger()
-    assert len(opened) == 1 and opened[0].library_root == window.library_root
-    assert opened[0].faces is window.faces
+def test_settings_card_holds_the_section(window, fake):
+    page = window.settings_page
+    assert window.faces.section.parentWidget() is page.faces_card
+    assert window.faces.section.library_root == window.library_root
+    assert window.faces.section.faces is window.faces
+
+
+def test_activity_summary_goes_to_the_face_recognition_card(window, fake):
+    window.faces.show_section()
+    assert window.pages.currentIndex() == mw.PAGE_SETTINGS
 
 
 def test_re_group_is_offered_once_a_first_run_is_done(qtbot, dialog, fake, window):
@@ -219,7 +228,7 @@ def test_re_group_is_offered_once_a_first_run_is_done(qtbot, dialog, fake, windo
     db.set_setting(window.conn, faces_thread.FIRST_RUN_DONE, "1")
     dialog.refresh()
     assert dialog.regroup_button.isVisible() and dialog.regroup_button.isEnabled()
-    assert dialog.regroup_note.text() == faces_dialog.REGROUP_NOTE
+    assert dialog.regroup_note.text() == faces_section.REGROUP_NOTE
 
     window.cleanup.thread = object()  # as if a cleanup were running
     try:

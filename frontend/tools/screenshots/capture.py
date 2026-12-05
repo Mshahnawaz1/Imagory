@@ -28,14 +28,13 @@ os.environ["IMAGORY_LIBRARY"] = str(WORK / "library")
 sys.path.insert(0, str(REPO))
 
 from PySide6.QtCore import QCoreApplication  # noqa: E402
-from PySide6.QtGui import QFont  # noqa: E402
 from PySide6.QtWidgets import QApplication, QLabel, QMessageBox  # noqa: E402
 
-from imagory import db, paths  # noqa: E402
+from imagory import db, paths, preferences  # noqa: E402
 from imagory.app import upgrade_thumbnail_cache  # noqa: E402
+from imagory.ui.fonts import apply_font  # noqa: E402
 from imagory.ui.icons import app_icon  # noqa: E402
 from imagory.ui.main_window import MainWindow  # noqa: E402
-from imagory.ui.sources_dialog import SourcesDialog  # noqa: E402
 from imagory.ui.theme import apply_theme  # noqa: E402
 
 
@@ -83,8 +82,6 @@ def main() -> None:
     app = QApplication(sys.argv)
     app.setApplicationName("Imagory")
     app.setWindowIcon(app_icon())
-    f = QFont("DejaVu Sans", 10)
-    app.setFont(f)
     # Never let a modal popup block the run.
     for name in ("information", "warning", "question", "critical"):
         setattr(QMessageBox, name, staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes))
@@ -92,8 +89,8 @@ def main() -> None:
     library = paths.ensure_library_dir()
     conn = db.open_database(paths.db_path(library))
     upgrade_thumbnail_cache(conn, paths.thumbs_dir(library))
-    db.set_setting(conn, "theme", "light")
     apply_theme(app, "light")
+    apply_font(app, preferences.load().font)
     window = MainWindow(library, conn)
     window.resize(*SIZE)
     window.show()
@@ -117,7 +114,6 @@ def main() -> None:
     sun = db.create_album(conn, "Golden hours")
     db.add_photos_to_album(conn, sun, ids[40:120:4])
     window.refresh_sidebar()
-    window.fill_albums_menu()
 
     def settle() -> None:
         window.reload_grid()
@@ -126,9 +122,6 @@ def main() -> None:
         window.thumbnails.wait()
         pump(1.5)
 
-    window.sidebar.set_section_expanded("people", True) if hasattr(
-        window.sidebar, "set_section_expanded"
-    ) else None
     settle()
     # scroll a little so month headers show mid-grid
     window.grid.verticalScrollBar().setValue(0)
@@ -150,24 +143,19 @@ def main() -> None:
     window.viewer.set_info_visible(True)
     pump(2.0)
     hide_paths(window.viewer.info_panel)
-    pump(0.3)
+    window.viewer.wake_overlay()  # the top bar has faded by now
     save(window, "viewer-dark.png")
     window.close_viewer(idx)
 
-    # Light-theme dialogs
+    # Sources and the wizard, light
     window.set_theme("light")
     pump(0.8)
-    dlg = SourcesDialog(window)
-    dlg.resize(1000, 300)
-    dlg.show()
+    window.show_sources()
     pump(0.5)
-    for row in range(dlg.table.rowCount()):
-        item = dlg.table.item(row, 2)
-        real = item.text()
-        item.setText(FAKE_ROOTS.get(real, real))
-    pump(0.5)
-    save(dlg, "sources-light.png")
-    dlg.close()
+    for card in window.sources_page.cards.values():
+        real = card.path.full_text
+        card.path.set_full_text(FAKE_ROOTS.get(real, real))
+    save(window, "sources-light.png")
 
     # Cleanup wizard on a real analysis of the synthetic Takeout
     window.cleanup.open_wizard()

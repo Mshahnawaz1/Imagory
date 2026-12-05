@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 from imagory import db, paths, sources  # noqa: E402
 from imagory.ui import cleanup_wizard as cw  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
+from imagory.ui.main_window import cleanup as cleanup_controller  # noqa: E402
 from tests.fs_snapshot import assert_unchanged, snapshot  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "make_fake_library.py"
@@ -50,6 +51,12 @@ def dialogs(monkeypatch):
 
     for kind in seen:
         monkeypatch.setattr(QMessageBox, kind, staticmethod(recorder(kind)))
+
+    def destructive(parent, title, text, action):
+        seen["question"].append((title, text))
+        return answers["question"] == QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(cleanup_controller, "confirm_destructive", destructive)
     return seen, answers
 
 
@@ -92,14 +99,13 @@ def wait_scan(win, qtbot):
 def test_actions_follow_scan_and_cleanup(window, takeout, qtbot, tmp_path):
     win = window
     assert win.cleanup_action.isEnabled()
-    assert win.cleanup_action in win.toolbar.actions()
-    file_menu = next(a.menu() for a in win.menuBar().actions() if a.text() == "&File")
-    assert win.cleanup_action in file_menu.actions()
+    row = win.sidebar.rows["cleanup"]  # the sidebar's "Clean up Takeout" (was File, toolbar)
+    assert row.isEnabled()
 
     before = snapshot(takeout)
     win.source_actions.add_source(takeout)  # a scan: cleanup is disabled until it ends
     assert win.scanning
-    assert not win.cleanup_action.isEnabled()
+    assert not win.cleanup_action.isEnabled() and not row.isEnabled()
     wait_scan(win, qtbot)
     assert win.cleanup_action.isEnabled()
     assert win.add_action.isEnabled()
@@ -113,7 +119,7 @@ def test_actions_follow_scan_and_cleanup(window, takeout, qtbot, tmp_path):
     assert win.cleaning
     assert not win.add_action.isEnabled()
     assert not win.rescan_action.isEnabled()
-    assert not win.manage_albums_action.isEnabled()
+    assert not win.albums.new_button.isEnabled()
     win.scan.rescan()
     assert not win.scanning
     qtbot.waitUntil(lambda: wiz.page == cw.PAGE_PREVIEW, timeout=WAIT)
@@ -220,7 +226,7 @@ def test_add_source_clean_up_first_adds_the_output(window, takeout, qtbot, tmp_p
     as input, and the finished output is added as a cleaned source with its albums."""
     from PySide6.QtWidgets import QDialog
 
-    from imagory.ui import sources_dialog
+    from imagory.ui import sources_page
 
     win = window
     out = tmp_path / "out"
@@ -234,7 +240,7 @@ def test_add_source_clean_up_first_adds_the_output(window, takeout, qtbot, tmp_p
         return QDialog.DialogCode.Accepted
 
     monkey = pytest.MonkeyPatch()
-    monkey.setattr(sources_dialog.AddSourceDialog, "exec", accept)
+    monkey.setattr(sources_page.AddSourceDialog, "exec", accept)
     try:
         win.source_actions.add_source_interactive()
     finally:
@@ -264,7 +270,7 @@ def test_add_source_clean_up_first_adds_the_output(window, takeout, qtbot, tmp_p
 def test_add_source_as_is_scans_the_takeout(window, takeout, qtbot):
     from PySide6.QtWidgets import QDialog
 
-    from imagory.ui import sources_dialog
+    from imagory.ui import sources_page
 
     win = window
     win.source_actions._pick_folder = lambda *a, **k: takeout
@@ -275,7 +281,7 @@ def test_add_source_as_is_scans_the_takeout(window, takeout, qtbot):
         return QDialog.DialogCode.Accepted
 
     monkey = pytest.MonkeyPatch()
-    monkey.setattr(sources_dialog.AddSourceDialog, "exec", accept)
+    monkey.setattr(sources_page.AddSourceDialog, "exec", accept)
     try:
         win.source_actions.add_source_interactive()
     finally:

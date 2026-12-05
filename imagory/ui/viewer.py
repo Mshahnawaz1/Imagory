@@ -1,5 +1,8 @@
 """Photo viewer: fit to window, zoom and pan, info panel, Left/Right to move.
 
+An overlay bar (Back, name, Faces, zoom, info, more) and hover arrows sit over the photo and
+fade after two seconds without input.
+
 Zoom with the wheel, double-click or +/-; drag to pan; 0 returns to fit; I toggles the
 info panel; F or the Faces button toggles face boxes (click a box for its menu). EXIF
 orientation is applied.
@@ -15,15 +18,19 @@ import sqlite3
 from pathlib import Path
 
 from PySide6.QtCore import (
+    Property,
+    QEvent,
     QObject,
     QPoint,
     QPointF,
+    QPropertyAnimation,
     QRect,
     QRectF,
     QRunnable,
     QSize,
     Qt,
     QThreadPool,
+    QTimer,
     Signal,
 )
 from PySide6.QtGui import (
@@ -37,20 +44,22 @@ from PySide6.QtGui import (
     QWheelEvent,
 )
 from PySide6.QtWidgets import (
+    QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
     QSizePolicy,
-    QVBoxLayout,
     QWidget,
 )
 
 from imagory import db
 from imagory.db import GridPhoto, PhotoFace, Source
+from imagory.ui import theme
 from imagory.ui.grid import display_name, format_date
+from imagory.ui.icons import icon
 from imagory.ui.images import load_qimage
 from imagory.ui.info_panel import InfoPanel, full_path, show_in_explorer
-from imagory.ui.theme import VIEWER_ACCENT, VIEWER_BACKGROUND, VIEWER_TEXT
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +84,10 @@ class _LoadTask(QRunnable):
 
 
 MAX_ZOOM = 16.0
+IDLE_MS = 2000  # the overlay fades after this long without mouse or keyboard input
+FADE_MS = 200
+BAR_HEIGHT = 48
+ARROW_SIZE = 44
 CLICK_SLOP = 4  # points a press may move and still count as a click, not a drag
 _SHADE = QColor(0, 0, 0, 140)  # under face boxes and lighter names, whatever the photo
 _LIGHT_INK = QColor(255, 255, 255, 190)
@@ -112,9 +125,11 @@ class ImageCanvas(QWidget):
 
     zoomed_in = Signal()  # the view went past fit: a full-resolution image is useful now
     faceClicked = Signal(int, QPoint)  # face id, global position of the click
+    viewChanged = Signal()  # the zoom or the image changed, so the zoom label is stale
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
+        self.setMouseTracking(True)  # the viewer's overlay wakes on mouse movement
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._image = QImage()
         self._scaled: QPixmap | None = None
@@ -146,6 +161,10 @@ class ImageCanvas(QWidget):
         self._faces_visible = visible
         self.update()
 
+    def scale_percent(self) -> int:
+        """The size shown, as a percentage of the image's own pixels (100 = one to one)."""
+        return round(self._fit_scale() * self._zoom * self.devicePixelRatioF() * 100)
+
     def face_rects(self) -> list[tuple[PhotoFace, QRectF]]:
         """The faces drawn, each with its box in widget points (none while boxes are off)."""
         if not self._faces_visible or self._image.isNull():
@@ -173,6 +192,7 @@ class ImageCanvas(QWidget):
             self._zoom = 1.0
             self._offset = QPointF(0, 0)
         self.update()
+        self.viewChanged.emit()
 
     def _fit_scale(self) -> float:
         """Logical pixels per image pixel when fitted (at most 1 device pixel per pixel)."""
@@ -207,6 +227,7 @@ class ImageCanvas(QWidget):
         self._zoom = zoom
         self._clamp()
         self.update()
+        self.viewChanged.emit()
         if was_fit and zoom > 1.0:
             self.zoomed_in.emit()
 
@@ -227,6 +248,7 @@ class ImageCanvas(QWidget):
         self._scaled = None
         self._clamp()
         super().resizeEvent(event)
+        self.viewChanged.emit()
 
     def wheelEvent(self, event: QWheelEvent) -> None:
         steps = event.angleDelta().y() / 120
@@ -278,10 +300,10 @@ class ImageCanvas(QWidget):
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor(VIEWER_BACKGROUND))
+        painter.fillRect(self.rect(), QColor(theme.tokens().photo_canvas))
         if self._image.isNull():
             if self.message:
-                painter.setPen(QColor(VIEWER_TEXT))
+                painter.setPen(QColor(theme.tokens().photo_overlay_text))
                 painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.message)
             return
         if self._zoom > 1.0:
@@ -323,7 +345,7 @@ class ImageCanvas(QWidget):
     def _paint_faces(self, painter: QPainter) -> None:
         """Each face's box, with its name (or "Unnamed") under it: confirmed names solid in
         the viewer's accent, auto names and Unnamed lighter on a translucent shade."""
-        accent = QColor(VIEWER_ACCENT)
+        accent = QColor(theme.tokens().photo_accent)
         metrics = painter.fontMetrics()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         for face, rect in self.face_rects():
@@ -340,7 +362,7 @@ class ImageCanvas(QWidget):
             label.moveCenter(QPointF(rect.center().x(), 0))
             label.moveTop(min(rect.bottom() + 4, self.height() - label.height()))
             if confirmed:
-                fill, ink = accent, QColor(VIEWER_BACKGROUND)
+                fill, ink = accent, QColor(theme.tokens().photo_canvas)
             else:
                 fill, ink = _SHADE, _LIGHT_INK
             painter.setPen(Qt.PenStyle.NoPen)
@@ -348,6 +370,40 @@ class ImageCanvas(QWidget):
             painter.drawRoundedRect(label, label.height() / 2, label.height() / 2)
             painter.setPen(ink)
             painter.drawText(label, Qt.AlignmentFlag.AlignCenter, text)
+
+
+class _Stage(QWidget):
+    """The photo area. It tells the viewer when it resizes so the overlay can be laid out."""
+
+    resized = Signal()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.resized.emit()
+
+
+class _OverlayBar(QWidget):
+    """The viewer's top bar: translucent ``photo_overlay`` over the photo."""
+
+    def paintEvent(self, event) -> None:
+        colour = QColor(theme.tokens().photo_overlay)
+        colour.setAlpha(235)
+        QPainter(self).fillRect(self.rect(), colour)
+
+
+class _OverlayButton(QPushButton):
+    """A button over the photo. Left and Right stay the viewer's, even while it has the focus."""
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right):
+            event.ignore()
+        else:
+            super().keyPressEvent(event)
+
+
+def _rgba(hex_colour: str, alpha: float) -> str:
+    c = QColor(hex_colour)
+    return f"rgba({c.red()}, {c.green()}, {c.blue()}, {alpha})"
 
 
 class PhotoViewer(QWidget):
@@ -358,51 +414,69 @@ class PhotoViewer(QWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.canvas = ImageCanvas(self)
-        self.back_button = QPushButton("\u2190 Back to photos", self)
-        self.back_button.setToolTip("Back to the grid (Esc)")
-        self.back_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # keep arrow keys here
+        self.stage = _Stage(self)
+        self.canvas = ImageCanvas(self.stage)
+        self.bar = _OverlayBar(self.stage)
+        self.back_button = self._button("arrow-left", "Back", "Back to the grid (Esc)")
+        self.back_button.setText("Back")
         self.back_button.clicked.connect(self.close_viewer)
-        self.info_button = QPushButton("Info", self)
-        self.info_button.setCheckable(True)
-        self.info_button.setToolTip("Show or hide the photo details (I)")
-        self.info_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.info_button.toggled.connect(self.set_info_visible)
-        self.faces_button = QPushButton("Faces", self)
-        self.faces_button.setCheckable(True)
-        self.faces_button.setToolTip("Show or hide face boxes (F)")
-        self.faces_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.faces_button.toggled.connect(self.set_faces_visible)
-        self.faces_button.hide()  # only while the photo has faces
-        self.info_panel = InfoPanel(self)
-        self.info_panel.hide()
-        self.info_panel.reveal_requested.connect(lambda loc: show_in_explorer(full_path(loc)))
-        self.status = QLabel(self)
+        self.status = QLabel(self.bar)
         self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         # A long file name is cut off rather than making the window wider.
         self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        top = QHBoxLayout()
-        top.setContentsMargins(8, 4, 8, 4)
-        top.setSpacing(6)
-        top.addWidget(self.back_button)
-        top.addWidget(self.status, 1)
-        top.addWidget(self.faces_button)
-        top.addWidget(self.info_button)
-        body = QHBoxLayout()
+        self.faces_button = self._button("scan-face", "Faces", "Show or hide face boxes (F)")
+        self.faces_button.setText("Faces")
+        self.faces_button.setCheckable(True)
+        self.faces_button.toggled.connect(self.set_faces_visible)
+        self.faces_button.hide()  # only while the photo has faces
+        self.zoom_out_button = self._button("minus", "Zoom out", "Zoom out (-)")
+        self.zoom_out_button.clicked.connect(lambda: self.canvas.zoom_by(0.8))
+        self.zoom_label = QLabel(self.bar)
+        self.zoom_label.setMinimumWidth(44)
+        self.zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.zoom_in_button = self._button("plus", "Zoom in", "Zoom in (+)")
+        self.zoom_in_button.clicked.connect(lambda: self.canvas.zoom_by(1.25))
+        self.info_button = self._button("info", "Photo details", "Show or hide the details (I)")
+        self.info_button.setCheckable(True)
+        self.info_button.toggled.connect(self.set_info_visible)
+        self.more_button = self._button("ellipsis", "More", "More actions")
+        self.more_menu = QMenu(self.more_button)
+        self.reveal_action = self.more_menu.addAction("Show in folder")
+        self.reveal_action.triggered.connect(self._reveal_current)
+        self.more_button.clicked.connect(self._show_more_menu)
+        self.previous_button = self._button("chevron-left", "Previous photo", "Previous (Left)")
+        self.next_button = self._button("chevron-right", "Next photo", "Next (Right)")
+        for arrow, step in ((self.previous_button, -1), (self.next_button, 1)):
+            arrow.setParent(self.stage)
+            arrow.setProperty("overlay", "arrow")
+            arrow.setFixedSize(ARROW_SIZE, ARROW_SIZE)
+            arrow.clicked.connect(lambda _=False, step=step: self._step(step))
+        self.info_panel = InfoPanel(self, on_photo=True)
+        self.info_panel.hide()
+        self.info_panel.reveal_requested.connect(lambda loc: show_in_explorer(full_path(loc)))
+        bar = QHBoxLayout(self.bar)
+        bar.setContentsMargins(8, 0, 8, 0)
+        bar.setSpacing(4)
+        bar.addWidget(self.back_button)
+        bar.addWidget(self.status, 1)
+        bar.addWidget(self.faces_button)
+        bar.addWidget(self.zoom_out_button)
+        bar.addWidget(self.zoom_label)
+        bar.addWidget(self.zoom_in_button)
+        bar.addWidget(self.info_button)
+        bar.addWidget(self.more_button)
+        body = QHBoxLayout(self)
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
-        body.addWidget(self.canvas, 1)
+        body.addWidget(self.stage, 1)
         body.addWidget(self.info_panel)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        layout.addLayout(top)
-        layout.addLayout(body, 1)
         self._conn: sqlite3.Connection | None = None
         self._full_loaded = False
         self._path: Path | None = None
         self.canvas.zoomed_in.connect(self._load_full_resolution)
         self.canvas.faceClicked.connect(self.faceClicked)
+        self.canvas.viewChanged.connect(self._update_zoom_label)
+        self.stage.resized.connect(self._layout_overlay)
         self._photos: list[GridPhoto] = []
         self._sources: dict[int, Source] = {}
         self._row = -1
@@ -411,6 +485,162 @@ class PhotoViewer(QWidget):
         self._pool.setMaxThreadCount(1)
         self._signals = _Signals()
         self._signals.loaded.connect(self._on_loaded)
+        self._setup_overlay()
+        self._restyle()
+        self._update_zoom_label()
+        for toggle in (self.info_button, self.faces_button):
+            toggle.toggled.connect(lambda _checked: self._restyle())
+
+    # --- overlay: the bar and the arrows fade out when nothing happens ---------------------
+
+    def _button(self, icon_name: str, name: str, tip: str) -> QPushButton:
+        button = _OverlayButton(self.bar)
+        button.setProperty("overlay", "button")
+        button.setProperty("icon_name", icon_name)
+        button.setToolTip(tip)
+        button.setAccessibleName(name)
+        button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click keeps the keys in the viewer
+        return button
+
+    def _overlay_widgets(self) -> tuple[QWidget, ...]:
+        return (self.bar, self.previous_button, self.next_button)
+
+    def _setup_overlay(self) -> None:
+        self._effects = []
+        for widget in self._overlay_widgets():
+            effect = QGraphicsOpacityEffect(widget)
+            widget.setGraphicsEffect(effect)
+            self._effects.append(effect)
+        for widget in (self.stage, self.canvas, self.bar):
+            widget.setMouseTracking(True)
+            widget.installEventFilter(self)
+        self._shown = True  # the overlay is on screen (it stays until its fade-out ends)
+        self._fade = QPropertyAnimation(self, b"overlay_opacity", self)
+        self._fade.setDuration(FADE_MS)
+        self._fade.finished.connect(self._on_fade_finished)
+        self._idle = QTimer(self)
+        self._idle.setSingleShot(True)
+        self._idle.setInterval(IDLE_MS)
+        self._idle.timeout.connect(self._fade_out)
+
+    def _get_overlay_opacity(self) -> float:
+        return self._effects[0].opacity()
+
+    def _set_overlay_opacity(self, value: float) -> None:
+        for effect in self._effects:
+            effect.setOpacity(value)
+
+    overlay_opacity = Property(float, _get_overlay_opacity, _set_overlay_opacity)
+
+    @property
+    def overlay_shown(self) -> bool:
+        """The overlay is on screen and not fading out."""
+        return self._shown and self._fade.endValue() != 0.0
+
+    def wake_overlay(self) -> None:
+        """Bring the overlay back and restart the two-second wait. Any input calls this."""
+        self._idle.start()
+        if self.overlay_shown:
+            return
+        self._shown = True
+        self._update_overlay_visibility()
+        self._animate_to(1.0)
+
+    def _animate_to(self, target: float) -> None:
+        self._fade.stop()
+        self._fade.setStartValue(self.overlay_opacity)
+        self._fade.setEndValue(target)
+        self._fade.start()
+
+    def _fade_out(self) -> None:
+        focus = self.window().focusWidget()
+        used = any(
+            w.underMouse() or w is focus or w.isAncestorOf(focus) for w in self._overlay_widgets()
+        )
+        if used or self.more_menu.isVisible():
+            self._idle.start()  # the user is using it
+            return
+        self._animate_to(0.0)
+
+    def focusNextPrevChild(self, forward: bool) -> bool:
+        self.wake_overlay()  # Tab reaches the overlay's buttons, so they have to be there
+        return super().focusNextPrevChild(forward)
+
+    def _on_fade_finished(self) -> None:
+        if self._fade.endValue() == 0.0:
+            self._shown = False
+            self._update_overlay_visibility()
+
+    def _update_overlay_visibility(self) -> None:
+        self.bar.setVisible(self._shown)
+        self.previous_button.setVisible(self._shown and self._row > 0)
+        self.next_button.setVisible(self._shown and self._row < len(self._photos) - 1)
+
+    def _layout_overlay(self) -> None:
+        width, height = self.stage.width(), self.stage.height()
+        self.canvas.setGeometry(0, 0, width, height)
+        self.bar.setGeometry(0, 0, width, BAR_HEIGHT)
+        middle = (height - ARROW_SIZE) // 2
+        self.previous_button.move(16, middle)
+        self.next_button.move(width - ARROW_SIZE - 16, middle)
+        for widget in self._overlay_widgets():
+            widget.raise_()
+
+    def eventFilter(self, obj, event) -> bool:
+        if event.type() in (
+            QEvent.Type.MouseMove,
+            QEvent.Type.MouseButtonPress,
+            QEvent.Type.Wheel,
+        ):
+            self.wake_overlay()
+        return False
+
+    def _restyle(self) -> None:
+        """Icons and colours from the photo tokens; run again when the theme changes."""
+        t = theme.tokens()
+        ink = t.photo_overlay_text
+        self.stage.setStyleSheet(
+            f"QPushButton[overlay] {{ background: transparent; color: {ink}; border: none;"
+            f" border-radius: 6px; padding: 0 8px; min-height: 32px; min-width: 16px; }}"
+            f"QPushButton[overlay]:hover {{ background: {_rgba(ink, 0.14)}; }}"
+            f"QPushButton[overlay]:pressed {{ background: {_rgba(ink, 0.24)}; }}"
+            f"QPushButton[overlay]:checked {{ background: {_rgba(t.photo_accent, 0.28)};"
+            f" color: {t.photo_accent}; }}"
+            f"QPushButton[overlay]:focus {{ border: 2px solid {t.photo_accent};"
+            f" padding: 0 6px; }}"
+            f"QPushButton[overlay]:disabled {{ color: {_rgba(ink, 0.4)}; }}"
+            f'QPushButton[overlay="arrow"] {{ background: {_rgba(t.photo_overlay, 0.82)};'
+            f" border-radius: {ARROW_SIZE // 2}px; padding: 0; }}"
+            f'QPushButton[overlay="arrow"]:hover {{ background: {t.photo_overlay}; }}'
+            f'QPushButton[overlay="arrow"]:focus {{ padding: 0; }}'
+            f"QLabel {{ background: transparent; color: {ink}; }}"
+        )
+        for button in self.stage.findChildren(QPushButton):
+            size = 22 if button.property("overlay") == "arrow" else 18
+            colour = t.photo_accent if button.isChecked() else ink
+            button.setIcon(icon(button.property("icon_name"), colour, size))
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange) and hasattr(
+            self, "stage"
+        ):
+            self._restyle()
+
+    def _update_zoom_label(self) -> None:
+        self.zoom_label.setText(f"{self.canvas.scale_percent()}%")
+
+    def _step(self, step: int) -> None:
+        if 0 <= self._row + step < len(self._photos):
+            self._go(self._row + step)
+
+    def _show_more_menu(self) -> None:
+        self.reveal_action.setEnabled(self._path is not None)
+        self.more_menu.popup(self.more_button.mapToGlobal(self.more_button.rect().bottomLeft()))
+
+    def _reveal_current(self) -> None:
+        if self._path is not None:
+            show_in_explorer(self._path)
 
     def set_connection(self, conn: sqlite3.Connection | None) -> None:
         """The database the info panel reads from (read-only use)."""
@@ -445,6 +675,7 @@ class PhotoViewer(QWidget):
         """Point at a reloaded grid list, where the photo showing is now at ``row``."""
         self._photos = photos
         self._row = row
+        self._update_overlay_visibility()
         self._update_status(photos[row])
         self._refresh_info()
 
@@ -466,12 +697,14 @@ class PhotoViewer(QWidget):
         self._sources = sources
         self.set_faces_visible(False)  # boxes start off each time the viewer opens
         self._go(row)
+        self.wake_overlay()
         self.setFocus()
 
     def _go(self, row: int) -> None:
         if not self._photos:
             return
         self._row = max(0, min(row, len(self._photos) - 1))
+        self._update_overlay_visibility()
         photo = self._photos[self._row]
         self._update_status(photo)
         self._refresh_info()
@@ -482,6 +715,7 @@ class PhotoViewer(QWidget):
         self._full_loaded = False
         source = self._sources.get(photo.source_id)
         if source is None:
+            self._path = None
             self.canvas.set_image(QImage(), "This photo's source was removed.")
             return
         path = self._path = Path(source.root_path).joinpath(*photo.relative_path.split("/"))
@@ -524,6 +758,7 @@ class PhotoViewer(QWidget):
             self.canvas.set_image(image)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
+        self.wake_overlay()
         key = event.key()
         if key in (Qt.Key.Key_Escape, Qt.Key.Key_Backspace, Qt.Key.Key_Back):
             self.close_viewer()

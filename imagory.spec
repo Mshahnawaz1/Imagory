@@ -1,6 +1,6 @@
 # PyInstaller spec for Imagory.  Build with:  uv run pyinstaller imagory.spec
-# Produces a single-file build named after the version (dist/Imagory-0.3.0.exe on Windows,
-# dist/Imagory-0.3.0 on Linux). The same spec will later produce the zipped folder build
+# Produces a single-file build named after the version (dist/Imagory-0.4.0.exe on Windows,
+# dist/Imagory-0.4.0 on Linux). The same spec will later produce the zipped folder build
 # (PRD §13) by switching ONEFILE to False.
 
 import sys
@@ -23,7 +23,6 @@ QT_EXCLUDES = [
         "QtSql",
         "QtTest",
         "QtXml",
-        "QtSvg",
         "QtSvgWidgets",
         "QtPdf",
         "QtPdfWidgets",

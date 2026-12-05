@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 from imagory import db, paths  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.grid import photo_matches, view_queries  # noqa: E402
+from imagory.ui.grid_layout import month_label  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
 
 
@@ -54,14 +55,15 @@ def wait_loaded(qtbot, window):
 def test_filter_bar_drives_grid_counts_and_status(qtbot, photos_dir):
     before = snapshot(photos_dir)
     window, conn = open_window(qtbot)
-    window.resize(1600, 700)  # wide enough for the filters to sit in the toolbar
-    assert not window.filter_controls_action.isVisible()  # nothing to filter yet
+    window.resize(1600, 700)
+    assert not window.filter_bar.search_box.isVisible()  # nothing to filter yet
     window.source_actions.add_source(photos_dir)
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
-    assert window.filter_controls_action.isVisible()
+    assert window.filter_bar.search_box.isVisible()
+    assert window.header.filter_button.isVisible()
     assert not window.filter_bar.isVisible()  # the chip row shows only with a filter on
     assert len(window.photos) == 10
-    assert "10 photos in 1 source" in window.status_label.text()
+    assert window.header.count.text() == "10 photos"
 
     window.filter_bar._text.setText("beach")
     window.filter_bar._debounce.stop()
@@ -69,19 +71,24 @@ def test_filter_bar_drives_grid_counts_and_status(qtbot, photos_dir):
     wait_loaded(qtbot, window)
     assert len(window.photos) == 6
     assert all("beach" in p.relative_path for p in window.photos)
-    assert [s.label for s in window.grid.grid_layout.sections] == ["January 2020"]
-    assert window.status_label.text().startswith("6 photos match the filter")
+    assert [month_label(k) for k in window.grid.grid_layout.month_keys] == ["January 2020"]
+    assert window.header.count.text() == "6 of 10 photos"
     assert window.filter_bar.isVisible()  # the "beach" chip
 
     window.filter_bar._text.setText("nothing-like-this")
     window.filter_bar._emit_if_changed()
     assert window.photos == []
     assert "No photos match" in window.grid._empty_text
+    assert window.no_results.isVisible()
+    window.no_results.button.click()  # Clear filters
+    wait_loaded(qtbot, window)
+    assert window.filter_bar.filter().is_empty and len(window.photos) == 10
+    assert not window.no_results.isVisible()
 
     window.filter_bar.clear()
     wait_loaded(qtbot, window)
     assert window.photos == db.grid_photos(conn)
-    assert "10 photos in 1 source" in window.status_label.text()
+    assert window.header.count.text() == "10 photos"
     window.close()
     conn.close()
     assert snapshot(photos_dir) == before
@@ -135,34 +142,28 @@ def test_photo_matches_agrees_with_the_filter_fields():
 
 def test_view_queries_use_plain_queries_for_the_empty_filter():
     rows, counts, accepts = view_queries(db.PhotoFilter())
-    assert counts is db.month_counts and accepts is None
+    assert counts is db.day_counts and accepts is None
     _rows, counts, accepts = view_queries(db.PhotoFilter(text="x"))
-    assert counts is not db.month_counts and accepts is not None
+    assert counts is not db.day_counts and accepts is not None
 
 
-def test_filters_sit_in_the_toolbar_and_toggles_in_the_view_menu(qtbot):
+def test_search_and_filter_button_sit_in_the_header(qtbot):
     window, _conn = open_window(qtbot)
-    toolbar = window.toolbar.actions()
-    assert window.filter_controls_action in toolbar
-    assert window.add_to_album_action not in toolbar and window.people.add_action not in toolbar
-    view = next(a.menu() for a in window.menuBar().actions() if a.text() == "&View")
+    slot = window.header.search_slot.layout()
+    assert slot.indexOf(window.filter_bar.search_box) >= 0
+    assert window.header.filter_button.menu() is not None
+    assert window.add_to_album_action not in window.photos_menu.actions()
     window.filter_bar.missing_action.trigger()
     assert window.filter_bar.filter().missing
-    assert {window.filter_bar.duplicates_action, window.filter_bar.missing_action} <= set(
-        view.actions()
-    )
 
 
-def test_filters_wrap_below_the_toolbar_in_a_narrow_window(qtbot, photos_dir):
+def test_filter_button_counts_active_filters(qtbot, photos_dir):
     window, _conn = open_window(qtbot)
     window.source_actions.add_source(photos_dir)
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
-    bar = window.filter_bar
-    window.resize(1600, 700)
-    qtbot.waitUntil(lambda: bar.controls.parent() is bar.toolbar_slot)
-    window.resize(900, 700)
-    qtbot.waitUntil(lambda: bar.controls.parent() is bar)
-    assert not window.filter_controls_action.isVisible()  # no empty slot to overflow into "»"
-    window.resize(1600, 700)
-    qtbot.waitUntil(lambda: bar.controls.parent() is bar.toolbar_slot)
-    assert window.filter_controls_action.isVisible()
+    button = window.header.filter_button
+    assert button.text() == "Filter"
+    window.filter_bar.set_filter(db.PhotoFilter(text="beach", missing=True))
+    assert button.text() == "Filter (2)"
+    window.filter_bar.clear()
+    assert button.text() == "Filter"

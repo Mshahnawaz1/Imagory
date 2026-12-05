@@ -21,7 +21,7 @@ A Google Takeout export is a pile of zip files full of photos and small JSON fil
 
 - Photos in the order they were **taken**, using the date from the Takeout JSON.
 - The **place** and **caption** of each photo in the viewer's info panel.
-- The **people** you tagged in Google Photos, in a People section of the sidebar and on a People page with a tile for each person, with search and filters. Imagory copies these names from the export. Finding faces yourself is an optional extension: see [Face recognition](/docs/face-recognition).
+- The **people** you tagged in Google Photos, on a People page with a tile for each person, with search and filters. Imagory copies these names from the export. Finding faces yourself is an optional extension: see [Face recognition](/docs/face-recognition).
 - Your **albums**, when you use **Clean up first**.
 - Smooth scrolling and zoom, with thumbnails that Imagory makes itself.
 

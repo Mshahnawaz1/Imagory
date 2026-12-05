@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from imagory import db, paths  # noqa: E402
 from imagory.faces import extension, pipeline  # noqa: E402
-from imagory.ui import faces_dialog, faces_thread  # noqa: E402
+from imagory.ui import faces_section, faces_thread  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.faces_thread import SimilarThread  # noqa: E402
 from tests.fake_faces_helper import FAKE_MODEL, command  # noqa: E402
@@ -56,6 +56,12 @@ def boxes(monkeypatch):
 
     for kind in seen:
         monkeypatch.setattr(QMessageBox, kind, staticmethod(recorder(kind)))
+
+    def destructive(parent, title, text, action):
+        seen["question"].append((title, text))
+        return True
+
+    monkeypatch.setattr(faces_section, "confirm_destructive", destructive)
     return seen
 
 
@@ -157,7 +163,7 @@ def pause_when_done(win, done: int) -> None:
 
 @pytest.fixture
 def dialog(qtbot, window):
-    d = faces_dialog.FacesDialog(window.library_root, window.faces, window)
+    d = faces_section.FacesSection(window.library_root, window.faces, window)
     qtbot.addWidget(d)
     d.show()
     qtbot.waitUntil(lambda: not d.busy and d.counts.isVisible())
@@ -171,7 +177,7 @@ def test_find_faces_from_the_dialog_runs_to_the_end(window, dialog, qtbot):
 
     dialog.find_button.click()
     assert window.faces.running and dialog.find_button.text() == "Pause"
-    assert window.faces_label.isVisible() and window.faces_pause_button.isVisible()
+    assert window.activity.running("faces") and not window.activity.cancel_button.isHidden()
     assert not dialog.uninstall_button.isEnabled() and not dialog.delete_button.isEnabled()
     assert setting(window, faces_thread.ACTIVE_MODEL) == MODEL
     wait_run(window, qtbot)
@@ -182,9 +188,9 @@ def test_find_faces_from_the_dialog_runs_to_the_end(window, dialog, qtbot):
     assert f"Faces found: {FACES} in {PHOTOS - 1} of {PHOTOS} photos." in dialog.counts.text()
     assert "1 photo could not be read" in dialog.counts.text()
     assert dialog.retry_button.isVisible() and dialog.find_button.text() == "Find faces"
-    assert not window.faces_label.isVisible()
+    assert not window.activity.running("faces")
     # The group step followed: the three faces of person 1 are one group.
-    assert window.status_label.text() == "Grouping faces done: 3 faces in 1 group."
+    assert window.activity.message() == "Grouping faces done: 3 faces in 1 group."
     assert run_statuses(window, "group") == ["done"]
     assert [g.faces for g in db.list_face_groups(window.conn, MODEL)] == [3]
     assert setting(window, faces_thread.FIRST_RUN_DONE) == "1"
@@ -200,7 +206,7 @@ def test_pause_then_find_faces_resumes(window, qtbot):
     wait_run(window, qtbot)
     paused = counts(window)
     assert 2 <= paused.done + paused.errors < PHOTOS
-    assert "Finding faces paused at" in window.status_label.text()
+    assert "Finding faces paused at" in window.activity.message()
     assert setting(window, faces_thread.FIRST_RUN_DONE) is None
 
     assert run_statuses(window, "group") == []  # a paused run skips the group step
@@ -212,13 +218,13 @@ def test_pause_then_find_faces_resumes(window, qtbot):
     assert run_statuses(window, "group") == ["done"]
 
 
-def test_pause_button_in_the_status_bar(window, qtbot):
+def test_pause_from_the_activity_item(window, qtbot):
     window.faces.start(source(window))
-    window.faces_pause_button.click()
-    assert not window.faces_pause_button.isEnabled()
-    assert "pausing" in window.faces_label.text()
+    window.activity.cancel_button.click()  # ✕ pauses a face run
+    assert not window.activity.cancel_button.isEnabled()
+    assert "pausing" in window.activity.detail("faces")
     wait_run(window, qtbot)
-    assert "Finding faces paused" in window.status_label.text()
+    assert "Finding faces paused" in window.activity.message()
 
 
 def test_retry_failed_tries_the_failed_photos_again(window, dialog, qtbot):
@@ -252,7 +258,7 @@ def test_low_impact_passes_half_the_threads(window, dialog, qtbot, monkeypatch):
 
 def test_low_impact_is_remembered(window, qtbot):
     window.faces.set_low_impact(True)
-    d = faces_dialog.FacesDialog(window.library_root, window.faces, window)
+    d = faces_section.FacesSection(window.library_root, window.faces, window)
     qtbot.addWidget(d)
     assert d.low_impact.isChecked()
 
@@ -264,7 +270,7 @@ def test_scan_during_a_run_pauses_and_resumes_it(window, photos, before, qtbot):
     window.scan.rescan()
     assert window.scan.waiting and window.scanning
     assert not window.rescan_action.isEnabled()
-    assert "pausing for the scan" in window.faces_label.text()
+    assert "pausing for the scan" in window.activity.detail("faces")
     wait_scans(window, qtbot, starts)
     assert starts == [False]  # the scan ran alone
     wait_run(window, qtbot)
@@ -308,7 +314,7 @@ def test_cleanup_and_face_runs_exclude_each_other(window, qtbot, boxes):
 def test_people_and_albums_stay_editable_during_a_run(window, qtbot):
     window.faces.start(source(window))
     assert not window.busy and not window.people_locked
-    assert window.manage_albums_action.isEnabled()
+    assert window.albums.new_button.isEnabled()
     assert window.people_page.isEnabled()
     wait_run(window, qtbot)
 
@@ -375,7 +381,7 @@ def test_a_helper_that_fails_is_reported(window, qtbot, boxes, monkeypatch):
     window.faces.start(source(window))
     wait_run(window, qtbot)
     assert boxes["warning"] and "stopped" in boxes["warning"][0][1]
-    assert "problem" in window.status_label.text()
+    assert "problem" in window.activity.message()
 
 
 def test_people_edits_are_locked_only_while_results_are_applied(window, qtbot):
@@ -393,25 +399,25 @@ def test_people_edits_are_locked_only_while_results_are_applied(window, qtbot):
     assert not window.people_locked
 
 
-def test_the_lock_disables_the_person_menus_and_bar(window, qtbot):
+def test_the_lock_disables_the_person_menus_and_header(window, qtbot):
     person = db.find_or_create_person(window.conn, "Ana")
     photo = window.conn.execute("SELECT id FROM photos LIMIT 1").fetchone()[0]
     db.add_photos_to_person(window.conn, person, [photo])
     window.refresh_sidebar()
     window.show_person(person)
-    assert window.person_bar.isVisible()
+    assert window.header.breadcrumb.isVisible()
 
     window.faces._on_applying(True)  # as the face thread signals it
     try:
         assert window.people_locked
         assert not any(a.isEnabled() for a in window.people.person_menu(person).actions())
         assert not window.people.reset_all_action.isEnabled()
-        assert not any(b.isEnabled() for b in window.person_bar.buttons)
+        assert not window.people.rename_action.isEnabled()
     finally:
         window.faces._on_applying(False)
     assert all(a.isEnabled() for a in window.people.person_menu(person).actions())
     assert window.people.reset_all_action.isEnabled()
-    assert all(b.isEnabled() for b in window.person_bar.buttons)
+    assert window.people.rename_action.isEnabled()
 
 
 def test_re_group_from_the_dialog(window, dialog, qtbot):
@@ -449,7 +455,7 @@ def test_a_later_run_joins_new_faces(window, photos, before, qtbot):
         "SELECT assignment, COUNT(*) FROM faces WHERE person_id = ? GROUP BY assignment", (ana,)
     )
     assert dict(assignments.fetchall()) == {"confirmed": 3, "auto": 1}
-    assert "1 recognised as people you named" in window.status_label.text()
+    assert "1 recognised as people you named" in window.activity.message()
 
 
 def test_a_group_step_that_fails_applies_nothing_and_is_reported(window, qtbot, boxes, monkeypatch):
@@ -457,7 +463,7 @@ def test_a_group_step_that_fails_applies_nothing_and_is_reported(window, qtbot, 
     window.faces.start(source(window))
     wait_run(window, qtbot)
     assert boxes["warning"] and boxes["warning"][0][0] == "Grouping faces stopped"
-    assert window.status_label.text().startswith("Grouping faces stopped with a problem")
+    assert window.activity.message().startswith("Grouping faces stopped with a problem")
     assert run_statuses(window, "detect") == ["done"]
     assert run_statuses(window, "group") == ["failed"]
     assert db.list_face_groups(window.conn, MODEL) == []

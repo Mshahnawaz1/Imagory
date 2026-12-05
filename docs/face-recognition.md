@@ -57,7 +57,7 @@ The results join the existing **People** section (PRD §8.9). They add to the pe
 - Reading face regions that cameras or other apps stored in XMP. A possible later feature.
 - Object, pet, text or scene recognition.
 - Sharing or syncing face data between computers.
-- A general settings screen. The Face recognition dialog is a feature dialog, like the cleanup wizard (CLAUDE.md excludes settings screens).
+- Face settings beyond the Face recognition card on the Settings page.
 
 ## Principles check
 
@@ -69,9 +69,11 @@ The results join the existing **People** section (PRD §8.9). They add to the pe
 
 ## User experience
 
+Since the UI revamp (`docs/ui-revamp.md`), "the dialog" below is the **Face recognition** card on the Settings page, progress shows in the sidebar footer instead of a status bar, Unnamed groups and Hidden people are tabs of the People page, and a person's Faces strip is a collapsible section under a breadcrumb header.
+
 ### Without the extension
 
-Phase 1 adds editing to the existing People section (see [Phase 1](#phase-1-editable-people-in-030)). The Help menu gets **Face recognition…**, which explains what the extension is, how big it is, and that it runs on this computer only. It offers **Open download page** and **Install extension from file…**.
+Phase 1 adds editing to the existing People section (see [Phase 1](#phase-1-editable-people-in-030)). **Settings › Face recognition** explains what the extension is, how big it is, and that it runs on this computer only. It offers **Open download page** and **Install extension from file…**.
 
 ### Installing
 
@@ -131,7 +133,7 @@ On the People page each person is a **round face avatar** with the name under it
 ```
 Main app (frozen, no NumPy)                       Faces helper (separate frozen program)
 --------------------------------                  --------------------------------------
-ui/faces_dialog.py   install, status, run         imagory_faces/__main__.py  protocol loop
+ui/faces_section.py  install, status, run         imagory_faces/__main__.py  protocol loop
 ui/faces_thread.py   FaceThread (QThread),        imagory_faces/decode.py    Pillow + pi-heif,
                      only DB writer during run                               EXIF orientation
 faces/extension.py   find, verify, install,       imagory_faces/models/      one module per model:

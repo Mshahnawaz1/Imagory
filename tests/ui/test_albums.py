@@ -227,40 +227,6 @@ def prompts(monkeypatch):
     return p
 
 
-def test_albums_dialog_create_rename_delete(qtbot, conn, src, prompts):
-    p = add_photo(conn, src.id, "a.jpg")
-    dialog = ui.AlbumsDialog(conn)
-    qtbot.addWidget(dialog)
-    assert not dialog.delete_button.isEnabled()
-
-    prompts.name = "Trips"
-    dialog.create_album()
-    assert dialog.list.count() == 1 and dialog.list.currentItem().text().startswith("Trips")
-    assert "0 photos" in dialog.list.currentItem().text()
-    album_id = db.list_albums(conn)[0].id
-    db.add_photos_to_album(conn, album_id, [p])
-
-    prompts.name = "Trips 2024"
-    dialog.rename_selected()
-    assert [a.name for a in db.list_albums(conn)] == ["Trips 2024"]
-    assert "1 photo)" in dialog.list.currentItem().text()
-
-    prompts.name = "Trips 2024"
-    dialog.create_album()  # duplicate: warns, nothing created
-    assert "already exists" in prompts.messages[-1]
-    assert len(db.list_albums(conn)) == 1
-
-    prompts.yes = False
-    dialog.delete_selected()
-    assert len(db.list_albums(conn)) == 1
-    prompts.yes = True
-    dialog.delete_selected()
-    assert "Your photos are not affected" in prompts.messages[-1]
-    assert db.list_albums(conn) == []
-    assert [x.photo_id for x in db.grid_photos(conn)] == [p]
-    assert not dialog.empty_label.isHidden()
-
-
 def test_add_to_album_dialog(qtbot, conn, src, prompts):
     p1, p2, p3 = (add_photo(conn, src.id, f"{n}.jpg") for n in "abc")
     existing = db.create_album(conn, "Existing")

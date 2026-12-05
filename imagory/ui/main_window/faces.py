@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from imagory import db
 from imagory.faces import extension, grouping, pipeline
-from imagory.ui.faces_dialog import counts_text
+from imagory.ui.faces_section import FacesSection, counts_text
 from imagory.ui.faces_thread import (
     ACTIVE_MODEL,
     FIRST_RUN_DONE,
@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from imagory.ui.main_window.window import MainWindow
+    from imagory.ui.settings_page import SettingsPage
 
 
 def progress_text(counts: db.FaceCounts) -> str:
@@ -47,7 +48,7 @@ def grouping_text(result: grouping.GroupingResult) -> str:
 
 
 class FacesController(QObject):
-    """Runs one face thread at a time and shows it in the status bar."""
+    """Runs one face thread at a time and shows it in the sidebar's activity item."""
 
     changed = Signal()  # a run started, ended, was asked to pause, or wrote its group results
     progressed = Signal(object)  # db.FaceCounts
@@ -63,6 +64,17 @@ class FacesController(QObject):
         self._regroup = False  # the run ends with a full re-group
         self._resume = False  # resume the run once the scan that paused it has ended
         self._then: Callable[[], None] | None = None  # the scan waiting for the run to stop
+        self.section: FacesSection | None = None  # the Face recognition card's body
+
+    def attach(self, settings_page: SettingsPage) -> None:
+        """Fill the Settings page's Face recognition card."""
+        self.section = FacesSection(self.window.library_root, self)
+        settings_page.faces_body.addWidget(self.section)
+
+    def show_section(self) -> None:
+        """Go to Settings › Face recognition."""
+        self.window.show_settings()
+        self.window.settings_page.show_faces_card()
 
     # --- state --------------------------------------------------------------------------
 
@@ -147,10 +159,14 @@ class FacesController(QObject):
         self.source_id = source_id
         self._regroup = regroup
         self.counts = None
-        self._show("Finding faces: starting…")
-        self.window.faces_label.setVisible(True)
-        self.window.faces_pause_button.setEnabled(True)
-        self.window.faces_pause_button.setVisible(True)
+        self.window.activity.start(
+            "faces",
+            "Finding faces",
+            "Finding faces: starting…",
+            cancel=self.pause,
+            cancel_tip="Pause finding faces",
+            summary=self.show_section,
+        )
         self.window.update_actions()
         self.changed.emit()
         thread.start()
@@ -171,7 +187,7 @@ class FacesController(QObject):
             return
         if self.thread is not None and not self.thread.pause_requested:
             self.thread.pause()
-            self.window.faces_pause_button.setEnabled(False)
+            self.window.activity.set_cancel_enabled("faces", False)
             self._show("Finding faces: pausing after the current photos…")
             self.changed.emit()
 
@@ -211,14 +227,17 @@ class FacesController(QObject):
         if self.thread is not None:
             self.thread.kill()
             self.thread.wait()
+        if self.section is not None:
+            self.section.wait_for_job()
 
     # --- thread signals -----------------------------------------------------------------
 
     def _show(self, text: str) -> None:
-        self.window.faces_label.setText(text)
+        self.window.activity.update("faces", detail=text)
 
     def _on_progress(self, counts: db.FaceCounts) -> None:
         self.counts = counts
+        self.window.activity.update("faces", counts.done + counts.errors, max(1, counts.photos))
         if self.thread is not None and not self.thread.pause_requested:
             self._show(f"Finding faces: {progress_text(counts)}")
         self.progressed.emit(counts)
@@ -233,17 +252,18 @@ class FacesController(QObject):
             text = "Finding faces paused"
             if counts is not None:
                 text += f" at {progress_text(counts)}"
-            text += ". Find faces (Help > Face recognition) carries on."
+            text += ". Find faces (Settings › Face recognition) carries on."
         else:
             text = "Finding faces done."
             if counts is not None:
                 text += f" {counts_text(counts)}"
-        self.window.status_label.setText(text)
+        self.window.show_message(text)
 
     def _on_grouping(self) -> None:
         self.grouping = True
+        self.window.activity.update("faces", 0, 0, name="Grouping faces")
         self._show("Grouping faces…")
-        self.window.faces_pause_button.setEnabled(False)
+        self.window.activity.set_cancel_enabled("faces", False)
         self.changed.emit()
 
     def _on_applying(self, applying: bool) -> None:
@@ -254,20 +274,20 @@ class FacesController(QObject):
 
     def _on_grouped(self, result: grouping.GroupingResult) -> None:
         if not self.window.closing and self._then is None:
-            self.window.status_label.setText(grouping_text(result))
+            self.window.show_message(grouping_text(result))
 
     def _on_failed(self, message: str) -> None:
         self._resume = False
         if self.window.closing:
             return
         title = "Grouping faces" if self.grouping else "Finding faces"
-        self.window.status_label.setText(
-            f"{title} stopped with a problem. Details are in the log (Help > Open log folder)."
+        self.window.show_message(
+            f"{title} stopped with a problem. Details are in the log (Settings > Open log folder)."
         )
         QMessageBox.warning(
             self.window,
             f"{title} stopped",
-            f"{message}\n\nDetails are in the log (Help > Open log folder).",
+            f"{message}\n\nDetails are in the log (Settings > Open log folder).",
         )
 
     def _on_thread_finished(self) -> None:
@@ -276,8 +296,7 @@ class FacesController(QObject):
         self.thread = None
         self.grouping = False
         then, self._then = self._then, None
-        self.window.faces_label.setVisible(False)
-        self.window.faces_pause_button.setVisible(False)
+        self.window.activity.end("faces")
         self.window.update_actions()
         self.changed.emit()
         if then is not None and not self.window.closing:

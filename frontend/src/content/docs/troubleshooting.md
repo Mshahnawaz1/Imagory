@@ -26,8 +26,8 @@ See [Windows warnings](/docs/windows-warnings).
 
 ## Some photos are missing from the grid
 
-- Photos whose files cannot be found are hidden, not deleted. **View > Only missing photos** lists them. Check that the drive is plugged in, then **Rescan all**.
-- If you moved a folder, use **Sources…** then **Relocate…**. See [Sources](/docs/sources).
+- Photos whose files cannot be found are hidden, not deleted. **Filter › Only missing photos** lists them. Check that the drive is plugged in, then **Rescan all**.
+- If you moved a folder, open **Sources**, then the source's **⋯** menu and **Relocate…**. See [Sources](/docs/sources).
 - Imagory reads JPEG, PNG, GIF and HEIC photos only. Videos and RAW files are not shown.
 
 ## A HEIC photo does not show
@@ -44,17 +44,17 @@ A library made by a test build older than 0.2.0 is not carried over. Imagory sta
 
 ## Photos from a Takeout have no people
 
-People are read only from Takeout sources. If you added an extracted Takeout export as a plain folder, open **Sources…**, select it and use **Change type…** to make it a Google Takeout export. If names are still missing, remove the source and add it again. This changes nothing in your photo folder.
+People are read only from Takeout sources. If you added an extracted Takeout export as a plain folder, open **Sources**, then its **⋯** menu and **Change type…**, to make it a Google Takeout export. If names are still missing, remove the source and add it again. This changes nothing in your photo folder.
 
 ## Face recognition will not install or start
 
-- **Antivirus blocks it.** The extension is not code-signed, so an antivirus may remove or block it. Allow it in your antivirus settings, then choose **Install again from file…** in **Help > Face recognition…**. See [Windows warnings](/docs/windows-warnings).
+- **Antivirus blocks it.** The extension is not code-signed, so an antivirus may remove or block it. Allow it in your antivirus settings, then choose **Install again from file…** in **Settings › Face recognition**. See [Windows warnings](/docs/windows-warnings).
 - **"The extension's program file is missing."** Something deleted the program. Install it again from the file. Your face data and names are not affected.
 - **Install says the file is damaged or made for another system.** Download the file for your system again from the [releases page](https://github.com/Mshahnawaz1/Imagory/releases) and compare its checksum with `SHA256SUMS`. **Verify** checks an installed extension.
 - **Find faces is greyed out.** Finding faces waits while a scan or a Takeout cleanup is running, and starts again after it. The dialog says which one it is waiting for.
 - **Some photos "could not be read".** They are skipped and counted. Click **Retry failed** to try them again.
 
-Imagory pauses finding faces while it scans and carries on afterwards, so the two never fight over the library. The logs, including the extension's, are in the folder that **Help > Open log folder** opens.
+Imagory pauses finding faces while it scans and carries on afterwards, so the two never fight over the library. The logs, including the extension's, are in the folder that **Settings › About › Open log folder** opens.
 
 ## Report a bug
 

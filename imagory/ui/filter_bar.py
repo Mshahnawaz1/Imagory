@@ -1,30 +1,31 @@
-"""The search and filter controls (PRD 8.7). They own no database access.
+"""The search box, the Filter popover and the chips of the active filters (PRD 8.7).
 
-The window puts ``toolbar_slot`` (which holds the search, source, folder, person and date
-``controls`` while they fit) in its toolbar, the ``duplicates_action`` and ``missing_action``
-toggles in its View menu, and the bar itself (the active-filter chips, plus the controls when
-the window is too narrow) above the grid. It feeds the available sources and folders through
-setters or callables, listens to ``filterChanged``, and runs the filtered queries itself.
+The window puts ``search_box`` in the page header's search slot and ``attach``es the header's
+Filter button, which opens the popover (source, folder, person, dates, Only duplicates, Only
+missing) and shows how many filters are on. The bar itself is the row of chips under the
+header, visible only while a filter is on. It owns no database access: it takes the available
+sources, folders and people through setters or callables, and emits ``filterChanged``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from PySide6.QtCore import QDate, QEvent, QObject, QSignalBlocker, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QDate, QEvent, QObject, QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDateEdit,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMenu,
     QPushButton,
-    QSizePolicy,
     QToolButton,
-    QVBoxLayout,
     QWidget,
+    QWidgetAction,
 )
 
 from imagory.db import PhotoFilter
@@ -41,8 +42,8 @@ PersonOptions = Iterable[tuple[int, str, int]]  # (person id, name, photo count)
 
 
 class FilterBar(QWidget):
-    """Text, date range, source, folder and person controls, the duplicates and missing
-    toggles, and the chips that show and remove the active filters."""
+    """The search box, the popover with the other filters, and the chips that show and remove
+    the active ones."""
 
     filterChanged = Signal(PhotoFilter)
 
@@ -73,6 +74,7 @@ class FilterBar(QWidget):
 
         self._text = QLineEdit()
         self._text.setPlaceholderText("Search")
+        self._text.setAccessibleName("Search photos")
         self._text.setToolTip("Search file names, folders, people and captions")
         self._text.setMinimumWidth(80)
         self._text.setMaximumWidth(220)
@@ -91,6 +93,7 @@ class FilterBar(QWidget):
         self._source_button.setMenu(self._source_menu)
 
         self._folder = QComboBox()
+        self._folder.setAccessibleName("Folder")
         self._folder.setToolTip("Only photos in this folder and its subfolders")
         self._folder.setMinimumContentsLength(8)
         self._folder.setSizeAdjustPolicy(
@@ -99,6 +102,7 @@ class FilterBar(QWidget):
         self._folder.currentIndexChanged.connect(self._on_changed)
 
         self._person = QComboBox()
+        self._person.setAccessibleName("Person")
         self._person.setToolTip("Only photos tagged with this person (from Google Takeout)")
         self._person.setMinimumContentsLength(8)
         self._person.setSizeAdjustPolicy(
@@ -117,39 +121,24 @@ class FilterBar(QWidget):
         self.missing_action.setCheckable(True)
         self.missing_action.toggled.connect(self._on_changed)
 
-        self._clear = QPushButton("Clear all")
+        self._clear = QPushButton("Clear")
         self._clear.setFlat(True)
         self._clear.clicked.connect(self.clear)
 
-        self.controls = QWidget()
-        self.controls.setObjectName("filter-controls")
-        top = QHBoxLayout(self.controls)
-        top.setSpacing(6)
-        top.addWidget(self._text, 1)
-        top.addWidget(self._source_button)
-        top.addWidget(self._folder)
-        top.addWidget(self._person)
-        top.addWidget(self._date_from)
-        top.addWidget(QLabel("to"))
-        top.addWidget(self._date_to)
-        top.addStretch(1)  # keep the controls together when there is room to spare
-        self.toolbar_slot = _Shrinking()
-        QHBoxLayout(self.toolbar_slot).setContentsMargins(0, 0, 0, 0)
+        self._button: QToolButton | None = None
         self._shown = True
-        self._wrapped = True  # fit() below moves the controls into the toolbar slot
-        self._chips = QWidget()
-        self._chip_row = QHBoxLayout(self._chips)
-        self._chip_row.setContentsMargins(10, 8, 10, 8)
+        self._popover = QMenu(self)  # a menu gives the popover its theme and its dismissal
+        action = QWidgetAction(self._popover)
+        action.setDefaultWidget(self._build_form())
+        self._popover.addAction(action)
+
+        self._chip_row = QHBoxLayout(self)
+        self._chip_row.setContentsMargins(24, 8, 16, 8)
         self._chip_row.setSpacing(6)
-        self._rows = QVBoxLayout(self)
-        self._rows.setContentsMargins(0, 0, 0, 0)
-        self._rows.setSpacing(0)
-        self._rows.addWidget(self._chips)
         self.setObjectName("filter-bar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
         self.refresh_options()
-        self.fit(10_000)
         self._update_widgets()
 
     # --- public API ----------------------------------------------------------------------
@@ -195,30 +184,26 @@ class FilterBar(QWidget):
         self._update_widgets()
         self._emit_if_changed()
 
+    @property
+    def search_box(self) -> QLineEdit:
+        """The search field, for the page header's search slot."""
+        return self._text
+
+    def attach(self, button: QToolButton) -> None:
+        """Make ``button`` (the header's Filter button) open the popover and show the number
+        of active filters."""
+        self._button = button
+        button.setMenu(self._popover)
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        button.setFixedWidth(104)
+        self._update_widgets()
+
     def set_shown(self, shown: bool) -> None:
-        """Show this bar when ``shown`` and it has something in it: a chip for an active
-        filter, or the controls when they don't fit in the toolbar."""
+        """Show the search box, the Filter button and, while a filter is on, the chips."""
         self._shown = shown
-        self._rebuild_chips()
-
-    def in_toolbar(self) -> bool:
-        """Whether the controls show in ``toolbar_slot``, so its toolbar action should."""
-        return self._shown and not self._wrapped
-
-    def fit(self, width: int) -> None:
-        """Put the controls in ``toolbar_slot`` if ``width`` pixels of toolbar hold them, or
-        else in a row of this bar above the chips, so they stay on screen in narrow windows."""
-        wrap = width < self.controls.minimumSizeHint().width()
-        if wrap == self._wrapped:
-            return
-        self._wrapped = wrap
-        self._chip_row.setContentsMargins(10, 0 if wrap else 8, 10, 8)
-        if wrap:
-            self.controls.layout().setContentsMargins(10, 8, 10, 8)
-            self._rows.insertWidget(0, self.controls)
-        else:
-            self.controls.layout().setContentsMargins(4, 0, 4, 0)
-            self.toolbar_slot.layout().addWidget(self.controls)
+        self._text.setVisible(shown)
+        if self._button is not None:
+            self._button.setVisible(shown)
         self._rebuild_chips()
 
     def clear(self) -> None:
@@ -250,6 +235,7 @@ class FilterBar(QWidget):
                 self._person.addItem(f"{name}  ({count:,})", person_id)
             self._person.setCurrentIndex(max(self._person.findData(keep), 0))
         self._person.setVisible(self._person.count() > 1)
+        self._person_label.setVisible(self._person.count() > 1)
         self._update_widgets()
         self._emit_if_changed()
 
@@ -285,10 +271,48 @@ class FilterBar(QWidget):
 
     # --- internals -----------------------------------------------------------------------
 
+    def _build_form(self) -> QWidget:
+        """The popover's content: one labelled row per filter."""
+        form = QWidget()
+        form.setMinimumWidth(300)
+        grid = QGridLayout(form)
+        grid.setContentsMargins(12, 10, 12, 10)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(8)
+        self._person_label = QLabel("Person")
+        self._person_label.setVisible(False)
+        rows = (
+            (QLabel("Source"), self._source_button),
+            (QLabel("Folder"), self._folder),
+            (self._person_label, self._person),
+        )
+        for row, (label, widget) in enumerate(rows):
+            grid.addWidget(label, row, 0)
+            grid.addWidget(widget, row, 1, 1, 3)
+        grid.addWidget(QLabel("Date"), 3, 0)
+        grid.addWidget(self._date_from, 3, 1)
+        grid.addWidget(QLabel("to"), 3, 2)
+        grid.addWidget(self._date_to, 3, 3)
+        grid.addWidget(self._action_checkbox("Only duplicates", self.duplicates_action), 4, 0, 1, 4)
+        grid.addWidget(self._action_checkbox("Only missing", self.missing_action), 5, 0, 1, 4)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(3, 1)
+        return form
+
+    @staticmethod
+    def _action_checkbox(text: str, action: QAction) -> QCheckBox:
+        """A checkbox that shows and sets a checkable action."""
+        box = QCheckBox(text)
+        box.setToolTip(action.statusTip())
+        box.setChecked(action.isChecked())
+        box.toggled.connect(action.setChecked)
+        action.toggled.connect(box.setChecked)
+        return box
+
     def _make_date_edit(self, tooltip: str, unset: str) -> QDateEdit:
         edit = QDateEdit()
         edit.setCalendarPopup(True)
-        edit.setFixedWidth(96)
+        edit.setAccessibleName(tooltip)
         edit.setDisplayFormat("yyyy-MM-dd")
         edit.setMinimumDate(NO_DATE)
         edit.setSpecialValueText(unset)
@@ -350,20 +374,26 @@ class FilterBar(QWidget):
         while self._chip_row.count():
             widget = self._chip_row.takeAt(0).widget()
             if widget is not None and widget is not self._clear:
+                # Hidden first: a chip added just now still has a show queued by the layout,
+                # which would open the orphan as a window of its own.
+                widget.hide()
                 widget.setParent(None)
                 widget.deleteLater()
-        for text, remove in self._active_chips():
+        chips = self._active_chips()
+        for text, remove in chips:
             chip = QPushButton(f"{text}  ✕")
             chip.setObjectName("chip")
             chip.setToolTip("Remove this filter")
+            chip.setAccessibleName(f"Remove filter: {text}")
             chip.setCursor(Qt.CursorShape.PointingHandCursor)
             chip.clicked.connect(remove)
             self._chip_row.addWidget(chip)
         self._chip_row.addStretch(1)
         self._chip_row.addWidget(self._clear)
-        has_chips = self._chip_row.count() > 2
-        self._chips.setVisible(has_chips)
-        self.setVisible(self._shown and (has_chips or self._wrapped))
+        self.setVisible(self._shown and bool(chips))
+        if self._button is not None:
+            self._button.setText(f"Filter ({len(chips)})" if chips else "Filter")
+            self._button.setAccessibleName(self._button.text())  # with the count
 
     def _active_chips(self) -> list[tuple[str, Callable[[], None]]]:
         chips: list[tuple[str, Callable[[], None]]] = []
@@ -417,20 +447,6 @@ class FilterBar(QWidget):
         if current != self._last:
             self._last = current
             self.filterChanged.emit(current)
-
-
-class _Shrinking(QWidget):
-    """A toolbar widget that asks only for its minimum width and takes whatever is left.
-
-    A toolbar hides a widget that doesn't fit at its size hint, so asking for the minimum
-    keeps the controls on screen down to the width where ``FilterBar.fit`` wraps them."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-
-    def sizeHint(self) -> QSize:
-        return self.minimumSizeHint()
 
 
 class _CalendarStart(QObject):
