@@ -167,7 +167,7 @@ class MainWindow(QMainWindow):
             self,
             sources=lambda: [(s.id, s.label) for s in self.sources],
             folders=lambda source_id: db.folder_paths(self.conn, source_id),
-            people=lambda: [(p.id, p.name, p.photo_count) for p in db.list_people(self.conn)],
+            people=self._person_options,
         )
         self.filter_bar.filterChanged.connect(self._on_filter_changed)
         self.activity = Activity(self)
@@ -533,7 +533,8 @@ class MainWindow(QMainWindow):
         photos = self.grid_source.count()
         text = f"{photos:,} photo{'s' if photos != 1 else ''}"
         f = self.current_filter()
-        scope = db.PhotoFilter(album_id=f.album_id, person_id=f.person_id)
+        one_person = f.person_ids if len(f.person_ids) == 1 else frozenset()  # their page
+        scope = db.PhotoFilter(album_id=f.album_id, person_ids=one_person)
         if f != scope:  # filtered within the page: "6 of 10 photos"
             text = f"{photos:,} of {self._count_of(scope):,} photos"
         self.header.set_count(text)
@@ -560,8 +561,7 @@ class MainWindow(QMainWindow):
     def refresh_sidebar(self) -> None:
         """Catch up with edits to people, albums and sources: the person filter, the People
         page, the face groups, the counts and the sidebar highlight."""
-        people = db.list_people(self.conn)
-        self.filter_bar.set_people([(p.id, p.name, p.photo_count) for p in people])
+        self.filter_bar.set_people(self._person_options())
         if self.pages.currentIndex() == PAGE_PEOPLE:
             self.people.refresh_page()
         elif self.pages.currentIndex() == PAGE_ALBUMS:
@@ -569,6 +569,9 @@ class MainWindow(QMainWindow):
         self.face_groups.refresh()
         self._sync_sidebar_selection()
         self._update_header()
+
+    def _person_options(self) -> list[tuple[int, str, int, bool]]:
+        return [(p.id, p.name, p.photo_count, p.hidden) for p in db.list_people(self.conn)]
 
     def _sync_sidebar_selection(self) -> None:
         page = self.pages.currentIndex()
@@ -580,7 +583,7 @@ class MainWindow(QMainWindow):
             self.sidebar.set_current("sources")
         elif page == PAGE_ALBUMS or self.album is not None:
             self.sidebar.set_current("albums")
-        elif self.filter_bar.filter().person_id is not None:
+        elif len(self.filter_bar.filter().person_ids) == 1:
             self.sidebar.set_current("people")
         else:
             self.sidebar.set_current("photos")
@@ -604,7 +607,8 @@ class MainWindow(QMainWindow):
             return
         if self.pages.currentIndex() in OTHER_PAGES:
             self.pages.setCurrentIndex(PAGE_GRID)
-        self.filter_bar.set_filter(replace(self.filter_bar.filter(), person_id=person_id))
+        f = replace(self.filter_bar.filter(), person_ids=frozenset({person_id}))
+        self.filter_bar.set_filter(f)
         self._update_bars()
 
     def _show_person_menu(self, person_id: int, pos) -> None:

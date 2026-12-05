@@ -6,6 +6,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QMessageBox, QPushButton  # noqa: E402
 
 from imagory import db, paths  # noqa: E402
@@ -55,6 +56,10 @@ def open_person(window, tile):
     window.people_page.personRequested.emit(tile.person.id)
 
 
+def chips(bar) -> list[str]:
+    return [b.text() for b in bar.findChildren(QPushButton, "chip")]
+
+
 def wait_loaded(qtbot, window):
     qtbot.waitUntil(lambda: window.grid_source.complete, timeout=10_000)
 
@@ -77,7 +82,7 @@ def test_people_page_lists_people_and_a_tile_filters_grid(window, qtbot):
     open_person(window, tiles[0])
     wait_loaded(qtbot, window)
     assert len(window.photos) == 2
-    assert window.filter_bar.filter().person_id == tiles[0].person.id
+    assert window.filter_bar.filter().person_ids == {tiles[0].person.id}
     assert window.sidebar.rows["people"].isChecked()
     assert window.header.title.text() == "Anna"
     assert window.header.count.text() == "2 photos"
@@ -101,9 +106,9 @@ def test_filter_bar_person_combo_chip_and_clear(window, qtbot):
     bar = window.filter_bar
     combo = bar._person
     assert combo.itemText(0) == "Any person"
-    combo.setCurrentIndex(1)
+    combo.activated.emit(1)  # as a pick in the popover
     wait_loaded(qtbot, window)
-    assert bar.filter().person_id is not None
+    assert bar.filter().person_ids
     assert len(window.photos) == 1
     chips = [b for b in bar.findChildren(QPushButton) if b.objectName() == "chip"]
     assert [c.text() for c in chips] == ["Cleo  ✕"]
@@ -111,8 +116,49 @@ def test_filter_bar_person_combo_chip_and_clear(window, qtbot):
 
     chips[0].click()
     wait_loaded(qtbot, window)
-    assert bar.filter().person_id is None
+    assert not bar.filter().person_ids
     assert len(window.photos) == 6
+
+
+def test_picking_more_people_adds_a_chip_each_and_narrows(window, qtbot):
+    tag(window.conn, "0.jpg", "Anna", "Ben")
+    tag(window.conn, "1.jpg", "Anna")
+    window.refresh_sidebar()
+    bar = window.filter_bar
+    bar._person.activated.emit(1)  # Anna
+    assert bar._person.itemText(0) == "Add another person"
+    assert bar._person.count() == 2  # only Ben is left to add
+    bar._person.activated.emit(1)
+    wait_loaded(qtbot, window)
+    assert len(window.photos) == 1
+    assert chips(bar) == ["Anna  ✕", "Ben  ✕"]
+    assert window.header.title.text() == "All photos"
+    assert window.header.count.text() == "1 of 6 photos"
+
+    bar.findChildren(QPushButton, "chip")[0].click()
+    wait_loaded(qtbot, window)
+    assert chips(bar) == ["Ben  ✕"]
+    assert window.header.title.text() == "Ben"
+
+
+def test_a_search_suggestion_replaces_the_text_with_its_filter(window, qtbot):
+    tag(window.conn, "0.jpg", "Anna")
+    tag(window.conn, "1.jpg", "Annika")
+    window.conn.execute("UPDATE people SET hidden = 1 WHERE name = 'Annika'")
+    window.refresh_sidebar()
+    bar = window.filter_bar
+    bar.search_box.setFocus()
+    qtbot.keyClicks(bar.search_box, "ann")
+    popup = bar.completer.popup()
+    assert popup.isVisible()
+    model = bar.completer.completionModel()
+    assert [model.index(r, 0).data() for r in range(model.rowCount())] == ["Anna  · person"]
+
+    qtbot.keyClick(popup, Qt.Key.Key_Down)
+    qtbot.keyClick(popup, Qt.Key.Key_Return)
+    wait_loaded(qtbot, window)
+    assert bar.search_box.text() == "" and chips(bar) == ["Anna  ✕"]
+    assert len(window.photos) == 1
 
 
 def test_person_filter_drops_when_person_disappears(window, qtbot):
@@ -126,7 +172,7 @@ def test_person_filter_drops_when_person_disappears(window, qtbot):
     window.conn.commit()
     window.refresh_sidebar()
     wait_loaded(qtbot, window)
-    assert window.filter_bar.filter().person_id is None
+    assert not window.filter_bar.filter().person_ids
     assert person_tiles(window) == []
     assert len(window.photos) == 6
 
@@ -151,4 +197,4 @@ def test_photo_matches_rejects_person_filter(window):
 
     photo = window.photos[0]
     assert photo_matches(db.PhotoFilter(), photo)
-    assert not photo_matches(db.PhotoFilter(person_id=1), photo)
+    assert not photo_matches(db.PhotoFilter(person_ids=frozenset({1})), photo)

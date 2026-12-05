@@ -141,7 +141,7 @@ class PhotoFilter:
     has_duplicates: bool = False  # more than one file row
     missing: bool = False  # show only photos whose files are all missing
     album_id: int | None = None  # only photos in this album
-    person_id: int | None = None  # only photos tagged with this person (Takeout, PRD §8.9)
+    person_ids: frozenset[int] = frozenset()  # only photos with every one of these people
 
     @property
     def is_empty(self) -> bool:
@@ -223,11 +223,11 @@ def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
             "EXISTS (SELECT 1 FROM album_photos ap WHERE ap.album_id = ? AND ap.photo_id = p.id)"
         )
         params.append(f.album_id)
-    if f.person_id is not None:
+    for person_id in sorted(f.person_ids):
         where.append(
             "EXISTS (SELECT 1 FROM photo_people pq WHERE pq.person_id = ? AND pq.photo_id = p.id)"
         )
-        params.append(f.person_id)
+        params.append(person_id)
     if f.has_duplicates:
         where.append("EXISTS (SELECT 1 FROM files d WHERE d.photo_id = p.id AND d.id <> f.id)")
 

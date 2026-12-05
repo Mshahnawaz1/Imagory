@@ -75,7 +75,7 @@ def test_rename_onto_an_existing_name_merges_and_follows(window, qtbot, answers)
     window.people.rename_interactive(bo)
     assert names(window) == ["Anna"]
     anna = db.list_people(window.conn)[0]
-    assert window.filter_bar.filter().person_id == anna.id
+    assert window.filter_bar.filter().person_ids == {anna.id}
     assert len(window.photos) == 2
 
 
@@ -91,7 +91,7 @@ def test_person_menu_hide_and_delete(window, qtbot, answers):
     assert [t.person.name for t in window.people_page.hidden.tiles] == ["Bo"]
     shown(window, qtbot, "Anna")
     window.people.delete_interactive(db.list_people(window.conn)[0])
-    assert window.filter_bar.filter().person_id is None
+    assert not window.filter_bar.filter().person_ids
     assert names(window) == ["Bo"]
 
 

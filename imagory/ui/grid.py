@@ -48,7 +48,7 @@ def photo_matches(f: db.PhotoFilter, photo: GridPhoto) -> bool:
     the reload after the scan settles it (people are linked by the scan thread, so a person
     filter rejects rows too).
     """
-    if f.missing or f.has_duplicates or f.album_id is not None or f.person_id is not None:
+    if f.missing or f.has_duplicates or f.album_id is not None or f.person_ids:
         return False
     if f.source_ids and photo.source_id not in f.source_ids:
         return False

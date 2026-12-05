@@ -143,22 +143,32 @@ def ids(conn, f):
 
 def test_person_filter(conn, lib):
     anna = person_id(conn, "Anna")
-    assert ids(conn, PhotoFilter(person_id=anna)) == {lib["a"], lib["b"]}
-    assert ids(conn, PhotoFilter(person_id=anna, missing=True)) == {lib["d"]}
+    assert ids(conn, PhotoFilter(person_ids=frozenset({anna}))) == {lib["a"], lib["b"]}
+    assert ids(conn, PhotoFilter(person_ids=frozenset({anna}), missing=True)) == {lib["d"]}
 
 
 def test_person_filter_combines_with_other_filters(conn, lib):
     anna = person_id(conn, "Anna")
-    assert ids(conn, PhotoFilter(person_id=anna, date_from="2020-08-01")) == {lib["b"]}
-    assert ids(conn, PhotoFilter(person_id=anna, text="trips")) == {lib["a"]}
-    assert ids(conn, PhotoFilter(person_id=anna, text="home")) == {lib["b"]}
+    assert ids(conn, PhotoFilter(person_ids=frozenset({anna}), date_from="2020-08-01")) == {
+        lib["b"]
+    }
+    assert ids(conn, PhotoFilter(person_ids=frozenset({anna}), text="trips")) == {lib["a"]}
+    assert ids(conn, PhotoFilter(person_ids=frozenset({anna}), text="home")) == {lib["b"]}
 
 
 def test_count_months_and_grid_agree(conn, lib):
-    f = PhotoFilter(person_id=person_id(conn, "Bo_b"))
+    f = PhotoFilter(person_ids=frozenset({person_id(conn, "Bo_b")}))
     rows = db.filtered_grid_photos(conn, f)
     assert count(conn, f) == len(rows) == 2
     assert db.filtered_month_counts(conn, f) == [("2021-01", 1), ("2020-08", 1)]
+
+
+def test_several_people_means_photos_with_all_of_them(conn, lib):
+    anna, bob = person_id(conn, "Anna"), person_id(conn, "Bo_b")
+    both = ids(conn, PhotoFilter(person_ids=frozenset({anna, bob})))
+    assert both == ids(conn, PhotoFilter(person_ids=frozenset({anna}))) & ids(
+        conn, PhotoFilter(person_ids=frozenset({bob}))
+    )
 
 
 def test_text_matches_person_names_and_captions(conn, lib):

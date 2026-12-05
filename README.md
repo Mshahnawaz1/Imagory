@@ -51,8 +51,8 @@ each photo was actually taken.
 - **Locations** from the photo's GPS data, shown in the photo's info panel, along with the
   camera, lens and exposure settings when the photo has them.
 - **Duplicates shown once:** the same photo in three backup folders appears a single time.
-- **Search and filter:** by file name, folder, person, or caption, and by date, source,
-  folder, or person.
+- **Search and filter:** by file name, folder, person, or caption, with suggestions of
+  people and folders as you type, and by date, source, folder, or several people at once.
 - **Moved a folder or plugged the drive into a new letter?** Point the source at its new place
   without a full rescan. Photos that go missing are hidden, not forgotten.
 
@@ -217,7 +217,7 @@ tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
    scan runs in the background. You can cancel at any time. The years down the right edge jump
    through your library, and Ctrl+scroll changes the thumbnail size.
 3. **Find photos:** use the search box and the **Filter** button above the grid (source,
-   folder, person, dates, show only duplicates or missing). **People** and **Albums** in the
+   folder, people, dates, show only duplicates or missing). **People** and **Albums** in the
    sidebar have their own pages. Select photos to add them to an album or a person.
 4. **View:** double-click a thumbnail or press Enter. **Left** and **Right** move between
    photos. Esc returns to the grid. The info panel shows the date, place, camera and exposure,

@@ -161,11 +161,11 @@ def test_person_filter_and_text_search(takeout_dir, lib):
     source = db.create_source(conn, str(takeout_dir), "T", "takeout")
     scan(conn, root, source)
     anna = next(p for p in db.list_people(conn) if p.name == "Anna")
-    assert count(conn, db.PhotoFilter(person_id=anna.id)) == 2
+    assert count(conn, db.PhotoFilter(person_ids=frozenset({anna.id}))) == 2
     assert count(conn, db.PhotoFilter(text="chlo")) == 1  # person name
     assert count(conn, db.PhotoFilter(text="beach")) == 2  # caption (+ edited copy)
     assert count(conn, db.PhotoFilter(text="IMG_2")) == 1  # path still works
-    assert count(conn, db.PhotoFilter(text="anna", person_id=anna.id)) == 2
+    assert count(conn, db.PhotoFilter(text="anna", person_ids=frozenset({anna.id}))) == 2
     assert count(conn, db.PhotoFilter(text="nobody")) == 0
 
 

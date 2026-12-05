@@ -5,6 +5,7 @@ while a group step writes its results (``window.people_locked``)."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QAction
@@ -100,8 +101,9 @@ class PeopleController:
         return next((p for p in db.list_people(self.window.conn) if p.id == person_id), None)
 
     def shown_person(self) -> db.Person | None:
-        """The person the grid is filtered to, if any."""
-        return self.person(self.window.filter_bar.filter().person_id)
+        """The person the grid is filtered to, if it is filtered to exactly one."""
+        ids = self.window.filter_bar.filter().person_ids
+        return self.person(next(iter(ids))) if len(ids) == 1 else None
 
     def cover(
         self, person_id: int, faces: Mapping[int, db.FaceCrop] | None = None
@@ -111,7 +113,9 @@ class PeopleController:
         faces = self.window.face_groups.covers() if faces is None else faces
         if person_id in faces:
             return faces[person_id]
-        rows = db.filtered_grid_photos(self.window.conn, db.PhotoFilter(person_id=person_id), 1)
+        rows = db.filtered_grid_photos(
+            self.window.conn, db.PhotoFilter(person_ids=frozenset({person_id})), 1
+        )
         return rows[0] if rows else None
 
     def with_covers(self) -> list[tuple[db.Person, db.FaceCrop | db.GridPhoto | None]]:
@@ -254,8 +258,12 @@ class PeopleController:
         ):
             return
         db.merge_people(self.window.conn, person.id, target.id)
-        if self.window.filter_bar.filter().person_id == person.id:
+        shown = self.window.filter_bar.filter()
+        if shown.person_ids == {person.id}:
             self.window.show_person(target.id)
+        elif person.id in shown.person_ids:
+            ids = shown.person_ids - {person.id} | {target.id}
+            self.window.filter_bar.set_filter(replace(shown, person_ids=ids))
         self.changed()
 
     def toggle_hidden(self, person: db.Person) -> None:
