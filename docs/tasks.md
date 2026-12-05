@@ -58,11 +58,11 @@ The extension is released apart from the app, under its own tag, and must be pub
 
 ## UI revamp (0.4.0, `docs/ui-revamp.md`)
 
-Redesign of the window, navigation, grid and pages (decided with the author on 2026-12-03). All waves are built on `feat/ui-revamp`; it is **not yet merged** into `release/v0.4.0` (author, 2026-12-04). The agent breakdown and status are in `docs/ui-revamp-todo.md`.
+Redesign of the window, navigation, grid and pages (decided with the author on 2026-12-03). All waves were built on `feat/ui-revamp` and merged into `release/v0.4.0` on 2026-12-05. The agent breakdown is in `docs/archive/ui-revamp-todo.md`.
 
 - [x] Plan and HTML mock-up reviewed by the author (2026-12-03)
 - [x] Waves 1–5 merged into `feat/ui-revamp`, docs updated (2026-12-04)
-- [ ] Author review of the final screenshots, then merge into `release/v0.4.0` and move the todo to `docs/archive/`
+- [x] Merged into `release/v0.4.0` at the author's request (2026-12-05, `991d046`); todo moved to `docs/archive/`
 - [ ] Windows checks (real display): rendering in both themes, display scaling at 125–200 % with each interface size, bundled fonts and icons in the packaged `.exe`
 - [ ] Windows checks: Tab through every page (dashed ring on primary buttons), the Filter popover by keyboard and mouse, the Review suggestions dialog
 - [ ] Windows: re-measure the grid at 100,000 photos (scroll, resize with large thumbnails, a running scan)
@@ -74,7 +74,7 @@ Steps in order, on `release/v0.4.0`. Notes: `docs/changelog/v0.4.0.md`.
 - [ ] All Windows checks above done, or listed as known limits in the notes
 - [x] `feat/faces` merged into `release/v0.4.0` (after phase 6), full tests pass
 - [ ] `faces-v0.1.0` published (see above)
-- [ ] Bump the version to 0.4.0 in `pyproject.toml` and `imagory/__init__.py`
+- [x] Bump the version to 0.4.0 in `pyproject.toml` and `imagory/__init__.py` (`76b9038`)
 - [ ] Check every bullet in `docs/changelog/v0.4.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
 - [ ] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.4.0.md` entry (the notes without hashes), and the site docs
 - [ ] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both
