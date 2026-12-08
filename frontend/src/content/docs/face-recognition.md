@@ -32,7 +32,7 @@ In the same dialog, **Verify** checks that every installed file is as it was. **
 
 1. In **Settings › Face recognition**, pick a **Source**, then click **Find faces**. Imagory looks at one source at a time, so pick another source and run again to cover it.
 2. Imagory shows how many photos of that source it will look at and about how long that may take. The bottom of the sidebar shows progress, and the button changes to **Pause**.
-3. Click **Pause** to stop. **Find faces** carries on where it stopped. If you close Imagory during a run, the photos it was working on are done again next time.
+3. Click **Pause** to stop, then **Resume** to carry on from the last saved batch. Imagory retries any unfinished photos, including after you close and reopen the app.
 4. When all of the source's photos are done, Imagory sorts the faces of the whole library into groups. This takes a short while.
 
 Some things to know:
@@ -77,7 +77,7 @@ Open a photo and press **F**, or click the **Faces** button, to draw a box aroun
 
 ## Re-group and delete
 
-- **Re-group** (in **Settings › Face recognition**, after the first run) sorts the unnamed faces into groups afresh. Names you gave stay.
+- **Re-group** (in **Settings › Face recognition**, after the first run) sorts the faces already found across your library, including after you merge people from different sources. Faces you confirmed keep their names.
 - **Delete all face data…** removes every face Imagory found and the small face pictures it made. Your photos stay, and so do people that came from Takeout or that you added yourself. People found only through faces are deleted too, and the confirmation lists their names first.
 
 ## Privacy and safety

@@ -250,7 +250,7 @@ def test_re_group_starts_a_run_that_re_groups(qtbot, dialog, fake, window, monke
     started = []
     monkeypatch.setattr(window.faces, "start", lambda *a, **kw: started.append((a, kw)))
     dialog.regroup_button.click()
-    assert started == [((dialog.source_id,), {"regroup": True})]
+    assert started == [((), {"regroup": True})]
 
 
 def test_find_faces_runs_on_the_picked_source(qtbot, dialog, fake, window, monkeypatch):

@@ -158,7 +158,7 @@ class FacesSection(QWidget):
         self.delete_button = QPushButton("Delete all face data…", self)
         self.find_button.clicked.connect(self.find_or_pause)
         self.retry_button.clicked.connect(lambda: faces.retry_failed(self.source_id))
-        self.regroup_button.clicked.connect(lambda: faces.start(self.source_id, regroup=True))
+        self.regroup_button.clicked.connect(lambda: faces.start(regroup=True))
         self.low_impact.toggled.connect(faces.set_low_impact)
         self.delete_button.clicked.connect(self.delete_face_data)
         faces.changed.connect(self._on_run_changed)
@@ -286,21 +286,23 @@ class FacesSection(QWidget):
         pausing = running and self.faces.thread.pause_requested
         grouping = running and self.faces.grouping  # a group step can't be paused
         has_source = self.source_id is not None
+        can_resume = has_source and self.source_id == self.faces.paused_source_id
         self.source_box.setEnabled(idle and not running)
-        text = "Pause" if running else "Find faces"
-        if grouping or pausing:
-            text = "Grouping…" if grouping else "Pausing…"
+        if running:
+            text = "Grouping…" if grouping else "Pausing…" if pausing else "Pause"
+        else:
+            text = "Resume" if can_resume else "Find faces"
         self.find_button.setText(text)
         self.find_button.setEnabled(
-            idle and not pausing and not grouping and (running or (blocked is None and has_source))
+            not pausing and not grouping and (running or (idle and blocked is None and has_source))
         )
-        can_change = idle and not running and blocked is None and has_source
+        can_change = idle and not running and blocked is None
         errors = self._counts.errors if self._counts is not None else 0
         self.retry_button.setVisible(self.find_button.isVisibleTo(self) and errors > 0)
-        self.retry_button.setEnabled(can_change)
+        self.retry_button.setEnabled(can_change and has_source)
         self.regroup_button.setEnabled(can_change)
         self.low_impact.setEnabled(not running)  # a run keeps its thread count
-        self.delete_button.setEnabled(can_change)
+        self.delete_button.setEnabled(can_change and has_source)
         self._show_counts_text(blocked)
 
     def _start(self, work: Callable[[], object], message: str, on_done: Callable) -> None:

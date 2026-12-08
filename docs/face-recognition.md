@@ -85,7 +85,7 @@ Phase 1 adds editing to the existing People section (see [Phase 1](#phase-1-edit
 ### First run
 
 - **Find faces** starts a background face run. The status bar shows progress ("Finding faces: 3,214 of 12,000 photos") with **Pause**.
-- Pause stops the run after the batch in progress; **Find faces** later resumes where it stopped, because each finished photo is committed.
+- Pause gives the batch in progress a moment to finish. If the helper is still busy, Imagory stops it. **Resume** starts from the last saved batch and retries any unfinished photos.
 - When detection is done, clustering runs (seconds to a couple of minutes), then the People section shows **Unnamed groups**.
 - Closing the app during a run stops the helper at once; the batch it was working on is not saved and the next run does it again (changed 2026-11-28, so closing never waits).
 
@@ -165,7 +165,7 @@ ui/people_view.py    unnamed groups, person faces
 - **What stays usable during a face run (agreed):**
   - Album edits: allowed. They are tiny transactions on `album_photos` and `albums`; SQLite serialises them against the face thread's batch commits.
   - People edits: allowed during detection, which writes only `faces` and `face_scans`. Blocked only during the short apply step after clustering, when assignments and `photo_people` face links are written.
-  - **Scan:** clicking it pauses the face run (the current batch finishes and commits), starts the scan once the face thread has stopped (so the two never write at the same time), and then resumes the face run by itself (same source), now including the new photos. The user never has to press Pause first; a run the user had paused stays paused.
+  - **Scan:** clicking it pauses the face run, starts the scan once the face thread has stopped, and then resumes the face run by itself on the same source, including any new photos. A run the user had paused stays paused.
   - Cleanup: needs the face run paused, and a face run can't start during cleanup.
 - **Helper:** one process. Inside, a small decode thread pool (Pillow decoding releases the GIL) feeds the model; ONNX Runtime uses its own intra-op threads. Decoding is the largest single cost per photo, so the pool matters more than model threads. One process uses about 500 MB. Default thread count is CPU count minus one, or half with **Low impact** chosen in the dialog, passed as the helper's `--threads N` option when a run starts. The helper sets its own priority to below normal.
 - The helper **never opens the database.** It receives absolute file paths and, for clustering, embeddings over the pipe, and returns plain results.
@@ -189,7 +189,7 @@ Each message is one line of UTF-8 JSON. Embeddings are base64 of little-endian f
 
 - Versioned: the app refuses a helper whose protocol range doesn't include its own, and says which version to download.
 - Batches of 32 photos, one with the helper at a time. Queuing a second one deadlocked on Windows: the app blocked writing it while the helper blocked writing its reply into a 4 KB pipe (changed 2026-12-05).
-- **No cancel message (2026-11-28):** Pause stops sending batches; what is in flight finishes and is committed. Closing the app kills the helper, and the next run redoes the uncommitted batch. `progress` and `log` messages were dropped too: the app counts finished batches, and the helper logs to stderr.
+- **Pause:** the app stops sending batches and gives the helper a short time to finish the current one before stopping it. Closing the app stops the helper immediately. The next run redoes any uncommitted batch. The app counts finished batches, and the helper logs to stderr.
 - Message types live in `imagory/faces/protocol.py`, the shared crop rule in `imagory/faces/crops.py`; the helper bundles both (one copy each).
 - One bad image returns an error for that item, is logged and counted, and never stops the run (CLAUDE.md rule). Its photo is recorded as `error` so it is not retried on every run; **Retry failed** in the dialog clears those.
 - If the helper exits unexpectedly, the in-flight batch is not committed, the run ends with an error message, and the next run redoes that batch.
@@ -225,7 +225,7 @@ Each message is one line of UTF-8 JSON. Embeddings are base64 of little-endian f
 
 ### Clustering
 
-- Runs in the helper after a detection run (and after **Re-group** in the dialog). The app streams the active model's embeddings to it. At 100,000 photos with about 2 faces each that is about 100 MB over the pipe, a few seconds.
+- Runs in the helper after a detection run. **Re-group** in Settings runs this step directly on the faces already found across the library. The app streams the active model's embeddings to the helper. At 100,000 photos with about 2 faces each that is about 100 MB over the pipe, a few seconds.
 - **Constraints first:** faces the user confirmed for a person stay with that person. Rejections (face × person) are never broken. Clustering only places faces that have no confirmed person.
 - **Step 1, join known people:** each unconfirmed face is compared with each person's confirmed faces (mean of the top 3 cosine similarities, against at most 50 confirmed faces per person, the best quality ones, chosen by the app). At or above the **join threshold** it is assigned to that person as `auto`. Between the join and the **suggest threshold** it can be offered in **Review suggestions**, which ranks the candidates on demand with the helper's `similar` (agreed 2026-11-28: always fresh, no stored suggestions).
 - **Step 2, group the rest:** build an exact k-nearest-neighbour graph (k = 10, 1,024 × 1,024 blocks of matrix products in NumPy, upper triangle only, discarding hits that can't beat a face's current k-th best), keep edges above the group threshold, then run damped Chinese Whispers with a fixed seed. Measured: 200,000 faces in about 95 s with a 429 MB peak on the author's Ryzen 3 5300U under load. Groups get stable keys: after a re-group, an old group's key goes to the new group holding more than half of its faces (largest overlaps first, one key per group); other groups get new keys. In the spike, 10% new faces changed no keys. The helper stays stateless: the app sends each face's current group and works out the keys itself (`faces/assign.py`), so a hidden or rejected group keeps its state. Groups of one face get no group row.

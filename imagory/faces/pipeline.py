@@ -45,7 +45,8 @@ def run_detection(
     committing each batch,
     and record the run in ``face_runs``. When ``should_stop`` turns true, send no further
     batch and return ``stopped=True``. A ``HelperError`` propagates with the batch in flight
-    unsaved; the next run does it again.
+    unsaved; the next run does it again. If stopped while waiting for the helper, its
+    interrupted batch is also left for the next run.
 
     One batch is with the helper at a time. Queuing a second one deadlocks: the app blocks
     writing it while the helper blocks writing a reply larger than the pipe (4 KB on
@@ -54,12 +55,10 @@ def run_detection(
     counts = db.face_counts(conn, model_id, source_id)
     on_progress(counts)
     photos = faces = errors = 0
-    stopped = False
     status = "failed"
     try:
         for request in _batches(conn, model_id, crops_dir, max_edge, source_id):
             if should_stop():
-                stopped = True
                 break
             helper.send(request)
             reply = _receive(helper, request)
@@ -77,7 +76,11 @@ def run_detection(
                 faces=counts.faces + found,
             )
             on_progress(counts)
-        status = "stopped" if stopped else "done"
+        status = "stopped" if should_stop() else "done"
+    except client.HelperError:
+        if not should_stop():
+            raise
+        status = "stopped"
     finally:
         db.finish_face_run(conn, run_id, status, photos, faces, errors)
         log.info(
@@ -88,7 +91,7 @@ def run_detection(
             faces,
             errors,
         )
-    return RunResult(photos, faces, errors, stopped)
+    return RunResult(photos, faces, errors, status == "stopped")
 
 
 def _batches(

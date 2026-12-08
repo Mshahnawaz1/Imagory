@@ -4,6 +4,7 @@ Run as ``python fake_faces_helper.py [mode] [--threads N]``; hello reports N (de
 Modes: ``ok`` (default), ``old`` (answers with a protocol range the app doesn't speak),
 ``silent`` (exits without answering), ``garbage`` (answers with a line that isn't JSON),
 ``crash-after-<n>`` (exits with code 4 on the n-th ``detect`` without answering it),
+``hang-on-hello`` and ``hang-after-2`` (stop answering at hello or the second batch),
 ``crash-on-cluster`` (exits with code 5 on the ``FacesEnd`` of a ``cluster`` without answering).
 
 ``cluster`` and ``similar`` follow the rules in ``protocol.py``, with cosine as the dot product of
@@ -24,6 +25,7 @@ import random
 import re
 import struct
 import sys
+import time
 from pathlib import Path
 
 from PIL import Image
@@ -53,6 +55,12 @@ def main(mode: str, threads: int) -> int:
         request = protocol.decode_request(line)
         if isinstance(request, protocol.Bye):
             return 0
+        if (mode == "hang-on-hello" and isinstance(request, protocol.Hello)) or (
+            mode == "hang-after-2" and isinstance(request, protocol.Detect) and detects == 1
+        ):
+            print(f"{mode}: waiting", file=sys.stderr, flush=True)
+            time.sleep(60)
+            return 6
         if mode == "garbage":
             sys.stdout.write("not json\n")
         elif isinstance(request, protocol.Detect):

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 from imagory.faces.protocol import (
@@ -48,11 +49,19 @@ def hello(command: list[str], timeout: float = 15.0) -> HelloReply:
 class Helper:
     """A helper running for one face run. Used from one thread; ``kill`` may come from another."""
 
-    def __init__(self, command: list[str], log_path: Path) -> None:
+    def __init__(
+        self,
+        command: list[str],
+        log_path: Path,
+        *,
+        on_started: Callable[[Helper], None] | None = None,
+    ) -> None:
         """Start the helper, sending its stderr to ``log_path``, and shake hands."""
         with log_path.open("ab") as log:
             self._process = _start(command, stderr=log)
         try:
+            if on_started is not None:
+                on_started(self)
             self.info = _check_hello(self._exchange(Hello(PROTOCOL_VERSION)))
         except HelperError:
             self.kill()
@@ -67,7 +76,10 @@ class Helper:
 
     def receive(self) -> Reply:
         """Wait for the next reply; raise HelperError if the helper stops or breaks the protocol."""
-        line = self._process.stdout.readline()
+        try:
+            line = self._process.stdout.readline()
+        except OSError as exc:
+            raise HelperError(f"The face recognition program stopped: {exc}") from exc
         if not line:
             # The helper closed its output; give it a moment to report why.
             with contextlib.suppress(subprocess.TimeoutExpired):

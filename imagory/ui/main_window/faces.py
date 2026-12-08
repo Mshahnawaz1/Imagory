@@ -61,7 +61,7 @@ class FacesController(QObject):
         self.grouping = False  # the running run has reached its group step
         self._applying = False
         self.source_id: int | None = None  # the source of the running or last run
-        self._regroup = False  # the run ends with a full re-group
+        self.paused_source_id: int | None = None
         self._resume = False  # resume the run once the scan that paused it has ended
         self._then: Callable[[], None] | None = None  # the scan waiting for the run to stop
         self.section: FacesSection | None = None  # the Face recognition card's body
@@ -125,11 +125,11 @@ class FacesController(QObject):
 
     # --- runs ---------------------------------------------------------------------------
 
-    def start(self, source_id: int, *, regroup: bool = False) -> None:
-        """Start a run for the photos of one source that the model hasn't looked at yet, then
-        group the faces of the whole library; ``regroup`` makes that a full re-group
-        (Re-group)."""
+    def start(self, source_id: int | None = None, *, regroup: bool = False) -> None:
+        """Find faces in one source, or explicitly re-group faces across the library."""
         if self.running or self.window.closing or self.blocked_reason() is not None:
+            return
+        if not regroup and source_id is None:
             return
         ready = self.ready()
         if ready is None:
@@ -156,14 +156,15 @@ class FacesController(QObject):
         thread.failed.connect(self._on_failed)
         thread.finished.connect(self._on_thread_finished)
         self.thread = thread
-        self.source_id = source_id
-        self._regroup = regroup
+        self.grouping = regroup
+        if not regroup:
+            self.source_id = source_id
         self.counts = None
         self.window.activity.start(
             "faces",
-            "Finding faces",
-            "Finding faces: starting…",
-            cancel=self.pause,
+            "Grouping faces" if regroup else "Finding faces",
+            "Grouping faces…" if regroup else "Finding faces: starting…",
+            cancel=None if regroup else self.pause,
             cancel_tip="Pause finding faces",
             summary=self.show_section,
         )
@@ -181,26 +182,23 @@ class FacesController(QObject):
             db.clear_face_errors(self.window.conn, ready[1], source_id)
         self.start(source_id)
 
-    def pause(self) -> None:
-        """Stop after the current photos. A group step that has started isn't stopped."""
-        if self.grouping:
-            return
-        if self.thread is not None and not self.thread.pause_requested:
-            self.thread.pause()
-            self.window.activity.set_cancel_enabled("faces", False)
-            self._show("Finding faces: pausing after the current photos…")
-            self.changed.emit()
+    def pause(self) -> bool:
+        """Request a pause and report whether the worker accepted it."""
+        if self.thread is None or not self.thread.pause():
+            return False
+        self.window.activity.set_cancel_enabled("faces", False)
+        self._show("Finding faces: pausing…")
+        self.changed.emit()
+        return True
 
     def pause_for_scan(self, then: Callable[[], None]) -> None:
         """Pause the run, call ``then`` (the scan) once it has stopped, and resume the run
         after that scan, unless the user had paused it already."""
         assert self.thread is not None
         self._then = then
-        if self.grouping:  # detection is done; the scan starts once the step ends
-            return
-        self._resume = not self.thread.pause_requested
-        self.pause()
-        self._show("Finding faces: pausing for the scan…")
+        self._resume = self.pause()
+        if self._resume:
+            self._show("Finding faces: pausing for the scan…")
 
     def after_scan(self) -> None:
         """After every scan: resume the run it paused."""
@@ -210,7 +208,7 @@ class FacesController(QObject):
             return
         resume, self._resume = self._resume, False
         if resume and self.source_id is not None:
-            self.start(self.source_id, regroup=self._regroup)
+            self.start(self.source_id)
 
     def face_only_people(self) -> list[str]:
         """The names Delete all face data would delete with the faces."""
@@ -218,6 +216,7 @@ class FacesController(QObject):
 
     def after_delete(self) -> None:
         """Delete all face data has run: show the people that are left."""
+        self.paused_source_id = None
         self.window.refresh_sidebar()
         self.window.reload_grid()
 
@@ -237,23 +236,26 @@ class FacesController(QObject):
 
     def _on_progress(self, counts: db.FaceCounts) -> None:
         self.counts = counts
-        self.window.activity.update("faces", counts.done + counts.errors, max(1, counts.photos))
+        self.window.activity.update("faces", counts.done + counts.errors, counts.photos)
         if self.thread is not None and not self.thread.pause_requested:
             self._show(f"Finding faces: {progress_text(counts)}")
         self.progressed.emit(counts)
 
     def _on_succeeded(self, result: pipeline.RunResult) -> None:
-        if not result.stopped:
+        if result.stopped:
+            self.paused_source_id = self.source_id
+        else:
+            if self.paused_source_id == self.source_id:
+                self.paused_source_id = None
             db.set_setting(self.window.conn, FIRST_RUN_DONE, "1")
         if self.window.closing or self._then is not None:
             return  # the scan that paused it reports instead
         counts = self.counts
-        # A pause during the last batch leaves nothing to detect but still skips grouping.
-        if result.stopped or self.thread.pause_requested:
+        if result.stopped:
             text = "Finding faces paused"
             if counts is not None:
                 text += f" at {progress_text(counts)}"
-            text += ". Find faces (Settings › Face recognition) carries on."
+            text += ". Select Resume in Settings › Face recognition to carry on."
         else:
             text = "Finding faces done."
             if counts is not None:

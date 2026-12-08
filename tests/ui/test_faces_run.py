@@ -3,6 +3,7 @@ dialog, Pause and resume, Retry failed, Low impact, Scan during a run, cleanup e
 the group step and its people lock, Re-group, Review suggestions'
 ranking, Delete all face data, and closing mid-run (offscreen Qt)."""
 
+import json
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -155,7 +156,7 @@ def pause_when_done(win, done: int) -> None:
     pause lands at a known point however fast the helper is."""
 
     def check(c):
-        if c.done >= done:
+        if c.done + c.errors >= done:
             win.faces.thread.pause()
 
     win.faces.thread.progressed.connect(check, Qt.ConnectionType.DirectConnection)
@@ -218,14 +219,44 @@ def test_pause_then_find_faces_resumes(window, qtbot):
     assert run_statuses(window, "group") == ["done"]
 
 
-def test_a_pause_during_the_last_batch_says_it_paused(window, monkeypatch):
-    class Paused:
-        pause_requested = True
+@pytest.mark.parametrize(("mode", "saved"), [("hang-on-hello", 0), ("hang-after-2", 2)])
+def test_pause_recovers_from_a_stalled_helper(window, dialog, qtbot, monkeypatch, mode, saved):
+    monkeypatch.setattr(extension, "helper_command", lambda _inst: command(mode))
+    monkeypatch.setattr(faces_thread, "PAUSE_GRACE_SECONDS", 0.1)
+    dialog.find_button.click()
+    wait_for_stalled_helper(window, qtbot, mode)
 
-    with monkeypatch.context() as patch:  # undone before the window closes
-        patch.setattr(window.faces, "thread", Paused())
-        window.faces._on_succeeded(pipeline.RunResult(photos=1, faces=0, errors=0, stopped=False))
+    dialog.find_button.click()
+    wait_run(window, qtbot)
+    qtbot.waitUntil(dialog.find_button.isEnabled)
+    assert dialog.find_button.text() == "Resume"
     assert "Finding faces paused" in window.activity.message()
+    assert counts(window).done + counts(window).errors == saved
+    assert run_statuses(window, "detect") == (["stopped"] if saved else [])
+    assert run_statuses(window, "group") == []
+
+    monkeypatch.setattr(extension, "helper_command", lambda _inst: command("ok"))
+    dialog.find_button.click()
+    wait_run(window, qtbot)
+    assert counts(window).done + counts(window).errors == PHOTOS
+    assert run_statuses(window, "group") == ["done"]
+
+
+def wait_for_stalled_helper(window, qtbot, mode):
+    log = paths.logs_dir(window.library_root) / faces_thread.HELPER_LOG
+    qtbot.waitUntil(lambda: log.exists() and f"{mode}: waiting" in log.read_text(), timeout=WAIT)
+
+
+def test_a_pause_during_the_last_batch_says_it_paused(window, dialog, qtbot):
+    dialog.find_button.click()
+    pause_when_done(window, PHOTOS)
+    wait_run(window, qtbot)
+    assert "Finding faces paused" in window.activity.message()
+    assert run_statuses(window, "group") == []
+    qtbot.waitUntil(dialog.find_button.isEnabled)
+    dialog.find_button.click()
+    wait_run(window, qtbot)
+    assert run_statuses(window, "group") == ["done"]
 
 
 def test_a_big_helper_log_is_moved_aside(tmp_path, monkeypatch):
@@ -386,16 +417,15 @@ def test_delete_is_not_offered_during_a_run(window, dialog, qtbot):
     wait_run(window, qtbot)
 
 
-def test_closing_mid_run_stops_cleanly(window, qtbot, boxes):
+def test_closing_mid_run_stops_cleanly(window, qtbot, boxes, monkeypatch):
+    monkeypatch.setattr(extension, "helper_command", lambda _inst: command("hang-after-2"))
     window.faces.start(source(window))
     thread = window.faces.thread
+    wait_for_stalled_helper(window, qtbot, "hang-after-2")
     window.close()
     assert thread.isFinished()
     assert boxes["warning"] == []
-    assert window.conn.execute("SELECT status FROM face_runs").fetchone()[0] in (
-        "failed",
-        "stopped",
-    )
+    assert run_statuses(window, "detect") == ["stopped"]
 
 
 def test_a_helper_that_fails_is_reported(window, qtbot, boxes, monkeypatch):
@@ -452,10 +482,49 @@ def test_re_group_from_the_dialog(window, dialog, qtbot):
 
     dialog.regroup_button.click()
     assert window.faces.running and not dialog.regroup_button.isEnabled()
+    assert window.faces.grouping and window.activity.detail("faces") == "Grouping faces…"
+    assert window.activity.percent.isHidden()
     wait_run(window, qtbot)
     # Nothing grew, so only the button makes this a full re-group; the group keeps its id.
     assert run_statuses(window, "group") == ["done", "done"]
+    assert run_statuses(window, "detect") == ["done"]
     assert [g.id for g in db.list_face_groups(window.conn, MODEL)] == [group.id]
+
+
+def test_re_group_after_merging_local_faces_into_takeout(window, dialog, qtbot, tmp_path):
+    takeout_dir = tmp_path / "Takeout"
+    image = takeout_dir / "person-1-takeout.jpg"
+    make_image(image, color=(10, 20, 30))
+    image.with_suffix(".jpg.json").write_text(
+        json.dumps({"title": image.name, "people": [{"name": "Ana Takeout"}]}), encoding="utf-8"
+    )
+    before = snapshot(takeout_dir)
+    local_id = source(window)
+    takeout = window.source_actions.add_source(takeout_dir, source_type="takeout")
+    wait_scan(window, qtbot)
+    window.faces.start(local_id)
+    wait_run(window, qtbot)
+
+    conn = window.conn
+    (ana,) = db.list_people(conn)
+    assert ana.name == "Ana Takeout"
+    local_person = db.find_or_create_person(conn, "Ana Local")
+    (group,) = db.list_face_groups(conn, MODEL)
+    db.confirm_faces(conn, local_person, [group.cover.face_id])
+    db.merge_people(conn, local_person, ana.id)
+
+    qtbot.waitUntil(lambda: not dialog.busy)
+    dialog.source_box.setCurrentIndex(dialog.source_box.findData(takeout.id))
+    qtbot.waitUntil(dialog.regroup_button.isEnabled)
+    dialog.regroup_button.click()
+    wait_run(window, qtbot)
+
+    assert run_statuses(window, "group") == ["done", "done"]
+    assert run_statuses(window, "detect") == ["done"]
+    assert db.face_counts(conn, MODEL, takeout.id) == db.FaceCounts(1, 0, 0, 0)
+    assignments = [face.assignment for face in db.person_faces(conn, ana.id, MODEL)]
+    assert sorted(assignments) == ["auto", "auto", "confirmed"]
+    assert_unchanged(takeout_dir, before)
 
 
 def test_a_later_run_joins_new_faces(window, photos, before, qtbot):

@@ -3,9 +3,9 @@ group step and is the only writer of face data while it does (docs/face-recognit
 "Process and threads"); the thread that ranks Review suggestions, which writes nothing; and
 the slow reads and deletes the Face recognition dialog runs on its own worker.
 
-Pause lets the batch in progress finish and be committed, and skips the group step. Closing
-the app kills the helper instead; the batch or group step in flight is lost and the next run
-does it again.
+Pause gives the batch in progress time to finish and skips the group step. If the helper
+doesn't answer promptly, or the app closes, the helper is stopped. The next run retries
+any unfinished work.
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ import logging
 import os
 import shutil
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal
@@ -30,6 +31,7 @@ log = logging.getLogger(__name__)
 MAX_EDGE = 1024
 HELPER_LOG = "faces-helper.log"
 HELPER_LOG_MAX = 1_000_000  # bytes; a bigger log is moved aside before the next helper
+PAUSE_GRACE_SECONDS = 3.0
 
 # Settings
 ACTIVE_MODEL = "faces.active_model"  # the model the library's face data comes from
@@ -70,14 +72,19 @@ def delete_all_face_data(library_root: Path) -> list[str]:
     return names
 
 
-def _start_helper(library_root: Path, command: list[str]) -> client.Helper:
+def _start_helper(
+    library_root: Path,
+    command: list[str],
+    *,
+    on_started: Callable[[client.Helper], None] | None = None,
+) -> client.Helper:
     logs = paths.logs_dir(library_root)
     logs.mkdir(parents=True, exist_ok=True)
     log_file = logs / HELPER_LOG
     with contextlib.suppress(OSError):  # no log yet, or another helper holds it (Windows)
         if log_file.stat().st_size > HELPER_LOG_MAX:
             log_file.replace(log_file.with_name(f"{HELPER_LOG}.1"))
-    return client.Helper(command, log_file)
+    return client.Helper(command, log_file, on_started=on_started)
 
 
 class FacesThread(QThread):
@@ -95,14 +102,13 @@ class FacesThread(QThread):
         library_root: Path,
         command: list[str],
         model_id: str,
-        source_id: int,
+        source_id: int | None,
         threads: int,
         thresholds: Mapping[str, float],
         regroup: bool = False,
         parent=None,
     ) -> None:
-        """Detection covers one source; the group step covers the whole library.
-        ``regroup`` makes the group step a full re-group."""
+        """Detection covers one source. A manual re-group skips detection."""
         super().__init__(parent)
         self._root = library_root
         self.command = [*command, "--threads", str(threads)]
@@ -110,13 +116,24 @@ class FacesThread(QThread):
         self.source_id = source_id
         self.thresholds = thresholds
         self.regroup = regroup
+        self._lock = threading.Lock()
         self._stop = threading.Event()
+        self._grouping = regroup
+        self._pause_timer: threading.Timer | None = None
+        self._interrupt = False
         self._killed = False
         self._helper: client.Helper | None = None
 
-    def pause(self) -> None:
-        """Stop after the batch in progress, which is committed."""
-        self._stop.set()
+    def pause(self) -> bool:
+        """Request a pause during detection, with a deadline for the in-flight batch."""
+        with self._lock:
+            if self._grouping or self._interrupt or self._stop.is_set():
+                return False
+            self._stop.set()
+            timer = threading.Timer(PAUSE_GRACE_SECONDS, self._interrupt_helper)
+            self._pause_timer = timer
+            timer.start()
+            return True
 
     @property
     def pause_requested(self) -> bool:
@@ -126,21 +143,38 @@ class FacesThread(QThread):
         """Stop now (the app is closing): kill the helper, losing the batch in flight."""
         self._killed = True
         self._stop.set()
-        helper = self._helper
+        self._interrupt_helper()
+
+    def _interrupt_helper(self) -> None:
+        with self._lock:
+            self._interrupt = True
+            helper = self._helper
         if helper is not None:
             helper.kill()
 
+    def _helper_started(self, helper: client.Helper) -> None:
+        with self._lock:
+            self._helper = helper
+            interrupted = self._interrupt
+        if interrupted:
+            helper.kill()
+
     def run(self) -> None:
-        conn = db.connect(paths.db_path(self._root))  # sqlite connections belong to one thread
         try:
-            self._helper = _start_helper(self._root, self.command)
+            conn = db.connect(paths.db_path(self._root))  # connections belong to one thread
             try:
-                self._run(conn, self._helper)
+                helper = _start_helper(self._root, self.command, on_started=self._helper_started)
+                try:
+                    self._run(conn, helper)
+                finally:
+                    helper.close()
             finally:
-                self._helper.close()
+                conn.close()
         except client.HelperError as exc:
             if self._killed:  # the app killed it on close: an expected stop
                 log.info("Face run stopped: the app is closing")
+            elif self.pause_requested:
+                self.succeeded.emit(pipeline.RunResult(0, 0, 0, stopped=True))
             else:
                 log.warning("Face run failed: %s", exc)
                 self.failed.emit(str(exc))
@@ -148,22 +182,36 @@ class FacesThread(QThread):
             log.exception("Face run failed")
             self.failed.emit(str(exc) or exc.__class__.__name__)
         finally:
-            conn.close()
+            with self._lock:
+                self._interrupt = True
+                self._helper = None
+                timer = self._pause_timer
+            if timer is not None:
+                timer.cancel()
+                timer.join()
 
     def _run(self, conn, helper: client.Helper) -> None:
-        result = pipeline.run_detection(
-            conn,
-            helper,
-            self.model_id,
-            paths.face_crops_dir(self._root),
-            MAX_EDGE,
-            self._stop.is_set,
-            self.progressed.emit,
-            self.source_id,
-        )
-        self.succeeded.emit(result)
-        # A pause asked for during the last batch counts too: the user (or a scan) is waiting.
-        if self._stop.is_set():
+        if not self.regroup:
+            result = pipeline.run_detection(
+                conn,
+                helper,
+                self.model_id,
+                paths.face_crops_dir(self._root),
+                MAX_EDGE,
+                self._stop.is_set,
+                self.progressed.emit,
+                self.source_id,
+            )
+            with self._lock:
+                # Once grouping begins, Pause can't interrupt the grouping transaction.
+                paused = self._stop.is_set()
+                self._grouping = not paused
+            if self._killed:
+                return
+            self.succeeded.emit(replace(result, stopped=paused))
+            if paused:
+                return
+        elif self._stop.is_set():
             return
         self.grouping.emit()
         self.grouped.emit(
