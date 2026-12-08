@@ -432,6 +432,41 @@ def test_review_faces_sends_references_and_unrejected_free_faces(conn):
     assert [(f.face_id, f.person_id) for f in sent] == [(ref, ana), (free, None)]
 
 
+def test_review_only_targets_visible_people_with_confirmed_faces(conn):
+    ana = person(conn, "Ana")
+    ref, _free = face_photos(conn, 2)
+    group_step(conn, regroup=True, joins=((ref, ana),))
+    assert db.review_faces(conn, ana, FACE_MODEL) == []
+    db.confirm_faces(conn, ana, [ref])
+    db.set_person_hidden(conn, ana, True)
+    assert db.review_faces(conn, ana, FACE_MODEL) == []
+
+
+def test_review_omits_hidden_groups_and_groups_rejected_for_the_person(conn):
+    ana = person(conn, "Ana")
+    ref, a, b, c, d, e, f, free = face_photos(conn, 8)
+    db.confirm_faces(conn, ana, [ref])
+    group_step(conn, regroup=True, groups=((a, 0), (b, 0), (c, 1), (d, 1), (e, 2), (f, 2)))
+    db.set_group_hidden(conn, group_of(conn, a), True)
+    db.reject_group(conn, group_of(conn, c), ana)
+    db.reject_faces(conn, ana, [e])
+
+    assert [v.face_id for v in db.review_faces(conn, ana, FACE_MODEL)] == [ref, free]
+
+
+def test_review_does_not_name_a_group_that_changed_since_the_preview(conn):
+    ana = person(conn, "Ana")
+    ref, a, b = face_photos(conn, 3)
+    db.confirm_faces(conn, ana, [ref])
+    group_step(conn, regroup=True, groups=((a, 0), (b, 0)))
+    (crop,) = db.face_crops(conn, [a])
+    suggestion = db.FaceSuggestion(crop, (a, b), group_of(conn, a))
+    db.hide_faces(conn, [b])
+
+    assert db.save_face_review(conn, ana, FACE_MODEL, [suggestion], []) == 0
+    assert face_state(conn, a) == (None, None, suggestion.group_id)
+
+
 # --- the viewer's faces -------------------------------------------------------------------
 
 

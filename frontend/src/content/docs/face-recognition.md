@@ -64,7 +64,7 @@ Click a person to see their photos. A **Faces** section above the photos, closed
 **Tip:** confirm about 15 faces of each person you care about; a line in that section shows how many you have. Imagory compares new faces with the ones you confirmed, so with only a few it adds far fewer on its own. Naming a group confirms all its faces, and **Review suggestions** is a quick way to add more. After that, click **Re-group** so Imagory looks again.
 
 - **Wrong face:** select it in the Faces section and click **Not Ana**. The face leaves Ana and is not put back.
-- **Review suggestions:** shows faces that may be this person, best first, 50 to a page. Click a face once for yes, again for no, and a third time to skip it. Click **Done** to save your answers. This needs the extension installed and finding faces finished.
+- **Review suggestions** uses the faces you’ve confirmed for this person. Each matching unnamed group shows one preview and a face count. Click once for Yes to add the whole group, again for No, and a third time to skip. Similar faces that haven’t been grouped appear individually. Click **Done** to save your answers. This needs the extension installed and finding faces finished.
 - **Cover picture:** select a face in the Faces section, then click **Use as cover**, or choose **Choose cover face…** in the person's **⋯** menu.
 
 ## Faces in the viewer

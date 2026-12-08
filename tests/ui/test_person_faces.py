@@ -193,11 +193,15 @@ def test_keyboard_selects_a_crop(qtbot):
 # --- Review suggestions ---
 
 
+def suggestion(face_id):
+    return db.FaceSuggestion(crop(face_id), (face_id,))
+
+
 def make_dialog(qtbot, count):
     dialog = ReviewSuggestionsDialog("Ana", FlatCrops())
     qtbot.addWidget(dialog)
     dialog.show()
-    dialog.set_candidates([crop(i + 1) for i in range(count)])
+    dialog.set_candidates([suggestion(i + 1) for i in range(count)])
     return dialog
 
 
@@ -236,7 +240,7 @@ def test_done_emits_the_page_answers_and_closes_after_the_last_page(qtbot):
     click(tiles[1])
     with qtbot.waitSignal(dialog.answered) as sig:
         dialog.done_button.click()
-    assert sig.args == [[1], [2]]  # the third face was skipped
+    assert sig.args == [[suggestion(1)], [suggestion(2)]]  # the third face was skipped
     assert not dialog.isVisible()
     assert dialog.result() == dialog.DialogCode.Accepted
 
@@ -248,7 +252,7 @@ def test_candidates_come_in_pages_of_fifty(qtbot):
     click(dialog.tiles()[0])
     with qtbot.waitSignal(dialog.answered) as sig:
         dialog.done_button.click()
-    assert sig.args == [[1], []]
+    assert sig.args == [[suggestion(1)], []]
     assert dialog.isVisible()
     assert [t.crop.face_id for t in dialog.tiles()] == list(range(PAGE_SIZE + 1, PAGE_SIZE + 6))
     assert dialog.page_label.text() == "Page 2 of 2"
@@ -272,7 +276,7 @@ def test_busy_line_replaces_the_empty_state_while_ranking(qtbot):
     assert dialog.busy.isVisible()
     assert dialog.busy.text() == "Looking for faces…"
     assert not dialog.empty.isVisible()
-    dialog.set_candidates([crop(1)])
+    dialog.set_candidates([suggestion(1)])
     dialog.set_busy(None)
     assert not dialog.busy.isVisible()
     assert dialog.done_button.isVisible()
@@ -295,7 +299,7 @@ def test_only_done_is_the_default_button_of_the_review_dialog(qtbot, tmp_path):
 
     dialog = ReviewSuggestionsDialog("Bo", FaceCrops(tmp_path))
     qtbot.addWidget(dialog)
-    dialog.set_candidates([crop(1)])
+    dialog.set_candidates([suggestion(1)])
     dialog.show()
     buttons = {b.text(): b for b in dialog.findChildren(QPushButton)}
     assert buttons["Done"].isDefault()

@@ -371,9 +371,7 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
     dialog = next(
         w for w in QApplication.topLevelWidgets() if type(w).__name__.startswith("Review")
     )
-    check(
-        len(dialog.tiles()) >= 2, f"Review suggestions lists the other faces: {len(dialog.tiles())}"
-    )
+    check(len(dialog.tiles()) == 1, "Review suggestions shows one tile for the remaining group")
     window_rect = QRect(window.mapToGlobal(QPoint(0, 0)), window.size())
     done = dialog.done_button
     corners = (done.mapToGlobal(QPoint(0, 0)), done.mapToGlobal(done.rect().bottomRight()))
@@ -385,7 +383,7 @@ def faces_scenario(window, takeout: Path) -> Iterator[int]:
     shot("05-review-suggestions")
     dialog.done_button.click()
     yield 500
-    check(len(strip.tiles()) == 2, "a Yes in the review joins the face to Cy")
+    check(len(strip.tiles()) == 3, "a Yes in the review joins the whole group to Cy")
     shot("06-person-after-review")
 
     # The viewer with face boxes on (F): Ana's confirmed face, then one made auto here so the

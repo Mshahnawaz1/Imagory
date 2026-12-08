@@ -324,7 +324,7 @@ def test_the_section_scrolls_with_the_photos_and_counts_suggestions(faced, qtbot
     assert strip.parentWidget() is grid.viewport() and not strip.expanded
     assert grid.visual_rect(0).top() > strip.geometry().bottom()
     qtbot.waitUntil(lambda: "to review" in strip.header_button.text(), timeout=run.WAIT)
-    assert strip.header_button.text() == "Faces  ·  1 face  ·  2 suggestions to review"
+    assert strip.header_button.text() == "Faces  ·  1 face  ·  1 suggestion to review"
 
     top = grid.visual_rect(0).top()
     strip.header_button.click()
@@ -359,33 +359,54 @@ def wait_review(window, qtbot) -> ReviewSuggestionsDialog:
     return dialog
 
 
-def test_review_suggestions_end_to_end(faced, qtbot):
+@pytest.mark.parametrize("accept", [True, False])
+def test_review_suggestions_end_to_end(faced, qtbot, accept):
     window = faced
     ana = db.find_or_create_person(window.conn, "Ana")
-    ones = group_faces(window, group_of(window, "person-1"))
+    group = group_of(window, "person-1")
+    ones = group_faces(window, group)
     db.confirm_faces(window.conn, ana, ones[:1])
+    # One member matches Ana, but the answer still applies to the entire group.
+    other_face = group_of(window, "person-2").cover.face_id
+    window.conn.execute(
+        "UPDATE faces SET embedding = (SELECT embedding FROM faces WHERE id = ?) WHERE id = ?",
+        (other_face, ones[2]),
+    )
     window.refresh_sidebar()
     show_person(window, qtbot, ana)
 
     window.face_groups.strip.review_button.click()
     dialog = wait_review(window, qtbot)
 
-    by_face = {t.crop.face_id: t for t in dialog.tiles()}
-    assert set(ones[1:]) <= set(by_face)
-    by_face[ones[1]].cycle()  # Yes
-    by_face[ones[2]].cycle()
-    by_face[ones[2]].cycle()  # No
-    for face_id, tile in by_face.items():
-        if face_id not in ones:
-            assert tile.answer is None
+    (tile,) = dialog.tiles()
+    assert tile.crop.face_id == ones[1]
+    assert tile.suggestion.face_ids == tuple(ones[1:])
+    assert tile.count_text == "2 faces"
+    tile.cycle()  # Yes
+    if not accept:
+        tile.cycle()  # No
     dialog.done_button.click()
 
-    assert [f.crop.face_id for f in db.person_faces(window.conn, ana, MODEL)] == ones[:2]
-    rejected = window.conn.execute(
-        "SELECT face_id FROM face_rejections WHERE person_id = ?", (ana,)
+    assert [f.crop.face_id for f in db.person_faces(window.conn, ana, MODEL)] == (
+        ones if accept else ones[:1]
     )
-    assert [r[0] for r in rejected] == [ones[2]]
+    assert any(g.id == group.id for g in groups(window)) is not accept
+    rejected = window.conn.execute(
+        "SELECT face_id FROM face_rejections WHERE person_id = ? ORDER BY face_id", (ana,)
+    )
+    assert [r[0] for r in rejected] == ([] if accept else ones[1:])
+    qtbot.waitUntil(
+        lambda: window.face_groups.strip.header_button.text().endswith("no suggestions"),
+        timeout=run.WAIT,
+    )
     qtbot.waitUntil(lambda: window.face_groups.similar is None, timeout=run.WAIT)
+    if not accept:
+        window.faces.start(run.source(window), regroup=True)
+        run.wait_run(window, qtbot)
+        assert [f.crop.face_id for f in db.person_faces(window.conn, ana, MODEL)] == ones[:1]
+        assert not set(ones[1:]) & {
+            face.face_id for face in db.review_faces(window.conn, ana, MODEL)
+        }
 
 
 def test_review_suggestions_shows_a_failure_in_the_dialog(faced, qtbot, monkeypatch):

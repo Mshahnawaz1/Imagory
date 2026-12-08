@@ -12,6 +12,7 @@ from __future__ import annotations
 import itertools
 import logging
 import sqlite3
+from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -86,6 +87,34 @@ def rank_similar(
     the reference faces (those with one) at least ``min_score``, best first."""
     request = Similar(next(_request_ids), model_id, min_score)
     return list(_ask(helper, request, faces, Ranked).matches)
+
+
+def review_suggestions(
+    conn: sqlite3.Connection, faces: Sequence[FaceVector], matches: Sequence[tuple[int, float]]
+) -> list[db.FaceSuggestion]:
+    """Use each group's highest-ranked match as the preview for all of its faces."""
+    if not matches:
+        return []
+    groups = defaultdict(list)
+    group_of = {}
+    for face in faces:
+        if face.group_id is not None:
+            groups[face.group_id].append(face.face_id)
+            group_of[face.face_id] = face.group_id
+    members = {group_id: tuple(ids) for group_id, ids in groups.items()}
+    seen_groups = set()
+    previews = {}
+    for face_id, _score in matches:
+        group_id = group_of.get(face_id)
+        if group_id is not None:
+            if group_id in seen_groups:
+                continue
+            seen_groups.add(group_id)
+        previews[face_id] = (members.get(group_id, (face_id,)), group_id)
+    return [
+        db.FaceSuggestion(crop, *previews[crop.face_id])
+        for crop in db.face_crops(conn, list(previews))
+    ]
 
 
 def _ask(

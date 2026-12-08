@@ -117,8 +117,10 @@ class FaceGroupsController:
         if person is not None and model_id is not None:
             faces = db.person_faces(window.conn, person.id, model_id)
         self.strip.set_person(person.name if person else "", faces)
-        if faces:
+        if any(face.assignment == "confirmed" for face in faces):
             self._show_suggestion_count(person.id)
+        else:
+            self.strip.set_suggestions(None)
         window.grid.fit_top_widget()
 
     def _show_suggestion_count(self, person_id: int) -> None:
@@ -337,7 +339,7 @@ class FaceGroupsController:
     def review_suggestions(self) -> None:
         window = self.window
         person = window.people.shown_person()
-        if window.people_locked or person is None or self.similar is not None:
+        if window.people_locked or person is None or person.hidden or self.similar is not None:
             return
         ready = window.faces.ready()
         if ready is None:
@@ -351,8 +353,25 @@ class FaceGroupsController:
             return
         dialog = ReviewSuggestionsDialog(person.name, self.crops, window)
         dialog.set_busy(f"Looking for faces like {person.name}…")
-        dialog.answered.connect(lambda yes, no: self._answered(person, yes, no))
+        edits = self._edits
+
+        def answered(yes: list[db.FaceSuggestion], no: list[db.FaceSuggestion]) -> None:
+            nonlocal edits
+            if not (yes or no):
+                return
+            if edits != self._edits or window.people_locked or window.faces.running:
+                window.show_message("Face results changed. Reopen Review suggestions to try again.")
+                return
+            saved = db.save_face_review(window.conn, person.id, ready[1], yes, no)
+            message = None
+            if saved < len(yes) + len(no):
+                message = "Some suggestions changed. Reopen Review suggestions to see them."
+            window.people.changed(message)
+            edits = self._edits
+
+        dialog.answered.connect(answered)
         thread = self._ranking(*ready, person.id)
+        dialog.finished.connect(lambda _result: self._review_closed(dialog))
         if thread is None:
             dialog.set_busy("The extension has no suggestion threshold. Install it again.")
         else:
@@ -360,24 +379,12 @@ class FaceGroupsController:
             thread.failed.connect(lambda message: dialog.set_busy(message))
             thread.finished.connect(self._similar_finished)
             self.similar = thread
-            dialog.finished.connect(lambda _result: self._review_closed(dialog))
             thread.start()
         dialog.open()
 
-    def _ranked(self, dialog: ReviewSuggestionsDialog, matches: list) -> None:
+    def _ranked(self, dialog: ReviewSuggestionsDialog, matches: list[db.FaceSuggestion]) -> None:
         dialog.set_busy(None)
-        dialog.set_candidates([crop for crop, _score in matches])
-
-    def _answered(self, person: db.Person, yes: list[int], no: list[int]) -> None:
-        if self.window.people_locked:
-            self.window.show_message("Your answers were not saved: try again.")
-            return
-        conn = self.window.conn
-        if yes:
-            db.confirm_faces(conn, person.id, yes)
-        if no:
-            db.reject_faces(conn, person.id, no)
-        self.window.people.changed()
+        dialog.set_candidates(matches)
 
     def _review_closed(self, dialog: ReviewSuggestionsDialog) -> None:
         """Closing the dialog stops a ranking that is still running; its message is dropped."""

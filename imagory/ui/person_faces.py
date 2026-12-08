@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from imagory.db import FaceCrop, PersonFace
+from imagory.db import FaceCrop, FaceSuggestion, PersonFace
 from imagory.ui import theme
 from imagory.ui.icons import icon
 from imagory.ui.people_page import draw_cover
@@ -201,13 +201,13 @@ class FacesStrip(QFrame):
             f"Confirm {SUGGESTED_CONFIRMED} faces for better matching ({confirmed} so far). "
             "Review suggestions is a quick way to add more."
         )
-        self.hint.setVisible(confirmed < SUGGESTED_CONFIRMED)
+        self.hint.setVisible(0 < confirmed < SUGGESTED_CONFIRMED)
         self.setVisible(bool(faces))
         self._label_header()
         self._refresh_buttons()
 
     def set_suggestions(self, count: int | None) -> None:
-        """How many faces Review suggestions would offer; None while that is not known."""
+        """How many suggestions there are, or None while that is unknown."""
         self._suggestions = count
         self._label_header()
 
@@ -283,7 +283,7 @@ class FacesStrip(QFrame):
         selected = len(self.selected_ids())
         self.reject_button.setEnabled(self._enabled and selected > 0)
         self.cover_button.setEnabled(self._enabled and selected == 1)
-        self.review_button.setEnabled(self._enabled)
+        self.review_button.setEnabled(self._enabled and any(not t.auto for t in self._tiles))
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         for tile in self._tiles:
@@ -293,10 +293,13 @@ class FacesStrip(QFrame):
 
 
 class _ReviewCrop(_CropTile):
-    """A candidate face with an answer: None (skip), True (Yes) or False (No)."""
+    """A suggested face or group with an answer."""
 
-    def __init__(self, crop: FaceCrop, index: int, crops: ThumbnailProvider) -> None:
-        super().__init__(crop, index, crops, REVIEW_CROP)
+    def __init__(self, suggestion: FaceSuggestion, index: int, crops: ThumbnailProvider) -> None:
+        super().__init__(suggestion.crop, index, crops, REVIEW_CROP)
+        self.suggestion = suggestion
+        count = len(suggestion.face_ids)
+        self.count_text = "1 face" if count == 1 else f"{count:,} faces"
         self.answer: bool | None = None
         self._set_tip()
 
@@ -307,8 +310,8 @@ class _ReviewCrop(_CropTile):
 
     def _set_tip(self) -> None:
         label = {None: "Not answered", True: "Yes, this is them", False: "No, not them"}
-        self.setToolTip(f"{label[self.answer]}. Click to change.")
-        self.setAccessibleName(f"Face {self.index + 1}: {label[self.answer]}")
+        self.setToolTip(f"{self.count_text}. {label[self.answer]}. Click to change.")
+        self.setAccessibleName(f"{self.count_text}. {label[self.answer]}.")
 
     def paintEvent(self, _event: QPaintEvent) -> None:
         painter = QPainter(self)
@@ -333,22 +336,22 @@ class _ReviewCrop(_CropTile):
 
 
 class ReviewSuggestionsDialog(QDialog):
-    """Faces that may be this person, best first, 50 to a page. Click a face to answer."""
+    """Suggested faces and groups for a named person, best first, 50 to a page."""
 
-    answered = Signal(list, list)  # confirmed face ids, rejected face ids (one page)
+    answered = Signal(list, list)  # accepted and rejected FaceSuggestions on one page
 
     def __init__(self, name: str, crops: ThumbnailProvider, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"Review suggestions for {name}")
         self.resize(REVIEW_COLUMNS * (REVIEW_CROP + 8) + 60, 620)
         self.crops = crops
-        self._faces: list[FaceCrop] = []
+        self._suggestions: list[FaceSuggestion] = []
         self._page = 0
         self._tiles: list[_ReviewCrop] = []
         self._busy = False
         self.intro = QLabel(
-            f"Are these <b>{escape(name)}</b>? Click a face once for Yes, again for No, a third "
-            "time to skip it. Faces you skip stay as suggestions.",
+            f"Is this <b>{escape(name)}</b>? Click a preview once for Yes, twice for No, "
+            "or three times to skip. Your answer applies to every face in the group.",
             self,
         )
         self.intro.setWordWrap(True)
@@ -390,8 +393,8 @@ class ReviewSuggestionsDialog(QDialog):
         self._busy = text is not None
         self._refresh()
 
-    def set_candidates(self, faces: Sequence[FaceCrop]) -> None:
-        self._faces = list(faces)
+    def set_candidates(self, suggestions: Sequence[FaceSuggestion]) -> None:
+        self._suggestions = list(suggestions)
         self._page = 0
         self._show_page()
 
@@ -399,17 +402,26 @@ class ReviewSuggestionsDialog(QDialog):
         return list(self._tiles)
 
     def _pages(self) -> int:
-        return -(-len(self._faces) // PAGE_SIZE)
+        return -(-len(self._suggestions) // PAGE_SIZE)
 
     def _show_page(self) -> None:
-        for tile in self._tiles:
-            tile.deleteLater()
+        while self.grid.count():
+            self.grid.takeAt(0).widget().deleteLater()
         start = self._page * PAGE_SIZE
         self._tiles = []
-        for i, face in enumerate(self._faces[start : start + PAGE_SIZE]):
-            tile = _ReviewCrop(face, i, self.crops)
+        for i, suggestion in enumerate(self._suggestions[start : start + PAGE_SIZE]):
+            tile = _ReviewCrop(suggestion, i, self.crops)
             tile.clicked.connect(lambda _mods, t=tile: t.cycle())
-            self.grid.addWidget(tile, i // REVIEW_COLUMNS, i % REVIEW_COLUMNS)
+            card = QWidget()
+            column = QVBoxLayout(card)
+            column.setContentsMargins(0, 0, 0, 0)
+            column.setSpacing(4)
+            count = QLabel(tile.count_text)
+            count.setObjectName("muted")
+            count.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            column.addWidget(tile)
+            column.addWidget(count)
+            self.grid.addWidget(card, i // REVIEW_COLUMNS, i % REVIEW_COLUMNS)
             self._tiles.append(tile)
         self.scroll.verticalScrollBar().setValue(0)
         self._refresh()
@@ -427,8 +439,8 @@ class ReviewSuggestionsDialog(QDialog):
             tile.update()
 
     def _done(self) -> None:
-        yes = [t.crop.face_id for t in self._tiles if t.answer is True]
-        no = [t.crop.face_id for t in self._tiles if t.answer is False]
+        yes = [t.suggestion for t in self._tiles if t.answer is True]
+        no = [t.suggestion for t in self._tiles if t.answer is False]
         self.answered.emit(yes, no)
         if self._page + 1 < self._pages():
             self._page += 1

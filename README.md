@@ -102,8 +102,9 @@ can name them. It is an **optional extension**: Imagory works fully without it.
   that folder includes it. **Delete all face data…** on the same page removes it.
 - **You decide the names.** The **Source** picker shows what has been scanned. Click **Find
   faces**, then use **View face results** in the sidebar to open People and name any new groups.
-  Imagory can suggest names from your Takeout export. You can pause detection and resume where
-  it stopped.
+  Imagory can suggest names from your Takeout export. Open a person you’ve named to
+  **Review suggestions** and confirm a whole group of similar faces at once. You can pause
+  detection and resume where it stopped.
 - **Antivirus may complain.** Like Imagory itself, the extension is not code-signed, so
   Windows SmartScreen or an antivirus tool may flag it. See the
   [Windows warnings](https://imagory.mshahnawaz.me/docs/windows-warnings) page.

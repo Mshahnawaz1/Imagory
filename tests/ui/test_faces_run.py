@@ -594,7 +594,7 @@ def run_similar(window, qtbot, cmd, person_id):
     return ranked, failed
 
 
-def test_similar_thread_ranks_crops_best_first(window, qtbot):
+def test_similar_thread_returns_one_preview_for_a_group(window, qtbot):
     window.faces.start(source(window))
     wait_run(window, qtbot)
     conn = window.conn
@@ -607,14 +607,19 @@ def test_similar_thread_ranks_crops_best_first(window, qtbot):
     ranked, failed = run_similar(window, qtbot, command("ok"), ana)
 
     assert failed == []
-    (matches,) = ranked
-    assert sorted(crop.face_id for crop, _ in matches) == ones[1:]
-    assert all(isinstance(crop, db.FaceCrop) for crop, _ in matches)
-    scores = [score for _, score in matches]
-    assert scores == sorted(scores, reverse=True)
+    ((match,),) = ranked
+    assert match.group_id == group.id
+    assert match.crop.face_id in ones[1:]
+    assert match.face_ids == tuple(ones[1:])
     assert run_statuses(window, "group") == ["done"]  # it wrote nothing
 
 
 def test_similar_thread_reports_a_helper_failure(window, qtbot):
-    ranked, failed = run_similar(window, qtbot, command("silent"), 1)
+    window.faces.start(source(window))
+    wait_run(window, qtbot)
+    ana = db.find_or_create_person(window.conn, "Ana")
+    (group,) = db.list_face_groups(window.conn, MODEL)
+    db.confirm_faces(window.conn, ana, [group.cover.face_id])
+
+    ranked, failed = run_similar(window, qtbot, command("silent"), ana)
     assert ranked == [] and "stopped without answering" in failed[0]

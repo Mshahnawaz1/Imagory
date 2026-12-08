@@ -224,7 +224,7 @@ class SimilarThread(QThread):
     """Ranks the faces that may be one person, for Review suggestions, on a helper of its
     own. It only reads the database."""
 
-    ranked = Signal(list)  # [(db.FaceCrop, score)], best first
+    ranked = Signal(list)  # db.FaceSuggestion, best first
     failed = Signal(str)  # a message for the user
 
     def __init__(
@@ -254,14 +254,15 @@ class SimilarThread(QThread):
         conn = db.connect(paths.db_path(self._root))
         try:
             faces = db.review_faces(conn, self.person_id, self.model_id)
+            if not faces or faces[-1].person_id is not None:
+                self.ranked.emit([])
+                return
             self._helper = helper = _start_helper(self._root, self.command)
             try:
                 matches = grouping.rank_similar(helper, self.model_id, faces, self.min_score)
             finally:
                 helper.close()
-            scores = dict(matches)
-            crops = db.face_crops(conn, [face_id for face_id, _ in matches])
-            self.ranked.emit([(crop, scores[crop.face_id]) for crop in crops])
+            self.ranked.emit(grouping.review_suggestions(conn, faces, matches))
         except client.HelperError as exc:
             log.warning("Ranking suggestions failed: %s", exc)
             self.failed.emit(str(exc))

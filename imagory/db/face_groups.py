@@ -49,6 +49,15 @@ class FaceGroup:
 
 
 @dataclass(frozen=True)
+class FaceSuggestion:
+    """A preview and the full set of faces the user is being asked about."""
+
+    crop: FaceCrop
+    face_ids: tuple[int, ...]
+    group_id: int | None = None
+
+
+@dataclass(frozen=True)
 class PhotoFace:
     """One face box on the photo the viewer shows."""
 
@@ -256,21 +265,91 @@ def name_group(conn: sqlite3.Connection, group_id: int, person_id: int) -> None:
     """Confirm every unhidden face of the group that has no person for the person, then
     delete the group."""
     with transaction(conn):
-        rows = conn.execute(
-            "SELECT id FROM faces WHERE group_id = ? AND hidden = 0 AND person_id IS NULL",
-            (group_id,),
-        ).fetchall()
-        _confirm(conn, person_id, [r[0] for r in rows])
+        _confirm(conn, person_id, _unnamed_group_faces(conn, group_id))
         conn.execute("DELETE FROM face_groups WHERE id = ?", (group_id,))
+
+
+def _unnamed_group_faces(conn: sqlite3.Connection, group_id: int) -> list[int]:
+    rows = conn.execute(
+        "SELECT id FROM faces WHERE group_id = ? AND hidden = 0 AND person_id IS NULL ORDER BY id",
+        (group_id,),
+    )
+    return [r[0] for r in rows]
 
 
 def reject_group(conn: sqlite3.Connection, group_id: int, person_id: int) -> None:
     """ "Is this Ana? No": the group is never suggested as the person again."""
     with transaction(conn):
-        conn.execute(
-            "INSERT OR IGNORE INTO group_rejections (group_id, person_id) VALUES (?, ?)",
-            (group_id, person_id),
+        _reject_group(conn, group_id, person_id)
+
+
+def _reject_group(conn: sqlite3.Connection, group_id: int, person_id: int) -> None:
+    conn.execute(
+        "INSERT OR IGNORE INTO group_rejections (group_id, person_id) VALUES (?, ?)",
+        (group_id, person_id),
+    )
+
+
+def save_face_review(
+    conn: sqlite3.Connection,
+    person_id: int,
+    model_id: str,
+    yes: Sequence[FaceSuggestion],
+    no: Sequence[FaceSuggestion],
+) -> int:
+    """Save one page and return how many answers still matched the library."""
+    saved = 0
+    with transaction(conn):
+        if not _review_references(conn, person_id, model_id):
+            return 0
+        for answer, suggestions in ((True, yes), (False, no)):
+            for suggestion in suggestions:
+                if not _review_is_current(conn, person_id, model_id, suggestion):
+                    continue
+                group_id = suggestion.group_id
+                if answer:
+                    _confirm(conn, person_id, list(suggestion.face_ids))
+                    if group_id is not None:
+                        conn.execute("DELETE FROM face_groups WHERE id = ?", (group_id,))
+                else:
+                    add_face_rejections(conn, person_id, suggestion.face_ids)
+                    if group_id is not None:
+                        _reject_group(conn, group_id, person_id)
+                saved += 1
+    return saved
+
+
+def _review_is_current(
+    conn: sqlite3.Connection, person_id: int, model_id: str, suggestion: FaceSuggestion
+) -> bool:
+    group_id = suggestion.group_id
+    if group_id is None:
+        rows = conn.execute(
+            "SELECT id FROM faces WHERE id = ? AND model_id = ? AND hidden = 0 "
+            "AND person_id IS NULL AND group_id IS NULL",
+            (suggestion.crop.face_id, model_id),
         )
+        current_ids = [r[0] for r in rows]
+    else:
+        group = conn.execute(
+            "SELECT 1 FROM face_groups g WHERE g.id = ? AND g.model_id = ? AND g.hidden = 0 "
+            "AND NOT EXISTS (SELECT 1 FROM group_rejections r "
+            "WHERE r.group_id = g.id AND r.person_id = ?)",
+            (group_id, model_id, person_id),
+        ).fetchone()
+        if group is None:
+            return False
+        current_ids = _unnamed_group_faces(conn, group_id)
+    if tuple(current_ids) != suggestion.face_ids:
+        return False
+    return (
+        conn.execute(
+            "SELECT 1 FROM face_rejections WHERE person_id = ? "
+            "AND face_id IN (SELECT value FROM json_each(?)) LIMIT 1",
+            (person_id, json.dumps(current_ids)),
+        ).fetchone()
+        is None
+    )
 
 
 def set_group_hidden(conn: sqlite3.Connection, group_id: int, hidden: bool) -> None:
@@ -421,16 +500,36 @@ def cover_faces(conn: sqlite3.Connection, model_id: str) -> dict[int, FaceCrop]:
     return {r[0]: crops[r[1]] for r in rows if r[1] in crops}
 
 
+def _review_references(conn: sqlite3.Connection, person_id: int, model_id: str) -> list[FaceVector]:
+    named = conn.execute(
+        "SELECT 1 FROM people WHERE id = ? AND hidden = 0", (person_id,)
+    ).fetchone()
+    return [] if named is None else _references(conn, model_id, person_id)
+
+
 def review_faces(conn: sqlite3.Connection, person_id: int, model_id: str) -> list[FaceVector]:
-    """What Review suggestions sends: the person's references, then the candidates (unhidden
-    faces of the model with no person that the user hasn't said are not them)."""
+    """A named person's confirmed references, then eligible unnamed faces and their groups."""
+    references = _review_references(conn, person_id, model_id)
+    if not references:
+        return []
     rows = conn.execute(
-        "SELECT id, embedding FROM faces fa WHERE model_id = ? AND hidden = 0 "
-        "AND person_id IS NULL AND NOT EXISTS (SELECT 1 FROM face_rejections r "
-        "WHERE r.face_id = fa.id AND r.person_id = ?) ORDER BY id",
+        "WITH blocked_groups AS ("
+        "  SELECT group_id FROM group_rejections WHERE person_id = ?2 "
+        "  UNION "
+        "  SELECT fa.group_id FROM face_rejections r JOIN faces fa ON fa.id = r.face_id "
+        "  WHERE r.person_id = ?2 AND fa.model_id = ?1 AND fa.group_id IS NOT NULL "
+        "  AND fa.hidden = 0 AND fa.person_id IS NULL"
+        ") "
+        "SELECT fa.id, fa.embedding, fa.group_id FROM faces fa "
+        "LEFT JOIN face_groups g ON g.id = fa.group_id "
+        "WHERE fa.model_id = ?1 AND fa.hidden = 0 AND fa.person_id IS NULL "
+        "AND (fa.group_id IS NULL OR (g.hidden = 0 "
+        "AND fa.group_id NOT IN (SELECT group_id FROM blocked_groups))) "
+        "AND NOT EXISTS (SELECT 1 FROM face_rejections r "
+        "WHERE r.face_id = fa.id AND r.person_id = ?2) ORDER BY fa.id",
         (model_id, person_id),
     )
-    return _references(conn, model_id, person_id) + [FaceVector(r[0], r[1]) for r in rows]
+    return references + [FaceVector(r[0], r[1], group_id=r[2]) for r in rows]
 
 
 def face_crops(conn: sqlite3.Connection, face_ids: Sequence[int]) -> list[FaceCrop]:
