@@ -60,12 +60,15 @@ class CleanupController:
         self._auto_add: CleanupWizard | None = None  # added once its job's thread has ended
 
     def stop(self) -> None:
-        """Cancel a running cleanup job and wait for it (the window is closing)."""
+        """Cancel a running job and dismiss the wizard during app shutdown."""
         self._queued = None
         if self.thread is not None:
             self.window.activity.update("cleanup", detail="Stopping cleanup…")
             self.thread.cancel()
             self.thread.wait()
+        if self.wizard is not None:
+            self.wizard.hide()
+            self.wizard.deleteLater()
 
     def after_scan(self, scanned: list[db.Source]) -> None:
         """After every scan: finish a pending Add to library, then import the albums of
@@ -80,6 +83,10 @@ class CleanupController:
     def open_wizard(self) -> None:
         """Open the cleanup wizard, or raise the one that is already open."""
         if self.wizard is not None:
+            if self.wizard.isMinimized():
+                self.wizard.setWindowState(
+                    self.wizard.windowState() & ~Qt.WindowState.WindowMinimized
+                )
             self.wizard.show()
             self.wizard.raise_()
             self.wizard.activateWindow()
@@ -92,7 +99,6 @@ class CleanupController:
             lambda inp, out: cleanup_checks.check_folders_for(
                 self.window.sources, self.window.library_root, inp, out
             ),
-            self.window,
             suggest_output=lambda _inp: cleanup_checks.default_output(self.window.library_root),
         )
         wizard.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)

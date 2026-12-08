@@ -137,6 +137,32 @@ def test_second_wizard_raises_the_first(window, qtbot):
     assert window.cleanup.wizard is first
 
 
+def test_minimized_wizard_keeps_working_and_can_be_restored(window, takeout, qtbot, tmp_path):
+    window.cleanup.open_wizard()
+    wizard = window.cleanup.wizard
+    assert wizard.windowHandle().transientParent() is None
+    wizard.set_input(takeout)
+    wizard.set_output(tmp_path / "out")
+    wizard.output_next.click()
+    assert window.cleaning
+
+    wizard.showMinimized()
+    assert wizard.isMinimized() and not window.isMinimized()
+    qtbot.waitUntil(lambda: not window.cleaning, timeout=WAIT)
+    assert wizard.page == cw.PAGE_PREVIEW and wizard.isMinimized()
+
+    window.cleanup.open_wizard()
+    assert window.cleanup.wizard is wizard and not wizard.isMinimized()
+    assert wizard.page == cw.PAGE_PREVIEW
+
+
+def test_closing_main_window_dismisses_a_minimized_wizard(window, qtbot):
+    window.cleanup.open_wizard()
+    window.cleanup.wizard.showMinimized()
+    window.close()
+    qtbot.waitUntil(lambda: window.cleanup.wizard is None)
+
+
 def test_full_run_and_add_to_library(window, takeout, qtbot, tmp_path, dialogs):
     win = window
     out = tmp_path / "out"
@@ -150,7 +176,9 @@ def test_full_run_and_add_to_library(window, takeout, qtbot, tmp_path, dialogs):
 
     wiz.add_button.click()
     assert win.scanning
+    wiz.showMinimized()
     wait_scan(win, qtbot)
+    assert wiz.isMinimized() and wiz.add_bar.format().startswith("Added ")
     cleaned = [s for s in win.sources if s.type == "cleaned"]
     assert len(cleaned) == 1
     assert len(win.photos) > 0

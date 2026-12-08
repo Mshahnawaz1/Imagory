@@ -124,16 +124,15 @@ class CleanupWizard(QWidget):
         self,
         check_input: Callable[[Path], tuple[bool, str]],
         check_output: Callable[[Path, Path], FolderCheck],
-        parent: QWidget | None = None,
         *,
         pick_folder: Callable[[QWidget, str], str] | None = None,
         confirm_cancel: Callable[[QWidget], bool] | None = None,
         suggest_output: Callable[[Path], Path] | None = None,
     ) -> None:
-        super().__init__(parent)
+        # An unowned window minimizes to the taskbar on Windows.
+        super().__init__()
         self.setWindowTitle("Clean up Takeout")
         self._suggest_output = suggest_output
-        self.setWindowFlag(Qt.WindowType.Window, True)
         self.resize(680, 420)
         self._check_input = check_input
         self._check_output = check_output
