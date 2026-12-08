@@ -160,7 +160,8 @@ The entry point is **Clean up Takeout** in the sidebar. Add source on a Takeout 
 **Clean up first** (the default) next to **Add as is**: the wizard then opens on the output page with that folder as the
 input, and Add to library runs by itself when the run is done (the source gets the Add source
 label). It opens a non-modal wizard window, so the grid stays usable. Closing
-the window while work is running asks whether to cancel.
+the window while work is running asks whether to cancel. Minimizing it keeps the work running
+and shows a compact progress bar with **Restore** at the bottom of the main window.
 
 1. **Input:** choose the Takeout folder. Shows the detected type, or a warning if it isn't
    recognised as Takeout.

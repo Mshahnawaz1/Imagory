@@ -366,8 +366,8 @@ class FacesSection(QWidget):
             self._installed,
         )
 
-    def _installed(self, inst: extension.Installed) -> None:
-        self._show_status(f"Installed version {inst.manifest.version}.")
+    def _installed(self, _inst: extension.Installed) -> None:
+        self._show_status("Face recognition extension installed.")
         self._load_counts()
 
     def start_verify(self) -> None:

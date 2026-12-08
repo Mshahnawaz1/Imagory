@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal, Slot
+from PySide6.QtCore import QEvent, Qt, Signal, Slot
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -119,6 +119,7 @@ class CleanupWizard(QWidget):
     swap_requested = Signal()
     open_folder_requested = Signal(Path)
     open_report_requested = Signal(Path)
+    compact_changed = Signal()
 
     def __init__(
         self,
@@ -164,6 +165,31 @@ class CleanupWizard(QWidget):
         self._build_copy()
         self._build_done()
         self.steps.set_current(PAGE_INPUT)
+        self._stack.currentChanged.connect(lambda _page: self.compact_changed.emit())
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            self.compact_changed.emit()
+
+    def compact_status(self) -> tuple[str, QProgressBar | None]:
+        """The current stage and progress for the main window's minimized view."""
+        if self._failed:
+            return "Takeout cleanup needs attention", None
+        if self.page == PAGE_ANALYSE:
+            return "Analysing Takeout", self.analyse_bar
+        if self.page == PAGE_COPY:
+            return "Copying Takeout files", self.copy_bar
+        if self.page == PAGE_PREVIEW:
+            return "Takeout preview ready", None
+        if self.page == PAGE_DONE:
+            if not self.add_bar.isHidden():
+                status = (
+                    "Adding to library…" if self.add_bar.maximum() == 0 else self.add_bar.format()
+                )
+                return status, self.add_bar
+            return "Takeout cleanup finished", None
+        return "Clean up Takeout", None
 
     # -- helpers ---------------------------------------------------------------------------
     @staticmethod
@@ -356,6 +382,7 @@ class CleanupWizard(QWidget):
         else:
             bar.setRange(0, 0)
             status.setText(stage)
+        self.compact_changed.emit()
 
     @Slot(str)
     def show_error(self, message: str) -> None:
@@ -372,6 +399,7 @@ class CleanupWizard(QWidget):
         status.setText(f"Something went wrong: {message}")
         set_tone(status, "error")
         cancel.setText("Back")
+        self.compact_changed.emit()
 
     @Slot()
     def show_cancelled(self) -> None:
@@ -532,8 +560,11 @@ class CleanupWizard(QWidget):
     def show_add_failed(self, message: str) -> None:
         """Add to library stopped; the button can be clicked again. An empty ``message``
         hides the bar."""
-        self._set_add_bar(0, 1, message)
-        self.add_bar.setVisible(bool(message))
+        if message:
+            self._set_add_bar(0, 1, message)
+        else:
+            self.add_bar.hide()
+            self.compact_changed.emit()
         self.add_button.setEnabled(True)
 
     def _set_add_bar(self, value: int, maximum: int, text: str) -> None:
@@ -542,6 +573,7 @@ class CleanupWizard(QWidget):
         self.add_bar.setFormat(text)
         self.add_bar.setToolTip(text)
         self.add_bar.show()
+        self.compact_changed.emit()
 
     # -- closing ---------------------------------------------------------------------------
     def closeEvent(self, event: QCloseEvent) -> None:

@@ -138,9 +138,11 @@ def test_second_wizard_raises_the_first(window, qtbot):
 
 
 def test_minimized_wizard_keeps_working_and_can_be_restored(window, takeout, qtbot, tmp_path):
-    window.cleanup.open_wizard()
-    wizard = window.cleanup.wizard
+    cleanup = window.cleanup
+    cleanup.open_wizard()
+    wizard = cleanup.wizard
     assert wizard.windowHandle().transientParent() is None
+    assert cleanup.compact_bar.isHidden()
     wizard.set_input(takeout)
     wizard.set_output(tmp_path / "out")
     wizard.output_next.click()
@@ -148,12 +150,25 @@ def test_minimized_wizard_keeps_working_and_can_be_restored(window, takeout, qtb
 
     wizard.showMinimized()
     assert wizard.isMinimized() and not window.isMinimized()
+    assert cleanup.compact_bar.isVisible()
+    assert cleanup.compact_status.text() == "Analysing Takeout"
+    assert cleanup.compact_progress.isVisible() and cleanup.compact_progress.maximum() == 0
+    wizard.set_progress("Analysing", 3, 12)
+    assert (cleanup.compact_progress.value(), cleanup.compact_progress.maximum()) == (3, 12)
     qtbot.waitUntil(lambda: not window.cleaning, timeout=WAIT)
     assert wizard.page == cw.PAGE_PREVIEW and wizard.isMinimized()
+    assert cleanup.compact_status.text() == "Takeout preview ready"
+    assert cleanup.compact_progress.isHidden()
 
-    window.cleanup.open_wizard()
-    assert window.cleanup.wizard is wizard and not wizard.isMinimized()
+    cleanup.compact_restore.click()
+    assert cleanup.wizard is wizard and not wizard.isMinimized()
+    assert cleanup.compact_bar.isHidden()
     assert wizard.page == cw.PAGE_PREVIEW
+
+    wizard.showMinimized()
+    wizard.close()
+    qtbot.waitUntil(lambda: cleanup.wizard is None)
+    assert cleanup.compact_bar.isHidden()
 
 
 def test_closing_main_window_dismisses_a_minimized_wizard(window, qtbot):
@@ -179,6 +194,7 @@ def test_full_run_and_add_to_library(window, takeout, qtbot, tmp_path, dialogs):
     wiz.showMinimized()
     wait_scan(win, qtbot)
     assert wiz.isMinimized() and wiz.add_bar.format().startswith("Added ")
+    assert win.cleanup.compact_status.text() == wiz.add_bar.format()
     cleaned = [s for s in win.sources if s.type == "cleaned"]
     assert len(cleaned) == 1
     assert len(win.photos) > 0

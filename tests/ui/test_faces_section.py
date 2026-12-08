@@ -130,8 +130,9 @@ def test_install_confirms_with_details_then_installs(qtbot, dialog, fake):
     idle(qtbot, dialog)
     for part in ("0.1.0", "YuNet + SFace", "MIT, Apache-2.0", "81.1 MB", "ab" * 32, "official"):
         assert part in fake.asked[0]
-    assert dialog.verify_button.isVisible() and "0.1.0" in dialog.details.text()
-    assert "Installed version 0.1.0" in dialog.status.text()
+    assert dialog.verify_button.isVisible()
+    assert "Installed: version 0.1.0" in dialog.details.text()
+    assert dialog.status.text() == "Face recognition extension installed."
 
 
 def test_declined_confirmation_installs_nothing(qtbot, dialog, fake):

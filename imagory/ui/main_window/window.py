@@ -196,6 +196,7 @@ class MainWindow(QMainWindow):
         column.addWidget(self.header)
         column.addWidget(self.filter_bar)
         column.addWidget(self.pages, 1)
+        column.addWidget(self.cleanup.compact_bar)
         outer.addWidget(content, 1)
         self.setCentralWidget(central)
         self.grid.set_top_widget(self.face_groups.strip)
@@ -327,8 +328,10 @@ class MainWindow(QMainWindow):
             self.show_people_page()
 
     def focusNextPrevChild(self, forward: bool) -> bool:
-        """Tab moves through the sidebar, the header, then the page and its info panel."""
-        tab_order.chain(self.sidebar, self.header, self.filter_bar, self.pages)
+        """Tab follows the sidebar, header, page and minimized cleanup bar."""
+        tab_order.chain(
+            self.sidebar, self.header, self.filter_bar, self.pages, self.cleanup.compact_bar
+        )
         return super().focusNextPrevChild(forward)
 
     # --- grid ---------------------------------------------------------------------------

@@ -248,6 +248,8 @@ Open **Clean up Takeout** in the sidebar, pick the extracted export and an empty
 output folder, and follow the wizard. It shows what it will copy and the space needed, and
 copies nothing until you click **Start copying**. You can cancel at any time and carry on
 later. When it finishes, **Add to library** adds the clean copy as a source, with its albums.
+If you minimize the wizard, a bar at the bottom of Imagory shows its progress and lets you
+restore the wizard.
 
 Your original export is never changed, moved, or deleted.
 

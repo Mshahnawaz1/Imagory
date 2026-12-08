@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import shiboken6
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton
 
 from imagory import db, paths, sources
 from imagory.cleanup import checks as cleanup_checks
@@ -59,9 +59,40 @@ class CleanupController:
         self._from_add_source: tuple[Path, str] | None = None
         self._auto_add: CleanupWizard | None = None  # added once its job's thread has ended
 
+        self.compact_bar = QFrame(window)
+        self.compact_bar.setProperty("card", True)
+        self.compact_status = QLabel(self.compact_bar)
+        self.compact_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.compact_progress = QProgressBar(self.compact_bar)
+        self.compact_progress.setAccessibleName("Takeout cleanup progress")
+        self.compact_progress.setFixedWidth(112)
+        self.compact_restore = QPushButton("Restore", self.compact_bar)
+        self.compact_restore.setAccessibleName("Restore Takeout cleanup window")
+        self.compact_restore.clicked.connect(self.open_wizard)
+        row = QHBoxLayout(self.compact_bar)
+        row.setContentsMargins(12, 4, 12, 4)
+        row.addWidget(self.compact_status, 1)
+        row.addWidget(self.compact_progress)
+        row.addWidget(self.compact_restore)
+        self.compact_bar.hide()
+
+    def _refresh_compact_bar(self) -> None:
+        wizard = self.wizard
+        if self.window.closing or wizard is None or not wizard.isMinimized():
+            self.compact_bar.hide()
+            return
+        status, progress = wizard.compact_status()
+        self.compact_status.setText(status)
+        self.compact_progress.setVisible(progress is not None)
+        if progress is not None:
+            self.compact_progress.setRange(0, progress.maximum())
+            self.compact_progress.setValue(max(0, progress.value()))
+        self.compact_bar.show()
+
     def stop(self) -> None:
         """Cancel a running job and dismiss the wizard during app shutdown."""
         self._queued = None
+        self.compact_bar.hide()
         if self.thread is not None:
             self.window.activity.update("cleanup", detail="Stopping cleanup…")
             self.thread.cancel()
@@ -103,6 +134,8 @@ class CleanupController:
         )
         wizard.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         wizard.destroyed.connect(self._on_wizard_destroyed)
+        wizard.destroyed.connect(self.compact_bar.hide)
+        wizard.compact_changed.connect(self._refresh_compact_bar)
         wizard.analyse_requested.connect(self._start_analysis)
         wizard.copy_requested.connect(self._start_copy)
         wizard.cancel_requested.connect(self.cancel)
