@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 from imagory import db
 from imagory.takeout import Detection
 from imagory.ui import theme
+from imagory.ui.dialogs import StateButton
 from imagory.ui.fonts import role_font
 from imagory.ui.icons import icon
 
@@ -132,10 +133,9 @@ class AddSourceDialog(QDialog):
         choice_box.addWidget(self.clean_note)
         choice_box.addWidget(self.as_is_radio)
 
-        self.buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self
-        )
-        self.ok_button = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel, self)
+        self.ok_button = StateButton("Add and scan", "Continue to cleanup", parent=self)
+        self.buttons.addButton(self.ok_button, QDialogButtonBox.ButtonRole.AcceptRole)
         self.buttons.accepted.connect(self._accept)
         self.buttons.rejected.connect(self.reject)
         self.label_edit.textChanged.connect(

@@ -45,12 +45,11 @@ def helper_threads(low_impact: bool) -> int:
     return max(1, threads // 2) if low_impact else threads
 
 
-def read_counts(library_root: Path, model_id: str, source_id: int) -> db.FaceCounts:
-    """The model's counts for one source, on a connection of its own (slow on a large
-    library)."""
+def read_source_counts(library_root: Path, model_id: str) -> dict[int, db.FaceCounts]:
+    """Read face scan progress for the source picker on a connection of its own."""
     conn = db.connect(paths.db_path(library_root))
     try:
-        return db.face_counts(conn, model_id, source_id)
+        return db.face_counts_by_source(conn, model_id)
     finally:
         conn.close()
 

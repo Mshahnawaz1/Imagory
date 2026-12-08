@@ -257,10 +257,11 @@ def test_re_group_starts_a_run_that_re_groups(qtbot, dialog, fake, window, monke
 def test_find_faces_runs_on_the_picked_source(qtbot, dialog, fake, window, monkeypatch):
     fake.installed = fake.target
     dialog.refresh()
+    dialog._load_counts()
     idle(qtbot, dialog)
     assert [dialog.source_box.itemText(i) for i in range(dialog.source_box.count())] == [
-        "Phone",
-        "Camera",
+        "Phone — No photos to scan",
+        "Camera — No photos to scan",
     ]
     started = []
     monkeypatch.setattr(window.faces, "start", lambda *a, **kw: started.append(a))

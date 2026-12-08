@@ -133,11 +133,13 @@ def test_close_when_idle_does_not_ask(wiz, qtbot, state):
 
 def test_cancel_button_and_error(wiz, qtbot):
     to_analyse(wiz)
+    width = wiz.analyse_cancel.sizeHint().width()
     with qtbot.waitSignal(wiz.cancel_requested):
         wiz.analyse_cancel.click()
     wiz.show_error("disk <b>full</b>")
     assert "disk <b>full</b>" in wiz.analyse_status.text()
     assert not wiz.working
+    assert wiz.analyse_cancel.sizeHint().width() == width
     wiz.analyse_cancel.click()
     assert wiz.page == cw.PAGE_OUTPUT
 

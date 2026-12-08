@@ -348,9 +348,11 @@ def test_add_source_dialog_offers_cleanup_for_takeout(qtbot, tmp_path):
     assert not dialog.choice.isHidden()
     assert dialog.clean_up_first  # the default for a Takeout folder
     assert dialog.ok_button.text() == "Continue to cleanup"
+    width = dialog.ok_button.sizeHint().width()
     dialog.as_is_radio.setChecked(True)
     assert not dialog.clean_up_first
     assert dialog.ok_button.text() == "Add and scan"
+    assert dialog.ok_button.sizeHint().width() == width
     dialog.clean_radio.setChecked(True)
     dialog.type_combo.setCurrentIndex(0)  # plain: nothing to clean up
     assert dialog.choice.isHidden()

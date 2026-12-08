@@ -84,14 +84,14 @@ Phase 1 adds editing to the existing People section (see [Phase 1](#phase-1-edit
 
 ### First run
 
-- **Find faces** starts a background face run. The status bar shows progress ("Finding faces: 3,214 of 12,000 photos") with **Pause**.
+- **Find faces** starts a background face run. The sidebar footer shows progress and offers a pause control.
 - Pause gives the batch in progress a moment to finish. If the helper is still busy, Imagory stops it. **Resume** starts from the last saved batch and retries any unfinished photos.
-- When detection is done, clustering runs (seconds to a couple of minutes), then the People section shows **Unnamed groups**.
+- After detection and grouping finish, **View face results** in the sidebar opens People. It opens **Unnamed groups** when the run produced groups.
 - Closing the app during a run stops the helper at once; the batch it was working on is not saved and the next run does it again (changed 2026-11-28, so closing never waits).
 
 ### Afterwards
 
-- **Per source (2026-12-01):** the dialog has a **Source** box. **Find faces**, **Retry failed**, the counts and the estimate cover that source only; the group step still covers every face in the library. There is no automatic run after a scan: the user starts a run for each source.
+- **Per source:** the **Source** picker shows detection progress for each source, including completed sources with errors. **Find faces**, **Retry failed**, the counts and the estimate cover the selected source. Grouping covers every face in the library. The user starts face detection for each source.
 - Settings: `faces.active_model` (the model the face data comes from, set on the first run), `faces.first_run_done` (set when a run ends without being paused), `faces.low_impact`. **Delete all face data** clears the first two.
 - A photo is processed once per model, by content hash, so duplicates and moved files are never redone.
 - Edited files (`-edited`) are separate photos and are processed separately (their faces usually match the original's).

@@ -29,8 +29,8 @@ from PySide6.QtWidgets import (
 from imagory import db
 from imagory.faces import client, extension
 from imagory.ui.cleanup_wizard import format_bytes
-from imagory.ui.dialogs import confirm_destructive
-from imagory.ui.faces_thread import delete_all_face_data, read_counts
+from imagory.ui.dialogs import StateButton, confirm_destructive
+from imagory.ui.faces_thread import delete_all_face_data, read_source_counts
 
 if TYPE_CHECKING:
     from imagory.ui.main_window.faces import FacesController
@@ -106,6 +106,17 @@ def counts_text(counts: db.FaceCounts) -> str:
     return text
 
 
+def source_status(counts: db.FaceCounts) -> str:
+    if counts.photos == 0:
+        return "No photos to scan"
+    attempted = counts.done + counts.errors
+    if attempted == 0:
+        return "Not scanned"
+    if attempted < counts.photos:
+        return f"{attempted:,} of {counts.photos:,} scanned"
+    return "Scanned with errors" if counts.errors else "Scanned"
+
+
 class FacesSection(QWidget):
     """The body of the Face recognition card on the Settings page."""
 
@@ -117,6 +128,8 @@ class FacesSection(QWidget):
         self.faces = faces
         self._job: _Job | None = None
         self._counts: db.FaceCounts | None = None
+        self._source_counts: dict[int, db.FaceCounts] | None = None
+        self._counts_pending = False
 
         self.intro = self._label(INTRO)
         self.details = self._label("")
@@ -129,7 +142,9 @@ class FacesSection(QWidget):
             label.hide()
 
         self.download_button = QPushButton("Open download page", self)
-        self.install_button = QPushButton("Install extension from file…", self)
+        self.install_button = StateButton(
+            "Install extension from file…", "Install again from file…", parent=self
+        )
         self.verify_button = QPushButton("Verify", self)
         self.uninstall_button = QPushButton("Uninstall", self)
         self.download_button.clicked.connect(self.open_download_page)
@@ -147,8 +162,10 @@ class FacesSection(QWidget):
         self.source_box = QComboBox(self)
         self.source_box.setAccessibleName("Source for the face run")
         self.source_box.setToolTip(SOURCE_TIP)
-        self.source_box.currentIndexChanged.connect(self._load_counts)
-        self.find_button = QPushButton("Find faces", self)
+        self.source_box.currentIndexChanged.connect(self._select_source)
+        self.find_button = StateButton(
+            "Find faces", "Pause", "Pausing…", "Resume", "Grouping…", parent=self
+        )
         self.retry_button = QPushButton("Retry failed", self)
         self.low_impact = QCheckBox("Low impact", self)
         self.low_impact.setToolTip(LOW_IMPACT_TIP)
@@ -164,6 +181,7 @@ class FacesSection(QWidget):
         faces.changed.connect(self._on_run_changed)
         faces.progressed.connect(self._show_counts)
         faces.window.scan_state_changed.connect(self._set_busy_state)
+        faces.window.sources_changed.connect(self._sources_changed)
 
         source_row = QHBoxLayout()
         source_row.addWidget(self.source_label)
@@ -264,7 +282,11 @@ class FacesSection(QWidget):
         self.source_box.blockSignals(True)  # the counts are read by the caller
         self.source_box.clear()
         for source in db.list_sources(self.faces.window.conn):
-            self.source_box.addItem(source.label, source.id)
+            label = source.label
+            if self._source_counts is not None:
+                counts = self._source_counts.get(source.id, db.FaceCounts(0, 0, 0, 0))
+                label = f"{label} — {source_status(counts)}"
+            self.source_box.addItem(label, source.id)
         self.source_box.setCurrentIndex(max(0, self.source_box.findData(keep)))
         self.source_box.blockSignals(False)
 
@@ -326,6 +348,8 @@ class FacesSection(QWidget):
             self._show_error(job.error)
         else:
             job.on_done(job.result)
+        if self._counts_pending and self._job is None:
+            self._load_counts()
 
     def wait_for_job(self) -> None:
         """Let a running job finish: the window is closing, and a thread can't be destroyed
@@ -403,13 +427,34 @@ class FacesSection(QWidget):
     def _load_counts(self) -> None:
         """Read the counts off the main thread (slow on a large library), unless a run is
         reporting them."""
-        ready, source_id = self.faces.ready(), self.source_id
-        if ready is None or source_id is None or self.busy or self.faces.running:
+        self._counts_pending = self.busy
+        if self.busy or self.faces.running or self.faces.window.closing:
+            return
+        ready = self.faces.ready()
+        if ready is None or self.source_id is None:
             return
         model_id = ready[1]
         self._start(
-            lambda: read_counts(self.library_root, model_id, source_id), "", self._show_counts
+            lambda: read_source_counts(self.library_root, model_id), "", self._show_source_counts
         )
+
+    def _sources_changed(self) -> None:
+        if self.isVisible():
+            self._fill_sources()
+            self._load_counts()
+
+    def _show_source_counts(self, counts: dict[int, db.FaceCounts]) -> None:
+        self._source_counts = counts
+        self._fill_sources()
+        if not self.faces.running:
+            self._select_source()
+
+    def _select_source(self) -> None:
+        if self._source_counts is None or self.source_id is None:
+            self._counts = None
+            self._set_busy_state()
+        else:
+            self._show_counts(self._source_counts.get(self.source_id, db.FaceCounts(0, 0, 0, 0)))
 
     def _show_counts(self, counts: db.FaceCounts) -> None:
         self._counts = counts
@@ -458,6 +503,7 @@ class FacesSection(QWidget):
 
     def _deleted(self, _names: list[str]) -> None:
         self._counts = None
+        self._source_counts = None
         self._show_status("All face data was deleted.")
         self.faces.after_delete()
         self._load_counts()

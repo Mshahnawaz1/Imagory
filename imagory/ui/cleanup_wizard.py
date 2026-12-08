@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from imagory.cleanup.types import DoneResult, FolderCheck, PreviewCounts
-from imagory.ui.dialogs import set_tone, title_label
+from imagory.ui.dialogs import StateButton, set_tone, title_label
 
 STEPS = ("Input", "Output", "Analyse", "Preview", "Copy", "Done")  # one per page, in order
 PAGE_INPUT, PAGE_OUTPUT, PAGE_ANALYSE, PAGE_PREVIEW, PAGE_COPY, PAGE_DONE = range(6)
@@ -223,8 +223,8 @@ class CleanupWizard(QWidget):
         return row
 
     @staticmethod
-    def _browse_button(on_click: Callable[[], None]) -> QPushButton:
-        b = QPushButton("Browse…")
+    def _browse_button(on_click: Callable[[], None], *other_labels: str) -> QPushButton:
+        b = StateButton("Browse…", *other_labels)
         b.clicked.connect(on_click)
         return b
 
@@ -242,7 +242,7 @@ class CleanupWizard(QWidget):
         self.input_chosen.setObjectName("folder-chosen")
         self.input_chosen.hide()
         self.input_path_label = _label("No folder chosen")
-        self.input_browse = self._browse_button(self._browse_input)
+        self.input_browse = self._browse_button(self._browse_input, "Change folder…")
         self.input_message = _label()
         self.input_next = self._primary("Next")
         self.input_next.setEnabled(False)
@@ -343,7 +343,7 @@ class CleanupWizard(QWidget):
         status = _label()
         bar = QProgressBar()
         bar.setRange(0, 0)
-        cancel = QPushButton("Cancel")
+        cancel = StateButton("Cancel", "Back")
         box.addWidget(status)
         box.addWidget(bar)
         box.addStretch(1)

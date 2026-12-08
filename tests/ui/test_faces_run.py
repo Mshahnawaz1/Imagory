@@ -17,6 +17,7 @@ from imagory.faces import extension, pipeline  # noqa: E402
 from imagory.ui import faces_section, faces_thread  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.faces_thread import SimilarThread  # noqa: E402
+from imagory.ui.people_page import GROUPS_TAB  # noqa: E402
 from tests.fake_faces_helper import FAKE_MODEL, command  # noqa: E402
 from tests.fs_snapshot import assert_unchanged, snapshot  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
@@ -175,9 +176,12 @@ def test_find_faces_from_the_dialog_runs_to_the_end(window, dialog, qtbot):
     assert f"Faces found: 0 in 0 of {PHOTOS} photos." in dialog.counts.text()
     assert f"About {PHOTOS} photos to look at" in dialog.counts.text()
     assert dialog.find_button.text() == "Find faces" and not dialog.retry_button.isVisible()
+    assert dialog.source_box.currentText().endswith(" — Not scanned")
+    button_width = dialog.find_button.width()
 
     dialog.find_button.click()
     assert window.faces.running and dialog.find_button.text() == "Pause"
+    assert dialog.find_button.width() == button_width
     assert window.activity.running("faces") and not window.activity.cancel_button.isHidden()
     assert not dialog.uninstall_button.isEnabled() and not dialog.delete_button.isEnabled()
     assert setting(window, faces_thread.ACTIVE_MODEL) == MODEL
@@ -189,9 +193,18 @@ def test_find_faces_from_the_dialog_runs_to_the_end(window, dialog, qtbot):
     assert f"Faces found: {FACES} in {PHOTOS - 1} of {PHOTOS} photos." in dialog.counts.text()
     assert "1 photo could not be read" in dialog.counts.text()
     assert dialog.retry_button.isVisible() and dialog.find_button.text() == "Find faces"
+    assert dialog.source_box.currentText().endswith(" — Scanned with errors")
     assert not window.activity.running("faces")
     # The group step followed: the three faces of person 1 are one group.
     assert window.activity.message() == "Grouping faces done: 3 faces in 1 group."
+    assert window.activity.result_button.isVisible()
+    assert window.activity.result_button.text() == "View face results"
+    window.activity.set_collapsed(True)
+    assert window.activity.result_button.isVisible()
+    window.activity.result_button.click()
+    assert window.pages.currentIndex() == mw.PAGE_PEOPLE
+    assert window.people_page.tabs.currentIndex() == GROUPS_TAB
+    assert not window.activity.result_button.isVisible()
     assert run_statuses(window, "group") == ["done"]
     assert [g.faces for g in db.list_face_groups(window.conn, MODEL)] == [3]
     assert setting(window, faces_thread.FIRST_RUN_DONE) == "1"
@@ -223,13 +236,19 @@ def test_pause_then_find_faces_resumes(window, qtbot):
 def test_pause_recovers_from_a_stalled_helper(window, dialog, qtbot, monkeypatch, mode, saved):
     monkeypatch.setattr(extension, "helper_command", lambda _inst: command(mode))
     monkeypatch.setattr(faces_thread, "PAUSE_GRACE_SECONDS", 0.1)
+    button_width = dialog.find_button.width()
     dialog.find_button.click()
     wait_for_stalled_helper(window, qtbot, mode)
 
     dialog.find_button.click()
+    assert dialog.find_button.text() == "Pausing…" and dialog.find_button.width() == button_width
     wait_run(window, qtbot)
     qtbot.waitUntil(dialog.find_button.isEnabled)
     assert dialog.find_button.text() == "Resume"
+    assert dialog.find_button.width() == button_width
+    status = f"{saved} of {PHOTOS} scanned" if saved else "Not scanned"
+    assert dialog.source_box.currentText().endswith(f" — {status}")
+    assert not window.activity.result_button.isVisible()
     assert "Finding faces paused" in window.activity.message()
     assert counts(window).done + counts(window).errors == saved
     assert run_statuses(window, "detect") == (["stopped"] if saved else [])

@@ -40,6 +40,15 @@ class FaceCounts:
 # Photos the grid shows: their primary file is ok (it is only missing when all files are).
 # CROSS JOIN keeps photos as the outer loop, so the work list walks photo ids in order.
 _VISIBLE_PHOTOS = "photos p CROSS JOIN files f ON f.id = p.primary_file_id"
+_FACE_COUNTS = (
+    "COUNT(*), COUNT(fs.photo_id) FILTER (WHERE fs.status = 'ok'), "
+    "COUNT(fs.photo_id) FILTER (WHERE fs.status = 'error'), COALESCE(SUM(fs.face_count), 0)"
+)
+_FACE_SCAN_JOIN = (
+    f"FROM {_VISIBLE_PHOTOS} "
+    "LEFT JOIN face_scans fs ON fs.photo_id = p.id AND fs.model_id = ?1 "
+    "WHERE f.status = 'ok'"
+)
 
 
 def face_work(
@@ -158,15 +167,19 @@ def face_counts(
 ) -> FaceCounts:
     """Progress of the model over the photos with an ok file (of one source, if given)."""
     row = conn.execute(
-        "SELECT COUNT(*), COUNT(fs.photo_id) FILTER (WHERE fs.status = 'ok'), "
-        "COUNT(fs.photo_id) FILTER (WHERE fs.status = 'error'), "
-        "COALESCE(SUM(fs.face_count), 0) "
-        f"FROM {_VISIBLE_PHOTOS} "
-        "LEFT JOIN face_scans fs ON fs.photo_id = p.id AND fs.model_id = ?1 "
-        "WHERE f.status = 'ok' AND (?2 IS NULL OR f.source_id = ?2)",
+        f"SELECT {_FACE_COUNTS} {_FACE_SCAN_JOIN} AND (?2 IS NULL OR f.source_id = ?2)",
         (model_id, source_id),
     ).fetchone()
-    return FaceCounts(photos=row[0], done=row[1], errors=row[2], faces=row[3])
+    return FaceCounts(*row)
+
+
+def face_counts_by_source(conn: sqlite3.Connection, model_id: str) -> dict[int, FaceCounts]:
+    """Progress for each source with photos eligible for detection."""
+    rows = conn.execute(
+        f"SELECT f.source_id, {_FACE_COUNTS} {_FACE_SCAN_JOIN} GROUP BY f.source_id",
+        (model_id,),
+    )
+    return {source_id: FaceCounts(*counts) for source_id, *counts in rows}
 
 
 def start_face_run(conn: sqlite3.Connection, model_id: str, kind: str) -> int:

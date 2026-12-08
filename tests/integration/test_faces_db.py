@@ -367,6 +367,10 @@ def test_work_counts_and_retry_can_be_limited_to_one_source(conn, tmp_path):
     assert [w.photo_id for w in db.face_work(conn, "other", 100, source_id=two)] == [c]
     assert db.face_counts(conn, MODEL, one) == db.FaceCounts(photos=2, done=1, errors=1, faces=1)
     assert db.face_counts(conn, MODEL, two) == db.FaceCounts(photos=1, done=1, errors=0, faces=0)
+    assert db.face_counts_by_source(conn, MODEL) == {
+        one: db.FaceCounts(photos=2, done=1, errors=1, faces=1),
+        two: db.FaceCounts(photos=1, done=1, errors=0, faces=0),
+    }
 
     save(conn, DetectedItem(c, (), error="bad too"))
     assert db.clear_face_errors(conn, MODEL, one) == 1  # the other source's error stays

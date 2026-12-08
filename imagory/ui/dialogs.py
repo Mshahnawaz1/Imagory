@@ -4,8 +4,43 @@ set for every dialog by the theme's stylesheet."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QMessageBox, QPushButton, QWidget
+from PySide6.QtCore import QEvent, QSize, Qt
+from PySide6.QtWidgets import QLabel, QMessageBox, QPushButton, QStyle, QStyleOptionButton, QWidget
+
+
+class StateButton(QPushButton):
+    """Reserve space for every label a button uses as its state changes."""
+
+    def __init__(self, *labels: str, parent: QWidget | None = None) -> None:
+        self._labels = labels
+        super().__init__(labels[0], parent)
+
+    def sizeHint(self) -> QSize:
+        self.ensurePolished()
+        return self._label_size()
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    def event(self, event: QEvent) -> bool:
+        handled = super().event(event)
+        if event.type() in (QEvent.Type.Polish, QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self.setFixedWidth(self._label_size().width())
+        return handled
+
+    def _label_size(self) -> QSize:
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        size = QSize()
+        for label in self._labels:
+            option.text = label
+            text_size = option.fontMetrics.size(Qt.TextFlag.TextShowMnemonic, label)
+            size = size.expandedTo(
+                self.style().sizeFromContents(
+                    QStyle.ContentsType.CT_PushButton, option, text_size, self
+                )
+            )
+        return size
 
 
 def title_label(text: str) -> QLabel:

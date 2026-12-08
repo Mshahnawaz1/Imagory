@@ -24,6 +24,7 @@ from imagory.ui.faces_thread import (
     FacesThread,
     helper_threads,
 )
+from imagory.ui.people_page import GROUPS_TAB, PEOPLE_TAB
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -160,6 +161,7 @@ class FacesController(QObject):
         if not regroup:
             self.source_id = source_id
         self.counts = None
+        self.window.activity.clear_result()
         self.window.activity.start(
             "faces",
             "Grouping faces" if regroup else "Finding faces",
@@ -217,6 +219,7 @@ class FacesController(QObject):
     def after_delete(self) -> None:
         """Delete all face data has run: show the people that are left."""
         self.paused_source_id = None
+        self.window.activity.clear_result()
         self.window.refresh_sidebar()
         self.window.reload_grid()
 
@@ -277,7 +280,14 @@ class FacesController(QObject):
 
     def _on_grouped(self, result: grouping.GroupingResult) -> None:
         if not self.window.closing and self._then is None:
-            self.window.show_message(grouping_text(result))
+            tab = GROUPS_TAB if result.groups else PEOPLE_TAB
+            self.window.activity.show_result(
+                "View face results", grouping_text(result), lambda: self._show_results(tab)
+            )
+
+    def _show_results(self, tab: int) -> None:
+        self.window.show_people_page()
+        self.window.people_page.show_tab(tab)
 
     def _on_failed(self, message: str) -> None:
         self._resume = False

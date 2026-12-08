@@ -87,6 +87,7 @@ class Activity(QFrame):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._jobs: dict[str, _Job] = {}
         self._message = ""
+        self._result_action: Callable[[], None] | None = None
         self._collapsed = False
         self._message_timer = QTimer(self)
         self._message_timer.setSingleShot(True)
@@ -103,6 +104,9 @@ class Activity(QFrame):
         self.cancel_button.setObjectName("activity-cancel")
         self.cancel_button.setFixedSize(24, 24)
         self.cancel_button.clicked.connect(self._cancel)
+        self.result_button = QToolButton(self)
+        self.result_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.result_button.clicked.connect(self._open_result)
         self.bar = QProgressBar(self)
         self.bar.setObjectName("activity-bar")
         self.bar.setTextVisible(False)
@@ -115,6 +119,7 @@ class Activity(QFrame):
         row.addWidget(self.label, 1)
         row.addWidget(self.percent)
         row.addWidget(self.cancel_button)
+        row.addWidget(self.result_button, 1, Qt.AlignmentFlag.AlignLeft)
         column = QVBoxLayout(self)
         column.setContentsMargins(12, 6, 8, 8)
         column.setSpacing(6)
@@ -194,9 +199,29 @@ class Activity(QFrame):
     def message(self) -> str:
         return self._message
 
+    def show_result(self, label: str, detail: str, action: Callable[[], None]) -> None:
+        """Offer a completed job's result until it is opened or cleared."""
+        self._result_action = action
+        self.result_button.setText(label)
+        self.result_button.setAccessibleName(label)
+        self.result_button.setToolTip(detail)
+        self.show_message(detail)
+
+    def clear_result(self) -> None:
+        self._result_action = None
+        if self._message == self.result_button.toolTip():
+            self.show_message("")
+        else:
+            self._refresh()
+
     def set_collapsed(self, collapsed: bool) -> None:
         """In the icon strip only the spinner and bar show."""
         self._collapsed = collapsed
+        self.result_button.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonIconOnly
+            if collapsed
+            else Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+        )
         self._refresh()
 
     # --- internals ----------------------------------------------------------------------
@@ -209,14 +234,28 @@ class Activity(QFrame):
         opens = job is not None and job.summary is not None
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus if opens else Qt.FocusPolicy.NoFocus)
         self.setAccessibleName(job.detail if job is not None else self._message)
-        shown = job is not None or (bool(self._message) and not self._collapsed)
+        result = (
+            job is None
+            and self._result_action is not None
+            and (
+                self._collapsed
+                or not self._message
+                or self._message == self.result_button.toolTip()
+            )
+        )
+        if result and self._collapsed:
+            self.layout().setContentsMargins(0, 6, 0, 8)
+        else:
+            self.layout().setContentsMargins(12, 6, 8, 8)
+        self.result_button.setVisible(result)
+        shown = job is not None or result or (bool(self._message) and not self._collapsed)
         self.setVisible(shown)
         if job is None:
             self.spinner.setVisible(False)
             self.bar.setVisible(False)
             self.percent.setVisible(False)
             self.cancel_button.setVisible(False)
-            self.label.setVisible(True)
+            self.label.setVisible(not result)
             self.label.setText(self._message)
             self.label.setWordWrap(True)
             self.setToolTip(self._message)
@@ -244,6 +283,13 @@ class Activity(QFrame):
 
     def _tint(self) -> None:
         self.cancel_button.setIcon(icon("x", theme.tokens().text_secondary, 16))
+        self.result_button.setIcon(icon("circle-check", theme.tokens().accent, 16))
+
+    def _open_result(self) -> None:
+        if self._result_action is not None:
+            action = self._result_action
+            self.clear_result()
+            action()
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
