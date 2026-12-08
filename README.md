@@ -128,8 +128,8 @@ cancelled at any time, and carry on where they stopped.
 1. **Install** Imagory (below). There is no installer: it's a single file you double-click.
 2. Click **Add source** and pick a photo folder or an **extracted** Google Takeout folder.
    Imagory detects which kind it is. Photos appear while the scan runs.
-3. Browse. Double-click a photo to view it, use **Left** and **Right** to move between photos,
-   and press **Esc** to return to the grid.
+3. Browse. Double-click a photo to open it in a separate window. Use **Left** and **Right**
+   to move between photos and **Esc** to close the preview.
 
 Leaving Google Photos? Download your export from
 [takeout.google.com](https://takeout.google.com), **extract the zip files** (Imagory doesn't
@@ -219,9 +219,9 @@ tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
 3. **Find photos:** use the search box and the **Filter** button above the grid (source,
    folder, people, dates, show only duplicates or missing). **People** and **Albums** in the
    sidebar have their own pages. Select photos to add them to an album or a person.
-4. **View:** double-click a thumbnail or press Enter. **Left** and **Right** move between
-   photos. Esc returns to the grid. The info panel shows the date, place, camera and exposure,
-   people, and file details.
+4. **View:** double-click a thumbnail or press Enter to open the photo viewer in a separate
+   window. **Left** and **Right** move between photos. **Esc** closes the viewer. The info
+   panel shows the date, place, camera and exposure, people, and file details.
 5. **Rescan all** (the Sources page, or F5): finds new, changed, and missing photos in every source, and carries on
    where a cancelled scan stopped.
 

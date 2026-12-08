@@ -71,7 +71,8 @@ def test_first_launch_scan_browse_and_reopen(qtbot, photos, no_dialogs):
     # Viewer: Enter opens, Right moves, Esc closes back to the same photo.
     window.grid.set_current_index(0)
     qtbot.keyClick(window.grid, Qt.Key.Key_Return)
-    assert window.pages.currentIndex() == mw.PAGE_VIEWER
+    assert window.viewer.isWindow() and window.viewer.isVisible()
+    assert window.pages.currentIndex() == mw.PAGE_GRID and window.grid.isVisible()
     qtbot.waitUntil(lambda: not window.viewer.canvas._image.isNull())
     assert window.viewer.canvas._image.size().toTuple() == (300, 400)
     qtbot.keyClick(window.viewer, Qt.Key.Key_Right)
@@ -79,6 +80,7 @@ def test_first_launch_scan_browse_and_reopen(qtbot, photos, no_dialogs):
     assert "mid.png" in window.viewer.status.text()
     assert "mtime" in window.viewer.status.text()
     qtbot.keyClick(window.viewer, Qt.Key.Key_Escape)
+    assert not window.viewer.isVisible()
     assert window.pages.currentIndex() == mw.PAGE_GRID
     assert window.grid.current_index() == 1
     window.close()
@@ -409,10 +411,12 @@ def test_back_button_and_keys_close_viewer(qtbot, photos, no_dialogs):
         lambda: qtbot.mouseClick(window.viewer.back_button, Qt.MouseButton.LeftButton),
         lambda: qtbot.keyClick(window.viewer, Qt.Key.Key_Backspace),
         lambda: qtbot.mouseClick(window.viewer.canvas, Qt.MouseButton.BackButton),
+        window.viewer.close,  # the native window close button uses the same close event
     ):
         window.open_viewer(2)
-        assert window.pages.currentIndex() == mw.PAGE_VIEWER
+        assert window.viewer.isVisible()
         close()
+        assert not window.viewer.isVisible()
         assert window.pages.currentIndex() == mw.PAGE_GRID
         assert window.grid.current_index() == 2
     window.close()
@@ -440,6 +444,7 @@ def test_scan_batches_appear_in_grid_order_and_viewer_keeps_photo(
     window._on_scan_added([by_name["new.jpg"]])  # already shown: ignored
     assert window.grid.count() == 3
     window.close()
+    assert not window.viewer.isVisible()
     conn.close()
 
 
@@ -450,9 +455,29 @@ def test_rescan_reload_keeps_open_photo(qtbot, photos, no_dialogs):
     window.open_viewer(1)
     window.scan.rescan()
     wait_scan(qtbot, window)
-    assert window.pages.currentIndex() == mw.PAGE_VIEWER
+    assert window.viewer.isVisible()
     assert window.viewer.photos is window.photos
     assert "mid.png" in window.viewer.status.text()
+    window.close()
+    conn.close()
+
+
+def test_filtering_grid_keeps_preview_open_until_another_photo_is_opened(qtbot, photos, no_dialogs):
+    window, conn = open_window(qtbot)
+    window.source_actions.add_source(photos)
+    wait_scan(qtbot, window)
+    window.open_viewer(0)
+    viewer = window.viewer
+
+    window.filter_bar.set_filter(db.PhotoFilter(text="old.jpg"))
+    assert [photo.relative_path for photo in window.photos] == ["old.jpg"]
+    assert viewer.isVisible() and "new.jpg" in viewer.status.text()
+    qtbot.keyClick(viewer, Qt.Key.Key_Right)
+    assert "mid.png" in viewer.status.text()
+
+    window.open_viewer(0)
+    assert window.viewer is viewer and viewer.isVisible()
+    assert viewer.photos is window.photos and "old.jpg" in viewer.status.text()
     window.close()
     conn.close()
 

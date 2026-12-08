@@ -262,12 +262,12 @@ class FaceGroupsController:
 
     def refresh_viewer_faces(self) -> None:
         photo_id = self.window.viewer.current_photo_id()
-        if self.window.pages.currentWidget() is self.window.viewer and photo_id is not None:
+        if self.window.viewer.isVisible() and photo_id is not None:
             self.show_viewer_faces(photo_id)
 
     def face_menu(self, face_id: int) -> QMenu:
         """The menu of a face box clicked in the viewer (empty if the face is gone)."""
-        menu = QMenu(self.window)
+        menu = QMenu(self.window.viewer)
         photo_id, model_id = self.window.viewer.current_photo_id(), self.model_id()
         if photo_id is None or model_id is None:
             return menu
@@ -299,7 +299,7 @@ class FaceGroupsController:
         if window.people_locked:
             return
         names = sorted((p.name for p in db.list_people(window.conn)), key=str.casefold)
-        name, ok = QInputDialog.getItem(window, "Name this face", "Name:", names, -1, True)
+        name, ok = QInputDialog.getItem(window.viewer, "Name this face", "Name:", names, -1, True)
         name = name.strip()
         if window.people_locked or not ok or not name:
             return
@@ -315,7 +315,7 @@ class FaceGroupsController:
 
     def _confirm_join(self, name: str) -> bool:
         answer = QMessageBox.question(
-            self.window, "Join face", f"Join this face to “{name}”?", _YES | _CANCEL, _CANCEL
+            self.window.viewer, "Join face", f"Join this face to “{name}”?", _YES | _CANCEL, _CANCEL
         )
         return answer == _YES
 

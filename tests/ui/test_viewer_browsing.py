@@ -336,7 +336,7 @@ def test_open_in_viewer_from_the_grid_menu(qtbot, tmp_path, monkeypatch):
     menu = window.build_grid_menu(0)
     open_action = next(a for a in menu.actions() if a.text() == "Open in viewer")
     open_action.trigger()
-    assert window.pages.currentWidget() is window.viewer
+    assert window.viewer.isVisible()
     assert window.viewer.row == 0
     assert snapshot(root) == before
     conn.close()

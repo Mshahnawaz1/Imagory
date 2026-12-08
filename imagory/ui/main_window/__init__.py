@@ -14,7 +14,6 @@ from imagory.ui.main_window.window import (
     PAGE_PEOPLE,
     PAGE_SETTINGS,
     PAGE_SOURCES,
-    PAGE_VIEWER,
     MainWindow,
 )
 
@@ -23,7 +22,6 @@ __all__ = [
     "PAGE_EMPTY",
     "PAGE_GRID",
     "PAGE_PEOPLE",
-    "PAGE_VIEWER",
     "PAGE_SETTINGS",
     "PAGE_SOURCES",
     "AlbumsController",

@@ -8,7 +8,7 @@ info panel; F or the Faces button toggles face boxes (click a box for its menu).
 orientation is applied.
 The viewer only ever reads photo files and never reads face data itself.
 
-Back (button, Esc, Backspace, or the mouse back button) returns to the grid.
+Back (button, Esc, Backspace, or the mouse back button) closes the preview window.
 """
 
 from __future__ import annotations
@@ -34,6 +34,7 @@ from PySide6.QtCore import (
     Signal,
 )
 from PySide6.QtGui import (
+    QCloseEvent,
     QColor,
     QImage,
     QKeyEvent,
@@ -412,14 +413,16 @@ class PhotoViewer(QWidget):
     faceClicked = Signal(int, QPoint)  # face id, global position of the click
 
     def __init__(self, parent=None) -> None:
-        super().__init__(parent)
+        super().__init__(parent, Qt.WindowType.Window)
+        self.setWindowTitle("Imagory Photo Viewer")
+        self.resize(1000, 700)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.stage = _Stage(self)
         self.canvas = ImageCanvas(self.stage)
         self.bar = _OverlayBar(self.stage)
         self.back_button = self._button("arrow-left", "Back", "Back to the grid (Esc)")
         self.back_button.setText("Back")
-        self.back_button.clicked.connect(self.close_viewer)
+        self.back_button.clicked.connect(self.close)
         self.status = QLabel(self.bar)
         self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         # A long file name is cut off rather than making the window wider.
@@ -689,7 +692,11 @@ class PhotoViewer(QWidget):
         if self.faces_button.isChecked() != visible:
             self.faces_button.setChecked(visible)
 
-    def close_viewer(self) -> None:
+    def closeEvent(self, event: QCloseEvent) -> None:
+        super().closeEvent(event)
+        self._token += 1
+        self._pool.clear()
+        self._idle.stop()
         self.closed.emit(self._row)
 
     def show_photo(self, photos: list[GridPhoto], sources: dict[int, Source], row: int) -> None:
@@ -761,7 +768,7 @@ class PhotoViewer(QWidget):
         self.wake_overlay()
         key = event.key()
         if key in (Qt.Key.Key_Escape, Qt.Key.Key_Backspace, Qt.Key.Key_Back):
-            self.close_viewer()
+            self.close()
         elif key == Qt.Key.Key_Right:
             if self._row < len(self._photos) - 1:
                 self._go(self._row + 1)
@@ -783,6 +790,6 @@ class PhotoViewer(QWidget):
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.BackButton:
-            self.close_viewer()
+            self.close()
         else:
             super().mouseReleaseEvent(event)

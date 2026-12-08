@@ -220,9 +220,11 @@ def test_header_follows_the_page(window, qtbot):
     window.filter_bar.clear()
     qtbot.waitUntil(lambda: window.grid_source.complete)
     window.open_viewer(0)
-    assert header.isHidden()  # the viewer has its own bar
-    window.close_viewer(0)
-    assert not header.isHidden()
+    assert header.isVisible()
+    window.show_settings()
+    assert window.viewer.isVisible()
+    window.viewer.close()
+    assert header.title.text() == "Settings"
 
 
 def test_collapsing_moves_nothing_vertically(window, qtbot):

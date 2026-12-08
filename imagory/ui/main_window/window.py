@@ -1,4 +1,4 @@
-"""The main window: the sidebar, the page header, the pages (grid, viewer, People, Albums,
+"""The main window: the sidebar, the page header, the pages (grid, People, Albums,
 Settings), and the window-level shortcuts. There is no menu bar, toolbar or status bar
 (docs/ui-revamp.md §3).
 
@@ -60,7 +60,7 @@ from imagory.ui.theme import (
 )
 from imagory.ui.viewer import PhotoViewer
 
-PAGE_EMPTY, PAGE_GRID, PAGE_VIEWER, PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS = range(7)
+PAGE_EMPTY, PAGE_GRID, PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS = range(6)
 # Pages that stay up while the grid reloads under them; opening photos leaves them for the grid.
 OTHER_PAGES = (PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS)
 NARROW_WIDTH = 1100  # below this window width the sidebar becomes the icon strip
@@ -118,8 +118,9 @@ class MainWindow(QMainWindow):
         self.no_results = empty_state.no_results(lambda: self.filter_bar.clear())
         self.no_results.cover(self.grid.viewport())
         self.viewer = PhotoViewer(self)
+        self._viewer_filter: db.PhotoFilter | None = None
         self.viewer.set_connection(self.conn)
-        self.viewer.closed.connect(self.close_viewer)
+        self.viewer.closed.connect(self._on_viewer_closed)
         self.viewer.photoShown.connect(self.face_groups.show_viewer_faces)
         self.viewer.faceClicked.connect(self.face_groups.show_face_menu)
         self.empty = empty_state.empty_library(self.source_actions.add_source_interactive, self)
@@ -158,7 +159,6 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget(self)
         self.pages.addWidget(self.empty)
         self.pages.addWidget(self.grid_page)
-        self.pages.addWidget(self.viewer)
         self.pages.addWidget(self.people_page)
         self.pages.addWidget(self.settings_page)
         self.pages.addWidget(self.sources_page)
@@ -224,6 +224,7 @@ class MainWindow(QMainWindow):
         )
         self.settings_action = self._window_action("Settings", "Ctrl+,", self.show_settings)
         self.quit_action = self._window_action("Quit", "Ctrl+Q", self.close)
+        self.viewer.addAction(self.quit_action)
         self.sidebar_action = self._window_action("Collapse sidebar", "Ctrl+B", self.toggle_sidebar)
         self.cleanup_action = QAction("Clean up Takeout…", self)
         self.cleanup_action.triggered.connect(self.cleanup.open_wizard)
@@ -311,8 +312,6 @@ class MainWindow(QMainWindow):
             self.show_settings()
 
     def show_settings(self) -> None:
-        if self.pages.currentIndex() == PAGE_VIEWER:
-            self.close_viewer(-1)
         self.pages.setCurrentIndex(PAGE_SETTINGS)
         self._update_bars()
 
@@ -354,20 +353,19 @@ class MainWindow(QMainWindow):
         self.reload_grid(keep_position=False)
 
     def _on_filter_changed(self, _f: db.PhotoFilter) -> None:
-        if self.pages.currentIndex() == PAGE_VIEWER:
-            self.close_viewer(-1)
         self._apply_view()
 
     def reload_grid(self, keep_position: bool = True) -> None:
         """Show the library straight from the database. Never starts a scan.
 
         The first screen is queried directly; the rest loads on a background thread.
-        The open photo, or the photo at the top left of the grid, stays in view.
+        The photo at the top left of the grid stays in view.
         """
         self._anchor_id = self._current_anchor() if keep_position else None
         scroll_y = self.grid.scroll_y() if keep_position else 0
         self._counts.clear()
         if not self.sources:
+            self.viewer.close()
             self.grid_source.clear()
             self.grid.set_data_source(self.grid_source)
             if self.pages.currentIndex() not in (PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS):
@@ -377,13 +375,14 @@ class MainWindow(QMainWindow):
             return
         self.grid_source.load()
         self.grid.set_data_source(self.grid_source)
+        self._restore_viewer()
         if not self._restore_anchor():
             # Until the anchor's row arrives, stay where the grid was rather than jump up.
             self.grid.verticalScrollBar().setValue(scroll_y)
         if self.grid_source.complete:
             self._anchor_id = None  # everything is loaded: a photo not found is gone
         self.update_empty_text()
-        if self.pages.currentIndex() not in (PAGE_VIEWER, *OTHER_PAGES):
+        if self.pages.currentIndex() not in OTHER_PAGES:
             self.pages.setCurrentIndex(PAGE_GRID)
         self._update_bars()  # also the counts
         self.update_actions()
@@ -401,7 +400,6 @@ class MainWindow(QMainWindow):
         """The header's title, count, breadcrumb and ⋯ menu for the page shown."""
         page = self.pages.currentIndex()
         header = self.header
-        header.setVisible(page != PAGE_VIEWER)  # the viewer has its own bar
         header.info_button.setVisible(page == PAGE_GRID)
         self.sources_page.header_buttons.setVisible(page == PAGE_SOURCES)
         search = self.people_page.search_box if page == PAGE_PEOPLE else self.filter_bar.search_box
@@ -453,14 +451,13 @@ class MainWindow(QMainWindow):
             return
         self._rebind_viewer(positions)
         self.grid.items_inserted(positions)  # the counts may have changed too
+        self._restore_viewer()
         self._restore_anchor()
         self._anchor_id = None  # the whole grid is loaded: a photo not found is gone
         self.show_photo_count()
 
     def _current_anchor(self) -> int | None:
-        """The open photo, or the photo at the top left of the grid."""
-        if self.pages.currentIndex() == PAGE_VIEWER:
-            return self.viewer.current_photo_id()
+        """The photo at the top left of the grid."""
         if self.pages.currentIndex() != PAGE_GRID or self.grid.scroll_y() == 0:
             return None  # at the top already: stay there
         first, end = self.grid.visible_range()
@@ -475,17 +472,24 @@ class MainWindow(QMainWindow):
         if index is None:
             return False  # not loaded yet (or gone)
         self._anchor_id = None
-        if self.pages.currentIndex() == PAGE_VIEWER:
-            self.viewer.rebind(self.photos, index)
-            self.grid.set_current_index(index)
-        else:
-            self.grid.scroll_to(index, at_top=True)
+        self.grid.scroll_to(index, at_top=True)
         return True
+
+    def _restore_viewer(self) -> None:
+        """Reconnect the viewer to reloaded rows when its photo arrives."""
+        if self._viewer_filter != self.current_filter() or self.viewer.photos is self.photos:
+            return
+        photo_id = self.viewer.current_photo_id()
+        if photo_id is None:
+            return
+        index = self.grid_source.index_of(photo_id)
+        if index is not None:
+            self.viewer.rebind(self.photos, index)
 
     def _rebind_viewer(self, positions: list[int] | None = None) -> None:
         """Keep the viewer on its photo after photos were inserted at ``positions``
         (ascending indexes after the insertion) or appended."""
-        if self.pages.currentIndex() != PAGE_VIEWER or self.viewer.photos is not self.photos:
+        if self._viewer_filter is None or self.viewer.photos is not self.photos:
             return
         row = self.viewer.row
         if row < 0:
@@ -531,7 +535,7 @@ class MainWindow(QMainWindow):
             self.sidebar.set_photo_count(None)
             return
         self.sidebar.set_photo_count(self._count_of(db.PhotoFilter()))
-        if page not in (PAGE_GRID, PAGE_VIEWER):
+        if page != PAGE_GRID:
             return
         photos = self.grid_source.count()
         text = f"{photos:,} photo{'s' if photos != 1 else ''}"
@@ -622,16 +626,12 @@ class MainWindow(QMainWindow):
     def show_album(self, album: db.Album | None) -> None:
         """Show one album in the grid, or all photos with ``None``. The filters still apply."""
         self.album = album
-        if self.pages.currentIndex() == PAGE_VIEWER:
-            self.close_viewer(-1)
-        elif self.pages.currentIndex() in OTHER_PAGES:
+        if self.pages.currentIndex() in OTHER_PAGES:
             self.pages.setCurrentIndex(PAGE_GRID)
         self._apply_view()
 
     def show_albums_page(self) -> None:
         """Every album as a tile. It leaves the album shown; edits are locked during scans."""
-        if self.pages.currentIndex() == PAGE_VIEWER:
-            self.close_viewer(-1)
         self.albums.refresh()
         self.pages.setCurrentIndex(PAGE_ALBUMS)
         if self.album is not None:
@@ -710,19 +710,31 @@ class MainWindow(QMainWindow):
     def open_viewer(self, index: int) -> None:
         if not 0 <= index < len(self.photos):
             return  # not loaded yet
-        self.pages.setCurrentIndex(PAGE_VIEWER)
-        self._update_bars()
+        self._viewer_filter = self.current_filter()
+        if self.viewer.isMinimized():
+            self.viewer.setWindowState(self.viewer.windowState() & ~Qt.WindowState.WindowMinimized)
+        self.viewer.show()
+        self.viewer.raise_()
+        self.viewer.activateWindow()
         self.viewer.show_photo(self.photos, self.sources_by_id, index)
 
-    def close_viewer(self, index: int) -> None:
-        self.pages.setCurrentIndex(PAGE_GRID)
-        self._update_bars()
-        self.grid.set_current_index(index)
+    def _on_viewer_closed(self, _row: int) -> None:
+        view, self._viewer_filter = self._viewer_filter, None
+        if self.closing or view is None:
+            return
+        if self.viewer.isActiveWindow():
+            self.activateWindow()
+        if self.pages.currentIndex() != PAGE_GRID or view != self.current_filter():
+            return
+        photo_id = self.viewer.current_photo_id()
+        index = self.grid_source.index_of(photo_id) if photo_id is not None else None
+        if index is not None:
+            self.grid.set_current_index(index)
         self.grid.setFocus()
 
     def refresh_viewer(self) -> None:
         """Redraw the open photo's details, e.g. after its source was renamed."""
-        if self.pages.currentIndex() == PAGE_VIEWER and self.viewer.photos:
+        if self._viewer_filter is not None and self.viewer.photos:
             self.viewer.rebind(self.viewer.photos, self.viewer.row)
 
     # --- sources ------------------------------------------------------------------------
@@ -738,15 +750,12 @@ class MainWindow(QMainWindow):
         self.sources_changed.emit()
 
     def show_sources(self) -> None:
-        if self.pages.currentIndex() == PAGE_VIEWER:
-            self.close_viewer(-1)
         self.pages.setCurrentIndex(PAGE_SOURCES)
         self._update_bars()
 
     def release_grid(self) -> None:
         """Let go of the photos on screen before a source's rows and thumbnails are removed."""
-        if self.pages.currentIndex() == PAGE_VIEWER:
-            self.close_viewer(-1)  # the photo showing may belong to this source
+        self.viewer.close()  # the photo showing may belong to this source
         self.grid_source.clear()
         self.grid.set_data_source(self.grid_source)  # also drops queued thumbnail loads
         self.thumbnails.wait()  # no thumbnail is written into the folder being removed
@@ -796,6 +805,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self.closing = True
+        self.viewer.close()
         self.cleanup.stop()
         self.scan.stop()
         self.faces.stop()

@@ -159,7 +159,7 @@ def test_name_not_and_hide_from_the_box_menu(faced, qtbot, boxes, monkeypatch):
     trigger(window, face.face_id, "Hide this face")
     assert window.viewer.canvas._faces == []
     assert db.photo_faces(window.conn, window.viewer.current_photo_id(), wiring.MODEL) == []
-    assert window.pages.currentWidget() is window.viewer  # the viewer stays open
+    assert window.viewer.isVisible()
 
 
 def test_naming_a_face_with_an_existing_name_asks_first(faced, qtbot, monkeypatch):

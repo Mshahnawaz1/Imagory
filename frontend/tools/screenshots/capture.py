@@ -139,13 +139,14 @@ def main() -> None:
         if info and info.people and info.latitude is not None:
             idx = i
             break
+    window.viewer.resize(*SIZE)
     window.open_viewer(idx)
     window.viewer.set_info_visible(True)
     pump(2.0)
     hide_paths(window.viewer.info_panel)
     window.viewer.wake_overlay()  # the top bar has faded by now
-    save(window, "viewer-dark.png")
-    window.close_viewer(idx)
+    save(window.viewer, "viewer-dark.png")
+    window.viewer.close()
 
     # Sources and the wizard, light
     window.set_theme("light")

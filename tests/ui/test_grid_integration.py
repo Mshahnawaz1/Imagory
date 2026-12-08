@@ -425,7 +425,8 @@ def test_window_shows_month_sections_selection_and_viewer(qtbot, many, no_dialog
         Qt.MouseButton.LeftButton,
         pos=window.grid.visual_rect(7).center(),
     )
-    assert window.pages.currentIndex() == mw.PAGE_VIEWER
+    assert window.viewer.isVisible()
+    assert window.pages.currentIndex() == mw.PAGE_GRID
     assert window.viewer.row == 7
     qtbot.keyClick(window.viewer, Qt.Key.Key_Right)
     qtbot.keyClick(window.viewer, Qt.Key.Key_Escape)
@@ -435,7 +436,7 @@ def test_window_shows_month_sections_selection_and_viewer(qtbot, many, no_dialog
 
     # Enter opens the current photo.
     qtbot.keyClick(window.grid, Qt.Key.Key_Return)
-    assert window.pages.currentIndex() == mw.PAGE_VIEWER and window.viewer.row == 8
+    assert window.viewer.isVisible() and window.viewer.row == 8
     window.close()
     conn.close()
     assert snapshot(many) == before

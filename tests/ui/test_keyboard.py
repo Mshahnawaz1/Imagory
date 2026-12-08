@@ -116,7 +116,11 @@ def test_the_grid_keys_still_work(active, qtbot):
     assert grid.selected_count() == grid.count()
     press(qtbot, Key.Key_Return)
     assert opened == [grid.count() - 1]
-    assert window.pages.currentWidget() is window.viewer
+    assert window.viewer.isVisible()
+    qtbot.waitUntil(window.viewer.hasFocus)
+    press(qtbot, Key.Key_Escape)
+    assert not window.viewer.isVisible()
+    qtbot.waitUntil(grid.hasFocus)
 
 
 def test_the_viewer_keys_still_work(qtbot, conn, tmp_path):
@@ -140,7 +144,10 @@ def test_the_viewer_keys_still_work(qtbot, conn, tmp_path):
     press(qtbot, Key.Key_F)
     assert viewer.canvas.faces_visible
     for key in (Key.Key_Escape, Key.Key_Backspace, Key.Key_Back):
-        press(qtbot, key)
+        viewer.show()
+        qtbot.keyClick(viewer, key)
+        assert not viewer.isVisible()
+    viewer.show()
     qtbot.mouseClick(viewer, Qt.MouseButton.BackButton)
     assert closed == [0] * 4
 
