@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QMessageBox
 
 from imagory import db
+from imagory.media import VIDEO_EXTENSIONS
 from imagory.scanner import Progress, ScanSummary
 from imagory.ui.scan_thread import ScanThread, SourceScanResult
 
@@ -17,10 +18,20 @@ if TYPE_CHECKING:
     from imagory.ui.main_window.window import MainWindow
 
 
+def _extension_counts(label: str, counts: dict[str, int]) -> str:
+    total = sum(counts.values())
+    detail = ", ".join(f"{ext} {n:,}" for ext, n in sorted(counts.items()))
+    return f"{label}: {total:,} ({detail})" if detail else f"{label}: {total:,}"
+
+
 def summary_text(summary: ScanSummary) -> str:
     c = summary.counts
+    photos, videos = {}, {}
+    for ext, count in c.found_by_ext.items():
+        (videos if ext in VIDEO_EXTENSIONS else photos)[ext] = count
+    found_detail = f"{_extension_counts('Photos', photos)} · {_extension_counts('Videos', videos)}"
     lines = [
-        f"Found: {c.found:,}",
+        f"Found: {c.found:,} · {found_detail}",
         f"Added: {c.added:,}",
         f"Updated: {c.updated:,}",
         f"Moved: {c.moved:,}",
@@ -28,13 +39,7 @@ def summary_text(summary: ScanSummary) -> str:
         f"Missing: {c.missing:,}",
         f"Errors (unreadable files): {c.errors:,}",
     ]
-    skipped = c.skipped_by_ext or {}
-    if skipped:
-        total = sum(skipped.values())
-        detail = ", ".join(f"{ext} {n:,}" for ext, n in sorted(skipped.items()))
-        lines.append(f"Skipped (not supported): {total:,} ({detail})")
-    else:
-        lines.append("Skipped (not supported): 0")
+    lines.append(_extension_counts("Skipped (not supported)", c.skipped_by_ext or {}))
     return "\n".join(lines)
 
 

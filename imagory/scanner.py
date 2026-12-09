@@ -52,6 +52,7 @@ class WalkResult:
     # Folder (relative, "" for the root) -> JSON file names in it. Filled only when the
     # caller asks for it (Takeout sources need the sidecar names).
     json_names: dict[str, list[str]] = field(default_factory=dict)
+    found_by_ext: Counter[str] = field(default_factory=Counter)
 
 
 def is_skipped_dir(name: str) -> bool:
@@ -127,6 +128,7 @@ def walk_source(
                 log.warning("Cannot stat %s: %s", entry.path, exc)
                 continue
             result.files.append(WalkedFile(rel, st.st_size, st.st_mtime_ns))
+            result.found_by_ext[ext] += 1
         # Reverse so folders are visited in on-disk order when popped from the stack.
         stack.extend(reversed(subdirs))
     return result
@@ -361,6 +363,7 @@ class Scanner:
             extensions=self._extensions,
         )
         counts.found = len(walk.files)
+        counts.found_by_ext = dict(walk.found_by_ext)
         counts.skipped_by_ext = dict(sorted(walk.skipped_by_ext.items()))
         if not walk.complete:
             return "cancelled"

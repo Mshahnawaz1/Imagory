@@ -164,6 +164,7 @@ def test_takeout_scan_indexes_video_and_webp(takeout_dir, lib, qapp):
 
     again = Scanner(conn, source, paths.thumbs_dir(root), root, workers=2).run()
     assert (again.counts.unchanged, again.counts.added, again.counts.errors) == (8, 0, 1)
+    assert again.counts.found_by_ext == {".jpg": 4, ".avi": 3, ".mp4": 1, ".webp": 1}
     sources.change_source_type(conn, source.id, "plain")
     assert file_row(conn, source, f"{YEAR}/undated.avi")[2] == "mtime"
     sources.change_source_type(conn, source.id, "takeout")

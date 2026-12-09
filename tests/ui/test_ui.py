@@ -382,10 +382,24 @@ def test_cancel_scan_from_ui(qtbot, tmp_path, no_dialogs):
 
 
 def test_summary_text():
-    summary = ScanSummary("completed", db.ScanCounts(10, 5, 1, 4, 2, 1, {".mp4": 3, ".txt": 1}), 1)
+    counts = db.ScanCounts(
+        found=10,
+        added=5,
+        updated=1,
+        unchanged=3,
+        missing=2,
+        errors=1,
+        skipped_by_ext={".dng": 3, ".txt": 1},
+        found_by_ext={".jpg": 4, ".webp": 2, ".mp4": 1, ".mov": 3},
+    )
+    summary = ScanSummary("completed", counts, 1)
     text = mw.summary_text(summary)
+    assert (
+        text.splitlines()[0]
+        == "Found: 10 · Photos: 6 (.jpg 4, .webp 2) · Videos: 4 (.mov 3, .mp4 1)"
+    )
     assert "Added: 5" in text and "Errors (unreadable files): 1" in text
-    assert "Skipped (not supported): 4 (.mp4 3, .txt 1)" in text
+    assert "Skipped (not supported): 4 (.dng 3, .txt 1)" in text
 
 
 def test_large_grid_loads_first_page_then_rest(qtbot, tmp_path, no_dialogs, monkeypatch):
