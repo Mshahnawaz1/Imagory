@@ -24,6 +24,7 @@ from PySide6.QtGui import QImage, QImageReader, QPixmap
 
 from imagory import db, thumbs
 from imagory.db import GridPhoto, Source
+from imagory.media import VIDEO_FORMAT
 from imagory.ui.grid_layout import DayKey, day_key
 from imagory.ui.grid_query import GridQuery
 from imagory.ui.photo_grid import ICON_SIZE, PooledThumbnailProvider
@@ -319,7 +320,8 @@ class PhotoDataSource(QObject):
         photo = self.item(index)
         if photo is None:
             return ""
-        return f"{photo.relative_path}\n{format_date(photo.taken_at_local)}"
+        kind = "Video\n" if photo.format == VIDEO_FORMAT else ""
+        return f"{kind}{photo.relative_path}\n{format_date(photo.taken_at_local)}"
 
     def index_of(self, photo_id: int) -> int | None:
         if self._index is None:
@@ -399,6 +401,9 @@ class PhotoThumbnails(PooledThumbnailProvider):
         if source is None:
             return None  # its source is being removed
         return super().thumbnail(index, (item, source))
+
+    def is_video(self, item: object) -> bool:
+        return isinstance(item, GridPhoto) and item.format == VIDEO_FORMAT
 
     def _load_item(self, item: object) -> QImage:
         photo, source = item  # type: ignore[misc]

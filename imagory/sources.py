@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from imagory import dates, db, paths, takeout, thumbs
+from imagory.media import GALLERY_EXTENSIONS, VIDEO_EXTENSIONS
 
 log = logging.getLogger(__name__)
 
@@ -148,7 +149,7 @@ def _compute_dates(conn: sqlite3.Connection, source: db.Source) -> list[db.Recom
             if listed is None:
                 continue
             prefix = f"{rel_dir}/" if rel_dir else ""
-            result = takeout.match_folder(folder, listed)
+            result = takeout.match_folder(folder, listed, extensions=GALLERY_EXTENSIONS)
             for image in images:
                 sidecar = result.matches.get(image)
                 if sidecar is not None:
@@ -161,20 +162,30 @@ def _compute_dates(conn: sqlite3.Connection, source: db.Source) -> list[db.Recom
         sidecar = None
         if sidecar_path is not None:
             sidecar = takeout.read_sidecar(root.joinpath(*sidecar_path.split("/")))
-        result = dates.resolve_date(
-            source.type,
-            mtime_ns=row.modified_time,
-            takeout_timestamp=sidecar.taken_timestamp if sidecar else None,
-            exif_datetime=row.exif_taken_at,
-            exif_offset=row.exif_offset,
-            filename=row.relative_path.rsplit("/", 1)[-1],
-        )
+        filename = row.relative_path.rsplit("/", 1)[-1]
+        timestamp = sidecar.taken_timestamp if sidecar else None
+        if Path(filename).suffix.lower() in VIDEO_EXTENSIONS:
+            result = dates.resolve_video_date(
+                source.type,
+                mtime_ns=row.modified_time,
+                takeout_timestamp=timestamp,
+                filename=filename,
+            )
+        else:
+            result = dates.resolve_date(
+                source.type,
+                mtime_ns=row.modified_time,
+                takeout_timestamp=timestamp,
+                exif_datetime=row.exif_taken_at,
+                exif_offset=row.exif_offset,
+                filename=filename,
+            )
         updates.append(
             db.RecomputedDate(
                 row.id,
-                result.taken_at_local,
-                result.taken_at_utc,
-                result.date_source,
+                result.taken_at_local if result is not None else None,
+                result.taken_at_utc if result is not None else None,
+                result.date_source if result is not None else None,
                 sidecar_path,
                 sidecar.latitude if sidecar else None,
                 sidecar.longitude if sidecar else None,
@@ -301,9 +312,9 @@ def import_run_albums(
     Album names are normalised as album names always are (trimmed; empty becomes
     ``Untitled``), and albums of the runs imported together are merged by that name
     (ignoring case). A name already used in the main library gets ``(Takeout)``,
-    ``(Takeout 2)``, …; existing albums are never changed. Members are photos only (videos
-    and other files are not in the grid), and an album with no photo in the library is not
-    created. One album that fails is logged and skipped; the others are still created and
+    ``(Takeout 2)``, …; existing albums are never changed. Only indexed gallery items can
+    become members, and albums without indexed members are skipped. An album that fails
+    is logged and skipped; the others are still created and
     the runs recorded as imported. The output database is opened read only.
 
     Raises ``ValueError`` if the source is not a cleaned source whose latest scan

@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from imagory.db.connection import utc_now
 from imagory.db.sources import list_sources
+from imagory.media import VIDEO_FORMAT
 
 if TYPE_CHECKING:
     from imagory.faces import protocol
@@ -31,7 +32,7 @@ class FaceWork:
 
 @dataclass(frozen=True)
 class FaceCounts:
-    photos: int  # all photos with an ok file
+    photos: int  # all eligible images with an ok file
     done: int
     errors: int
     faces: int
@@ -40,6 +41,7 @@ class FaceCounts:
 # Photos the grid shows: their primary file is ok (it is only missing when all files are).
 # CROSS JOIN keeps photos as the outer loop, so the work list walks photo ids in order.
 _VISIBLE_PHOTOS = "photos p CROSS JOIN files f ON f.id = p.primary_file_id"
+_ELIGIBLE_IMAGE = f"p.format IS NOT '{VIDEO_FORMAT}'"
 _FACE_COUNTS = (
     "COUNT(*), COUNT(fs.photo_id) FILTER (WHERE fs.status = 'ok'), "
     "COUNT(fs.photo_id) FILTER (WHERE fs.status = 'error'), COALESCE(SUM(fs.face_count), 0)"
@@ -47,7 +49,7 @@ _FACE_COUNTS = (
 _FACE_SCAN_JOIN = (
     f"FROM {_VISIBLE_PHOTOS} "
     "LEFT JOIN face_scans fs ON fs.photo_id = p.id AND fs.model_id = ?1 "
-    "WHERE f.status = 'ok'"
+    f"WHERE f.status = 'ok' AND {_ELIGIBLE_IMAGE}"
 )
 
 
@@ -75,7 +77,8 @@ def face_work(
         f"SELECT p.id, s.root_path, f.relative_path, p.content_hash FROM {_VISIBLE_PHOTOS} "
         "CROSS JOIN sources s ON s.id = f.source_id "
         f"WHERE p.id > ? AND f.status = 'ok' AND f.source_id IN ({placeholders}) "
-        "AND p.content_hash IS NOT NULL AND NOT EXISTS (SELECT 1 FROM face_scans fs "
+        f"AND {_ELIGIBLE_IMAGE} AND p.content_hash IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM face_scans fs "
         "WHERE fs.photo_id = p.id AND fs.model_id = ?) ORDER BY p.id LIMIT ?",
         (after_id, *online, model_id, limit),
     )

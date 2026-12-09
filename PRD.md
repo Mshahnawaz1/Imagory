@@ -4,7 +4,7 @@ Version 1.2 · October 31, 2026 · Status: V0 implemented (Windows checks pendin
 
 ## 1. Overview
 
-Imagory is a free, open source, fully offline Windows application that helps non-technical people browse and organize photo collections stored in local folders, including Google Photos exports (Google Takeout). It indexes photos into a local SQLite database, shows them in a fast thumbnail grid and viewer, detects exact duplicates, and lets users search, filter, and group photos into albums. It never modifies, moves, or deletes the user's original files.
+Imagory is a free, open source, fully offline Windows application that helps non-technical people browse and organize photo and video collections stored in local folders, including Google Photos exports (Google Takeout). It indexes media into a local SQLite database, shows it in a fast thumbnail grid and viewer, detects exact duplicates, and lets users search, filter, and group items into albums. It never modifies, moves, or deletes the user's original files.
 
 **Problem:** People who leave Google Photos end up with Takeout exports where metadata sits in separate JSON files, dates are often wrong, and duplicates are common. Existing open source options (Immich, PhotoPrism) are server-based and need Docker or technical setup. digiKam is a full desktop app but is feature-dense and, as far as research found, does not obviously repair Takeout metadata (unverified).
 
@@ -28,7 +28,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 
 - Deleting or moving files on disk, including duplicate removal. Takeout cleanup (section 8.10) writes deduplicated **copies** to a folder the user picks; it never deletes or moves the originals, and deleting the Takeout afterwards is left to the user.
 - Face detection and recognition (planned for V2). Reading the person names that Google already stored in Takeout sidecars is not face recognition and is in scope (section 8.9).
-- RAW and video support. Takeout cleanup copies RAW files and videos as-is so nothing is lost, but they are not shown in the grid.
+- RAW preview and video editing. Takeout cleanup copies RAW files and videos as-is. Supported video files can be previewed in the gallery (section 8.6).
 - Cloud sync, mobile apps, multi-user, accounts.
 - Photo editing.
 - Near-duplicate (visually similar) detection.
@@ -46,6 +46,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 | UI framework | PySide6 (Qt 6) |
 | Storage | SQLite (Python built-in sqlite3) |
 | Image reading | Pillow, plus pi-heif (decode-only pillow-heif) for HEIC |
+| Video reading and playback | Qt Multimedia, using its FFmpeg backend for local files |
 | Hashing | BLAKE2b from Python hashlib (built in, fast), read in 1 MB chunks |
 | Packaging | PyInstaller. Single-file .exe first, zipped folder build added later; a single-file Linux binary in a `.tar.gz` from the same spec (section 13) |
 | Tests | pytest |
@@ -117,7 +118,7 @@ The code is split into small modules with one job each. The UI never touches fil
 - Stored at `thumbs\ab\cd\<hash>.jpg` (the first two byte pairs of the hash as subfolders), so that no folder holds 100,000 files. Two exact-duplicate files share one thumbnail.
 - **EXIF orientation is applied** (Pillow `ImageOps.exif_transpose`) to both thumbnails and the viewer, otherwise phone photos appear sideways.
 - JPEG decoding uses Pillow's draft mode to decode at reduced size, which makes thumbnail generation several times faster.
-- GIFs use the first frame.
+- GIFs and animated WebP use the first frame. Video thumbnails use a decoded frame when available.
 - **Missing thumbnails are regenerated on demand** by the thumbnail loader, so the cache can be deleted at any time (principle 3).
 - V0 keyed thumbnails by a hash of the relative path. V1 keys them by content hash. The cache is cleared once when its layout version changes, and it rebuilds on demand.
 
@@ -185,7 +186,7 @@ Hashing, duplicate detection, moved-file detection, Takeout parsing, filename da
 
 ### 8.2 Scanning, rescanning, and missing files
 
-- Recursive scan for JPEG, PNG, GIF, and HEIC. RAW, video, and other files are skipped and counted by extension in the scan summary.
+- Recursive scan for JPEG, PNG, GIF, HEIC/HEIF, WebP, and supported video files, including MP4, MOV, and HEVC. Unsupported extensions such as RAW are counted in the scan summary. A rescan discovers video and WebP files skipped by earlier versions.
 - Incremental rescans: files with unchanged size and modified time are not reprocessed.
 - Scans run in the background with progress (files processed out of files found) and cancel. Resume works as described in section 6.3.
 - **Disappeared files** are marked `missing` and their rows are kept, because an unplugged drive looks the same as deleted photos.
@@ -215,6 +216,7 @@ Each file gets one best date and a `date_source` recording where it came from (`
 
 - Takeout sources: Takeout JSON, then EXIF, then filename, then file modified time.
 - Plain folders: EXIF, then filename, then file modified time.
+- Videos from Takeout sources: Takeout JSON, then filename, then Unknown date. The modification time can reflect extraction rather than recording. Plain-folder videos use the filename, then the modified time.
 - Takeout cleanup (section 8.10), and files in a `cleaned` source that are confirmed in its output database (same path and hash): Takeout JSON, then EXIF, then filename. **The file modified time is never used for dates that come from a Takeout**, because there it is the time the zip was extracted. Other files in a `cleaned` source (for example added there by hand) follow the plain-folder rules, modified time included. A file with none of the three stays undated (`taken_at_local`, `taken_at_utc` and `date_source` are NULL) and appears under "Unknown date". Videos use the sidecar date, then the filename date; dates inside video containers are not read.
 
 **Time zones.** Takeout JSON gives an exact UTC moment, while EXIF gives local wall-clock time with no offset. Sorting mixed sources needs one consistent value, so:
@@ -242,6 +244,8 @@ Each file gets one best date and a `date_source` recording where it came from (`
 - The grid is a custom virtualized view (based on QAbstractScrollArea) with a pure layout module. It lays out from per-day photo counts and aspect ratios, using an estimate for the first screen until all rows are loaded, and only paints and loads the visible rows. Thumbnails are decoded to the row height, with a size-limited cache of 1,000. This keeps scrolling smooth at 100,000 photos with headers.
 - **Selection:** Ctrl-click, Shift-click, Ctrl+A, and a ◯ that appears on a hovered thumbnail and starts selection mode, where a plain click toggles. Outside selection mode a plain click or arrow key only focuses, a right-click selects the photo it is on, and a double-click or Enter opens. While photos are selected the header becomes an action bar (Add to album, Add to person, info, ⋯); right-click offers the same actions. The info panel can be shown beside the grid (ⓘ or I).
 - **Viewer:** opens in a separate, resizable window while the library stays available. It has an overlay top bar that fades when nothing happens, previous and next buttons, fit-to-window view, zoom and pan, next and previous (arrow keys), and an info panel with date and its source, location coordinates if known, camera, lens and exposure (from EXIF) when present, source label, full path, size, dimensions, duplicate locations, and, for Takeout photos, the people, caption, favourite flag, and Google Photos upload date. "Show in Explorer" opens the folder containing the file (read-only, allowed by principle 1).
+- **Video preview:** videos share the gallery's sort order, duplicate handling, and album membership. Their tiles show a frame or a placeholder with a play badge. In the viewer, playback starts on request and stops when navigating away or closing. The viewer provides seeking when supported by the stream and shows an error if the file cannot play. Separately exported Live Photo or Motion Photo clips appear on their own tiles. Face detection runs on images only.
+- **WebP preview:** static WebP opens as a still image. Animated WebP shows its first frame in the grid and animates in the viewer.
 
 ### 8.7 Search and filters
 
@@ -527,6 +531,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Date recompute | "Change type…" in the Sources dialog calls `sources.change_source_type`, which sets the type and recomputes dates in one transaction (no photo re-read, Trash rule not applied retroactively), then reloads the grid and reports how many files changed. A Takeout source needs its folder present; otherwise the user is warned and neither the type nor the dates change. Disabled during scans |
 | Filter and album view | The album view is the filter with `album_id` set, so they combine with AND; the filter bar has no album control. Scan-added rows are checked by `photo_matches`, which rejects rows for filters needing the database (missing, duplicates, album) until the end-of-scan reload. A filter or album change resets the scroll; "Remove from album" needs no confirmation; the status bar shows the filtered count only |
 | Viewer | Zoom is relative to fit (up to 16x); zooming past fit loads the full-resolution image. The info panel is hidden by default (`I` key or Info button). Show in Explorer acts on the primary file: `explorer /select,"<path>"` on Windows, passed as a command line so only the path is quoted (an argument list quotes the whole switch when the path has a space, and Explorer then opens a default folder, found on Windows 11), `wslpath` plus `explorer.exe` on WSL, otherwise the containing folder opens. The fix is untested on real Windows |
+| Video and WebP preview | The gallery and viewer share the existing file and duplicate model. The media backend determines video codec support and seeking, including for standalone HEVC streams. Windows package verification must use playable samples and exercise the bundled backend offline. See [video player plan](docs/todo/video_player_todo.md) |
 | Takeout cleanup | Brought forward from "Later" (optional export of organized copies), decided with the author 2026-11-07. Writes a deduplicated `YYYY/MM` copy of an extracted Takeout plus `.imagory/` (database, `metadata.json`, reports) to a folder the user picks; originals are never touched, and deleting them is left to the user (section 8.10, `docs/takeout-cleanup.md`). Principle 1 gets an exception for Imagory-created cleanup outputs only |
 | Cleanup copies | One copy per content hash; a file already in the output wins, then a year folder, a non-album folder, the shortest path, path order. Every non-sidecar file is copied (videos, RAW, unreadable images as-is; non-sidecar JSON under `.imagory/takeout-json/`). Trash is skipped and reported. Both original and `-edited` copies are kept. Same-stem companions with no sidecar follow their photo |
 | Cleanup dates | Sidecar, then EXIF, then filename; never the file modified time (in a Takeout it's the extraction time). Undated files go to `Unknown date/` and stay undated in the output and in a `cleaned` source. Video container dates are not read (no new dependency). Copies' mtime is set to the taken time |

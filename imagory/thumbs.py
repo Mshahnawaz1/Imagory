@@ -15,11 +15,13 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from threading import get_ident
 
 from PIL import Image, ImageOps
 
 from imagory import dates, metadata, paths
 from imagory.faces.crops import CROP_QUALITY, CROP_SIZE, crop_rect, crop_relative_path
+from imagory.media import VIDEO_EXTENSIONS, VIDEO_FORMAT
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +30,7 @@ THUMB_QUALITY = 85
 # Version of the cache layout below; a different stored value means the cache is cleared.
 LAYOUT_VERSION = "3"  # 3: keyed by content hash, shared across sources
 HASH_BYTES = 16
+HASH_CHUNK = 1024 * 1024
 # Large panoramas are legitimate photos; keep a limit against decompression bombs.
 Image.MAX_IMAGE_PIXELS = 300_000_000
 
@@ -59,6 +62,15 @@ def hash_bytes(data: bytes) -> str:
     This is the photo's identity (PRD §8.5) and its thumbnail key.
     """
     return hashlib.blake2b(data, digest_size=HASH_BYTES).hexdigest()
+
+
+def hash_file(path: str | Path) -> str:
+    """Compute the same content hash in chunks so large videos stay out of memory."""
+    hasher = hashlib.blake2b(digest_size=HASH_BYTES)
+    with open(path, "rb") as fh:
+        while chunk := fh.read(HASH_CHUNK):
+            hasher.update(chunk)
+    return hasher.hexdigest()
 
 
 def thumb_path(thumbs_root: Path, content_hash: str) -> Path:
@@ -150,7 +162,7 @@ def ensure_face_crop(
 def _write_jpeg(img: Image.Image, dest: Path, quality: int) -> None:
     """Save ``img`` as a JPEG atomically, so a reader never sees a half-written file."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_name(f"{dest.stem}.{os.getpid()}.tmp")
+    tmp = dest.with_name(f"{dest.stem}.{os.getpid()}.{get_ident()}.tmp")
     try:
         img.save(tmp, "JPEG", quality=quality)
         _replace(tmp, dest)
@@ -190,8 +202,8 @@ class FileResult:
     width: int = 0
     height: int = 0
     format: str = ""
-    taken_at_local: str = ""
-    date_source: str = ""
+    taken_at_local: str | None = None
+    date_source: str | None = None
     error: str | None = None
     content_hash: str = ""
     taken_at_utc: str | None = None
@@ -202,18 +214,47 @@ class FileResult:
     camera: metadata.CameraInfo = metadata.CameraInfo()  # EXIF camera, lens and exposure
 
 
+def _process_video(path: Path, thumbs_root: Path, job: FileJob, source_type: str) -> FileResult:
+    from imagory.video import read_video
+
+    video = read_video(path, (THUMB_SIZE, THUMB_SIZE))
+    content_hash = hash_file(path)
+    dest = thumb_path(thumbs_root, content_hash)
+    if video.image is not None and not dest.exists():
+        make_thumbnail(video.image, dest)
+    date = dates.resolve_video_date(
+        source_type,
+        mtime_ns=job.modified_time,
+        takeout_timestamp=job.takeout_timestamp,
+        filename=path.name,
+    )
+    return FileResult(
+        job.relative_path,
+        job.size,
+        job.modified_time,
+        width=video.width or 0,
+        height=video.height or 0,
+        format=VIDEO_FORMAT,
+        taken_at_local=date.taken_at_local if date is not None else None,
+        date_source=date.date_source if date is not None else None,
+        content_hash=content_hash,
+        taken_at_utc=date.taken_at_utc if date is not None else None,
+    )
+
+
 def process_file(
     source_root: str, thumbs_root: str, job: FileJob, source_type: str = "plain"
 ) -> FileResult:
-    """Hash the file, read its metadata and best date, and write its thumbnail (unless
-    a copy with the same contents already has one), all from a single read of the file.
+    """Hash the file, read its metadata and best date, and cache its thumbnail.
 
-    Never raises for a bad image: the error is returned in the result instead.
+    Never raises for bad media: the error is returned in the result instead.
     The source file is only ever opened for reading.
     """
-    register_heif()
-    path = os.path.join(source_root, *job.relative_path.split("/"))
+    path = Path(source_root).joinpath(*job.relative_path.split("/"))
     try:
+        if path.suffix.lower() in VIDEO_EXTENSIONS:
+            return _process_video(path, Path(thumbs_root), job, source_type)
+        register_heif()
         with open(path, "rb") as fh:
             data = fh.read()
         content_hash = hash_bytes(data)
@@ -233,7 +274,7 @@ def process_file(
             exif_offset=offset,
             filename=job.relative_path.rsplit("/", 1)[-1],
         )
-    except Exception as exc:  # one bad image must never stop a scan
+    except Exception as exc:  # one bad file must never stop a scan
         return FileResult(
             job.relative_path, job.size, job.modified_time, error=f"{type(exc).__name__}: {exc}"
         )
@@ -276,9 +317,19 @@ def ensure_thumbnail(
         dest = thumb_path(thumbs_root, content_hash)
         if dest.exists():
             return dest
-    register_heif()
     src = source_root.joinpath(*relative_path.split("/"))
     try:
+        if src.suffix.lower() in VIDEO_EXTENSIONS:
+            from imagory.video import read_video
+
+            video = read_video(src, (THUMB_SIZE, THUMB_SIZE))
+            if video.image is None:
+                return None
+            dest = thumb_path(thumbs_root, content_hash or hash_file(src))
+            if not dest.exists():
+                make_thumbnail(video.image, dest)
+            return dest
+        register_heif()
         with open(src, "rb") as fh:
             data = fh.read()
         dest = thumb_path(thumbs_root, content_hash or hash_bytes(data))

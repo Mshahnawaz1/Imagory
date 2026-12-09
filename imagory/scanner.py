@@ -14,13 +14,14 @@ import os
 import sqlite3
 import threading
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from imagory import db, paths
+from imagory.media import GALLERY_EXTENSIONS
 from imagory.thumbs import FileJob, FileResult, fold_path, process_batch
 
 if TYPE_CHECKING:
@@ -28,7 +29,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-SUPPORTED_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".gif", ".heic", ".heif"})
 SKIPPED_DIR_NAMES = frozenset({"system volume information"})
 COMMIT_BATCH = 200
 WORKER_BATCH = 16
@@ -74,8 +74,9 @@ def walk_source(
     *,
     skip_dir: Callable[[str], bool] | None = None,
     collect_json: bool = False,
+    extensions: Collection[str] = GALLERY_EXTENSIONS,
 ) -> WalkResult:
-    """List supported image files under ``root`` without opening any of them.
+    """List supported media under ``root`` without opening any of the files.
 
     Symlinks and junctions are never followed, hidden and system folders are skipped,
     and ``exclude`` (the library folder) is skipped if it lies inside the source.
@@ -118,7 +119,7 @@ def walk_source(
                 ext = extension_of(entry.name)
                 if collect_json and ext == ".json":
                     result.json_names.setdefault(rel_dir, []).append(entry.name)
-                if ext not in SUPPORTED_EXTENSIONS:
+                if ext not in extensions:
                     result.skipped_by_ext[ext] += 1
                     continue
                 st = entry.stat(follow_symlinks=False)
@@ -286,6 +287,7 @@ class Scanner:
         progress: ProgressCallback | None = None,
         cancel_event: threading.Event | None = None,
         on_added: AddedCallback | None = None,
+        extensions: Collection[str] = GALLERY_EXTENSIONS,
     ) -> None:
         self.conn = conn
         self.source = source
@@ -297,6 +299,7 @@ class Scanner:
         self._progress = progress or (lambda p: None)
         self._cancel = cancel_event or threading.Event()
         self._on_added = on_added
+        self._extensions = extensions
         # Takeout: image path -> sidecar path (both relative to the source), and the
         # sidecars read for files being processed (location is applied when storing).
         self._sidecar_of: dict[str, str] = {}
@@ -355,6 +358,7 @@ class Scanner:
             lambda: self.cancelled,
             skip_dir=takeout.is_trash_dir if is_takeout else None,
             collect_json=is_takeout,
+            extensions=self._extensions,
         )
         counts.found = len(walk.files)
         counts.skipped_by_ext = dict(sorted(walk.skipped_by_ext.items()))
@@ -422,7 +426,7 @@ class Scanner:
         log.info("Cleaned source %d: metadata refreshed for %d files", self.source.id, len(targets))
 
     def _match_sidecars(self, root: Path, walk: WalkResult) -> None:
-        """Match every image of a Takeout source to its sidecar, folder by folder, and log the
+        """Match each media file in a Takeout source to its sidecar, folder by folder, and log the
         matching report (PRD §8.3). Only names are used here; titles are read on demand."""
         from imagory import takeout
 
@@ -437,7 +441,7 @@ class Scanner:
                 return
             folder = root.joinpath(*rel_dir.split("/")) if rel_dir else root
             names = by_dir.get(rel_dir, []) + walk.json_names.get(rel_dir, [])
-            result = takeout.match_folder(folder, names)
+            result = takeout.match_folder(folder, names, extensions=self._extensions)
             report.add(rel_dir, result)
             prefix = f"{rel_dir}/" if rel_dir else ""
             for image, sidecar in result.matches.items():
@@ -486,7 +490,7 @@ class Scanner:
             for res in pending:
                 if res.error:
                     counts.errors += 1
-                    log.warning("Unreadable image %s: %s", res.relative_path, res.error)
+                    log.warning("Unreadable file %s: %s", res.relative_path, res.error)
             for outcome, fid in outcomes:
                 if outcome == "added":
                     counts.added += 1

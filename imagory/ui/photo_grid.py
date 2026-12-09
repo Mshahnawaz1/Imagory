@@ -112,6 +112,10 @@ class ThumbnailProvider(QObject):
     def thumbnail(self, index: int, item: object) -> QPixmap | None:
         return None
 
+    def is_video(self, item: object) -> bool:
+        """Whether a tile has video playback in the preview."""
+        return False
+
     def cancel_pending(self) -> None:
         """Drop queued loads; called when the visible area scrolls away."""
 
@@ -707,8 +711,11 @@ class PhotoGrid(QAbstractScrollArea):
         for index, r in cells:
             rect = QRectF(r.x + dx, r.y - dy, r.width, r.height)
             pix = None
+            is_video = False
             if provider is not None and source is not None:
-                pix = provider.thumbnail(index, source.item(index))
+                item = source.item(index)
+                pix = provider.thumbnail(index, item)
+                is_video = provider.is_video(item)
             path = QPainterPath()
             path.addRoundedRect(rect, CORNER_RADIUS, CORNER_RADIUS)
             opacity = 1.0
@@ -723,6 +730,8 @@ class PhotoGrid(QAbstractScrollArea):
                 painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
                 painter.drawPixmap(rect, pix, _cover(pix, rect))
                 painter.restore()
+            if is_video:
+                _paint_play_badge(painter, rect, t)
             is_selected = selected[index]
             if is_selected:
                 painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -1018,6 +1027,21 @@ class PhotoGrid(QAbstractScrollArea):
 def _check_rect(cell: QRectF | QRect) -> QRectF:
     """Where a photo's ◯ goes: its top-left corner."""
     return QRectF(cell.x() + CHECK_INSET, cell.y() + CHECK_INSET, CHECK_SIZE, CHECK_SIZE)
+
+
+def _paint_play_badge(painter: QPainter, tile: QRectF, t: theme.Tokens) -> None:
+    badge = QRectF(tile.left() + 8, tile.bottom() - 32, 30, 24)
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(_colour(t.photo_overlay, 0.88))
+    painter.drawRoundedRect(badge, 6, 6)
+    x, y = badge.center().x(), badge.center().y()
+    triangle = QPainterPath(QPointF(x - 3, y - 5))
+    triangle.lineTo(x + 5, y)
+    triangle.lineTo(x - 3, y + 5)
+    triangle.closeSubpath()
+    painter.fillPath(triangle, QColor(t.photo_overlay_text))
+    painter.restore()
 
 
 def _cover(pix: QPixmap, target: QRectF) -> QRectF:

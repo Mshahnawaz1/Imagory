@@ -83,8 +83,8 @@ class FileRecord:
     width: int
     height: int
     format: str
-    taken_at_local: str
-    date_source: str
+    taken_at_local: str | None
+    date_source: str | None
     content_hash: str | None = None
     taken_at_utc: str | None = None
     exif_taken_at: str | None = None  # EXIF date inputs, kept so dates can be recomputed

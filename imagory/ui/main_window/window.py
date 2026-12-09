@@ -117,7 +117,7 @@ class MainWindow(QMainWindow):
         self.grid.customContextMenuRequested.connect(self._show_grid_menu)
         self.no_results = empty_state.no_results(lambda: self.filter_bar.clear())
         self.no_results.cover(self.grid.viewport())
-        self.viewer = PhotoViewer(self)
+        self.viewer = PhotoViewer(self, thumbs_root=self.thumbs_root)
         self._viewer_filter: db.PhotoFilter | None = None
         self.viewer.set_connection(self.conn)
         self.viewer.closed.connect(self._on_viewer_closed)

@@ -6,10 +6,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from imagory import db, paths
+from imagory import db, paths, sources, thumbs
+from imagory.media import VIDEO_FORMAT
 from imagory.scanner import Scanner
 from tests.imaging import make_image
 from tests.integration.test_scan import snapshot
+from tests.video import make_video
 
 TS = datetime(2018, 6, 15, 12, 0, 0, tzinfo=UTC)
 YEAR = "Google Photos/Photos from 2018"
@@ -120,6 +122,54 @@ def test_plain_source_ignores_sidecars(takeout_dir, lib):
     assert row[4:] == (10.0, 20.0)  # the file's own EXIF location
     # plain sources do not skip Trash
     assert count(conn, "SELECT COUNT(*) FROM files WHERE relative_path LIKE '%Trash%'") == 1
+
+
+def test_takeout_scan_indexes_video_and_webp(takeout_dir, lib, qapp):
+    root, conn = lib
+    year = takeout_dir / YEAR
+    video = make_video(year / "movie.AVI")
+    sidecar = f"{video.name}.supplemental-metadata.json"
+    write_sidecar(year / sidecar, title=video.name, lat=48.5, lon=2.25)
+    make_video(year / "VID_20180616_120000.avi", color=(20, 30, 100))
+    make_video(year / "undated.avi", color=(30, 40, 140))
+    make_image(year / "picture.WebP", fmt="WEBP")
+    (year / "broken.mp4").write_bytes(b"\x00" * 10)
+    before = snapshot(takeout_dir)
+
+    source = run_scan(conn, root, takeout_dir)
+
+    movie = file_row(conn, source, f"{YEAR}/{video.name}")
+    assert movie[1:] == ("2018-06-15T12:00:00Z", "takeout_json", f"{YEAR}/{sidecar}", 48.5, 2.25)
+    assert file_row(conn, source, f"{YEAR}/VID_20180616_120000.avi")[:3] == (
+        "2018-06-16T12:00:00",
+        None,
+        "filename",
+    )
+    assert file_row(conn, source, f"{YEAR}/undated.avi")[:3] == (None, None, None)
+    grid = {p.relative_path: p for p in db.grid_photos(conn)}
+    assert grid[f"{YEAR}/picture.WebP"].format == "WEBP"
+    assert f"{YEAR}/broken.mp4" not in grid
+    clip = grid[f"{YEAR}/{video.name}"]
+    assert (clip.width, clip.height, clip.format) == (16, 16, VIDEO_FORMAT)
+    thumb = thumbs.thumb_path(paths.thumbs_dir(root), clip.content_hash)
+    assert thumb.is_file()
+    thumb.unlink()
+    assert (
+        thumbs.ensure_thumbnail(
+            takeout_dir, paths.thumbs_dir(root), clip.relative_path, clip.content_hash
+        )
+        == thumb
+    )
+    assert thumb.is_file()
+
+    again = Scanner(conn, source, paths.thumbs_dir(root), root, workers=2).run()
+    assert (again.counts.unchanged, again.counts.added, again.counts.errors) == (8, 0, 1)
+    sources.change_source_type(conn, source.id, "plain")
+    assert file_row(conn, source, f"{YEAR}/undated.avi")[2] == "mtime"
+    sources.change_source_type(conn, source.id, "takeout")
+    assert file_row(conn, source, f"{YEAR}/undated.avi")[:3] == (None, None, None)
+    assert file_row(conn, source, f"{YEAR}/{video.name}")[1] == "2018-06-15T12:00:00Z"
+    assert snapshot(takeout_dir) == before
 
 
 def test_rescan_unchanged_keeps_sidecar_data(takeout_dir, lib):
