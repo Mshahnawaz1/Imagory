@@ -510,16 +510,21 @@ class MainWindow(QMainWindow):
     def update_empty_text(self) -> None:
         """What the grid says while it has no photos. Filters that match nothing also get
         the Clear filters button."""
-        filtered = not self.filter_bar.filter().is_empty
+        filters = self.filter_bar.filter()
+        filtered = not filters.is_empty
+        no_results = (
+            "No videos match these filters" if filters.videos_only else empty_state.NO_RESULTS
+        )
         if self.scanning:
             text = "Looking for photos…"
         elif filtered:
-            text = empty_state.NO_RESULTS
+            text = no_results
         elif self.album is not None:
             text = "This album has no photos to show. Select photos and use Add to album."
         else:
             text = "No photos to show. Add photos to your folders, then use Rescan all."
         self.grid.set_empty_text(text)
+        self.no_results.title.setText(no_results)
         self.no_results.setVisible(filtered and not self.scanning and not self.grid.count())
 
     def show_photo_count(self) -> None:
@@ -538,12 +543,15 @@ class MainWindow(QMainWindow):
         if page != PAGE_GRID:
             return
         photos = self.grid_source.count()
-        text = f"{photos:,} photo{'s' if photos != 1 else ''}"
         f = self.current_filter()
+        item = "video" if f.videos_only else "photo"
+        text = f"{photos:,} {item}{'s' if photos != 1 else ''}"
         one_person = f.person_ids if len(f.person_ids) == 1 else frozenset()  # their page
-        scope = db.PhotoFilter(album_id=f.album_id, person_ids=one_person)
+        scope = db.PhotoFilter(
+            album_id=f.album_id, person_ids=one_person, videos_only=f.videos_only
+        )
         if f != scope:  # filtered within the page: "6 of 10 photos"
-            text = f"{photos:,} of {self._count_of(scope):,} photos"
+            text = f"{photos:,} of {self._count_of(scope):,} {item}s"
         self.header.set_count(text)
 
     def _count_of(self, view: db.PhotoFilter) -> int:

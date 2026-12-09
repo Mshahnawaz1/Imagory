@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import NamedTuple
 
+from imagory.media import VIDEO_FORMAT
+
 
 class GridPhoto(NamedTuple):
     # A NamedTuple, not a dataclass: building 100,000 of them must stay fast.
@@ -142,6 +144,7 @@ class PhotoFilter:
     missing: bool = False  # show only photos whose files are all missing
     album_id: int | None = None  # only photos in this album
     person_ids: frozenset[int] = frozenset()  # only photos with every one of these people
+    videos_only: bool = False
 
     @property
     def is_empty(self) -> bool:
@@ -230,6 +233,9 @@ def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
         params.append(person_id)
     if f.has_duplicates:
         where.append("EXISTS (SELECT 1 FROM files d WHERE d.photo_id = p.id AND d.id <> f.id)")
+    if f.videos_only:
+        where.append("p.format = ?")
+        params.append(VIDEO_FORMAT)
 
     # With EXISTS in the WHERE clause the planner stops using the date index and sorts
     # everything; ``ordered`` pins it so a LIMIT stops early (counts do better without it).

@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QKeySequence  # noqa: E402
-from PySide6.QtWidgets import QApplication, QCheckBox, QMessageBox, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox, QToolButton, QWidget  # noqa: E402
 
 from imagory import db, paths, preferences  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
@@ -121,7 +121,10 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     assert menu is window.photos_menu and not header.more_button.isHidden()
     # Only duplicates / Only missing moved into the Filter popover.
     form = header.filter_button.menu().actions()[0].defaultWidget()
-    assert {b.text() for b in form.findChildren(QCheckBox)} == {"Duplicates", "Missing"}
+    show_only = form.findChild(QToolButton, "filter-show-only")
+    options = show_only.menu().actions()
+    assert [option.text() for option in options] == ["Videos", "Duplicates", "Missing"]
+    assert all(option.isCheckable() for option in options)
     by_text = {a.text(): a for a in menu.actions()}
     by_text["Larger thumbnails"].trigger()
     assert window.grid.thumbnail_size == "large"

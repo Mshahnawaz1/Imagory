@@ -250,10 +250,10 @@ Each file gets one best date and a `date_source` recording where it came from (`
 ### 8.7 Search and filters
 
 - **Text search** on filename, relative folder path, person names, and the caption (SQL `LIKE`, which is fast enough at this scale). Every word must match at least one of these.
-- **Filters:** date range, source, folder, album, people, "Has duplicates", and "Missing". Picking several people shows the photos with all of them (0.4.0).
+- **Filters:** date range, source, folder, album, people, "Has duplicates", "Missing", and "Videos". Picking several people shows the photos with all of them (0.4.0).
 - **Suggestions (0.4.0):** the search box suggests people (not hidden ones) and folders as you type; picking one replaces the text with that filter.
 - Filters combine with AND, and the grid and month headers update to the filtered set.
-- **Layout (0.4.0):** the search box and a Filter button sit in the page header. The Filter popover holds source, folder, person, date range, and a Show only row with Duplicates and Missing. A chip under the title lists each active filter with a ✕, with Clear, and the button shows how many are on.
+- **Layout (0.4.0):** the search box and a Filter button sit in the page header. The Filter popover holds source, folder, person, date range, and a Show only dropdown where Videos, Duplicates, and Missing can be combined. A chip under the title lists each active filter with a ✕, with Clear, and the button shows how many are on.
 - **Window (0.4.0, `docs/ui-revamp.md`):** no menu bar or status bar. A sidebar of pages (Photos, People, Albums; Sources, Clean up Takeout; Settings) that collapses to an icon strip (Ctrl+B, and by itself under 1100 px), a page header with title and count, and an activity item in the sidebar footer for the running job. Window shortcuts: Ctrl+O add source, F5 rescan all, Ctrl+, settings, Ctrl+B sidebar, Ctrl+Q quit. Everything is reachable by keyboard in screen order with a visible focus.
 - **Settings page (0.4.0):** Appearance (theme, font, interface size 100 / 115 / 130 %), Face recognition, Library (the data folder, read-only) and About (version, privacy promise, log folder, licences). The interface size is applied through `QT_SCALE_FACTOR` at the next start and defaults to 115 % on Linux.
 - No object or content search, and no face-based search, in V1. Person search and filtering use only the names from Takeout sidecars.

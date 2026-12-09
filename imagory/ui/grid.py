@@ -51,6 +51,8 @@ def photo_matches(f: db.PhotoFilter, photo: GridPhoto) -> bool:
     """
     if f.missing or f.has_duplicates or f.album_id is not None or f.person_ids:
         return False
+    if f.videos_only and photo.format != VIDEO_FORMAT:
+        return False
     if f.source_ids and photo.source_id not in f.source_ids:
         return False
     if f.folder is not None:
