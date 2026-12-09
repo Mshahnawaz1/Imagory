@@ -5,9 +5,10 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QImage, QKeyEvent, QPainter
-from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoFrame, QVideoSink
+from PySide6.QtCore import Qt, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QKeyEvent, QPainter
+from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoFrame
+from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSlider, QWidget
 
 from imagory.ui import theme
@@ -16,34 +17,23 @@ from imagory.video import create_media_player
 log = logging.getLogger(__name__)
 
 
-class VideoSurface(QWidget):
-    """Paint frames as normal widgets so the viewer's overlays can stay above them."""
+class VideoSurface(QVideoWidget):
+    """Render directly through Qt Multimedia and reveal the surface on the first frame."""
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
-        self._frame = QVideoFrame()
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.videoSink().videoFrameChanged.connect(self._show_first_frame)
         self.hide()
 
-    def show_frame(self, frame: QVideoFrame) -> None:
-        if frame.isValid():
-            self._frame = frame
+    @Slot(QVideoFrame)
+    def _show_first_frame(self, frame: QVideoFrame) -> None:
+        if self.isHidden() and frame.isValid():
             self.show()
-            self.update()
-
-    def show_poster(self, image: QImage) -> None:
-        if not self._frame.isValid():
-            self.show_frame(QVideoFrame(image))
 
     def clear(self) -> None:
         self.hide()
-        self._frame = QVideoFrame()
-
-    def paintEvent(self, event) -> None:
-        painter = QPainter(self)
-        options = QVideoFrame.PaintOptions()
-        options.backgroundColor = QColor(theme.tokens().photo_canvas)
-        options.aspectRatioMode = Qt.AspectRatioMode.KeepAspectRatio
-        self._frame.paint(painter, QRectF(self.rect()), options)
+        self.videoSink().setVideoFrame(QVideoFrame())
 
 
 class _PlaybackButton(QPushButton):
@@ -58,13 +48,11 @@ class _PlaybackButton(QPushButton):
 class VideoPlayer(QWidget):
     """Play one local file at a time and discard signals from the previous file."""
 
-    frame_changed = Signal(QVideoFrame)
     failed = Signal(str)
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self._player: QMediaPlayer | None = None
-        self._sink: QVideoSink | None = None
         self._audio: QAudioOutput | None = None
         self._muted = False
         self.play_button = _PlaybackButton("Play", self)
@@ -98,12 +86,10 @@ class VideoPlayer(QWidget):
     def active(self) -> bool:
         return self._player is not None
 
-    def open(self, path: Path) -> None:
+    def open(self, path: Path, surface: VideoSurface) -> None:
         self.clear()
         player = self._player = create_media_player(self)
-        sink = self._sink = QVideoSink(player)
-        player.setVideoSink(sink)
-        sink.videoFrameChanged.connect(self._on_frame)
+        player.setVideoOutput(surface)
         player.positionChanged.connect(lambda pos: self._update_position(player, pos))
         player.durationChanged.connect(lambda _: self._update_controls(player))
         player.seekableChanged.connect(lambda _: self._update_controls(player))
@@ -117,11 +103,10 @@ class VideoPlayer(QWidget):
 
     def clear(self) -> None:
         player, self._player = self._player, None
-        self._sink = None
         self._audio = None
         if player is not None:
             player.stop()
-            player.setVideoSink(None)
+            player.setVideoOutput(None)
             player.setAudioOutput(None)
             player.setSource(QUrl())
             player.deleteLater()
@@ -129,11 +114,6 @@ class VideoPlayer(QWidget):
 
     def paintEvent(self, event) -> None:
         QPainter(self).fillRect(self.rect(), QColor(theme.tokens().photo_overlay))
-
-    @Slot(QVideoFrame)
-    def _on_frame(self, frame: QVideoFrame) -> None:
-        if self._sink is not None and self.sender() is self._sink:
-            self.frame_changed.emit(frame)
 
     def toggle_playing(self) -> None:
         player = self._player

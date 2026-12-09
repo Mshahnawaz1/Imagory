@@ -18,10 +18,11 @@ from collections.abc import Callable, Collection, Iterator, Mapping
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
+from time import monotonic
 from typing import TYPE_CHECKING
 
 from imagory import db, paths
-from imagory.media import GALLERY_EXTENSIONS
+from imagory.media import GALLERY_EXTENSIONS, VIDEO_EXTENSIONS
 from imagory.thumbs import FileJob, FileResult, fold_path, process_batch
 
 if TYPE_CHECKING:
@@ -32,6 +33,7 @@ log = logging.getLogger(__name__)
 SKIPPED_DIR_NAMES = frozenset({"system volume information"})
 COMMIT_BATCH = 200
 WORKER_BATCH = 16
+VIDEO_SCAN_UPDATE_INTERVAL = 0.5
 
 
 # --- walk -------------------------------------------------------------------------------
@@ -513,6 +515,10 @@ class Scanner:
                     self._on_added(rows)
 
         batches = self._batches([f for _, f in jobs])
+        publish_during_video_scan = self._on_added is not None and any(
+            extension_of(file.relative_path) in VIDEO_EXTENSIONS for _, file in jobs
+        )
+        next_update = 0.0
         max_in_flight = self.workers * 2
         context = multiprocessing.get_context("spawn")
         with ProcessPoolExecutor(max_workers=self.workers, mp_context=context) as pool:
@@ -540,8 +546,12 @@ class Scanner:
                         results = fut.result()
                         pending.extend(results)
                         processed += len(results)
-                    if len(pending) >= self.commit_batch:
+                    now = monotonic()
+                    if len(pending) >= self.commit_batch or (
+                        publish_during_video_scan and now >= next_update
+                    ):
                         flush()
+                        next_update = now + VIDEO_SCAN_UPDATE_INTERVAL
                     self._progress(Progress("processing", found, processed, total))
             finally:
                 # Whatever finished is kept, even if the scan stops on an unexpected error.
@@ -613,5 +623,17 @@ class Scanner:
         return outcome, stored
 
     def _batches(self, files: list[WalkedFile]) -> Iterator[list[FileJob]]:
-        for start in range(0, len(files), self.worker_batch):
-            yield [self._make_job(f) for f in files[start : start + self.worker_batch]]
+        batch: list[FileJob] = []
+        units = 0
+        # Larger video jobs should not hold up a full batch of other files.
+        video_units = (self.worker_batch + 1) // 2
+        for file in files:
+            cost = video_units if extension_of(file.relative_path) in VIDEO_EXTENSIONS else 1
+            if units + cost > self.worker_batch and batch:
+                yield batch
+                batch = []
+                units = 0
+            batch.append(self._make_job(file))
+            units += cost
+        if batch:
+            yield batch

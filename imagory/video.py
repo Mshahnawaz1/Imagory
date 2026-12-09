@@ -65,17 +65,21 @@ def read_video(path: Path, max_size: tuple[int, int]) -> VideoPreview:
         if decoded.isNull():
             return
         rotation = frame.rotation().value
+        width, height = decoded.width(), decoded.height()
+        target_width, target_height = max_size
+        if rotation in (90, 270):
+            width, height = height, width
+            target_width, target_height = target_height, target_width
+        if decoded.width() > target_width or decoded.height() > target_height:
+            decoded = decoded.scaled(
+                QSize(target_width, target_height),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
         if rotation:
             decoded = decoded.transformed(QTransform().rotate(rotation))
         if frame.mirrored():
             decoded = decoded.flipped(Qt.Orientation.Horizontal)
-        width, height = decoded.width(), decoded.height()
-        if width > max_size[0] or height > max_size[1]:
-            decoded = decoded.scaled(
-                QSize(*max_size),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
         decoded = decoded.convertToFormat(QImage.Format.Format_RGB888)
         image = Image.frombytes(
             "RGB",

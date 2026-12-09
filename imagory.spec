@@ -34,7 +34,6 @@ QT_EXCLUDES = [
         "QtDesigner",
         "QtHelp",
         "QtUiTools",
-        "QtMultimediaWidgets",
         "QtNetworkAuth",
         "QtWebSockets",
         "QtBluetooth",

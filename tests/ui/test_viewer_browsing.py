@@ -16,7 +16,7 @@ from PySide6.QtGui import QImage  # noqa: E402
 from imagory import db  # noqa: E402
 from imagory.media import VIDEO_FORMAT  # noqa: E402
 from imagory.metadata import CameraInfo  # noqa: E402
-from imagory.thumbs import thumb_path  # noqa: E402
+from imagory.thumbs import video_thumb_path  # noqa: E402
 from imagory.ui import info_panel  # noqa: E402
 from imagory.ui.viewer import MAX_ZOOM, ImageCanvas, PhotoViewer  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
@@ -322,7 +322,7 @@ def test_viewer_plays_video_from_a_paused_poster_and_releases_it(qtbot, conn, tm
     db.insert_file(conn, source.id, record("a.avi", format=VIDEO_FORMAT), NOW)
     db.insert_file(conn, source.id, record("b.jpg", content_hash="p0"), NOW)
     cache = tmp_path / "cache"
-    poster = thumb_path(cache, "h1")
+    poster = video_thumb_path(cache, "h1")
     poster.parent.mkdir(parents=True)
     make_image(poster, (32, 24))
 
@@ -332,13 +332,17 @@ def test_viewer_plays_video_from_a_paused_poster_and_releases_it(qtbot, conn, tm
     viewer.show_photo(db.grid_photos(conn), {source.id: source}, 0)
     controls, surface = viewer._video_player, viewer._video_surface
     assert controls is not None and surface is not None
-    qtbot.waitUntil(lambda: controls.play_button.isEnabled() and surface.isVisible())
+    qtbot.waitUntil(lambda: controls.play_button.isEnabled() and not viewer.canvas._image.isNull())
     assert not controls._player.isPlaying()
-    # A backend that supplies a paused frame can replace the cached poster immediately.
-    assert surface._frame.width() in (16, 32)
+    assert viewer.canvas._image.width() == 32
 
     qtbot.keyClick(viewer, Qt.Key.Key_Space)
-    qtbot.waitUntil(lambda: controls._player.isPlaying() and surface._frame.width() == 16)
+    qtbot.waitUntil(
+        lambda: controls._player.isPlaying() and surface.videoSink().videoFrame().width() == 16
+    )
+    assert surface.isVisible()
+    assert not surface.geometry().intersects(viewer.bar.geometry())
+    assert not surface.geometry().intersects(controls.geometry())
 
     qtbot.keyClick(viewer, Qt.Key.Key_Right)
     qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())

@@ -5,6 +5,7 @@ import logging
 from datetime import UTC, datetime
 
 import pytest
+from PIL import Image
 
 from imagory import db, paths, sources, thumbs
 from imagory.media import VIDEO_FORMAT
@@ -151,8 +152,10 @@ def test_takeout_scan_indexes_video_and_webp(takeout_dir, lib, qapp):
     assert f"{YEAR}/broken.mp4" not in grid
     clip = grid[f"{YEAR}/{video.name}"]
     assert (clip.width, clip.height, clip.format) == (16, 16, VIDEO_FORMAT)
-    thumb = thumbs.thumb_path(paths.thumbs_dir(root), clip.content_hash)
+    thumb = thumbs.video_thumb_path(paths.thumbs_dir(root), clip.content_hash)
     assert thumb.is_file()
+    with Image.open(thumb) as poster:
+        assert poster.size == (16, 16)  # the generated AVI itself is only 16 px wide
     thumb.unlink()
     assert (
         thumbs.ensure_thumbnail(

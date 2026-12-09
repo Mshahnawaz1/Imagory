@@ -27,6 +27,8 @@ log = logging.getLogger(__name__)
 
 THUMB_SIZE = 320
 THUMB_QUALITY = 85
+VIDEO_THUMB_SIZE = 384
+VIDEO_THUMB_QUALITY = 88
 # Version of the cache layout below; a different stored value means the cache is cleared.
 LAYOUT_VERSION = "3"  # 3: keyed by content hash, shared across sources
 HASH_BYTES = 16
@@ -78,6 +80,11 @@ def thumb_path(thumbs_root: Path, content_hash: str) -> Path:
     return thumbs_root / content_hash[0:2] / content_hash[2:4] / f"{content_hash}.jpg"
 
 
+def video_thumb_path(thumbs_root: Path, content_hash: str) -> Path:
+    """A slightly larger, higher quality poster for a video."""
+    return thumbs_root / content_hash[0:2] / content_hash[2:4] / f"{content_hash}.video.jpg"
+
+
 def clear_thumbs(thumbs_root: Path) -> None:
     """Delete the whole thumbnail cache (it lives in the library folder, never with photos)."""
     if thumbs_root.exists():
@@ -91,6 +98,7 @@ def remove_thumbnails(thumbs_root: Path, hashes: Iterable[str]) -> None:
     for content_hash in hashes:
         try:
             thumb_path(thumbs_root, content_hash).unlink(missing_ok=True)
+            video_thumb_path(thumbs_root, content_hash).unlink(missing_ok=True)
         except OSError as exc:
             log.warning("Could not delete thumbnail %s: %s", content_hash, exc)
 
@@ -115,17 +123,22 @@ def fit_within(size: tuple[int, int], max_w: int, max_h: int) -> tuple[int, int]
     return max(1, round(width * scale)), max(1, round(height * scale))
 
 
-def make_thumbnail(img: Image.Image, dest: Path) -> None:
-    """Write a 320 px JPEG thumbnail of ``img`` with EXIF orientation applied.
+def make_thumbnail(
+    img: Image.Image,
+    dest: Path,
+    size: int = THUMB_SIZE,
+    quality: int = THUMB_QUALITY,
+) -> None:
+    """Write a bounded JPEG thumbnail of ``img`` with EXIF orientation applied.
 
     The file is written atomically, so a reader never sees a half-written thumbnail.
     """
     if img.format == "JPEG":
         # Decode at reduced size; several times faster for large JPEGs.
-        img.draft("RGB", fit_within(img.size, THUMB_SIZE, THUMB_SIZE))
+        img.draft("RGB", fit_within(img.size, size, size))
     img = ImageOps.exif_transpose(img)
-    img.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.Resampling.LANCZOS, reducing_gap=3.0)
-    _write_jpeg(_to_rgb(img), dest, THUMB_QUALITY)
+    img.thumbnail((size, size), Image.Resampling.LANCZOS, reducing_gap=3.0)
+    _write_jpeg(_to_rgb(img), dest, quality)
 
 
 def ensure_face_crop(
@@ -217,11 +230,11 @@ class FileResult:
 def _process_video(path: Path, thumbs_root: Path, job: FileJob, source_type: str) -> FileResult:
     from imagory.video import read_video
 
-    video = read_video(path, (THUMB_SIZE, THUMB_SIZE))
+    video = read_video(path, (VIDEO_THUMB_SIZE, VIDEO_THUMB_SIZE))
     content_hash = hash_file(path)
-    dest = thumb_path(thumbs_root, content_hash)
+    dest = video_thumb_path(thumbs_root, content_hash)
     if video.image is not None and not dest.exists():
-        make_thumbnail(video.image, dest)
+        make_thumbnail(video.image, dest, VIDEO_THUMB_SIZE, VIDEO_THUMB_QUALITY)
     date = dates.resolve_video_date(
         source_type,
         mtime_ns=job.modified_time,
@@ -322,12 +335,12 @@ def ensure_thumbnail(
         if src.suffix.lower() in VIDEO_EXTENSIONS:
             from imagory.video import read_video
 
-            video = read_video(src, (THUMB_SIZE, THUMB_SIZE))
+            video = read_video(src, (VIDEO_THUMB_SIZE, VIDEO_THUMB_SIZE))
             if video.image is None:
                 return None
-            dest = thumb_path(thumbs_root, content_hash or hash_file(src))
+            dest = video_thumb_path(thumbs_root, content_hash or hash_file(src))
             if not dest.exists():
-                make_thumbnail(video.image, dest)
+                make_thumbnail(video.image, dest, VIDEO_THUMB_SIZE, VIDEO_THUMB_QUALITY)
             return dest
         register_heif()
         with open(src, "rb") as fh:

@@ -438,6 +438,7 @@ class PhotoViewer(QWidget):
         self.resize(1000, 700)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.stage = _Stage(self)
+        self.stage.setObjectName("viewer-stage")
         self.canvas = ImageCanvas(self.stage)
         self.bar = _OverlayBar(self.stage)
         self.back_button = self._button("arrow-left", "Back", "Back to the grid (Esc)")
@@ -567,6 +568,13 @@ class PhotoViewer(QWidget):
 
     def wake_overlay(self) -> None:
         """Bring the overlay back and restart the two-second wait. Any input calls this."""
+        if self._is_video:
+            self._idle.stop()
+            self._fade.stop()
+            self.overlay_opacity = 1.0
+            self._shown = True
+            self._update_overlay_visibility()
+            return
         self._idle.start()
         if self.overlay_shown:
             return
@@ -611,9 +619,15 @@ class PhotoViewer(QWidget):
         if player is not None and player.active:
             media_height = max(0, height - player.sizeHint().height())
             player.setGeometry(0, media_height, width, height - media_height)
-        self.canvas.setGeometry(0, 0, width, media_height)
-        if self._video_surface is not None:
-            self._video_surface.setGeometry(self.canvas.geometry())
+            # A native video window needs its own area so it cannot cover the controls.
+            margin = min(ARROW_SIZE + 16, width // 4)
+            self.canvas.setGeometry(
+                margin, BAR_HEIGHT, width - 2 * margin, max(0, media_height - BAR_HEIGHT)
+            )
+            if self._video_surface is not None:
+                self._video_surface.setGeometry(self.canvas.geometry())
+        else:
+            self.canvas.setGeometry(0, 0, width, media_height)
         self.bar.setGeometry(0, 0, width, BAR_HEIGHT)
         middle = (media_height - ARROW_SIZE) // 2
         self.previous_button.move(16, middle)
@@ -635,6 +649,7 @@ class PhotoViewer(QWidget):
         t = theme.tokens()
         ink = t.photo_overlay_text
         self.stage.setStyleSheet(
+            f"QWidget#viewer-stage {{ background-color: {t.photo_canvas}; }}"
             f"QPushButton[overlay] {{ background: transparent; color: {ink}; border: none;"
             f" border-radius: 6px; padding: 0 8px; min-height: 32px; min-width: 16px; }}"
             f"QPushButton[overlay]:hover {{ background: {_rgba(ink, 0.14)}; }}"
@@ -759,6 +774,7 @@ class PhotoViewer(QWidget):
         self._update_overlay_visibility()
         photo = self._photos[self._row]
         self._is_video = photo.format == VIDEO_FORMAT
+        self.wake_overlay()
         for widget in (self.zoom_out_button, self.zoom_label, self.zoom_in_button):
             widget.setVisible(not self._is_video)
         self._update_status(photo)
@@ -802,13 +818,12 @@ class PhotoViewer(QWidget):
                 return
             self._video_surface = VideoSurface(self.stage)
             self._video_player = VideoPlayer(self.stage)
-            self._video_player.frame_changed.connect(self._video_surface.show_frame)
             self._video_player.failed.connect(self._video_failed)
         self.canvas.set_image(QImage(), "Press Play to view this video.")
-        self._video_player.open(path)
+        self._video_player.open(path, self._video_surface)
         self._layout_overlay()
         if self._thumbs_root is not None and content_hash and self._video_player.active:
-            poster = thumbs.thumb_path(self._thumbs_root, content_hash)
+            poster = thumbs.video_thumb_path(self._thumbs_root, content_hash)
             self._pool.start(_LoadTask(self._signals, self._token, poster, None, poster=True))
 
     def _video_failed(self, error: str) -> None:
@@ -863,8 +878,8 @@ class PhotoViewer(QWidget):
         if token != self._token:
             return  # the user already moved on
         if self._is_video:
-            if self._video_surface is not None and not image.isNull():
-                self._video_surface.show_poster(image)
+            if not image.isNull():
+                self.canvas.set_image(image)
         elif full:
             if not image.isNull():
                 self.canvas.set_image(image, keep_view=True)
