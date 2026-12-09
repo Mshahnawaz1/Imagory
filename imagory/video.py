@@ -4,17 +4,26 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from threading import current_thread, main_thread
 from typing import TYPE_CHECKING
 
 from PIL import Image
-from PySide6.QtCore import QCoreApplication, QEventLoop, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QImage, QTransform
-from PySide6.QtMultimedia import QMediaMetaData, QMediaPlayer, QVideoFrame, QVideoSink
+
+from imagory.qt_logging import configure_ffmpeg_logging, lower_ffmpeg_log_level
+
+configure_ffmpeg_logging()
+
+from PySide6.QtCore import QCoreApplication, QEventLoop, QSize, Qt, QTimer, QUrl  # noqa: E402
+from PySide6.QtGui import QImage, QTransform  # noqa: E402
+from PySide6.QtMultimedia import (  # noqa: E402
+    QMediaMetaData,
+    QMediaPlayer,
+    QVideoFrame,
+    QVideoSink,
+)
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from PySide6.QtCore import QObject
 
 _worker_app: QCoreApplication | None = None
@@ -31,7 +40,9 @@ class VideoPreview:
 def create_media_player(parent: QObject | None = None) -> QMediaPlayer:
     # The FFmpeg backend can open nested URLs from a local container. Keep them local too.
     os.environ["QT_FFMPEG_PROTOCOL_WHITELIST"] = "file"
-    return QMediaPlayer(parent)
+    player = QMediaPlayer(parent)
+    lower_ffmpeg_log_level()
+    return player
 
 
 def read_video(path: Path, max_size: tuple[int, int]) -> VideoPreview:
