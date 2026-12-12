@@ -40,6 +40,34 @@ def load_file_states(conn: sqlite3.Connection, source_id: int) -> list[FileState
     ]
 
 
+@dataclass(frozen=True)
+class TrashFile:
+    id: int
+    root_path: str
+    relative_path: str
+    size: int
+    modified_time: int
+
+
+def files_for_trash(conn: sqlite3.Connection, photo_id: int) -> list[TrashFile]:
+    """Every indexed copy of a photo, across sources and regardless of filters."""
+    return [
+        TrashFile(*row)
+        for row in conn.execute(
+            "SELECT f.id, s.root_path, f.relative_path, f.size, f.modified_time "
+            "FROM files f JOIN sources s ON s.id = f.source_id "
+            "WHERE f.photo_id = ? ORDER BY f.id",
+            (photo_id,),
+        )
+    ]
+
+
+def forget_trashed_files(conn: sqlite3.Connection, photo_id: int, file_ids: list[int]) -> None:
+    """Forget copies already moved or absent, within the caller's write transaction."""
+    conn.executemany("DELETE FROM files WHERE id = ?", ((fid,) for fid in file_ids))
+    refresh_photos(conn, [photo_id])
+
+
 def mark_missing(conn: sqlite3.Connection, file_ids: Iterable[int]) -> None:
     """Mark files missing; a missing primary file hands over to the next file."""
     file_ids = list(file_ids)

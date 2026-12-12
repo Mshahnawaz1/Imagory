@@ -1,0 +1,118 @@
+"""A confirmed move preserves the bytes and updates the catalogue for each copy."""
+
+import errno
+import os
+import shutil
+
+import pytest
+
+from imagory import db, paths, trash
+from imagory.scanner import Scanner
+from tests.imaging import make_image
+
+
+@pytest.fixture
+def indexed_copies(library, tmp_path):
+    root = paths.ensure_library_dir()
+    conn = db.open_database(paths.db_path(root))
+    original = tmp_path / "first" / "photo.jpg"
+    make_image(original)
+    duplicate = tmp_path / "second" / original.name
+    duplicate.parent.mkdir()
+    shutil.copy2(original, duplicate)
+    sources = [db.create_source(conn, str(p.parent), p.parent.name) for p in (original, duplicate)]
+    for source in sources:
+        Scanner(conn, source, paths.thumbs_dir(root), root, workers=1).run()
+    [photo] = db.grid_photos(conn)
+    yield conn, root, photo.photo_id, original, duplicate, sources
+    conn.close()
+
+
+def test_trash_all_copies_and_skip_on_rescan(indexed_copies):
+    conn, root, photo_id, original, duplicate, sources = indexed_copies
+    content = original.read_bytes()
+    album_id = db.create_album(conn, "Keep the album")
+    db.add_photos_to_album(conn, album_id, [photo_id])
+    sidecar = original.with_suffix(".jpg.json")
+    sidecar.write_text("{}")
+    folder = paths.trash_dir(root)
+    folder.mkdir()
+    (folder / ".trash-photo.jpg").write_bytes(b"existing file")
+
+    result = trash.move_to_trash(conn, root, [photo_id])
+
+    assert result.moved == 2 and not result.errors
+    assert not original.exists() and not duplicate.exists()
+    assert sidecar.read_text() == "{}"
+    assert (folder / ".trash-photo.jpg").read_bytes() == b"existing file"
+    assert (folder / ".trash-photo (2).jpg").read_bytes() == content
+    assert (folder / ".trash-photo (3).jpg").read_bytes() == content
+    assert not db.grid_photos(conn)
+    assert not db.filtered_grid_photos(conn, db.PhotoFilter(album_id=album_id))
+    assert [album.id for album in db.list_albums(conn)] == [album_id]
+
+    hidden = original.with_name(".trash-restored.jpg")
+    shutil.copy2(folder / ".trash-photo (2).jpg", hidden)
+    for source in sources:
+        summary = Scanner(conn, source, paths.thumbs_dir(root), root, workers=1).run()
+        assert summary.counts.found == summary.counts.missing == 0
+    assert hidden.read_bytes() == content and not db.grid_photos(conn)
+
+
+@pytest.mark.parametrize("copy_fails", [False, True])
+def test_move_between_drives(indexed_copies, monkeypatch, copy_fails):
+    conn, root, photo_id, original, duplicate, _ = indexed_copies
+    content = duplicate.read_bytes()
+    replace = os.replace
+
+    def replace_on_same_drive(source, target):
+        if source == duplicate:
+            raise OSError(errno.EXDEV, "Different drive")
+        replace(source, target)
+
+    monkeypatch.setattr(trash.os, "replace", replace_on_same_drive)
+    if copy_fails:
+
+        def write_partial(src, dst):
+            dst.write(src.read(5))
+            raise OSError(errno.ENOSPC, "Disk full")
+
+        monkeypatch.setattr(trash.shutil, "copyfileobj", write_partial)
+
+    result = trash.move_to_trash(conn, root, [photo_id])
+
+    assert not original.exists()
+    folder = paths.trash_dir(root)
+    assert (folder / ".trash-photo.jpg").read_bytes() == content
+    if copy_fails:
+        assert result.moved == 1 and "Disk full" in result.errors[0]
+        assert duplicate.read_bytes() == content
+        assert [p.relative_path for p in db.grid_photos(conn)] == [duplicate.name]
+        assert sorted(p.name for p in folder.iterdir()) == [".trash-photo.jpg"]
+    else:
+        assert result.moved == 2 and not result.errors
+        assert not duplicate.exists() and not db.grid_photos(conn)
+        assert (folder / ".trash-photo (2).jpg").read_bytes() == content
+
+
+def test_trash_uses_indexed_media_without_assuming_an_image_format(library, tmp_path):
+    root = paths.ensure_library_dir()
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"indexed media")
+    info = video.stat()
+    conn = db.open_database(paths.db_path(root))
+    source = db.create_source(conn, str(tmp_path), "Media")
+    db.insert_file(
+        conn,
+        source.id,
+        db.FileRecord(video.name, info.st_size, info.st_mtime_ns, 1, 1, "VIDEO", "", "unknown"),
+        db.utc_now(),
+    )
+    [item] = db.grid_photos(conn)
+
+    result = trash.move_to_trash(conn, root, [item.photo_id])
+
+    assert result.moved == 1 and not result.errors
+    assert not video.exists() and not db.grid_photos(conn)
+    assert (paths.trash_dir(root) / ".trash-clip.mp4").read_bytes() == b"indexed media"
+    conn.close()

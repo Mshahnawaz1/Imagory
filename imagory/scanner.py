@@ -79,6 +79,7 @@ def walk_source(
 
     Symlinks and junctions are never followed, hidden and system folders are skipped,
     and ``exclude`` (the library folder) is skipped if it lies inside the source.
+    Files named with Imagory's trash prefix are skipped as well.
     ``skip_dir(relative_dir)`` skips further folders (Takeout's Trash). ``collect_json``
     records the JSON file names of each folder in ``json_names``.
     """
@@ -114,6 +115,8 @@ def walk_source(
                     subdirs.append((entry.path, rel))
                     continue
                 if not entry.is_file(follow_symlinks=False):
+                    continue
+                if entry.name.casefold().startswith(paths.TRASH_PREFIX):
                     continue
                 ext = extension_of(entry.name)
                 if collect_json and ext == ".json":

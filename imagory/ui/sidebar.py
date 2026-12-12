@@ -1,6 +1,6 @@
 """The left sidebar: page navigation (docs/ui-revamp.md §3). No database access.
 
-Groups "Library" (Photos, People, Albums) and "Manage" (Sources, Clean up Takeout), then the
+Groups "Library" (Photos, People, Albums) and "Manage" (Sources, Clean up Takeout, Trash), then the
 footer: the activity item, Settings and the Collapse sidebar row. It collapses to a 56 px icon
 strip without moving anything vertically; every icon stays at x = 19.
 """
@@ -35,7 +35,8 @@ HEADING_HEIGHT = 28
 GROUPS = (
     ("Library", (("photos", "Photos", "image"), ("people", "People", "users"),
                  ("albums", "Albums", "book-image"))),
-    ("Manage", (("sources", "Sources", "folder"), ("cleanup", "Clean up Takeout", "sparkles"))),
+    ("Manage", (("sources", "Sources", "folder"), ("cleanup", "Clean up Takeout", "sparkles"),
+                ("trash", "Trash", "trash-2"))),
 )  # fmt: skip
 SETTINGS = ("settings", "Settings", "settings")
 SHORTCUTS = {"settings": "Ctrl+,"}
@@ -113,7 +114,7 @@ class _Heading(QWidget):
 class Sidebar(QFrame):
     """Page links; the window opens the pages and tells it which one is current."""
 
-    pageRequested = Signal(str)  # photos, people, albums, sources, cleanup or settings
+    pageRequested = Signal(str)  # the key of the row clicked
     collapseRequested = Signal()
 
     def __init__(self, activity: Activity, parent: QWidget | None = None) -> None:

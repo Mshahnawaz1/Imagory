@@ -8,6 +8,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtGui import QDesktopServices  # noqa: E402
 from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from imagory import db, paths, thumbs  # noqa: E402
@@ -15,6 +16,7 @@ from imagory.scanner import ScanSummary  # noqa: E402
 from imagory.ui import grid  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.main_window import source_actions  # noqa: E402
+from imagory.ui.main_window import window as main_window  # noqa: E402
 from imagory.ui.sources_page import TYPE_NAMES, scanned_text  # noqa: E402
 from tests.destructive import answer_destructive  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
@@ -50,6 +52,74 @@ def open_window(qtbot):
 
 def wait_scan(qtbot, window):
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
+
+
+def test_trash_selected_photo(qtbot, photos, no_dialogs, monkeypatch):
+    window, conn = open_window(qtbot)
+    window.source_actions.add_source(photos)
+    wait_scan(qtbot, window)
+    root = window.library_root
+    original = photos / window.photos[0].relative_path
+    content = original.read_bytes()
+
+    assert not window.trash_action.isEnabled()
+    window.grid.toggle(0)
+    assert window.trash_action in window.selection_more.menu().actions()
+    assert window.trash_action.isEnabled()
+    asked = answer_destructive(monkeypatch, main_window, confirmed=False)
+    window.trash_action.trigger()
+    assert str(paths.trash_dir(root)) in asked[0][1]
+    assert original.exists() and not paths.trash_dir(root).exists()
+
+    answer_destructive(monkeypatch, main_window)
+    window.trash_action.trigger()
+    qtbot.waitUntil(lambda: not window.trashing)
+    assert not original.exists()
+    assert (paths.trash_dir(root) / f".trash-{original.name}").read_bytes() == content
+    assert len(window.photos) == 2
+    assert window.activity.message() == "1 file moved to trash."
+    window.sidebar.rows["trash"].click()
+    assert window.trash_page.files.item(0).text() == f".trash-{original.name}"
+    window.close()
+    conn.close()
+
+
+def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypatch):
+    window, conn = open_window(qtbot)
+    row = window.sidebar.rows["trash"]
+    page = window.trash_page
+    folder = paths.trash_dir(window.library_root)
+    row.click()
+    assert not row.icon().isNull()
+    assert row.isChecked() and window.pages.currentIndex() == mw.PAGE_TRASH
+    assert window.header.title.text() == "Trash"
+    assert page.message.text() == "Trash is empty" and page.message.isVisible()
+    assert not page.open_button.isEnabled() and not folder.exists()
+
+    folder.mkdir()
+    clip = folder / ".trash-video.mp4"
+    clip.touch()
+    (folder / ".trash-Photo.jpg").touch()
+    (folder / "subfolder").mkdir()
+    row.click()
+    assert window.header.count.text() == "2 files"
+    assert [page.files.item(i).text() for i in range(page.files.count())] == [
+        ".trash-Photo.jpg",
+        ".trash-video.mp4",
+    ]
+
+    opened = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))
+    page.open_button.click()
+    assert opened == [str(folder)]
+    clip.unlink()
+    qtbot.waitUntil(lambda: page.files.count() == 1)
+    assert window.header.count.text() == "1 file"
+
+    window.sidebar.rows["photos"].click()
+    assert window.pages.currentIndex() == mw.PAGE_EMPTY and not page.open_button.isVisible()
+    window.close()
+    conn.close()
 
 
 def test_first_launch_scan_browse_and_reopen(qtbot, photos, no_dialogs):

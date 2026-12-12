@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QMainWindow,
     QMenu,
+    QMessageBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -36,6 +37,7 @@ from imagory import db, paths, preferences, thumbs
 from imagory.ui import empty_state, tab_order
 from imagory.ui.activity import Activity
 from imagory.ui.albums import AddToAlbumDialog
+from imagory.ui.dialogs import confirm_destructive
 from imagory.ui.filter_bar import FilterBar
 from imagory.ui.fonts import apply_font
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
@@ -58,11 +60,13 @@ from imagory.ui.theme import (
     load_mode,
     save_mode,
 )
+from imagory.ui.trash_page import TrashPage
+from imagory.ui.trash_thread import TrashThread
 from imagory.ui.viewer import PhotoViewer
 
-PAGE_EMPTY, PAGE_GRID, PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS = range(6)
+PAGE_EMPTY, PAGE_GRID, PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS, PAGE_TRASH = range(7)
 # Pages that stay up while the grid reloads under them; opening photos leaves them for the grid.
-OTHER_PAGES = (PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS)
+OTHER_PAGES = (PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS, PAGE_TRASH)
 NARROW_WIDTH = 1100  # below this window width the sidebar becomes the icon strip
 
 
@@ -89,6 +93,7 @@ class MainWindow(QMainWindow):
         self.faces = FacesController(self)
         self.face_groups = FaceGroupsController(self)
         self.albums = AlbumsController(self)
+        self.trash_thread: TrashThread | None = None
         self._anchor_id: int | None = None  # photo to keep in view across a grid reload
         self.closing = False
         self.album: db.Album | None = None  # the album being shown, if any
@@ -155,6 +160,7 @@ class MainWindow(QMainWindow):
         self.settings_page.manageSourcesRequested.connect(self.show_sources)
         self.faces.attach(self.settings_page)
         self.sources_page = SourcesPage(self, self)
+        self.trash_page = TrashPage(paths.trash_dir(library_root), self)
 
         self.pages = QStackedWidget(self)
         self.pages.addWidget(self.empty)
@@ -178,6 +184,8 @@ class MainWindow(QMainWindow):
         self.header = PageHeader(self)
         self.header.set_search_widget(self.filter_bar.search_box)
         self.header.add_page_widget(self.sources_page.header_buttons)
+        self.header.add_page_widget(self.trash_page.open_button)
+        self.trash_page.changed.connect(self._update_trash_count)
         self.filter_bar.attach(self.header.filter_button)
         self.header.breadcrumbClicked.connect(self._on_breadcrumb)
         self.header.selectionCleared.connect(self.grid.clear_selection)
@@ -207,6 +215,7 @@ class MainWindow(QMainWindow):
         self._build_actions()
         self.albums.attach(self.people_thumbnails, self.header, self.photos_menu.actions())
         self.pages.addWidget(self.albums.page)  # PAGE_ALBUMS
+        self.pages.addWidget(self.trash_page)  # PAGE_TRASH
         self.sidebar.set_collapsed(preferences.load().sidebar_collapsed, animate=False)
         self.refresh_sidebar()
         self.reload_grid()
@@ -237,6 +246,8 @@ class MainWindow(QMainWindow):
             "Take the selected photos out of this album (the photos stay)"
         )
         self.remove_from_album_action.triggered.connect(self.remove_selection_from_album)
+        self.trash_action = QAction("Move to trash…", self)
+        self.trash_action.triggered.connect(self.trash_selection)
         self.people.add_action.setProperty("icon_name", "user-plus")
         self.selection_more = more_action(self)
         self.header.set_selection_actions(
@@ -308,6 +319,8 @@ class MainWindow(QMainWindow):
             self.show_sources()
         elif key == "cleanup":
             self.cleanup_action.trigger()
+        elif key == "trash":
+            self.show_trash()
         elif key == "settings":
             self.show_settings()
 
@@ -368,7 +381,12 @@ class MainWindow(QMainWindow):
             self.viewer.close()
             self.grid_source.clear()
             self.grid.set_data_source(self.grid_source)
-            if self.pages.currentIndex() not in (PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS):
+            if self.pages.currentIndex() not in (
+                PAGE_SETTINGS,
+                PAGE_SOURCES,
+                PAGE_ALBUMS,
+                PAGE_TRASH,
+            ):
                 self.pages.setCurrentIndex(PAGE_EMPTY)
             self._update_bars()  # also the counts
             self.update_actions()
@@ -402,6 +420,7 @@ class MainWindow(QMainWindow):
         header = self.header
         header.info_button.setVisible(page == PAGE_GRID)
         self.sources_page.header_buttons.setVisible(page == PAGE_SOURCES)
+        self.trash_page.open_button.setVisible(page == PAGE_TRASH)
         search = self.people_page.search_box if page == PAGE_PEOPLE else self.filter_bar.search_box
         header.set_search_widget(search)
         if page != PAGE_PEOPLE:
@@ -412,6 +431,9 @@ class MainWindow(QMainWindow):
             header.set_menu(self.people_menu)
         elif page == PAGE_SOURCES:
             header.set_title("Sources", self.sources_page.count_text())
+            header.set_menu(None)
+        elif page == PAGE_TRASH:
+            header.set_title("Trash", self.trash_page.count_text())
             header.set_menu(None)
         elif page == PAGE_SETTINGS:
             header.set_title("Settings")
@@ -432,7 +454,7 @@ class MainWindow(QMainWindow):
                 more.addAction(self.remove_from_album_action)
             if person is not None:
                 more.addAction(self.people.remove_action)
-            self.selection_more.setEnabled(not more.isEmpty())
+            more.addAction(self.trash_action)
         self.albums.update_header(
             header,
             on_page=page == PAGE_ALBUMS,
@@ -588,6 +610,8 @@ class MainWindow(QMainWindow):
             self.sidebar.set_current("settings")
         elif page == PAGE_SOURCES:
             self.sidebar.set_current("sources")
+        elif page == PAGE_TRASH:
+            self.sidebar.set_current("trash")
         elif page == PAGE_ALBUMS or self.album is not None:
             self.sidebar.set_current("albums")
         elif len(self.filter_bar.filter().person_ids) == 1:
@@ -681,6 +705,7 @@ class MainWindow(QMainWindow):
         has_selection = idle and self.grid.selected_count() > 0
         self.add_to_album_action.setEnabled(has_selection)
         self.remove_from_album_action.setEnabled(has_selection and self.album is not None)
+        self.trash_action.setEnabled(has_selection and not self.faces.running)
         self.albums.update_actions()
         self.people.update_actions()
 
@@ -696,6 +721,8 @@ class MainWindow(QMainWindow):
         menu.addAction(self.people.add_action)
         if self.people.shown_person() is not None:
             menu.addAction(self.people.remove_action)
+        menu.addSeparator()
+        menu.addAction(self.trash_action)
         return menu
 
     def _show_grid_menu(self, pos) -> None:
@@ -708,7 +735,7 @@ class MainWindow(QMainWindow):
         menu.deleteLater()
 
     def open_viewer(self, index: int) -> None:
-        if not 0 <= index < len(self.photos):
+        if self.trashing or not 0 <= index < len(self.photos):
             return  # not loaded yet
         self._viewer_filter = self.current_filter()
         if self.viewer.isMinimized():
@@ -736,6 +763,69 @@ class MainWindow(QMainWindow):
         """Redraw the open photo's details, e.g. after its source was renamed."""
         if self._viewer_filter is not None and self.viewer.photos:
             self.viewer.rebind(self.viewer.photos, self.viewer.row)
+
+    def trash_selection(self) -> None:
+        ids = self.selected_photo_ids()
+        if self.busy or self.faces.running or not ids:
+            return
+        items = "this item" if len(ids) == 1 else f"{len(ids):,} items"
+        if (
+            not confirm_destructive(
+                self,
+                f"Move {items} to trash?",
+                f"All indexed copies will be moved from their source folders to:\n"
+                f"{paths.trash_dir(self.library_root)}\n\n"
+                "They will disappear from the library. You can manage the files in that folder.",
+                "Move to trash",
+            )
+            or self.busy
+            or self.faces.running
+        ):
+            return
+        self.viewer.close()
+        thread = TrashThread(self.library_root, ids, self)
+        thread.finished.connect(self._trash_finished)
+        self.trash_thread = thread
+        self.activity.start("trash", "Moving to trash", f"Moving {items} to trash…")
+        self.update_actions()
+        self.scan_state_changed.emit()
+        thread.start()
+
+    def _trash_finished(self) -> None:
+        thread, self.trash_thread = self.trash_thread, None
+        assert thread is not None
+        result = thread.result
+        thread.deleteLater()
+        if self.closing:
+            return
+        self.activity.end("trash")
+        if self.pages.currentIndex() == PAGE_TRASH:
+            self.trash_page.refresh()
+        self.sources_updated()
+        self.sync_current_album()
+        self.refresh_sidebar()
+        self.reload_grid()
+        self.scan_state_changed.emit()
+        summary = f"{result.moved:,} {'file' if result.moved == 1 else 'files'} moved to trash."
+        self.show_message(summary)
+        if result.errors:
+            detail = "\n".join(result.errors[:5])
+            if len(result.errors) > 5:
+                detail += (
+                    f"\n… and {len(result.errors) - 5:,} more. See Settings for the log folder."
+                )
+            QMessageBox.warning(
+                self, "Move to trash finished with problems", f"{summary}\n\n{detail}"
+            )
+
+    def show_trash(self) -> None:
+        self.pages.setCurrentIndex(PAGE_TRASH)
+        self.trash_page.refresh()
+        self._update_bars()
+
+    def _update_trash_count(self) -> None:
+        if self.pages.currentIndex() == PAGE_TRASH:
+            self.header.set_count(self.trash_page.count_text())
 
     # --- sources ------------------------------------------------------------------------
 
@@ -773,9 +863,13 @@ class MainWindow(QMainWindow):
         return self.cleanup.thread is not None
 
     @property
+    def trashing(self) -> bool:
+        return self.trash_thread is not None
+
+    @property
     def busy(self) -> bool:
-        """A scan or a cleanup is running: sources, albums and scanning are locked."""
-        return self.scanning or self.cleaning
+        """A library job is running: sources, albums and scanning are locked."""
+        return self.scanning or self.cleaning or self.trashing
 
     @property
     def people_locked(self) -> bool:
@@ -785,7 +879,7 @@ class MainWindow(QMainWindow):
     def update_actions(self) -> None:
         idle = not self.busy
         self.add_action.setEnabled(idle)
-        self.cleanup_action.setEnabled(not self.scanning and not self.faces.running)
+        self.cleanup_action.setEnabled(not (self.scanning or self.faces.running or self.trashing))
         self.rescan_action.setEnabled(bool(self.sources) and idle)
         self.empty.button.setEnabled(idle)
         self._update_album_actions()
@@ -810,6 +904,9 @@ class MainWindow(QMainWindow):
         self.scan.stop()
         self.faces.stop()
         self.face_groups.stop()
+        if self.trash_thread is not None:
+            self.trash_thread.requestInterruption()
+            self.trash_thread.wait()
         self.grid_source.wait()
         for provider in (self.thumbnails, self.people_thumbnails, self.face_groups.crops):
             provider.reset()

@@ -28,7 +28,7 @@ To restore, close Imagory, put the folder back and start Imagory again.
 
 ## What the backup does not contain
 
-Your original photos. Imagory only reads them and never copies them into the library folder (apart from Takeout cleanup copies you asked for), so back up your photo folders separately. If a photo folder is missing after a restore, point its source at the new place. See [Sources](/docs/sources).
+Back up your source folders separately. The library backup includes the items you moved to `trash` and any Takeout cleanup copies stored inside the data folder. If a photo folder is missing after a restore, point its source at the new place. See [Sources](/docs/sources).
 
 ## Good to know
 

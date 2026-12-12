@@ -15,7 +15,7 @@ Everything happens on your computer. No photo, face or name ever leaves it, and 
 - The extension is a separate download of about 90 MB. Imagory does not download it for you.
 - It works on Windows and Linux, like Imagory itself.
 - Finding faces takes time: hours for a big library. You can keep using Imagory while it works, and pause at any time.
-- Your photos are only read. Imagory never changes them and never writes into your photo folders.
+- Face recognition reads your photos in place and stores its results in the Imagory data folder.
 
 ## Install it
 

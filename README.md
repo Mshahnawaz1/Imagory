@@ -28,8 +28,8 @@ with dates, places, albums, and people, all without an internet connection.
 > **Your photos stay yours.** Imagory is fully offline.
 >
 > - **No network connections:** no telemetry, no accounts, no update checks.
-> - **Read-only:** it never changes, moves, renames, or deletes your photos in the original folder.
->   into your photo folders.
+> - **Read-only by default:** scans and browsing read your originals. **Move to trash** moves
+>   selected items only after you confirm.
 > - **Local data only:** the database, thumbnails, and logs stay on your computer, in the one
 >   folder you choose the first time you start Imagory.
 > - **Face recognition is optional and local:** the extension runs on your computer, and no
@@ -131,6 +131,13 @@ cancelled at any time, and carry on where they stopped.
    Imagory detects which kind it is. Photos appear while the scan runs.
 3. Browse. Double-click a photo to open it in a separate window. Use **Left** and **Right**
    to move between photos and **Esc** to close the preview.
+
+To remove items from the library, select them and choose **Move to trash…** from the grid's
+right-click menu or the selection bar's **More** menu. This moves every indexed copy out of its
+source and into `trash` in your Imagory data folder. For example, `IMG_1234.jpg` becomes
+`.trash-IMG_1234.jpg`. The files disappear from the library, including Albums and People views.
+To see them, choose **Trash** in the sidebar. Use **Open trash folder** to manage the files in
+your file manager.
 
 Leaving Google Photos? Download your export from
 [takeout.google.com](https://takeout.google.com), **extract the zip files** (Imagory doesn't

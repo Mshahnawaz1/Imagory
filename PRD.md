@@ -19,14 +19,14 @@ Imagory is a free, open source, fully offline Windows application that helps non
 
 **Principles**
 
-1. **Read-only on originals.** The app only reads photo files and stores their paths. It never moves, edits, renames, or deletes them, and never writes app data into photo folders. One exception: a folder that Imagory itself created as a Takeout cleanup output (section 8.10) holds Imagory's copies and a `.imagory/` folder (database, thumbnails, `metadata.json`, reports). The cleanup's input is read-only like every other source.
+1. **Read-only by default.** Scans, browsing and Takeout cleanup read source files. A confirmed **Move to trash** action can move and rename selected files (section 8.11). Imagory never edits media contents or writes app data into source photo folders. Takeout cleanup outputs (section 8.10) hold Imagory's copies and a `.imagory/` folder with app data.
 2. **Fully offline.** No telemetry, accounts, update checks, or network calls in V0 and V1.
 3. **Disposable cache, durable library.** Thumbnails can be deleted and regenerated at any time. The database is the source of truth for Imagory's own data (sources, albums, dates).
 4. **Hide, never destroy.** Duplicates are hidden from view, not deleted. The database is never purged automatically; removal of database rows only happens through an explicit, confirmed user action.
 
 **Non-goals (V0 and V1)**
 
-- Deleting or moving files on disk, including duplicate removal. Takeout cleanup (section 8.10) writes deduplicated **copies** to a folder the user picks; it never deletes or moves the originals, and deleting the Takeout afterwards is left to the user.
+- Permanently deleting media files or automatically removing duplicates from disk. Users can manually delete files from the trash folder. Takeout cleanup (section 8.10) writes deduplicated copies and keeps the input in place.
 - Face detection and recognition (planned for V2). Reading the person names that Google already stored in Takeout sidecars is not face recognition and is in scope (section 8.9).
 - RAW and video support. Takeout cleanup copies RAW files and videos as-is so nothing is lost, but they are not shown in the grid.
 - Cloud sync, mobile apps, multi-user, accounts.
@@ -309,6 +309,14 @@ Make a clean copy of an extracted Google Takeout folder: one file per unique pho
 - **Threads:** a `CleanupThread` is the only writer of the output database; worker processes hash, read metadata and make thumbnails (section 6.2). The main library database is untouched until Add to library.
 - **Out of scope:** deleting or moving originals, zips, writing EXIF or XMP into copies, near-duplicates, opening the output as its own library, rebuilding a database from `metadata.json`, and writing later main-library edits back to the output database.
 
+### 8.11 Move to trash
+
+- The grid context menu and selection bar offer **Move to trash** for selected items. Confirmation shows the destination and explains that every indexed copy moves out of its source.
+- Imagory keeps the media in `<library>/trash/` with a `.trash-` prefix. Filename clashes get a numbered suffix. The user can permanently delete files from that folder manually.
+- **Trash** in the sidebar lists the files in that folder and provides **Open trash folder** for managing them in the system file manager.
+- The library forgets moved copies. A photo with no remaining indexed copies disappears from the grid, its albums and People. Source sidecars stay in place. Rescans skip `.trash-` files.
+- Moves run in the background, separately from scans, cleanup and face runs. Across drives the copy is completed before the source file is removed. Failed copies stay indexed so the user can retry.
+
 ## 9. Data model (SQLite)
 
 The exact columns are finalized during implementation. The structure below is agreed.
@@ -446,7 +454,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Topic | Decision |
 | --- | --- |
 | Audience | Non-technical users, open source; personal use for now |
-| File handling | Read-only, store paths only, no app data in photo folders |
+| File handling | Read-only by default. Confirmed Move to trash moves every indexed copy to the library data folder. No app data in source photo folders. |
 | V0 | Directory scan, preview, SQLite storage, using the V1 core schema |
 | V0 behaviour | Reopen from database, manual incremental rescan; changing the folder replaces the source after confirmation; newest first by EXIF date, falling back to modified time |
 | People from Takeout | Names in Takeout sidecars are stored per photo (union across files, never removed by a rescan; no backfill for photos scanned earlier), shown in the info panel, searchable, filterable, and listed in a People sidebar section. Caption, favourite, and upload time are read too. Not face recognition. Extends V1 scope (section 8.9) |

@@ -33,7 +33,7 @@ only new browsing features), a custom title bar, and editing.
 | Menu bar | Removed, with no ☰ menu to replace it (2026-12-03, mock-up review): each action has a home on a page or in the sidebar (§3), and every existing shortcut stays |
 | Sidebar | Pages with Lucide icons and small group headings. Labelled (232 px) by default; collapses to a 56 px icon strip (Ctrl+B, and on its own under ~1000 px). The choice is remembered |
 | Sidebar selection | A 3 px accent bar on the left, a subtle `selected` fill and accent text. Never a solid lime row |
-| Pages | Photos, People, Albums · Sources, Clean up Takeout · Settings (pinned to the bottom) |
+| Pages | Photos, People, Albums · Sources, Clean up Takeout, Trash · Settings (pinned to the bottom) |
 | Progress | Scan, cleanup and face-run activity show in the sidebar footer, above Settings. The status bar is removed |
 | Page header | One row: title and count, search, Filter (n), ⓘ, ⋯. Active filters show as small chips under the title |
 | Filters | A popover: source, folder, person, date range, and Show only: Duplicates, Missing |
@@ -86,7 +86,7 @@ only new browsing features), a custom title bar, and editing.
   - Labels, counts and group headings fade out but keep their space. A heading's row becomes a
     hairline of the same height.
   - The logo keeps its size. The width animates over 160 ms.
-- **Groups:** "Library" (Photos, People, Albums) and "Manage" (Sources, Clean up Takeout), with
+- **Groups:** "Library" (Photos, People, Albums) and "Manage" (Sources, Clean up Takeout, Trash), with
   muted sentence-case headings. In the icon strip the headings become hairlines.
 - **Counts:** only Photos shows a count in the sidebar. Every other count goes in its page header.
 - **Footer:** the activity item appears only while a job runs. It shows the job, its percentage,

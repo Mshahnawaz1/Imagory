@@ -13,10 +13,9 @@ from imagory.ui import theme
 from imagory.ui.dialogs import title_label
 from imagory.ui.icons import app_icon, icon
 
-LIBRARY_TEXT = "Add a folder or a Google Takeout export. Imagory only reads your photos."
+LIBRARY_TEXT = "Add a folder or a Google Takeout export."
 PRIVACY_LINE = (
-    "Imagory only reads your photos. It never changes, moves, or deletes them, "
-    "and nothing leaves this computer."
+    "Scanning and browsing leave your originals in place, and nothing leaves this computer."
 )
 NO_RESULTS = "No photos match these filters"
 _PICTURE = 48

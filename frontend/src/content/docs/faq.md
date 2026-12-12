@@ -12,7 +12,7 @@ No. The app makes no network connections: no telemetry, no accounts and no updat
 
 ## Does it change my photos?
 
-No. Imagory only reads your photos. It never changes, moves, renames or deletes them, and never writes anything into your photo folders. The one feature that writes files is **Clean up Takeout**, and it writes copies only into an output folder you pick.
+Scans and browsing read your photos. **Clean up Takeout** writes copies to an output folder you pick. If you confirm **Move to trash**, Imagory moves every indexed copy of the selected items into `trash` in your Imagory data folder. The files gain a `.trash-` prefix and disappear from the library. You can delete them yourself from that folder.
 
 ## Where does Imagory keep its data?
 

@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from imagory import takeout
+from imagory import paths, takeout
 from imagory.cleanup.checks import norm_path
 from imagory.scanner import SUPPORTED_EXTENSIONS, WalkedFile, extension_of, is_skipped_dir
 
@@ -99,6 +99,9 @@ def walk_inventory(
                     subdirs.append((entry.path, rel, in_trash or _is_trash(rel)))
                     continue
                 if not entry.is_file(follow_symlinks=False):
+                    skipped.append(rel)
+                    continue
+                if entry.name.casefold().startswith(paths.TRASH_PREFIX):
                     skipped.append(rel)
                     continue
                 st = entry.stat(follow_symlinks=False)
