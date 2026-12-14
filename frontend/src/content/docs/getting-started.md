@@ -6,7 +6,7 @@ group: Getting started
 order: 1
 ---
 
-Imagory is a free photo browser that runs on your own computer. It is fully offline: it makes no network connections, so there is no telemetry, no account and no update check. It only *reads* your photos. It never changes, moves, renames or deletes them, and never writes anything into your photo folders.
+Imagory is a free photo browser that runs on your own computer. It is fully offline. There is no telemetry, account or update check. Scans and browsing read your originals. **Move to trash** moves selected items after you confirm.
 
 ## Download
 

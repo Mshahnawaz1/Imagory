@@ -27,6 +27,6 @@ A Google Takeout export is a pile of zip files full of photos and small JSON fil
 
 ## It stays on your computer
 
-Imagory makes no network connections: no account, no telemetry, no update checks. It only reads your export and never changes it. Everything it stores goes into its own library folder. See [Back up your Imagory library](/docs/backup-imagory-library).
+Imagory makes no network connections: no account, no telemetry, no update checks. Scanning and browsing read your export in place. Everything Imagory stores goes into its own library folder. See [Back up your Imagory library](/docs/backup-imagory-library).
 
 More detail: [Takeout import](/docs/takeout-import) and [Takeout cleanup](/docs/takeout-cleanup).

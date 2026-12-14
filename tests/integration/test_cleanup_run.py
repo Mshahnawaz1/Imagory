@@ -890,13 +890,15 @@ def test_a_later_run_dates_a_file_already_in_the_output(tmp_path):
     kept rows take the sidecar date (and people), but the files stay in ``Unknown date/``."""
     from PIL import Image
 
+    from tests.video import make_video
+
     first = tmp_path / "first"
     year = tmp_path / "second" / "Google Photos" / "Photos from 2019"
     first.mkdir()
     year.mkdir(parents=True)
     Image.new("RGB", (8, 8), "green").save(first / "nodate.png")
-    (first / "clip.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"x" * 500)
-    for name in ("nodate.png", "clip.mp4"):
+    make_video(first / "clip.avi")
+    for name in ("nodate.png", "clip.avi"):
         shutil.copy2(first / name, year / name)
         sidecar = {
             "title": name,
@@ -910,10 +912,10 @@ def test_a_later_run_dates_a_file_already_in_the_output(tmp_path):
     full_run(first, out)
     _, done = full_run(inp2, out)
     assert done.safe_to_delete and done.copied == 0
-    assert set(output_files(out)) == {"Unknown date/nodate.png", "Unknown date/clip.mp4"}
+    assert set(output_files(out)) == {"Unknown date/nodate.png", "Unknown date/clip.avi"}
     text = paths.metadata_json_path(out).read_text(encoding="utf-8")
     meta = {f["path"]: f for f in json.loads(text)["files"]}
-    for rel in ("Unknown date/nodate.png", "Unknown date/clip.mp4"):
+    for rel in ("Unknown date/nodate.png", "Unknown date/clip.avi"):
         assert meta[rel]["date_source"] == "takeout_json", rel
         assert meta[rel]["taken_at_utc"] == "2019-07-13T06:40:00Z", rel
         assert meta[rel]["people"] == ["Ana"], rel

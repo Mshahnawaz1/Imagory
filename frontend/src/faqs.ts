@@ -6,7 +6,7 @@ export const homeFaqs: { q: string; a: string }[] = [
   },
   {
     q: "Does Imagory change my photos?",
-    a: "No. It only reads them. It never changes, moves, renames or deletes a photo, and never writes anything into your photo folders. Clean up Takeout writes copies only into an output folder you pick.",
+    a: "Scans and browsing read your originals. Clean up Takeout writes copies into an output folder you pick. If you confirm Move to trash, the selected items move to the trash folder in your Imagory data folder.",
   },
   {
     q: "Does it work with Takeout zips?",

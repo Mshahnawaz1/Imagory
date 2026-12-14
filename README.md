@@ -28,8 +28,8 @@ with dates, places, albums, and people, all without an internet connection.
 > **Your photos stay yours.** Imagory is fully offline.
 >
 > - **No network connections:** no telemetry, no accounts, no update checks.
-> - **Read-only:** it never changes, moves, renames, or deletes your photos in the original folder.
->   into your photo folders.
+> - **Read-only by default:** scans and browsing read your originals. **Move to trash** moves
+>   selected items only after you confirm.
 > - **Local data only:** the database, thumbnails, and logs stay on your computer, in the one
 >   folder you choose the first time you start Imagory.
 > - **Face recognition is optional and local:** the extension runs on your computer, and no
@@ -50,7 +50,9 @@ each photo was actually taken.
   `IMG_20190131_235959`), then the file's modified time.
 - **Locations** from the photo's GPS data, shown in the photo's info panel, along with the
   camera, lens and exposure settings when the photo has them.
-- **Duplicates shown once:** the same photo in three backup folders appears a single time.
+- **Duplicates shown once by default:** use the **Duplicates** filter to review individual copies.
+- **Video playback:** open a video thumbnail and click **Play** to watch it in a separate window.
+  Use **Filter › Show only › Videos** to find clips.
 - **Search and filter:** by file name, folder, person, or caption, with suggestions of
   people and folders as you type, and by date, source, folder, or several people at once.
 - **Moved a folder or plugged the drive into a new letter?** Point the source at its new place
@@ -129,9 +131,29 @@ cancelled at any time, and carry on where they stopped.
 
 1. **Install** Imagory (below). There is no installer: it's a single file you double-click.
 2. Click **Add source** and pick a photo folder or an **extracted** Google Takeout folder.
-   Imagory detects which kind it is. Photos appear while the scan runs.
-3. Browse. Double-click a photo to open it in a separate window. Use **Left** and **Right**
-   to move between photos and **Esc** to close the preview.
+   Imagory detects which kind it is. Photos and videos appear while the scan runs.
+3. Browse. Double-click a thumbnail to open it in a separate window. Use **Left** and **Right**
+   to move between items and **Esc** to close the preview.
+
+Use **Select all** in the selection bar or the Photos **More** menu to select the current
+view. To select a day or month, hover over its heading and click the check circle. Once you
+have multiple photos selected, click any thumbnail to toggle it. Use **Clear selection** or
+Esc to start over.
+
+To remove items from the library, select them and choose **Move to trash…** from the grid's
+right-click menu or the selection bar's **More** menu. This moves every indexed copy out of its
+source and into `trash` in your Imagory data folder. For example, `IMG_1234.jpg` becomes
+`.trash-IMG_1234.jpg`. The files disappear from the library, including Albums and People views.
+Choose **Trash** in the sidebar to see a square grid of thumbnails. Select files and click
+**Restore to source** to return them to their original folders. Imagory rescans registered
+sources after restoring files and leaves any file already at the destination in place. For
+files without a saved source location, use **Open trash folder** to move them manually. Those
+files stay in Trash if selected alongside files with saved locations.
+
+To remove extra copies, turn on **Filter › Duplicates** and choose **Select all duplicates**
+from the Photos **More** menu.
+Imagory keeps one visible copy of each photo, preferring the primary copy when it is visible.
+**Move to trash** then moves the selected files and keeps the photo in your library.
 
 Leaving Google Photos? Download your export from
 [takeout.google.com](https://takeout.google.com), **extract the zip files** (Imagory doesn't
@@ -139,8 +161,10 @@ read zips yet), then add the folder. Imagory offers to clean it up first (the de
 makes a tidy copy with your Google Photos albums and adds that to your library, or to add it
 as is. See [Cleaning up a Google Takeout export](#cleaning-up-a-google-takeout-export).
 
-Supported formats: JPEG, PNG, GIF (first frame), and HEIC/HEIF. Videos are not shown in the
-grid yet, but **Clean up Takeout** copies them safely along with your photos.
+Imagory displays JPEG, PNG, GIF (first frame), HEIC/HEIF, and WebP. Animated WebP plays in
+the preview. Video files such as MP4, MOV, and HEVC appear beside photos with a play badge.
+Video playback and seeking depend on the file's codec and the media backend. To pick up
+videos and WebP in a folder you've already added, **Rescan** the source.
 
 ## Install
 
@@ -205,6 +229,7 @@ tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
 - Needs a desktop with X11 or XWayland.
 - If it doesn't start, install Qt's system libraries:
   `sudo apt install libxcb-cursor0 libxkbcommon-x11-0 libegl1`
+- For video playback on Ubuntu, install `libva2` and `libva-drm2` if they are missing.
 - Windows is the main platform. The Linux build has had less testing, and **Show in folder**
   opens the folder without selecting the photo.
 - To build it yourself, see [docs/setup.md](docs/setup.md).
@@ -215,16 +240,17 @@ tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
 
 1. **Add a folder:** click **Add source** (on the first start, or on the **Sources** page) and give the source a label, such as "Phone
    backup". Imagory detects whether it is a Takeout export; you can change the type.
-2. **Browse:** photos appear in the grid, newest first, grouped by month and day, while the
+2. **Browse:** photos and videos appear in the grid, newest first, grouped by month and day, while the
    scan runs in the background. You can cancel at any time. The years down the right edge jump
    through your library, and Ctrl+scroll changes the thumbnail size.
 3. **Find photos:** use the search box and the **Filter** button above the grid (source,
-   folder, people, dates, show only duplicates or missing). **People** and **Albums** in the
-   sidebar have their own pages. Select photos to add them to an album or a person.
-4. **View:** double-click a thumbnail or press Enter to open the photo viewer in a separate
-   window. **Left** and **Right** move between photos. **Esc** closes the viewer. The info
-   panel shows the date, place, camera and exposure, people, and file details.
-5. **Rescan all** (the Sources page, or F5): finds new, changed, and missing photos in every source, and carries on
+   folder, people, dates, show only videos, duplicates, or missing files). **People** and
+   **Albums** in the sidebar have their own pages. Select photos to add them to an album or a person.
+4. **View:** double-click a thumbnail or press Enter to open the preview in a separate
+   window. **Left** and **Right** move between items. For videos, **Play** opens a separate
+   playback window so you can keep browsing.
+   **Esc** closes the viewer. The info panel shows available dates, people, and file details.
+5. **Rescan all** (the Sources page, or F5): finds new, changed, and missing files in every source, and carries on
    where a cancelled scan stopped.
 
 ### Managing sources
@@ -234,7 +260,7 @@ The **Sources** page lists your sources with their photo and missing counts. Eac
 
 | Action | What it does |
 |---|---|
-| **Rescan** | Picks up new, changed, and missing photos in that source |
+| **Rescan** | Picks up new, changed, and missing photos and videos in that source |
 | **Rename…** / **Change type…** | Changes the label, or switches between plain folder and Takeout |
 | **Relocate…** | Points a source at its new folder (a moved folder or a new drive letter) without a full rescan |
 | **Remove missing…** | Forgets the source's missing files, after you confirm |

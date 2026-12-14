@@ -122,7 +122,7 @@ class CleanupController:
             self.wizard.raise_()
             self.wizard.activateWindow()
             return
-        if self.window.scanning or self.window.faces.running:
+        if self.window.scanning or self.window.faces.running or self.window.trashing:
             return
         wizard = CleanupWizard(
             cleanup_checks.check_input,
@@ -193,6 +193,10 @@ class CleanupController:
             self.window.cleaning
         ):  # the previous job is just ending (its result is out, the thread isn't)
             self._queued = (job, input_root, output_root, wizard)
+            return
+        if self.window.trashing:
+            if wizard is not None and shiboken6.isValid(wizard):
+                wizard.show_error("Wait for the files to move to trash, then try again.")
             return
         if self.window.scanning or self.window.faces.running:
             if wizard is not None and shiboken6.isValid(wizard):

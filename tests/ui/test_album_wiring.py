@@ -89,11 +89,15 @@ def test_album_view_combines_with_the_filter(window, qtbot):
 def test_context_menu(window):
     window.grid.toggle(1)
     menu = window.build_grid_menu()
-    assert [a.text() for a in menu.actions()] == ["Add to album…", "Add to person…"]
+    assert [a.text() for a in menu.actions() if not a.isSeparator()] == [
+        "Add to album…",
+        "Add to person…",
+        "Move to trash…",
+    ]
     album_id = db.create_album(window.conn, "Trip")
     window.show_album(next(a for a in db.list_albums(window.conn) if a.id == album_id))
-    texts = [a.text() for a in window.build_grid_menu().actions()]
-    assert texts == ["Add to album…", "Remove from album", "Add to person…"]
+    texts = [a.text() for a in window.build_grid_menu().actions() if not a.isSeparator()]
+    assert texts == ["Add to album…", "Remove from album", "Add to person…", "Move to trash…"]
 
 
 def test_albums_page_new_open_and_back(window, qtbot, monkeypatch):

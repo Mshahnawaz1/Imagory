@@ -2,19 +2,22 @@
 
 import os
 from datetime import UTC, datetime
+from shutil import copy2
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtGui import QDesktopServices  # noqa: E402
 from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from imagory import db, paths, thumbs  # noqa: E402
 from imagory.scanner import ScanSummary  # noqa: E402
-from imagory.ui import grid  # noqa: E402
+from imagory.ui import grid, info_panel  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.main_window import source_actions  # noqa: E402
+from imagory.ui.main_window import window as main_window  # noqa: E402
 from imagory.ui.sources_page import TYPE_NAMES, scanned_text  # noqa: E402
 from tests.destructive import answer_destructive  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
@@ -50,6 +53,188 @@ def open_window(qtbot):
 
 def wait_scan(qtbot, window):
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
+
+
+def test_trash_selected_photo(qtbot, photos, no_dialogs, monkeypatch):
+    window, conn = open_window(qtbot)
+    window.source_actions.add_source(photos)
+    wait_scan(qtbot, window)
+    root = window.library_root
+    original = photos / window.photos[0].relative_path
+    content = original.read_bytes()
+
+    assert not window.trash_action.isEnabled()
+    window.grid.toggle(0)
+    assert window.trash_action in window.selection_more.menu().actions()
+    assert window.trash_action.isEnabled()
+    asked = answer_destructive(monkeypatch, main_window, confirmed=False)
+    window.trash_action.trigger()
+    assert str(paths.trash_dir(root)) in asked[0][1]
+    assert original.exists() and not paths.trash_dir(root).exists()
+
+    answer_destructive(monkeypatch, main_window)
+    window.trash_action.trigger()
+    qtbot.waitUntil(lambda: not window.trashing)
+    assert not original.exists()
+    assert (paths.trash_dir(root) / f".trash-{original.name}").read_bytes() == content
+    assert len(window.photos) == 2
+    assert window.activity.message() == "1 file moved to trash."
+    window.sidebar.rows["trash"].click()
+    page = window.trash_page
+    name = f".trash-{original.name}"
+    assert page.item(0) == name
+    qtbot.waitUntil(lambda: page.previews.cached(name) is not None)
+    assert not page.restore_button.isEnabled()
+    page.files.click(0, Qt.KeyboardModifier.NoModifier)
+    assert page.restore_button.isEnabled()
+    page.set_restore_allowed(False)
+    assert not page.restore_button.isEnabled()
+    assert "current library task" in page.restore_hint.text()
+    page.set_restore_allowed(True)
+
+    legacy = paths.trash_dir(root) / ".trash-legacy.jpg"
+    legacy.write_bytes(content)
+    qtbot.waitUntil(lambda: page.files.count() == 2)
+    assert page.selected_for_restore() == [name]
+    page.files.select_all()
+    assert page.restore_button.isEnabled() and page.selected_for_restore() == [name]
+    assert "will stay in Trash" in page.restore_hint.text()
+    page.restore_button.click()
+    qtbot.waitUntil(lambda: not window.busy, timeout=60_000)
+    assert original.read_bytes() == content and not (paths.trash_dir(root) / name).exists()
+    assert page.files.count() == 1 and page.item(0) == legacy.name and len(window.photos) == 3
+    assert not page.restore_button.isEnabled()
+    window.close()
+    conn.close()
+
+
+def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypatch):
+    window, conn = open_window(qtbot)
+    row = window.sidebar.rows["trash"]
+    page = window.trash_page
+    folder = paths.trash_dir(window.library_root)
+    row.click()
+    assert not row.icon().isNull()
+    assert row.isChecked() and window.pages.currentIndex() == mw.PAGE_TRASH
+    assert window.header.title.text() == "Trash"
+    assert page.files.count() == 0 and page.files.isVisible()
+    assert not page.open_button.isEnabled() and not folder.exists()
+
+    folder.mkdir()
+    clip = folder / ".trash-video.mp4"
+    clip.touch()
+    old_photo = make_image(folder / ".trash-Photo.jpg", (400, 180), orientation=6)
+    (folder / "subfolder").mkdir()
+    row.click()
+    assert window.header.count.text() == "2 files"
+    assert [page.item(i) for i in range(page.files.count())] == [
+        ".trash-Photo.jpg",
+        ".trash-video.mp4",
+    ]
+    qtbot.waitUntil(lambda: page.previews.cached(old_photo.name) is not None)
+    preview = page.previews.cached(old_photo.name)
+    assert preview.height() > preview.width()
+    first, second = (page.files.visual_rect(i) for i in range(2))
+    assert first.width() == first.height() == second.width() == second.height()
+    assert first.top() == second.top() and first.right() < second.left()
+    assert page.files.viewport().height() >= page.height() - 20
+    page.files.click(0, Qt.KeyboardModifier.NoModifier)
+    assert not page.restore_button.isEnabled()
+    assert "no saved source location" in page.restore_hint.text()
+
+    opened = []
+    monkeypatch.setattr(info_panel, "is_wsl", lambda: False)
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))
+    page.open_button.click()
+    assert opened == [str(folder)]
+
+    commands = []
+    windows_path = r"\\wsl.localhost\Ubuntu\Imagory data\trash"
+    monkeypatch.setattr(info_panel, "_wsl_windows_path", lambda _folder: windows_path)
+    monkeypatch.setattr(info_panel.subprocess, "Popen", commands.append)
+    page.open_button.click()
+    assert commands == [["explorer.exe", windows_path]]
+
+    clip.unlink()
+    qtbot.waitUntil(lambda: page.files.count() == 1)
+    assert window.header.count.text() == "1 file"
+    assert page.files.selected_indexes() == [0]
+
+    window.sidebar.rows["photos"].click()
+    assert window.pages.currentIndex() == mw.PAGE_EMPTY and not page.open_button.isVisible()
+    window.close()
+    conn.close()
+
+
+def test_duplicate_copy_grid_selects_and_trashes_only_extra_files(
+    qtbot, photos, tmp_path, no_dialogs, monkeypatch
+):
+    window, conn = open_window(qtbot)
+    window.source_actions.add_source(photos)
+    wait_scan(qtbot, window)
+    copies = tmp_path / "copies"
+    copies.mkdir()
+    for name, original in (
+        ("new-backup.jpg", "new.jpg"),
+        ("new-extra.jpg", "new.jpg"),
+        ("old-backup.jpg", "old.jpg"),
+    ):
+        copy2(photos / original, copies / name)
+    window.source_actions.add_source(copies)
+    wait_scan(qtbot, window)
+    assert len(window.photos) == 3 and window.select_all_action.text() == "Select all"
+
+    window.thumbnails.wait()
+    thumbs.clear_thumbs(window.thumbs_root)
+    window.grid_source.first_page = 2
+    copy_source = next(source for source in window.sources if source.root_path == str(copies))
+    window.filter_bar.set_filter(
+        db.PhotoFilter(has_duplicates=True, source_ids=frozenset({copy_source.id}))
+    )
+    qtbot.waitUntil(lambda: window.grid_source.complete)
+    assert window.select_all_action.text() == "Select all duplicates"
+    window.select_all_action.trigger()
+    assert [window.photos[i].relative_path for i in window.grid.selected_indexes()] == [
+        "new-extra.jpg"
+    ]
+
+    window.filter_bar.set_filter(db.PhotoFilter(has_duplicates=True))
+    qtbot.waitUntil(lambda: window.grid_source.complete)
+    assert window.header.count.text() == "5 copies"
+    assert [photo.relative_path for photo in window.photos] == [
+        "new.jpg",
+        "new-backup.jpg",
+        "new-extra.jpg",
+        "old.jpg",
+        "old-backup.jpg",
+    ]
+    qtbot.waitUntil(
+        lambda: all(window.thumbnails.cached(photo.grid_key) for photo in window.photos)
+    )
+    assert str(copies) in window.grid_source.tooltip(1)
+    window.open_viewer(1)
+    assert window.viewer._path == copies / "new-backup.jpg"
+    window.viewer.close()
+    assert window.grid.current_index() == 1
+
+    window.select_all_action.trigger()
+    assert window.grid.selected_indexes() == [1, 2, 4]
+    asked = answer_destructive(monkeypatch, main_window)
+    window.trash_action.trigger()
+    qtbot.waitUntil(lambda: not window.trashing)
+    assert "Only the selected copies" in asked[0][1]
+    assert not window.photos and not list(copies.iterdir())
+    assert (photos / "new.jpg").exists() and (photos / "old.jpg").exists()
+    assert {path.name for path in paths.trash_dir(window.library_root).iterdir()} == {
+        ".trash-new-backup.jpg",
+        ".trash-new-extra.jpg",
+        ".trash-old-backup.jpg",
+    }
+    window.sidebar.rows["photos"].click()
+    qtbot.waitUntil(lambda: window.grid_source.complete)
+    assert len(window.photos) == 3
+    window.close()
+    conn.close()
 
 
 def test_first_launch_scan_browse_and_reopen(qtbot, photos, no_dialogs):
@@ -382,10 +567,24 @@ def test_cancel_scan_from_ui(qtbot, tmp_path, no_dialogs):
 
 
 def test_summary_text():
-    summary = ScanSummary("completed", db.ScanCounts(10, 5, 1, 4, 2, 1, {".mp4": 3, ".txt": 1}), 1)
+    counts = db.ScanCounts(
+        found=10,
+        added=5,
+        updated=1,
+        unchanged=3,
+        missing=2,
+        errors=1,
+        skipped_by_ext={".dng": 3, ".txt": 1},
+        found_by_ext={".jpg": 4, ".webp": 2, ".mp4": 1, ".mov": 3},
+    )
+    summary = ScanSummary("completed", counts, 1)
     text = mw.summary_text(summary)
+    assert (
+        text.splitlines()[0]
+        == "Found: 10 · Photos: 6 (.jpg 4, .webp 2) · Videos: 4 (.mov 3, .mp4 1)"
+    )
     assert "Added: 5" in text and "Errors (unreadable files): 1" in text
-    assert "Skipped (not supported): 4 (.mp4 3, .txt 1)" in text
+    assert "Skipped (not supported): 4 (.dng 3, .txt 1)" in text
 
 
 def test_large_grid_loads_first_page_then_rest(qtbot, tmp_path, no_dialogs, monkeypatch):

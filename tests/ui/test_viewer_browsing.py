@@ -1,10 +1,12 @@
 """Viewer zoom and pan, the info panel, Show in Explorer, and "Open in viewer"."""
 
 import os
+import sys
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -12,10 +14,13 @@ from PySide6.QtCore import QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QImage  # noqa: E402
 
 from imagory import db  # noqa: E402
+from imagory.media import VIDEO_FORMAT  # noqa: E402
 from imagory.metadata import CameraInfo  # noqa: E402
+from imagory.thumbs import video_thumb_path  # noqa: E402
 from imagory.ui import info_panel  # noqa: E402
 from imagory.ui.viewer import MAX_ZOOM, ImageCanvas, PhotoViewer  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
+from tests.video import make_video  # noqa: E402
 
 NOW = "2026-01-01T00:00:00Z"
 
@@ -273,6 +278,101 @@ def test_viewer_zoom_loads_full_resolution_and_keeps_the_view(qtbot, conn, tmp_p
     qtbot.keyClick(viewer, Qt.Key.Key_Right)
     assert viewer.row == 1 and viewer.canvas.zoom == 1.0
     assert snapshot(root) == before
+
+
+def test_viewer_plays_animated_webp_and_stops_on_next_photo(qtbot, conn, tmp_path):
+    source = db.create_source(conn, str(tmp_path), "Takeout")
+    make_image(tmp_path / "b.webp", (32, 24))
+    red = Image.new("RGB", (32, 24), "red")
+    blue = Image.new("RGB", (32, 24), "blue")
+    red.save(
+        tmp_path / "a.webp",
+        save_all=True,
+        append_images=[blue],
+        duration=100,
+        loop=0,
+        lossless=True,
+    )
+    for path in ("a.webp", "b.webp"):
+        db.insert_file(conn, source.id, record(path, content_hash=path, format="WEBP"), NOW)
+
+    viewer = PhotoViewer()
+    qtbot.addWidget(viewer)
+    viewer.show()
+    viewer.show_photo(db.grid_photos(conn), {source.id: source}, 0)
+    qtbot.waitUntil(
+        lambda: (
+            not viewer.canvas._image.isNull()
+            and viewer.canvas._image.pixelColor(0, 0).blue() == 255
+        )
+    )
+    assert viewer._movie is not None
+
+    qtbot.keyClick(viewer, Qt.Key.Key_Right)
+    qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())
+    assert viewer._movie is None
+    assert viewer.row == 1
+
+
+def test_viewer_fits_video_poster_and_opens_independent_playback(qtbot, conn, tmp_path):
+    pytest.importorskip("PySide6.QtMultimedia", exc_type=ImportError)
+    source = db.create_source(conn, str(tmp_path), "Takeout")
+    make_video(tmp_path / "a.avi")
+    make_image(tmp_path / "b.jpg", (32, 24))
+    db.insert_file(conn, source.id, record("a.avi", format=VIDEO_FORMAT), NOW)
+    db.insert_file(conn, source.id, record("b.jpg", content_hash="p0"), NOW)
+    cache = tmp_path / "cache"
+    poster = video_thumb_path(cache, "h1")
+    poster.parent.mkdir(parents=True)
+    make_image(poster, (32, 24))
+
+    viewer = PhotoViewer(thumbs_root=cache)
+    qtbot.addWidget(viewer)
+    viewer.show()
+    viewer.show_photo(db.grid_photos(conn), {source.id: source}, 0)
+    assert viewer._playback is None
+    qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())
+    assert viewer.canvas._image.width() == 32
+    assert viewer.canvas._fit_scale() == pytest.approx(
+        min(viewer.canvas.width() / 32, viewer.canvas.height() / 24)
+    )
+    assert viewer.canvas._fit_scale() > 1
+
+    qtbot.keyClick(viewer, Qt.Key.Key_Space)
+    playback = viewer._playback
+    assert playback.isWindow() and playback.window() is not viewer
+    qtbot.addWidget(playback)
+    qtbot.waitUntil(lambda: playback.surface.videoSink().videoFrame().width() == 16)
+    assert playback.surface.aspectRatioMode() == Qt.AspectRatioMode.KeepAspectRatio
+    assert playback.surface.size() == playback.stage.size()
+
+    qtbot.keyClick(viewer, Qt.Key.Key_Right)
+    qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())
+    assert viewer.row == 1
+    assert playback.isVisible() and playback.controls.active
+    assert not viewer.canvas.fit_poster
+
+    playback.close()
+    assert not playback.controls.active
+
+
+def test_viewer_stays_usable_after_video_backend_cannot_load(qtbot, conn, tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "imagory.ui.video_player", None)
+    source = db.create_source(conn, str(tmp_path), "Takeout")
+    make_image(tmp_path / "b.jpg", (32, 24))
+    db.insert_file(conn, source.id, record("a.mp4", format=VIDEO_FORMAT), NOW)
+    db.insert_file(conn, source.id, record("b.jpg", content_hash="p0"), NOW)
+
+    viewer = PhotoViewer()
+    qtbot.addWidget(viewer)
+    viewer.show_photo(db.grid_photos(conn), {source.id: source}, 0)
+    qtbot.keyClick(viewer, Qt.Key.Key_Space)
+    assert "Cannot play this video" in viewer.canvas.message
+    assert viewer._path == tmp_path / "a.mp4"
+
+    qtbot.keyClick(viewer, Qt.Key.Key_Right)
+    qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())
+    assert viewer.row == 1
 
 
 def test_viewer_keys_zoom_and_toggle_info(qtbot, conn, tmp_path):

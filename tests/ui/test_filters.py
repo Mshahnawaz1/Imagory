@@ -178,7 +178,13 @@ def test_folder_filter_prefix_subfolders_nocase(conn, lib):
 
 def test_has_duplicates(conn, lib):
     f = PhotoFilter(has_duplicates=True)
-    assert pids(conn, f) == {lib["dup"], lib["partly_missing"]}
+    rows = db.filtered_grid_photos(conn, f)
+    assert [row.photo_id for row in rows] == [lib["dup"], lib["dup"]]
+    assert [row.relative_path for row in rows] == ["Trips/Beach/IMG_2.jpg", "Takeout/IMG_2.jpg"]
+    assert len({row.grid_key for row in rows}) == 2
+    assert paths(conn, PhotoFilter(has_duplicates=True, source_ids=frozenset({lib["s2"]}))) == [
+        "Takeout/IMG_2.jpg"
+    ]
     assert pids(conn, PhotoFilter(has_duplicates=True, missing=True)) == {lib["all_missing_dup"]}
 
 
@@ -290,6 +296,18 @@ def test_bar_toggles_emit_at_once_and_flush_text(bar):
     assert len(seen) == 2
 
 
+def test_filter_popover_actions_follow_programmatic_changes(bar):
+    seen = collect(bar)
+    bar.set_filter(PhotoFilter(has_duplicates=True, missing=True))
+    assert bar.duplicates_action.isChecked() and bar.missing_action.isChecked()
+    assert seen == [PhotoFilter(has_duplicates=True, missing=True)]
+
+    bar.clear()
+    assert not bar.duplicates_action.isChecked() and not bar.missing_action.isChecked()
+    bar.duplicates_action.trigger()
+    assert seen[-2:] == [PhotoFilter(), PhotoFilter(has_duplicates=True)]
+
+
 def test_bar_dates(bar):
     from PySide6.QtCore import QDate
 
@@ -390,7 +408,7 @@ def test_real_scan_with_duplicates_and_missing(tmp_path):
     assert len(db.grid_photos(c)) == 2
     assert db.filtered_month_counts(c, PhotoFilter()) == [("2021-01", 1), ("2020-05", 1)]
     dup = db.filtered_grid_photos(c, PhotoFilter(has_duplicates=True))
-    assert [r.relative_path for r in dup] == ["Trip/x.jpg"]
+    assert [r.relative_path for r in dup] == ["Trip/x.jpg", "Copy/x.jpg"]
     gone = db.filtered_grid_photos(c, PhotoFilter(missing=True))
     assert [r.relative_path for r in gone] == ["gone.jpg"]
     assert count(c, PhotoFilter(folder=(sb.id, "copy"))) == 1
@@ -410,14 +428,18 @@ def test_calendar_of_unset_date_opens_on_start_day(bar, qtbot):
     assert bar.filter().date_from is None
 
 
-def test_chips_show_and_remove_active_filters(bar, qtbot):
+@pytest.mark.parametrize(
+    ("action_name", "label"), [("missing_action", "Missing"), ("duplicates_action", "Duplicates")]
+)
+def test_chips_show_and_remove_active_filters(bar, action_name, label):
     from PySide6.QtWidgets import QPushButton
 
     bar.set_shown(True)
     assert bar.isHidden()  # no filter, no chip row
-    bar.missing_action.setChecked(True)
+    action = getattr(bar, action_name)
+    action.setChecked(True)
     assert not bar.isHidden()
     chips = [b for b in bar.findChildren(QPushButton) if b.objectName() == "chip"]
-    assert [c.text() for c in chips] == ["Missing  ✕"]
+    assert [c.text() for c in chips] == [f"{label}  ✕"]
     chips[0].click()
-    assert not bar.missing_action.isChecked() and bar.isHidden()
+    assert not action.isChecked() and bar.isHidden()

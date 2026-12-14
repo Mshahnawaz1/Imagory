@@ -24,9 +24,11 @@ from PySide6.QtGui import QImage, QImageReader, QPixmap
 
 from imagory import db, thumbs
 from imagory.db import GridPhoto, Source
+from imagory.media import VIDEO_FORMAT
 from imagory.ui.grid_layout import DayKey, day_key
 from imagory.ui.grid_query import GridQuery
 from imagory.ui.photo_grid import ICON_SIZE, PooledThumbnailProvider
+from imagory.ui.video_posters import VideoPoster, VideoPosters
 
 # Rows loaded synchronously: more than a 4K screen of thumbnails holds.
 FIRST_PAGE = 500
@@ -49,6 +51,8 @@ def photo_matches(f: db.PhotoFilter, photo: GridPhoto) -> bool:
     filter rejects rows too).
     """
     if f.missing or f.has_duplicates or f.album_id is not None or f.person_ids:
+        return False
+    if f.videos_only and photo.format != VIDEO_FORMAT:
         return False
     if f.source_ids and photo.source_id not in f.source_ids:
         return False
@@ -167,6 +171,7 @@ class PhotoDataSource(QObject):
         counts: CountsQuery = db.day_counts,
         accepts: Callable[[GridPhoto], bool] | None = None,
         first_page: int | None = None,
+        sources: Mapping[int, Source] | None = None,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -175,9 +180,10 @@ class PhotoDataSource(QObject):
         self.counts_query = counts
         self.accepts = accepts
         self.first_page = first_page
+        self.sources = sources
         self.photos: list[GridPhoto] = []
         self._ids: set[int] = set()
-        self._index: dict[int, int] | None = {}  # photo id -> index; None until rebuilt
+        self._index: dict[int, int] | None = {}  # grid key -> index; None until rebuilt
         self._counts: dict[str | None, int] = {}  # "YYYY-MM-DD" (or None) -> photos
         self._pending: dict[int, GridPhoto] = {}  # scan rows past the loaded rows
         self._recount = False
@@ -225,7 +231,7 @@ class PhotoDataSource(QObject):
     def _replace(self, photos: list[GridPhoto]) -> None:
         # A new list rather than in place: the viewer is rebound once its photo is found.
         self.photos = photos
-        self._ids = {p.photo_id for p in photos}
+        self._ids = {p.grid_key for p in photos}
         self._index = None
 
     def _on_rest(self, token: int, rest: list) -> None:
@@ -233,13 +239,13 @@ class PhotoDataSource(QObject):
             return  # reloaded in the meantime
         # A scan may have shown some already, or committed between the two snapshots.
         ids = self._ids
-        rest = [p for p in rest if p.photo_id not in ids]
+        rest = [p for p in rest if p.grid_key not in ids]
         start = len(self.photos)
         self.photos.extend(rest)  # in place: the viewer may hold this list
-        self._ids.update(p.photo_id for p in rest)
+        self._ids.update(p.grid_key for p in rest)
         if self._index is not None:
-            self._index.update((p.photo_id, start + i) for i, p in enumerate(rest))
-        pending = [p for p in self._pending.values() if p.photo_id not in self._ids]
+            self._index.update((p.grid_key, start + i) for i, p in enumerate(rest))
+        pending = [p for p in self._pending.values() if p.grid_key not in self._ids]
         self._pending.clear()
         self._complete = True
         positions = self._insert_sorted(pending, count=False)
@@ -260,8 +266,8 @@ class PhotoDataSource(QObject):
         new = [
             p
             for p in photos
-            if p.photo_id not in self._ids
-            and p.photo_id not in self._pending
+            if p.grid_key not in self._ids
+            and p.grid_key not in self._pending
             and (self.accepts is None or self.accepts(p))
         ]
         if not new:
@@ -272,7 +278,7 @@ class PhotoDataSource(QObject):
             loaded = []
             for p in new:
                 if insertion_index(self.photos, p) >= len(self.photos):
-                    self._pending[p.photo_id] = p  # its place is not loaded yet
+                    self._pending[p.grid_key] = p  # its place is not loaded yet
                 else:
                     loaded.append(p)
                 key = _day(p.taken_at_local)
@@ -287,7 +293,7 @@ class PhotoDataSource(QObject):
         for p in photos:
             row = insertion_index(self.photos, p, lo)
             self.photos.insert(row, p)  # in place: the viewer holds this list
-            self._ids.add(p.photo_id)
+            self._ids.add(p.grid_key)
             positions.append(row)
             lo = row + 1
             if count:
@@ -319,12 +325,18 @@ class PhotoDataSource(QObject):
         photo = self.item(index)
         if photo is None:
             return ""
-        return f"{photo.relative_path}\n{format_date(photo.taken_at_local)}"
+        location = photo.relative_path
+        if photo.file_id is not None and self.sources is not None:
+            source = self.sources.get(photo.source_id)
+            if source is not None:
+                location = f"{source.label}\n{Path(source.root_path) / location}"
+        kind = "Video\n" if photo.format == VIDEO_FORMAT else ""
+        return f"{kind}{location}\n{format_date(photo.taken_at_local)}"
 
-    def index_of(self, photo_id: int) -> int | None:
+    def index_of(self, grid_key: int) -> int | None:
         if self._index is None:
-            self._index = {p.photo_id: i for i, p in enumerate(self.photos)}
-        return self._index.get(photo_id)
+            self._index = {p.grid_key: i for i, p in enumerate(self.photos)}
+        return self._index.get(grid_key)
 
 
 def thumbnail_file(thumbs_root: Path, source: Source, photo: GridPhoto) -> Path | None:
@@ -357,7 +369,7 @@ def load_thumbnail(path: Path, height: int) -> QImage:
 
 
 class PhotoThumbnails(PooledThumbnailProvider):
-    """Thumbnails of ``GridPhoto`` items, cached in memory by photo id, decoded at
+    """Thumbnails of ``GridPhoto`` items, cached in memory by grid key, decoded at
     ``icon_size`` (or the grid's row height) high.
 
     ``sources`` maps source ids to sources and is read on the UI thread only, when a
@@ -372,6 +384,7 @@ class PhotoThumbnails(PooledThumbnailProvider):
         device_pixel_ratio: float = 1.0,
         icon_size: int = ICON_SIZE,
         cache_items: int | None = None,
+        posters: VideoPosters | None = None,
         parent: QObject | None = None,
     ) -> None:
         self.thumbs_root = thumbs_root
@@ -379,12 +392,17 @@ class PhotoThumbnails(PooledThumbnailProvider):
         extra = {} if cache_items is None else {"cache_items": cache_items}
         super().__init__(
             self._load_item,
-            _photo_id,
+            _grid_key,
             device_pixel_ratio=device_pixel_ratio,
+            cache_bytes=96 * 1024 * 1024,
             parent=parent,
             **extra,
         )
         self._sources = sources
+        self.posters = posters if posters is not None else VideoPosters(self)
+        self.posters.ready.connect(self._poster_ready)
+        self._visible_videos: dict[int, int] = {}
+        self._waiting_for_poster: dict[Path, set[int]] = {}
 
     def set_height(self, height: int) -> None:
         pixel_size = round(height * self.device_pixel_ratio)
@@ -398,13 +416,65 @@ class PhotoThumbnails(PooledThumbnailProvider):
         source = self._sources.get(item.source_id)
         if source is None:
             return None  # its source is being removed
+        if item.format == VIDEO_FORMAT:
+            self._visible_videos[item.grid_key] = index
+            if item.grid_key in self._failed:
+                return None
         return super().thumbnail(index, (item, source))
 
-    def _load_item(self, item: object) -> QImage:
+    def is_video(self, item: object) -> bool:
+        return isinstance(item, GridPhoto) and item.format == VIDEO_FORMAT
+
+    def _load_item(self, item: object) -> QImage | VideoPoster:
         photo, source = item  # type: ignore[misc]
+        if photo.format == VIDEO_FORMAT:
+            original = Path(source.root_path).joinpath(*photo.relative_path.split("/"))
+            poster = VideoPoster.for_file(original, self.thumbs_root, photo.content_hash)
+            if poster.destination.is_file():
+                image = load_thumbnail(poster.destination, self.pixel_size)
+                if not image.isNull():
+                    return image
+            return poster
         path = thumbnail_file(self.thumbs_root, source, photo)
         return load_thumbnail(path, self.pixel_size) if path else QImage()
 
+    def _on_loaded(
+        self, generation: int, index: int, key: int, result: QImage | VideoPoster
+    ) -> None:
+        if not isinstance(result, VideoPoster):
+            super()._on_loaded(generation, self._visible_videos.get(key, index), key, result)
+            return
+        if generation != self._generation:
+            return
+        if key not in self._visible_videos:
+            self._pending.discard(key)
+            return
+        self._waiting_for_poster.setdefault(result.destination, set()).add(key)
+        self.posters.request(result, self)
 
-def _photo_id(item: object) -> int:
-    return item[0].photo_id  # type: ignore[index]
+    def _poster_ready(self, path: Path, success: bool) -> None:
+        for key in self._waiting_for_poster.pop(path, ()):
+            if (index := self._visible_videos.get(key)) is not None:
+                if success:
+                    self._queue_load(
+                        index, key, path, lambda path: load_thumbnail(path, self.pixel_size)
+                    )
+                else:
+                    super()._on_loaded(self._generation, index, key, QImage())
+
+    def _discard_video_requests(self) -> None:
+        self._visible_videos.clear()
+        self._waiting_for_poster.clear()
+        self.posters.discard(self)
+
+    def cancel_pending(self) -> None:
+        super().cancel_pending()
+        self._discard_video_requests()
+
+    def reset(self) -> None:
+        super().reset()
+        self._discard_video_requests()
+
+
+def _grid_key(item: object) -> int:
+    return item[0].grid_key  # type: ignore[index]

@@ -35,8 +35,8 @@ from imagory.ui.fonts import FONT_CHOICES
 LICENCES_FILE = "THIRD_PARTY_LICENSES.txt"
 THEME_LABELS = {theme.SYSTEM: "System", theme.LIGHT_MODE: "Light", theme.DARK_MODE: "Dark"}
 PRIVACY_PROMISE = (
-    "Imagory only reads your photos and never changes, moves, or deletes them. "
-    "It makes no network connections."
+    "Scanning and browsing leave your originals in place. Moving files to trash requires "
+    "your confirmation. Imagory makes no network connections."
 )
 # (group, ((keys, what they do), ...)); a test checks the window's own shortcuts are here.
 SHORTCUTS = (

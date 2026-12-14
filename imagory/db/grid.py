@@ -5,7 +5,10 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
+from itertools import starmap
 from typing import NamedTuple
+
+from imagory.media import VIDEO_FORMAT
 
 
 class GridPhoto(NamedTuple):
@@ -19,6 +22,12 @@ class GridPhoto(NamedTuple):
     taken_at_local: str | None
     date_source: str | None
     content_hash: str | None = None  # thumbnail key; None for a row stored without one
+    file_id: int | None = None  # a specific copy in the Duplicates view
+
+    @property
+    def grid_key(self) -> int:
+        """Copy rows use negative keys so their auto-assigned IDs don't collide with photo IDs."""
+        return self.photo_id if self.file_id is None else -self.file_id
 
 
 def grid_photos(
@@ -39,7 +48,7 @@ def grid_photos(
         "ORDER BY p.taken_at_local DESC, f.relative_path, f.source_id LIMIT ? OFFSET ?",
         (-1 if limit is None else limit, offset),
     )
-    return list(map(GridPhoto._make, cur))
+    return list(starmap(GridPhoto, cur))
 
 
 def day_counts(conn: sqlite3.Connection) -> list[tuple[str | None, int]]:
@@ -119,7 +128,7 @@ def grid_photos_for_files(conn: sqlite3.Connection, file_ids: list[int]) -> list
         f"WHERE f.id IN ({placeholders}) AND f.status = 'ok'",
         file_ids,
     )
-    return list(map(GridPhoto._make, cur))
+    return list(starmap(GridPhoto, cur))
 
 
 # --- search and filters -----------------------------------------------------------------
@@ -130,7 +139,8 @@ class PhotoFilter:
     """What the grid shows. ``PhotoFilter()`` means no filter: the rows of ``grid_photos``.
 
     All fields combine with AND. The file-level fields (``text``, ``source_ids``,
-    ``folder``) must all be satisfied by the *same* file of a photo.
+    ``folder``) must all be satisfied by the *same* file of a photo. In the Duplicates
+    view, these fields match the exact copy shown.
     """
 
     text: str = ""  # whitespace-separated words, all must be in the file's relative path
@@ -138,10 +148,11 @@ class PhotoFilter:
     date_to: str | None = None  # inclusive local date, "YYYY-MM-DD"
     source_ids: frozenset[int] = frozenset()  # empty = all sources
     folder: tuple[int, str] | None = None  # (source id, folder prefix with "/" separators)
-    has_duplicates: bool = False  # more than one file row
+    has_duplicates: bool = False  # show individual copies with the requested availability
     missing: bool = False  # show only photos whose files are all missing
     album_id: int | None = None  # only photos in this album
     person_ids: frozenset[int] = frozenset()  # only photos with every one of these people
+    videos_only: bool = False
 
     @property
     def is_empty(self) -> bool:
@@ -174,32 +185,42 @@ def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
     where: list[str] = []
     params: list = []
 
+    copy = "f" if f.has_duplicates else "c"
     file_conds: list[str] = []
     file_params: list = []
     if f.source_ids:
         ids = sorted(f.source_ids)
-        file_conds.append(f"c.source_id IN ({','.join('?' * len(ids))})")
+        file_conds.append(f"{copy}.source_id IN ({','.join('?' * len(ids))})")
         file_params.extend(ids)
     if f.folder is not None:
         source_id, prefix = f.folder
         prefix = prefix.replace("\\", "/").strip("/")
-        file_conds.append("c.source_id = ?")
+        file_conds.append(f"{copy}.source_id = ?")
         file_params.append(source_id)
         if prefix:
-            file_conds.append("c.relative_path LIKE ? ESCAPE '\\'")
+            file_conds.append(f"{copy}.relative_path LIKE ? ESCAPE '\\'")
             file_params.append(_like_escape(prefix) + "/%")
     for word in f.text.split():
         # A word matches the path of this copy, or a person name or the caption of the photo.
         file_conds.append(
-            "(c.relative_path LIKE ? ESCAPE '\\' "
+            f"({copy}.relative_path LIKE ? ESCAPE '\\' "
             "OR EXISTS (SELECT 1 FROM photo_people tp JOIN people tn ON tn.id = tp.person_id "
-            "WHERE tp.photo_id = c.photo_id AND tn.hidden = 0 AND tn.name LIKE ? ESCAPE '\\') "
-            "OR EXISTS (SELECT 1 FROM photos td WHERE td.id = c.photo_id "
+            f"WHERE tp.photo_id = {copy}.photo_id AND tn.hidden = 0 "
+            "AND tn.name LIKE ? ESCAPE '\\') "
+            f"OR EXISTS (SELECT 1 FROM photos td WHERE td.id = {copy}.photo_id "
             "AND td.description LIKE ? ESCAPE '\\'))"
         )
         like = f"%{_like_escape(word)}%"
         file_params.extend((like, like, like))
-    if file_conds:
+    if f.has_duplicates:
+        where.extend(file_conds)
+        params.extend(file_params)
+        where.append(
+            "f.status = ? AND EXISTS (SELECT 1 FROM files d WHERE d.photo_id = p.id "
+            "AND d.status = f.status AND d.id <> f.id)"
+        )
+        params.append("missing" if f.missing else "ok")
+    elif file_conds:
         if not f.missing:
             file_conds.append("c.status = 'ok'")
         where.append(f"p.id IN (SELECT c.photo_id FROM files c WHERE {' AND '.join(file_conds)})")
@@ -209,7 +230,7 @@ def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
         where.append(
             "NOT EXISTS (SELECT 1 FROM files k WHERE k.photo_id = p.id AND k.status = 'ok')"
         )
-    elif not file_conds:
+    elif not f.has_duplicates and not file_conds:
         where.append("EXISTS (SELECT 1 FROM files k WHERE k.photo_id = p.id AND k.status = 'ok')")
 
     if f.date_from:
@@ -228,13 +249,15 @@ def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
             "EXISTS (SELECT 1 FROM photo_people pq WHERE pq.person_id = ? AND pq.photo_id = p.id)"
         )
         params.append(person_id)
-    if f.has_duplicates:
-        where.append("EXISTS (SELECT 1 FROM files d WHERE d.photo_id = p.id AND d.id <> f.id)")
+    if f.videos_only:
+        where.append("p.format = ?")
+        params.append(VIDEO_FORMAT)
 
     # With EXISTS in the WHERE clause the planner stops using the date index and sorts
     # everything; ``ordered`` pins it so a LIMIT stops early (counts do better without it).
     index = " INDEXED BY idx_photos_taken_at_local" if ordered else ""
-    sql = f"FROM photos p{index} CROSS JOIN files f ON {_ROW_FILE}"
+    row_file = "f.photo_id = p.id" if f.has_duplicates else _ROW_FILE
+    sql = f"FROM photos p{index} CROSS JOIN files f ON {row_file}"
     if where:
         sql += " WHERE " + " AND ".join(where)
     return sql, params
@@ -243,17 +266,20 @@ def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
 def filtered_grid_photos(
     conn: sqlite3.Connection, f: PhotoFilter, limit: int | None = None, offset: int = 0
 ) -> list[GridPhoto]:
-    """Like ``grid_photos`` (same columns and order), restricted by ``f``."""
+    """Filtered grid rows. Duplicates stay adjacent, with the primary copy first."""
     sql, params = _filter_sql(f, ordered=True)
     cur = conn.cursor()
     cur.row_factory = None
+    file_id = ", f.id" if f.has_duplicates else ""
+    group_order = "p.id, (f.id IS p.primary_file_id) DESC, " if f.has_duplicates else ""
     cur.execute(
         "SELECT p.id, f.source_id, f.relative_path, p.width, p.height, p.format, "
-        f"p.taken_at_local, p.date_source, p.content_hash {sql} "
-        "ORDER BY p.taken_at_local DESC, f.relative_path, f.source_id LIMIT ? OFFSET ?",
+        f"p.taken_at_local, p.date_source, p.content_hash{file_id} {sql} "
+        f"ORDER BY p.taken_at_local DESC, {group_order}f.relative_path, f.source_id "
+        "LIMIT ? OFFSET ?",
         [*params, -1 if limit is None else limit, offset],
     )
-    return list(map(GridPhoto._make, cur))
+    return list(starmap(GridPhoto, cur))
 
 
 def filtered_day_counts(conn: sqlite3.Connection, f: PhotoFilter) -> list[tuple[str | None, int]]:

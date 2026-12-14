@@ -101,6 +101,8 @@ class Header:
     kind: str  # "month" or "day"
     label: str
     rect: Rect
+    first_item: int
+    end_item: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +137,7 @@ class JustifiedLayout:
         gap: int = 4,
         month_header_height: int = 48,
         day_header_height: int = 32,
+        square: bool = False,
     ) -> None:
         if row_height <= 0 or gap < 0 or month_header_height < 0 or day_header_height < 0:
             raise ValueError("row_height must be positive, other sizes >= 0")
@@ -143,6 +146,7 @@ class JustifiedLayout:
         self.gap = gap
         self.month_header_height = month_header_height
         self.day_header_height = day_header_height
+        self.square = square
         self.day_keys: list[DayKey] = [key for key, _ in days]
         self._day_first = [0, *accumulate(count for _, count in days)]  # plus an end
         self.count = self._day_first[-1]
@@ -177,7 +181,7 @@ class JustifiedLayout:
         first_aspects: Sequence[float | None],
         width: int,
         row_height: int,
-        **sizes: int,
+        **sizes: int | bool,
     ) -> JustifiedLayout:
         """A layout for before all aspects have loaded: the first photos' known aspects,
         then the same mix repeated for the rest (4:3 if none are known). Replace it with the
@@ -199,6 +203,8 @@ class JustifiedLayout:
         target, prefix = self.row_height, self._prefix
         room = max(1, width - 2 * gap)  # the width a full row spans
         reach = room + gap  # a full row's prefix-sum span: its photos and their gaps
+        columns = max(1, round(reach / (target + gap)))
+        square_size = max(1, reach // columns - gap)
 
         def fit(n: int, span: float) -> float:
             """The height at which n photos spanning ``span`` of the prefix sums fill the
@@ -223,17 +229,20 @@ class JustifiedLayout:
             day_first_row.append(len(row_first))
             start, end = self._day_first[d], self._day_first[d + 1]
             while start < end:
-                base = prefix[start]
-                stop = bisect_left(prefix, base + reach, start + 1, end + 1)
-                if stop > end:  # the day's last row, not full
-                    stop, h = end, float(target)
+                if self.square:
+                    stop, h = min(end, start + columns), square_size
                 else:
-                    n = stop - start
-                    h = fit(n, prefix[stop] - base)
-                    if n > 1:
-                        taller = fit(n - 1, prefix[stop - 1] - base)
-                        if taller - target < target - h:
-                            stop, h = stop - 1, taller
+                    base = prefix[start]
+                    stop = bisect_left(prefix, base + reach, start + 1, end + 1)
+                    if stop > end:  # the day's last row, not full
+                        stop, h = end, float(target)
+                    else:
+                        n = stop - start
+                        h = fit(n, prefix[stop] - base)
+                        if n > 1:
+                            taller = fit(n - 1, prefix[stop - 1] - base)
+                            if taller - target < target - h:
+                                stop, h = stop - 1, taller
                 row_first.append(start)
                 row_top.append(y)
                 row_h.append(h)
@@ -266,6 +275,9 @@ class JustifiedLayout:
         gap, prefix = self.gap, self._prefix
         start = self._row_first[row]
         h = self._row_h[row]
+        if self.square:
+            side = round(h)
+            return Rect(self.left + (index - start) * (side + gap), self._row_top[row], side, side)
         scale = h / self.row_height
         before = index - start  # photos to the left, each followed by a gap
         x = self.left + (prefix[index] - prefix[start] - before * gap) * scale + before * gap
@@ -291,6 +303,16 @@ class JustifiedLayout:
 
     def month_top(self, month: int) -> int:
         return self._month_top[month]
+
+    def month_header(self, month: int, y: int) -> Header:
+        first_day, end_day = self._month_first_day[month : month + 2]
+        return Header(
+            "month",
+            month_label(self.month_keys[month]),
+            Rect(0, y, self.width, self.month_header_height),
+            self._day_first[first_day],
+            self._day_first[end_day],
+        )
 
     def year_marks(self) -> list[tuple[int, int]]:
         """``(year, y)`` at the top of each year's newest month, for the year scrubber."""
@@ -360,8 +382,7 @@ class JustifiedLayout:
         for m in range(first_month, bisect_left(self._month_top, bottom)):
             y = self._month_top[m]
             if month_h and y + month_h > top:
-                rect = Rect(0, y, self.width, month_h)
-                yield Header("month", month_label(self.month_keys[m]), rect)
+                yield self.month_header(m, y)
             first_day = max(self._month_first_day[m], bisect_right(self._day_top, top) - 1)
             for d in range(first_day, self._month_first_day[m + 1]):
                 y = self._day_top[d]
@@ -369,7 +390,13 @@ class JustifiedLayout:
                     return
                 key = self.day_keys[d]
                 if key is not None and day_h and y + day_h > top:
-                    yield Header("day", day_label(key), Rect(0, y, self.width, day_h))
+                    yield Header(
+                        "day",
+                        day_label(key),
+                        Rect(0, y, self.width, day_h),
+                        self._day_first[d],
+                        self._day_first[d + 1],
+                    )
 
     # Keyboard navigation -----------------------------------------------------------
 

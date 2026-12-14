@@ -1,9 +1,8 @@
 """The search box, the Filter popover and the chips of the active filters (PRD 8.7).
 
 The window puts ``search_box`` in the page header's search slot and ``attach``es the header's
-Filter button, which opens the popover (source, folder, person, dates, Only duplicates, Only
-missing) and shows how many filters are on. The bar itself is the row of chips under the
-header, visible only while a filter is on. It owns no database access: it takes the available
+Filter button, which opens the popover and shows how many filters are on. The bar itself is
+the row of chips under the header, visible only while a filter is on. It takes the available
 sources, folders and people through setters or callables, and emits ``filterChanged``.
 """
 
@@ -22,9 +21,8 @@ from PySide6.QtCore import (
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QAction, QStandardItem, QStandardItemModel
+from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QCompleter,
     QDateEdit,
@@ -133,14 +131,22 @@ class FilterBar(QWidget):
         self._person.setVisible(False)  # shown once there are people
         self._person.activated.connect(self._person_picked)
 
-        self.duplicates_action = QAction("Only photos with duplicates", self)
-        self.duplicates_action.setStatusTip("Show only photos found in more than one file")
-        self.duplicates_action.setCheckable(True)
-        self.duplicates_action.toggled.connect(self._on_changed)
-        self.missing_action = QAction("Only missing photos", self)
+        self._show_only_menu = QMenu(self)
+        self.videos_action = self._show_only_menu.addAction("Videos")
+        self.duplicates_action = self._show_only_menu.addAction("Duplicates")
+        self.missing_action = self._show_only_menu.addAction("Missing")
+        self.duplicates_action.setStatusTip("Show the individual files for photos with duplicates")
         self.missing_action.setStatusTip("Show only photos whose files are all missing")
-        self.missing_action.setCheckable(True)
-        self.missing_action.toggled.connect(self._on_changed)
+        for action in self._show_only_menu.actions():
+            action.setCheckable(True)
+            action.toggled.connect(self._on_changed)
+
+        self._show_only_button = QToolButton()
+        self._show_only_button.setObjectName("filter-show-only")
+        self._show_only_button.setProperty("variant", "secondary")
+        self._show_only_button.setAccessibleName("Show only")
+        self._show_only_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._show_only_button.setMenu(self._show_only_menu)
 
         self._clear = QPushButton("Clear")
         self._clear.setFlat(True)
@@ -178,6 +184,7 @@ class FilterBar(QWidget):
             has_duplicates=self.duplicates_action.isChecked(),
             missing=self.missing_action.isChecked(),
             person_ids=frozenset(self._chosen),
+            videos_only=self.videos_action.isChecked(),
         )
 
     def set_filter(self, f: PhotoFilter) -> None:
@@ -203,6 +210,8 @@ class FilterBar(QWidget):
             self.duplicates_action.setChecked(f.has_duplicates)
         with QSignalBlocker(self.missing_action):
             self.missing_action.setChecked(f.missing)
+        with QSignalBlocker(self.videos_action):
+            self.videos_action.setChecked(f.videos_only)
         self._pending_folder = f.folder[1] if f.folder else None
         self._reload_folders()
         self._update_widgets()
@@ -398,25 +407,10 @@ class FilterBar(QWidget):
         grid.addWidget(QLabel("to"), 3, 2)
         grid.addWidget(self._date_to, 3, 3)
         grid.addWidget(QLabel("Show only"), 4, 0)
-        extras = QHBoxLayout()
-        extras.setSpacing(16)
-        extras.addWidget(self._action_checkbox("Duplicates", self.duplicates_action))
-        extras.addWidget(self._action_checkbox("Missing", self.missing_action))
-        extras.addStretch(1)
-        grid.addLayout(extras, 4, 1, 1, 3)
+        grid.addWidget(self._show_only_button, 4, 1, 1, 3)
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(3, 1)
         return form
-
-    @staticmethod
-    def _action_checkbox(text: str, action: QAction) -> QCheckBox:
-        """A checkbox that shows and sets a checkable action."""
-        box = QCheckBox(text)
-        box.setToolTip(action.statusTip())
-        box.setChecked(action.isChecked())
-        box.toggled.connect(action.setChecked)
-        action.toggled.connect(box.setChecked)
-        return box
 
     def _make_date_edit(self, tooltip: str, unset: str) -> QDateEdit:
         edit = QDateEdit()
@@ -475,6 +469,8 @@ class FilterBar(QWidget):
             self._source_button.setText(f"{len(names)} sources")
 
     def _update_widgets(self) -> None:
+        choices = [action.text() for action in self._show_only_menu.actions() if action.isChecked()]
+        self._show_only_button.setText(", ".join(choices) or "All items")
         self._clear.setEnabled(self._text.text() != "" or not self.filter().is_empty)
         self._rebuild_chips()
 
@@ -525,9 +521,13 @@ class FilterBar(QWidget):
                 )
             )
         if self.duplicates_action.isChecked():
-            chips.append(("Has duplicates", lambda: self.duplicates_action.setChecked(False)))
+            chips.append(
+                (self.duplicates_action.text(), lambda: self.duplicates_action.setChecked(False))
+            )
         if self.missing_action.isChecked():
             chips.append(("Missing", lambda: self.missing_action.setChecked(False)))
+        if self.videos_action.isChecked():
+            chips.append(("Videos", lambda: self.videos_action.setChecked(False)))
         return chips
 
     def _clear_dates(self) -> None:

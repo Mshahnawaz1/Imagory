@@ -17,6 +17,7 @@ CONFIG_KEY = "data_folder"
 UI_PREFS_NAME = "ui.json"
 CLEANUP_DIR_NAME = ".imagory"
 CLEANUP_OUTPUTS_NAME = "takeout-cleanup"
+TRASH_PREFIX = ".trash-"
 
 
 def env_override() -> Path | None:
@@ -105,6 +106,10 @@ def face_crops_dir(root: Path) -> Path:
 
 def logs_dir(root: Path) -> Path:
     return root / "logs"
+
+
+def trash_dir(root: Path) -> Path:
+    return root / "trash"
 
 
 def extensions_dir(root: Path) -> Path:

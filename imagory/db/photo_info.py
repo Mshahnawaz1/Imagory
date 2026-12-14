@@ -43,10 +43,12 @@ class PhotoInfo:
     camera: CameraInfo = CameraInfo()
 
 
-def photo_info(conn: sqlite3.Connection, photo_id: int) -> PhotoInfo | None:
+def photo_info(
+    conn: sqlite3.Connection, photo_id: int, file_id: int | None = None
+) -> PhotoInfo | None:
     """Everything the info panel shows for one photo; ``None`` if it no longer exists.
 
-    The primary file comes first, then the other files ordered by source label and path.
+    The requested copy (or the primary file) comes first, then the other locations.
     """
     row = conn.execute(
         "SELECT taken_at_local, date_source, latitude, longitude, width, height, format, "
@@ -62,11 +64,12 @@ def photo_info(conn: sqlite3.Connection, photo_id: int) -> PhotoInfo | None:
         "ORDER BY s.label COLLATE NOCASE, f.relative_path, f.id",
         (photo_id,),
     ).fetchall()
+    shown_file = file_id if any(loc[0] == file_id for loc in locations) else row["primary_file_id"]
     primary: PhotoLocation | None = None
     others: list[PhotoLocation] = []
     for loc in locations:
         place = PhotoLocation(loc[1], loc[2], loc[3], loc[4], loc[5], loc[6])
-        if loc[0] == row["primary_file_id"] and primary is None:
+        if loc[0] == shown_file:
             primary = place
         else:
             others.append(place)

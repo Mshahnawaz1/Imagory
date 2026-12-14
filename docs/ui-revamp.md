@@ -33,7 +33,7 @@ only new browsing features), a custom title bar, and editing.
 | Menu bar | Removed, with no ☰ menu to replace it (2026-12-03, mock-up review): each action has a home on a page or in the sidebar (§3), and every existing shortcut stays |
 | Sidebar | Pages with Lucide icons and small group headings. Labelled (232 px) by default; collapses to a 56 px icon strip (Ctrl+B, and on its own under ~1000 px). The choice is remembered |
 | Sidebar selection | A 3 px accent bar on the left, a subtle `selected` fill and accent text. Never a solid lime row |
-| Pages | Photos, People, Albums · Sources, Clean up Takeout · Settings (pinned to the bottom) |
+| Pages | Photos, People, Albums · Sources, Clean up Takeout, Trash · Settings (pinned to the bottom) |
 | Progress | Scan, cleanup and face-run activity show in the sidebar footer, above Settings. The status bar is removed |
 | Page header | One row: title and count, search, Filter (n), ⓘ, ⋯. Active filters show as small chips under the title |
 | Filters | A popover: source, folder, person, date range, and Show only: Duplicates, Missing |
@@ -86,7 +86,7 @@ only new browsing features), a custom title bar, and editing.
   - Labels, counts and group headings fade out but keep their space. A heading's row becomes a
     hairline of the same height.
   - The logo keeps its size. The width animates over 160 ms.
-- **Groups:** "Library" (Photos, People, Albums) and "Manage" (Sources, Clean up Takeout), with
+- **Groups:** "Library" (Photos, People, Albums) and "Manage" (Sources, Clean up Takeout, Trash), with
   muted sentence-case headings. In the icon strip the headings become hairlines.
 - **Counts:** only Photos shows a count in the sidebar. Every other count goes in its page header.
 - **Footer:** the activity item appears only while a job runs. It shows the job, its percentage,
@@ -222,11 +222,14 @@ a tooltip.
 - **Thumbnails:** a 4 px radius, no caption, and a tooltip with the filename and date. Thumbnails
   that are still loading are flat `surface_inset` boxes of the right size, which fade in when
   ready.
-- **Selection mode:** hovering a thumbnail shows ◯ in its top-left; clicking ◯ selects it and
-  starts selection mode, where a plain click toggles. Esc or ✕ clears the selection. Outside
-  selection mode, a plain click or arrow key only focuses (and clears a Ctrl/Shift selection), a
-  right-click selects the photo it is on, and a double-click or Enter opens (author, 2026-12-04).
-- **Action bar:** "✕ 3 selected" with + Album, + Person, ⓘ and ⋯. The ⋯ holds Remove from album
+- **Selection mode:** hover over a thumbnail, day or month to see its check circle. Click a
+  date's circle to select the displayed photos in that group, or click it again to clear
+  the fully selected group. Selecting multiple photos or using a check circle starts
+  selection mode. A plain click toggles photos and arrow keys move focus. Use **Clear
+  selection** or Esc to clear the selection, or **Select all** to select the current view.
+  Outside selection mode, a plain click or arrow key focuses a photo, a right-click
+  selects it, and a double-click or Enter opens it.
+- **Action bar:** **Select all**, **Clear selection**, the selected count, + Album, + Person, ⓘ and ⋯. The ⋯ holds Remove from album
   (inside an album), Remove from person, Open in viewer and Show in folder. Right-click shows the
   same actions.
 - **Empty library:** a centred message ("Add a folder or a Google Takeout export. Imagory only

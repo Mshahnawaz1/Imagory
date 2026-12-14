@@ -1,4 +1,4 @@
-"""Photo viewer: fit to window, zoom and pan, info panel, Left/Right to move.
+"""Gallery preview with photo zoom, video posters, and Left/Right navigation.
 
 An overlay bar (Back, name, Faces, zoom, info, more) and hover arrows sit over the photo and
 fade after two seconds without input.
@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import (
     Property,
@@ -37,8 +38,10 @@ from PySide6.QtGui import (
     QCloseEvent,
     QColor,
     QImage,
+    QImageReader,
     QKeyEvent,
     QMouseEvent,
+    QMovie,
     QPainter,
     QPen,
     QPixmap,
@@ -56,32 +59,56 @@ from PySide6.QtWidgets import (
 
 from imagory import db
 from imagory.db import GridPhoto, PhotoFace, Source
+from imagory.media import VIDEO_FORMAT
 from imagory.ui import theme
 from imagory.ui.grid import display_name, format_date
 from imagory.ui.icons import icon
 from imagory.ui.images import load_qimage
 from imagory.ui.info_panel import InfoPanel, full_path, show_in_explorer
+from imagory.ui.video_posters import VideoPoster, VideoPosters
+
+if TYPE_CHECKING:
+    from imagory.ui.video_player import VideoPlaybackWindow
 
 log = logging.getLogger(__name__)
 
 
 class _Signals(QObject):
-    loaded = Signal(int, QImage, str, bool)  # request token, image, error message, full size
+    loaded = Signal(int, QImage, str, bool, bool)  # token, image, error, full size, animated
+    poster_missing = Signal(int, object)
 
 
 class _LoadTask(QRunnable):
-    def __init__(self, signals: _Signals, token: int, path: Path, max_size: tuple[int, int] | None):
+    def __init__(
+        self,
+        signals: _Signals,
+        token: int,
+        path: Path,
+        max_size: tuple[int, int] | None,
+        *,
+        webp: bool = False,
+        poster: tuple[Path, str | None] | None = None,
+    ) -> None:
         super().__init__()
         self.signals, self.token, self.path, self.max_size = signals, token, path, max_size
+        self.webp, self.poster = webp, poster
 
     def run(self) -> None:
         try:
-            image = load_qimage(self.path, self.max_size)
+            path = self.path
+            if self.poster is not None:
+                poster = VideoPoster.for_file(path, *self.poster)
+                path = poster.destination
+                if not path.is_file():
+                    self.signals.poster_missing.emit(self.token, poster)
+                    return
+            image = load_qimage(path, self.max_size)
         except Exception as exc:
             log.warning("Viewer could not open %s: %s", self.path, exc)
-            self.signals.loaded.emit(self.token, QImage(), str(exc), self.max_size is None)
+            self.signals.loaded.emit(self.token, QImage(), str(exc), self.max_size is None, False)
         else:
-            self.signals.loaded.emit(self.token, image, "", self.max_size is None)
+            animated = self.webp and QImageReader(str(self.path), b"webp").imageCount() > 1
+            self.signals.loaded.emit(self.token, image, "", self.max_size is None, animated)
 
 
 MAX_ZOOM = 16.0
@@ -118,7 +145,7 @@ def face_rect(box: Box, image: Box) -> Box:
 
 
 class ImageCanvas(QWidget):
-    """Paints one image centred and fitted, never enlarged beyond its own size.
+    """Paints one image centered and fitted, with optional enlargement for video posters.
 
     Zoom is relative to the fitted size: 1.0 is "fit to window", larger values zoom in
     (wheel, double-click, +/-), and a left-button drag pans a zoomed image.
@@ -140,6 +167,7 @@ class ImageCanvas(QWidget):
         self._press_at: QPointF | None = None
         self._faces: list[PhotoFace] = []
         self._faces_visible = False
+        self.fit_poster = False
         self.message = ""
 
     @property
@@ -196,12 +224,12 @@ class ImageCanvas(QWidget):
         self.viewChanged.emit()
 
     def _fit_scale(self) -> float:
-        """Logical pixels per image pixel when fitted (at most 1 device pixel per pixel)."""
+        """Logical pixels per image pixel at fit."""
         if self._image.isNull() or self.width() <= 0 or self.height() <= 0:
             return 1.0
         dpr = self.devicePixelRatioF()
         fit = min(self.width() / self._image.width(), self.height() / self._image.height())
-        return min(fit, 1 / dpr)
+        return fit if self.fit_poster else min(fit, 1 / dpr)
 
     def _clamp(self) -> None:
         scale = self._fit_scale() * self._zoom
@@ -214,7 +242,7 @@ class ImageCanvas(QWidget):
 
     def set_zoom(self, zoom: float, anchor: QPointF | None = None) -> None:
         """Zoom to ``zoom`` (1.0 = fit), keeping the image point under ``anchor`` fixed."""
-        if self._image.isNull():
+        if self._image.isNull() or self.fit_poster:
             return
         zoom = max(1.0, min(MAX_ZOOM, zoom))
         old_scale = self._fit_scale() * self._zoom
@@ -327,7 +355,7 @@ class ImageCanvas(QWidget):
         if self._scaled is None:
             target = QSize(round(self.width() * dpr), round(self.height() * dpr))
             size = self._image.size()
-            if size.width() > target.width() or size.height() > target.height():
+            if self.fit_poster or size.width() > target.width() or size.height() > target.height():
                 size = size.scaled(target, Qt.AspectRatioMode.KeepAspectRatio)
             scaled = self._image.scaled(
                 size,
@@ -412,12 +440,15 @@ class PhotoViewer(QWidget):
     photoShown = Signal(int)  # photo id: a new photo is showing, its faces are wanted
     faceClicked = Signal(int, QPoint)  # face id, global position of the click
 
-    def __init__(self, parent=None) -> None:
+    def __init__(
+        self, parent=None, *, thumbs_root: Path | None = None, posters: VideoPosters | None = None
+    ) -> None:
         super().__init__(parent, Qt.WindowType.Window)
-        self.setWindowTitle("Imagory Photo Viewer")
+        self.setWindowTitle("Imagory Viewer")
         self.resize(1000, 700)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.stage = _Stage(self)
+        self.stage.setObjectName("viewer-stage")
         self.canvas = ImageCanvas(self.stage)
         self.bar = _OverlayBar(self.stage)
         self.back_button = self._button("arrow-left", "Back", "Back to the grid (Esc)")
@@ -439,7 +470,11 @@ class PhotoViewer(QWidget):
         self.zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.zoom_in_button = self._button("plus", "Zoom in", "Zoom in (+)")
         self.zoom_in_button.clicked.connect(lambda: self.canvas.zoom_by(1.25))
-        self.info_button = self._button("info", "Photo details", "Show or hide the details (I)")
+        self.play_button = self._button(None, "Play video", "Play in a separate window (Space)")
+        self.play_button.setText("Play")
+        self.play_button.clicked.connect(self._play_video)
+        self.play_button.hide()
+        self.info_button = self._button("info", "Details", "Show or hide the details (I)")
         self.info_button.setCheckable(True)
         self.info_button.toggled.connect(self.set_info_visible)
         self.more_button = self._button("ellipsis", "More", "More actions")
@@ -447,8 +482,8 @@ class PhotoViewer(QWidget):
         self.reveal_action = self.more_menu.addAction("Show in folder")
         self.reveal_action.triggered.connect(self._reveal_current)
         self.more_button.clicked.connect(self._show_more_menu)
-        self.previous_button = self._button("chevron-left", "Previous photo", "Previous (Left)")
-        self.next_button = self._button("chevron-right", "Next photo", "Next (Right)")
+        self.previous_button = self._button("chevron-left", "Previous item", "Previous (Left)")
+        self.next_button = self._button("chevron-right", "Next item", "Next (Right)")
         for arrow, step in ((self.previous_button, -1), (self.next_button, 1)):
             arrow.setParent(self.stage)
             arrow.setProperty("overlay", "arrow")
@@ -466,6 +501,7 @@ class PhotoViewer(QWidget):
         bar.addWidget(self.zoom_out_button)
         bar.addWidget(self.zoom_label)
         bar.addWidget(self.zoom_in_button)
+        bar.addWidget(self.play_button)
         bar.addWidget(self.info_button)
         bar.addWidget(self.more_button)
         body = QHBoxLayout(self)
@@ -476,6 +512,13 @@ class PhotoViewer(QWidget):
         self._conn: sqlite3.Connection | None = None
         self._full_loaded = False
         self._path: Path | None = None
+        self._thumbs_root = thumbs_root
+        self._is_video = False
+        self._playback: VideoPlaybackWindow | None = None
+        self._posters = posters if posters is not None else VideoPosters(self)
+        self._poster_path: Path | None = None
+        self._posters.ready.connect(self._poster_ready)
+        self._movie: QMovie | None = None
         self.canvas.zoomed_in.connect(self._load_full_resolution)
         self.canvas.faceClicked.connect(self.faceClicked)
         self.canvas.viewChanged.connect(self._update_zoom_label)
@@ -488,6 +531,7 @@ class PhotoViewer(QWidget):
         self._pool.setMaxThreadCount(1)
         self._signals = _Signals()
         self._signals.loaded.connect(self._on_loaded)
+        self._signals.poster_missing.connect(self._request_poster)
         self._setup_overlay()
         self._restyle()
         self._update_zoom_label()
@@ -496,7 +540,7 @@ class PhotoViewer(QWidget):
 
     # --- overlay: the bar and the arrows fade out when nothing happens ---------------------
 
-    def _button(self, icon_name: str, name: str, tip: str) -> QPushButton:
+    def _button(self, icon_name: str | None, name: str, tip: str) -> QPushButton:
         button = _OverlayButton(self.bar)
         button.setProperty("overlay", "button")
         button.setProperty("icon_name", icon_name)
@@ -542,6 +586,13 @@ class PhotoViewer(QWidget):
 
     def wake_overlay(self) -> None:
         """Bring the overlay back and restart the two-second wait. Any input calls this."""
+        if self._is_video:
+            self._idle.stop()
+            self._fade.stop()
+            self.overlay_opacity = 1.0
+            self._shown = True
+            self._update_overlay_visibility()
+            return
         self._idle.start()
         if self.overlay_shown:
             return
@@ -581,9 +632,10 @@ class PhotoViewer(QWidget):
 
     def _layout_overlay(self) -> None:
         width, height = self.stage.width(), self.stage.height()
-        self.canvas.setGeometry(0, 0, width, height)
+        top = BAR_HEIGHT if self._is_video else 0
+        self.canvas.setGeometry(0, top, width, max(0, height - top))
         self.bar.setGeometry(0, 0, width, BAR_HEIGHT)
-        middle = (height - ARROW_SIZE) // 2
+        middle = (height + top - ARROW_SIZE) // 2
         self.previous_button.move(16, middle)
         self.next_button.move(width - ARROW_SIZE - 16, middle)
         for widget in self._overlay_widgets():
@@ -603,6 +655,7 @@ class PhotoViewer(QWidget):
         t = theme.tokens()
         ink = t.photo_overlay_text
         self.stage.setStyleSheet(
+            f"QWidget#viewer-stage {{ background-color: {t.photo_canvas}; }}"
             f"QPushButton[overlay] {{ background: transparent; color: {ink}; border: none;"
             f" border-radius: 6px; padding: 0 8px; min-height: 32px; min-width: 16px; }}"
             f"QPushButton[overlay]:hover {{ background: {_rgba(ink, 0.14)}; }}"
@@ -619,9 +672,12 @@ class PhotoViewer(QWidget):
             f"QLabel {{ background: transparent; color: {ink}; }}"
         )
         for button in self.stage.findChildren(QPushButton):
+            name = button.property("icon_name")
+            if name is None:
+                continue
             size = 22 if button.property("overlay") == "arrow" else 18
             colour = t.photo_accent if button.isChecked() else ink
-            button.setIcon(icon(button.property("icon_name"), colour, size))
+            button.setIcon(icon(name, colour, size))
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
@@ -660,7 +716,8 @@ class PhotoViewer(QWidget):
         if not self.info_panel.isHidden() and 0 <= self._row < len(self._photos):
             info = None
             if self._conn is not None:
-                info = db.photo_info(self._conn, self._photos[self._row].photo_id)
+                photo = self._photos[self._row]
+                info = db.photo_info(self._conn, photo.photo_id, photo.file_id)
             self.info_panel.set_info(info)
 
     @property
@@ -674,16 +731,27 @@ class PhotoViewer(QWidget):
     def current_photo_id(self) -> int | None:
         return self._photos[self._row].photo_id if 0 <= self._row < len(self._photos) else None
 
+    def current_grid_key(self) -> int | None:
+        return self._photos[self._row].grid_key if 0 <= self._row < len(self._photos) else None
+
     def rebind(self, photos: list[GridPhoto], row: int) -> None:
         """Point at a reloaded grid list, where the photo showing is now at ``row``."""
         self._photos = photos
         self._row = row
+        photo = photos[row]
+        if self._is_video:
+            source = self._sources.get(photo.source_id)
+            if source is None or self._path != Path(source.root_path) / photo.relative_path:
+                self._go(row)
+                return
         self._update_overlay_visibility()
-        self._update_status(photos[row])
+        self._update_status(photo)
         self._refresh_info()
 
     def set_faces(self, faces: list[PhotoFace]) -> None:
         """The showing photo's face boxes, drawn while F or the Faces button has them on."""
+        if self._is_video:
+            faces = []
         self.canvas.set_faces(faces)
         self.faces_button.setVisible(bool(faces))
 
@@ -696,6 +764,7 @@ class PhotoViewer(QWidget):
         super().closeEvent(event)
         self._token += 1
         self._pool.clear()
+        self._stop_motion()
         self._idle.stop()
         self.closed.emit(self._row)
 
@@ -710,34 +779,110 @@ class PhotoViewer(QWidget):
     def _go(self, row: int) -> None:
         if not self._photos:
             return
+        self._stop_motion()
         self._row = max(0, min(row, len(self._photos) - 1))
         self._update_overlay_visibility()
         photo = self._photos[self._row]
+        self._is_video = photo.format == VIDEO_FORMAT
+        self.canvas.fit_poster = self._is_video
+        self._layout_overlay()
+        self.wake_overlay()
+        for widget in (self.zoom_out_button, self.zoom_label, self.zoom_in_button):
+            widget.setVisible(not self._is_video)
         self._update_status(photo)
         self._refresh_info()
         self.set_faces([])
-        self.photoShown.emit(photo.photo_id)
+        if not self._is_video:
+            self.photoShown.emit(photo.photo_id)
         self._token += 1
         self._pool.clear()
         self._full_loaded = False
         source = self._sources.get(photo.source_id)
+        self.play_button.setVisible(self._is_video and source is not None)
         if source is None:
             self._path = None
-            self.canvas.set_image(QImage(), "This photo's source was removed.")
+            self.canvas.set_image(QImage(), "This item's source was removed.")
             return
         path = self._path = Path(source.root_path).joinpath(*photo.relative_path.split("/"))
+        if self._is_video:
+            self._show_video_poster(path, photo.content_hash)
+            return
         screen = (
             self.screen().size() * self.devicePixelRatioF() if self.screen() else QSize(4096, 4096)
         )
         self.canvas.set_image(QImage(), "Loading…")
         self._pool.start(
-            _LoadTask(self._signals, self._token, path, (screen.width(), screen.height()))
+            _LoadTask(
+                self._signals,
+                self._token,
+                path,
+                (screen.width(), screen.height()),
+                webp=photo.format == "WEBP",
+            )
         )
+
+    def _show_video_poster(self, path: Path, content_hash: str | None) -> None:
+        self.canvas.set_image(QImage(), "Press Play to view this video.")
+        if self._thumbs_root is not None:
+            self._pool.start(
+                _LoadTask(
+                    self._signals, self._token, path, None, poster=(self._thumbs_root, content_hash)
+                )
+            )
+
+    def _request_poster(self, token: int, poster: VideoPoster) -> None:
+        if token == self._token:
+            self._poster_path = poster.destination
+            self._posters.request(poster, self)
+
+    def _poster_ready(self, path: Path, success: bool) -> None:
+        if success and path == self._poster_path:
+            self._pool.start(_LoadTask(self._signals, self._token, path, None))
+
+    def _play_video(self) -> None:
+        path = self._path
+        if not self._is_video or path is None:
+            return
+        if self._playback is None:
+            try:
+                from imagory.ui.video_player import VideoPlaybackWindow
+            except ImportError as exc:
+                log.warning("Could not load the video player: %s", exc)
+                self.canvas.set_image(
+                    QImage(),
+                    "Cannot play this video.\nThe playback components could not be loaded.",
+                )
+                return
+            self._playback = VideoPlaybackWindow(self.parentWidget())
+        self._playback.play(path)
+
+    def close_playback(self) -> None:
+        if self._playback is not None:
+            self._playback.close()
+
+    def _start_movie(self, path: Path) -> None:
+        movie = QMovie(str(path), b"webp", self)
+        self._movie = movie
+
+        def show_frame(_number: int) -> None:
+            if movie is self._movie:
+                self.canvas.set_image(movie.currentImage(), keep_view=True)
+
+        movie.frameChanged.connect(show_frame)
+        movie.start()
+
+    def _stop_motion(self) -> None:
+        if self._movie is not None:
+            movie, self._movie = self._movie, None
+            movie.stop()
+            movie.deleteLater()
+        self._poster_path = None
+        self._posters.discard(self)
 
     def _load_full_resolution(self) -> None:
         """Zoomed past fit: decode the whole image so zooming shows real detail."""
         path = self._path
-        if self._full_loaded or path is None or not 0 <= self._row < len(self._photos):
+        if self._is_video or self._full_loaded or path is None:
             return
         self._full_loaded = True
         self._pool.start(_LoadTask(self._signals, self._token, path, None))
@@ -753,16 +898,22 @@ class PhotoViewer(QWidget):
         )
         self.status.setToolTip(photo.relative_path)
 
-    def _on_loaded(self, token: int, image: QImage, error: str, full: bool) -> None:
+    def _on_loaded(self, token: int, image: QImage, error: str, full: bool, animated: bool) -> None:
         if token != self._token:
             return  # the user already moved on
-        if full:
+        if self._is_video:
+            if not image.isNull():
+                self.canvas.set_image(image)
+        elif full:
             if not image.isNull():
                 self.canvas.set_image(image, keep_view=True)
         elif image.isNull():
             self.canvas.set_image(QImage(), f"Cannot open this photo.\n{error}")
         else:
             self.canvas.set_image(image)
+            if animated and self._path is not None:
+                self._full_loaded = True  # the movie supplies full-resolution frames
+                self._start_movie(self._path)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         self.wake_overlay()
@@ -775,6 +926,16 @@ class PhotoViewer(QWidget):
         elif key == Qt.Key.Key_Left:
             if self._row > 0:
                 self._go(self._row - 1)
+        elif key == Qt.Key.Key_Space and self._is_video:
+            self._play_video()
+        elif self._is_video and key in (
+            Qt.Key.Key_Plus,
+            Qt.Key.Key_Equal,
+            Qt.Key.Key_Minus,
+            Qt.Key.Key_0,
+            Qt.Key.Key_F,
+        ):
+            return
         elif key in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
             self.canvas.zoom_by(1.25)
         elif key == Qt.Key.Key_Minus:

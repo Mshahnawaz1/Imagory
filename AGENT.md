@@ -8,7 +8,7 @@ Imagory is an offline Windows desktop app (Python 3.12, PySide6, SQLite) for bro
 - Still out of scope (PRD §3, §14): faces, Takeout zips (V1.5), portable mode, a settings screen.
 
 ## Non-negotiable principles (PRD §3)
-- **Never modify the user's photos.** Only read photo files. Never move, rename, edit, or delete them, and never write anything into photo folders. Any code path that opens a source file for writing is a bug.
+- **Read-only by default.** Imagory reads source media. The confirmed **Move to trash** action is the exception that moves and renames selected media. Imagory never edits media contents or writes app data into source photo folders.
 - **No network access.** No telemetry, update checks, or remote calls. Don't add dependencies that phone home.
 - **Thumbnails are disposable** and must regenerate on demand. The database is the durable store.
 - **Hide, never destroy.** Database rows are removed only through an explicit, confirmed user action, never automatically.

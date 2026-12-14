@@ -115,6 +115,8 @@ class FacesController(QObject):
             return "Finding faces can start once the scan has finished."
         if self.window.cleaning:
             return "Finding faces can start once the cleanup has finished."
+        if self.window.trashing:
+            return "Finding faces can start once the files have been moved to trash."
         return None
 
     @property

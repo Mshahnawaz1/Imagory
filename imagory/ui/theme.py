@@ -247,17 +247,20 @@ QPushButton:checked {{ background: {t.selected}; color: {t.selected_text};
     border-color: {t.accent}; }}
 QPushButton:disabled {{ background: {t.surface}; color: {t.text_disabled};
     border-color: {t.border_subtle}; }}
-QPushButton:default, QPushButton#primary, QPushButton[variant="primary"] {{
+QPushButton:default, QPushButton#primary, QPushButton[variant="primary"],
+QToolButton[variant="primary"] {{
     background: {t.accent}; color: {t.on_accent}; border: 1px solid {t.accent}; }}
-QPushButton:default:hover, QPushButton#primary:hover, QPushButton[variant="primary"]:hover {{
+QPushButton:default:hover, QPushButton#primary:hover, QPushButton[variant="primary"]:hover,
+QToolButton[variant="primary"]:hover {{
     background: {t.accent_hover}; border-color: {t.accent_hover}; }}
 QPushButton:default:pressed, QPushButton#primary:pressed,
-QPushButton[variant="primary"]:pressed {{
+QPushButton[variant="primary"]:pressed, QToolButton[variant="primary"]:pressed {{
     background: {t.accent_pressed}; border-color: {t.accent_pressed}; }}
-QPushButton:default:focus, QPushButton#primary:focus, QPushButton[variant="primary"]:focus {{
+QPushButton:default:focus, QPushButton#primary:focus, QPushButton[variant="primary"]:focus,
+QToolButton[variant="primary"]:focus {{
     border: 2px dashed {t.on_accent}; }} /* a focus-coloured ring would vanish into the fill */
 QPushButton:default:disabled, QPushButton#primary:disabled,
-QPushButton[variant="primary"]:disabled {{
+QPushButton[variant="primary"]:disabled, QToolButton[variant="primary"]:disabled {{
     background: {t.surface_inset}; color: {t.text_disabled}; border-color: {t.surface_inset}; }}
 QPushButton[variant="secondary"] {{ background: {t.surface}; color: {t.text};
     border: 1px solid {t.border_control}; }}

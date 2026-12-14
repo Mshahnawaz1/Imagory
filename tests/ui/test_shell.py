@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QKeySequence  # noqa: E402
-from PySide6.QtWidgets import QApplication, QCheckBox, QMessageBox, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox, QToolButton, QWidget  # noqa: E402
 
 from imagory import db, paths, preferences  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
@@ -121,7 +121,10 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     assert menu is window.photos_menu and not header.more_button.isHidden()
     # Only duplicates / Only missing moved into the Filter popover.
     form = header.filter_button.menu().actions()[0].defaultWidget()
-    assert {b.text() for b in form.findChildren(QCheckBox)} == {"Duplicates", "Missing"}
+    show_only = form.findChild(QToolButton, "filter-show-only")
+    options = show_only.menu().actions()
+    assert [option.text() for option in options] == ["Videos", "Duplicates", "Missing"]
+    assert all(option.isCheckable() for option in options)
     by_text = {a.text(): a for a in menu.actions()}
     by_text["Larger thumbnails"].trigger()
     assert window.grid.thumbnail_size == "large"
@@ -131,14 +134,23 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     by_text["Default thumbnails"].trigger()
     assert window.grid.thumbnail_size == "medium"
     assert shortcut(by_text["Select all"]) == "Ctrl+A"
-    by_text["Select all"].trigger()
-    assert window.grid.selected_count() == 3
+    select_all = header.selection_select_all_button
+    assert not select_all.isVisible()
+    window.grid.toggle(0)
 
     # Albums menu: add to album from the action bar and right-click; manage and the list are
     # the Albums page.
     assert window.add_to_album_action in header.selection_actions()
     assert window.add_to_album_action in window.build_grid_menu().actions()
-    window.grid.clear_selection()
+    assert header.clear_button.isVisible()
+    assert select_all.isVisible() and select_all.geometry().right() < header.clear_button.x()
+    select_all.click()
+    assert window.grid.selected_count() == 3
+    header.clear_button.click()
+    assert window.grid.selected_count() == 0 and not select_all.isVisible()
+    qtbot.keyClick(window.grid, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    assert window.grid.selected_count() == 3
+    header.clear_button.click()
     sidebar.rows["albums"].click()
     assert window.pages.currentIndex() == mw.PAGE_ALBUMS
     assert window.albums.new_button.isVisible() and window.albums.new_button.isEnabled()
