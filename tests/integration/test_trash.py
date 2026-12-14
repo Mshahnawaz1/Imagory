@@ -140,3 +140,73 @@ def test_trashing_a_duplicate_keeps_the_photo_and_album(indexed_copies):
     [remaining] = db.filtered_grid_photos(conn, db.PhotoFilter(album_id=album_id))
     assert remaining.photo_id == photo_id
     assert db.files_for_trash(conn, photo_id) == [second]
+
+
+def test_restore_returns_each_copy_to_its_source_without_overwriting(indexed_copies):
+    conn, root, photo_id, original, duplicate, sources = indexed_copies
+    content = original.read_bytes()
+    modified = original.stat().st_mtime_ns
+    assert trash.move_to_trash(conn, root, [photo_id]).moved == 2
+    folder = paths.trash_dir(root)
+    legacy = folder / ".trash-legacy.jpg"
+    legacy.write_bytes(content)
+    original.write_bytes(b"replacement")
+
+    result = trash.restore_from_trash(
+        conn, root, [".trash-photo.jpg", ".trash-photo (2).jpg", legacy.name]
+    )
+
+    assert result.moved == 1 and result.restored_sources == {sources[1].id}
+    assert "already exists" in result.errors[0]
+    assert "original location is unavailable" in result.errors[1]
+    assert original.read_bytes() == b"replacement" and duplicate.read_bytes() == content
+    assert legacy.exists() and (folder / ".trash-photo.jpg").exists()
+
+    original.unlink()
+    result = trash.restore_from_trash(conn, root, [".trash-photo.jpg"])
+    assert result.moved == 1 and result.restored_sources == {sources[0].id}
+    assert not result.errors and original.read_bytes() == content
+    assert original.stat().st_mtime_ns == modified
+
+
+@pytest.mark.parametrize("unlink_fails", [False, True])
+def test_restore_to_a_relocated_source_across_drives(
+    indexed_copies, tmp_path, monkeypatch, unlink_fails
+):
+    conn, root, photo_id, original, _, sources = indexed_copies
+    new_root = tmp_path / "relocated"
+    new_root.mkdir()
+    target = new_root / original.name
+    content = original.read_bytes()
+    file, _ = db.files_for_trash(conn, photo_id)
+    assert trash.move_to_trash(conn, root, [photo_id], copy_ids={file.id}).moved == 1
+    db.relocate_source(conn, sources[0].id, str(new_root))
+    name = ".trash-photo.jpg"
+    trashed = paths.trash_dir(root) / name
+    operation = "rename" if os.name == "nt" else "link"
+    move = getattr(os, operation)
+
+    def same_drive_only(source, dest, **kwargs):
+        if source == trashed:
+            raise OSError(errno.EXDEV, "Different drive")
+        return move(source, dest, **kwargs)
+
+    monkeypatch.setattr(trash.os, operation, same_drive_only)
+    if unlink_fails:
+        unlink = type(trashed).unlink
+
+        def unlink_unless_trashed(path, *args, **kwargs):
+            if path == trashed:
+                raise PermissionError("File in use")
+            return unlink(path, *args, **kwargs)
+
+        monkeypatch.setattr(type(trashed), "unlink", unlink_unless_trashed)
+    result = trash.restore_from_trash(conn, root, [name])
+
+    assert result.moved == 1 and result.restored_sources == {sources[0].id}
+    assert target.read_bytes() == content and not original.exists()
+    if unlink_fails:
+        assert "File in use" in result.errors[0]
+        assert trashed.read_bytes() == content
+    else:
+        assert not result.errors and not trashed.exists()

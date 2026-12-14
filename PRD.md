@@ -19,7 +19,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 
 **Principles**
 
-1. **Read-only by default.** Scans, browsing and Takeout cleanup read source files. A confirmed **Move to trash** action can move and rename selected files (section 8.11). Imagory never edits media contents or writes app data into source photo folders. Takeout cleanup outputs (section 8.10) hold Imagory's copies and a `.imagory/` folder with app data.
+1. **Read-only by default.** Scans, browsing and Takeout cleanup read source files. A confirmed **Move to trash** action can move and rename selected files, and **Restore to source** can return them (section 8.11). Imagory never edits media contents or writes app data into source photo folders. Takeout cleanup outputs (section 8.10) hold Imagory's copies and a `.imagory/` folder with app data.
 2. **Fully offline.** No telemetry, accounts, update checks, or network calls in V0 and V1.
 3. **Disposable cache, durable library.** Thumbnails can be deleted and regenerated at any time. The database is the source of truth for Imagory's own data (sources, albums, dates).
 4. **Hide, never destroy.** Duplicates are hidden from view, not deleted. The database is never purged automatically; removal of database rows only happens through an explicit, confirmed user action.
@@ -314,7 +314,8 @@ Make a clean copy of an extracted Google Takeout folder: one file per unique pho
 
 - The grid context menu and selection bar offer **Move to trash** for selected items. Confirmation shows the destination and explains which files move. In the Duplicates view it moves only selected copies. In other photo views it moves every indexed copy of the selected photo.
 - Imagory keeps the media in `<library>/trash/` with a `.trash-` prefix. Filename clashes get a numbered suffix. The user can permanently delete files from that folder manually.
-- **Trash** in the sidebar lists the files in that folder and provides **Open trash folder** for managing them in the system file manager.
+- **Trash** in the sidebar shows the files in a square thumbnail grid and provides **Open trash folder** for managing them in the system file manager.
+- **Restore to source** returns selected files with saved locations to their original relative paths, using the current source root if the source has been relocated. Imagory leaves an occupied destination alone and keeps the file in Trash so the user can retry. Registered sources are rescanned after a restore. Older trash entries without saved locations can be moved manually.
 - The library forgets moved copies. A photo with no remaining indexed copies disappears from the grid, its albums and People. Source sidecars stay in place. Rescans skip `.trash-` files.
 - Moves run in the background, separately from scans, cleanup and face runs. Across drives the copy is completed before the source file is removed. Failed copies stay indexed so the user can retry.
 
@@ -455,7 +456,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Topic | Decision |
 | --- | --- |
 | Audience | Non-technical users, open source; personal use for now |
-| File handling | Read-only by default. Confirmed Move to trash moves every indexed copy to the library data folder. No app data in source photo folders. |
+| File handling | Read-only by default. Move to trash moves selected files to the data folder. Restore to source uses saved per-file origins and leaves occupied destinations alone. No app data in source photo folders. |
 | V0 | Directory scan, preview, SQLite storage, using the V1 core schema |
 | V0 behaviour | Reopen from database, manual incremental rescan; changing the folder replaces the source after confirmation; newest first by EXIF date, falling back to modified time |
 | People from Takeout | Names in Takeout sidecars are stored per photo (union across files, never removed by a rescan; no backfill for photos scanned earlier), shown in the info panel, searchable, filterable, and listed in a People sidebar section. Caption, favourite, and upload time are read too. Not face recognition. Extends V1 scope (section 8.9) |

@@ -273,8 +273,12 @@ class PhotoGrid(QAbstractScrollArea):
     selection_changed = Signal()
     thumbnail_size_changed = Signal(str)  # a THUMBNAIL_SIZES name
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, parent: QWidget | None = None, *, square: bool = False, select_on_click: bool = False
+    ) -> None:
         super().__init__(parent)
+        self._square = square
+        self._select_on_click = select_on_click
         self._thumbnail_size = DEFAULT_THUMBNAILS
         self._source: GridDataSource | None = None
         self._provider: ThumbnailProvider | None = None
@@ -444,13 +448,15 @@ class PhotoGrid(QAbstractScrollArea):
     def _layout_width(self) -> int:
         """The width the layout fills: the viewport less the padding (the layout keeps a
         ``GAP`` margin of its own on each side)."""
-        return max(1, self.viewport().width() - PADDING - RIGHT_PADDING + 2 * GAP)
+        right_padding = PADDING if self._square else RIGHT_PADDING
+        return max(1, self.viewport().width() - PADDING - right_padding + 2 * GAP)
 
     def _new_layout(self, days, aspects) -> JustifiedLayout:
         sizes = dict(
             gap=GAP,
-            month_header_height=MONTH_HEADER_HEIGHT,
-            day_header_height=DAY_HEADER_HEIGHT,
+            month_header_height=0 if self._square else MONTH_HEADER_HEIGHT,
+            day_header_height=0 if self._square else DAY_HEADER_HEIGHT,
+            square=self._square,
         )
         width, height = self._layout_width(), THUMBNAIL_SIZES[self._thumbnail_size]
         total = sum(n for _, n in days)
@@ -544,7 +550,7 @@ class PhotoGrid(QAbstractScrollArea):
         below the month header at its top (the sticky one, or the month's own)."""
         layout = self.grid_layout
         top = self._offset()
-        vis = layout.visible(top + MONTH_HEADER_HEIGHT, top + self.viewport().height())
+        vis = layout.visible(top + layout.month_header_height, top + self.viewport().height())
         return vis.first_item, vis.end_item
 
     def index_at(self, pos) -> int | None:
@@ -596,7 +602,7 @@ class PhotoGrid(QAbstractScrollArea):
 
     def _scrubber_shown(self) -> bool:
         """Only when the photos span at least two screens."""
-        return self._layout.height >= 2 * self.viewport().height() > 0
+        return not self._square and self._layout.height >= 2 * self.viewport().height() > 0
 
     def _scrubber_rect(self) -> QRect:
         if not self._scrubber_shown():
@@ -667,17 +673,18 @@ class PhotoGrid(QAbstractScrollArea):
             self._paint_header(painter, t, header.kind, header.label, header.rect.y - dy)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         # Photos under the month header at the top never show.
-        cells = layout.visible_cells(max(top, dy + MONTH_HEADER_HEIGHT), bottom)
+        month_height = layout.month_header_height
+        cells = layout.visible_cells(max(top, dy + month_height), bottom)
         self._paint_cells(painter, t, cells, dx, dy)
         # The sticky month header: the month at the top, pushed up by the next one.
-        if layout.count and clip.top() < MONTH_HEADER_HEIGHT:
+        if layout.count and clip.top() < month_height:
             month = layout.month_at_y(dy)
             if layout.month_top(month) < dy:
                 y = 0
                 if month + 1 < len(layout.month_keys):
-                    y = min(0, layout.month_top(month + 1) - dy - MONTH_HEADER_HEIGHT)
+                    y = min(0, layout.month_top(month + 1) - dy - month_height)
                 painter.fillRect(
-                    QRectF(0, y, self.viewport().width(), MONTH_HEADER_HEIGHT), QColor(t.canvas)
+                    QRectF(0, y, self.viewport().width(), month_height), QColor(t.canvas)
                 )
                 self._paint_header(painter, t, "month", month_label(layout.month_keys[month]), y)
         self._paint_scrubber(painter, t)
@@ -852,6 +859,8 @@ class PhotoGrid(QAbstractScrollArea):
                 self._selection_mode = False
         else:
             self._reset_selection()
+            if self._select_on_click:
+                self._selected[index] = 1
             self._anchor = index
         self._set_current(index)
         self.viewport().update()

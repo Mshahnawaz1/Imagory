@@ -187,7 +187,9 @@ class MainWindow(QMainWindow):
         self.header = PageHeader(self)
         self.header.set_search_widget(self.filter_bar.search_box)
         self.header.add_page_widget(self.sources_page.header_buttons)
+        self.header.add_page_widget(self.trash_page.restore_button)
         self.header.add_page_widget(self.trash_page.open_button)
+        self.trash_page.restore_button.clicked.connect(self.restore_trash_selection)
         self.trash_page.changed.connect(self._update_trash_count)
         self.filter_bar.attach(self.header.filter_button)
         self.header.breadcrumbClicked.connect(self._on_breadcrumb)
@@ -428,6 +430,7 @@ class MainWindow(QMainWindow):
         header.info_button.setVisible(page == PAGE_GRID)
         self.sources_page.header_buttons.setVisible(page == PAGE_SOURCES)
         self.trash_page.open_button.setVisible(page == PAGE_TRASH)
+        self.trash_page.restore_button.setVisible(page == PAGE_TRASH)
         f = self.current_filter()
         self.select_duplicates_button.setVisible(
             page == PAGE_GRID and f.has_duplicates and not f.missing
@@ -843,9 +846,28 @@ class MainWindow(QMainWindow):
             return
         self.viewer.close()
         thread = TrashThread(self.library_root, ids, self, copy_ids=copy_ids or None)
+        self._start_trash_task(thread, "Moving to trash", f"Moving {items} to trash…")
+
+    def restore_trash_selection(self) -> None:
+        names = self.trash_page.selected_for_restore()
+        if self.busy or self.faces.running or not names:
+            return
+        # Open image handles can prevent Windows from moving a file.
+        self.trash_page.pause_previews(True)
+        thread = TrashThread(
+            self.library_root,
+            parent=self,
+            restore_names=names,
+            wait_for_previews=self.trash_page.previews.wait,
+        )
+        self._start_trash_task(
+            thread, "Restoring from trash", "Moving files back to their sources…"
+        )
+
+    def _start_trash_task(self, thread: TrashThread, title: str, detail: str) -> None:
         thread.finished.connect(self._trash_finished)
         self.trash_thread = thread
-        self.activity.start("trash", "Moving to trash", f"Moving {items} to trash…")
+        self.activity.start("trash", title, detail)
         self.update_actions()
         self.scan_state_changed.emit()
         thread.start()
@@ -854,9 +876,12 @@ class MainWindow(QMainWindow):
         thread, self.trash_thread = self.trash_thread, None
         assert thread is not None
         result = thread.result
+        restoring = thread.restore_names is not None
         thread.deleteLater()
         if self.closing:
             return
+        if restoring:
+            self.trash_page.pause_previews(False)
         self.activity.end("trash")
         if self.pages.currentIndex() == PAGE_TRASH:
             self.trash_page.refresh()
@@ -864,8 +889,17 @@ class MainWindow(QMainWindow):
         self.sync_current_album()
         self.refresh_sidebar()
         self.reload_grid()
+        self.update_actions()
         self.scan_state_changed.emit()
-        summary = f"{result.moved:,} {'file' if result.moved == 1 else 'files'} moved to trash."
+        files = f"{result.moved:,} {'file' if result.moved == 1 else 'files'}"
+        action = "restored from trash" if restoring else "moved to trash"
+        title = "Restore from trash" if restoring else "Move to trash"
+        summary = f"{files} {action}."
+        restored_sources = [
+            source for source in self.sources if source.id in result.restored_sources
+        ]
+        if restored_sources:
+            self.scan.start(restored_sources, quiet=True)
         self.show_message(summary)
         if result.errors:
             detail = "\n".join(result.errors[:5])
@@ -873,9 +907,7 @@ class MainWindow(QMainWindow):
                 detail += (
                     f"\n… and {len(result.errors) - 5:,} more. See Settings for the log folder."
                 )
-            QMessageBox.warning(
-                self, "Move to trash finished with problems", f"{summary}\n\n{detail}"
-            )
+            QMessageBox.warning(self, f"{title} finished with problems", f"{summary}\n\n{detail}")
 
     def show_trash(self) -> None:
         self.pages.setCurrentIndex(PAGE_TRASH)
@@ -942,6 +974,7 @@ class MainWindow(QMainWindow):
         self.rescan_action.setEnabled(bool(self.sources) and idle)
         self.empty.button.setEnabled(idle)
         self._update_album_actions()
+        self.trash_page.set_restore_allowed(idle and not self.faces.running)
         self.sidebar.rows["people"].setEnabled(not self.scanning)
         self.sidebar.rows["cleanup"].setEnabled(self.cleanup_action.isEnabled())
         self.people_page.setEnabled(not self.scanning)
@@ -967,7 +1000,12 @@ class MainWindow(QMainWindow):
             self.trash_thread.requestInterruption()
             self.trash_thread.wait()
         self.grid_source.wait()
-        for provider in (self.thumbnails, self.people_thumbnails, self.face_groups.crops):
+        for provider in (
+            self.thumbnails,
+            self.people_thumbnails,
+            self.face_groups.crops,
+            self.trash_page.previews,
+        ):
             provider.reset()
             provider.wait()
         super().closeEvent(event)

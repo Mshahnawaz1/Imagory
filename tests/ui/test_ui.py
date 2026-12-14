@@ -80,7 +80,30 @@ def test_trash_selected_photo(qtbot, photos, no_dialogs, monkeypatch):
     assert len(window.photos) == 2
     assert window.activity.message() == "1 file moved to trash."
     window.sidebar.rows["trash"].click()
-    assert window.trash_page.files.item(0).text() == f".trash-{original.name}"
+    page = window.trash_page
+    name = f".trash-{original.name}"
+    assert page.item(0) == name
+    qtbot.waitUntil(lambda: page.previews.cached(name) is not None)
+    assert not page.restore_button.isEnabled()
+    page.files.click(0, Qt.KeyboardModifier.NoModifier)
+    assert page.restore_button.isEnabled()
+    page.set_restore_allowed(False)
+    assert not page.restore_button.isEnabled()
+    assert "current library task" in page.restore_hint.text()
+    page.set_restore_allowed(True)
+
+    legacy = paths.trash_dir(root) / ".trash-legacy.jpg"
+    legacy.write_bytes(content)
+    qtbot.waitUntil(lambda: page.files.count() == 2)
+    assert page.selected_for_restore() == [name]
+    page.files.select_all()
+    assert page.restore_button.isEnabled() and page.selected_for_restore() == [name]
+    assert "will stay in Trash" in page.restore_hint.text()
+    page.restore_button.click()
+    qtbot.waitUntil(lambda: not window.busy, timeout=60_000)
+    assert original.read_bytes() == content and not (paths.trash_dir(root) / name).exists()
+    assert page.files.count() == 1 and page.item(0) == legacy.name and len(window.photos) == 3
+    assert not page.restore_button.isEnabled()
     window.close()
     conn.close()
 
@@ -94,20 +117,30 @@ def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypat
     assert not row.icon().isNull()
     assert row.isChecked() and window.pages.currentIndex() == mw.PAGE_TRASH
     assert window.header.title.text() == "Trash"
-    assert page.message.text() == "Trash is empty" and page.message.isVisible()
+    assert page.files.count() == 0 and page.files.isVisible()
     assert not page.open_button.isEnabled() and not folder.exists()
 
     folder.mkdir()
     clip = folder / ".trash-video.mp4"
     clip.touch()
-    (folder / ".trash-Photo.jpg").touch()
+    old_photo = make_image(folder / ".trash-Photo.jpg", (400, 180), orientation=6)
     (folder / "subfolder").mkdir()
     row.click()
     assert window.header.count.text() == "2 files"
-    assert [page.files.item(i).text() for i in range(page.files.count())] == [
+    assert [page.item(i) for i in range(page.files.count())] == [
         ".trash-Photo.jpg",
         ".trash-video.mp4",
     ]
+    qtbot.waitUntil(lambda: page.previews.cached(old_photo.name) is not None)
+    preview = page.previews.cached(old_photo.name)
+    assert preview.height() > preview.width()
+    first, second = (page.files.visual_rect(i) for i in range(2))
+    assert first.width() == first.height() == second.width() == second.height()
+    assert first.top() == second.top() and first.right() < second.left()
+    assert page.files.viewport().height() >= page.height() - 20
+    page.files.click(0, Qt.KeyboardModifier.NoModifier)
+    assert not page.restore_button.isEnabled()
+    assert "no saved source location" in page.restore_hint.text()
 
     opened = []
     monkeypatch.setattr(info_panel, "is_wsl", lambda: False)
@@ -125,6 +158,7 @@ def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypat
     clip.unlink()
     qtbot.waitUntil(lambda: page.files.count() == 1)
     assert window.header.count.text() == "1 file"
+    assert page.files.selected_indexes() == [0]
 
     window.sidebar.rows["photos"].click()
     assert window.pages.currentIndex() == mw.PAGE_EMPTY and not page.open_button.isVisible()

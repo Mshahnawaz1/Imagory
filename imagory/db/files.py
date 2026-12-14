@@ -48,6 +48,9 @@ class TrashFile:
     size: int
     modified_time: int
     status: str
+    source_id: int
+    source_added_at: str
+    content_hash: str | None
 
 
 def files_for_trash(conn: sqlite3.Connection, photo_id: int) -> list[TrashFile]:
@@ -55,7 +58,8 @@ def files_for_trash(conn: sqlite3.Connection, photo_id: int) -> list[TrashFile]:
     return [
         TrashFile(*row)
         for row in conn.execute(
-            "SELECT f.id, s.root_path, f.relative_path, f.size, f.modified_time, f.status "
+            "SELECT f.id, s.root_path, f.relative_path, f.size, f.modified_time, f.status, "
+            "s.id, s.added_at, f.content_hash "
             "FROM files f JOIN sources s ON s.id = f.source_id "
             "WHERE f.photo_id = ? ORDER BY f.id",
             (photo_id,),

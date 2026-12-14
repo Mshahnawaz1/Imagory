@@ -136,8 +136,11 @@ To remove items from the library, select them and choose **Move to trash…** fr
 right-click menu or the selection bar's **More** menu. This moves every indexed copy out of its
 source and into `trash` in your Imagory data folder. For example, `IMG_1234.jpg` becomes
 `.trash-IMG_1234.jpg`. The files disappear from the library, including Albums and People views.
-To see them, choose **Trash** in the sidebar. Use **Open trash folder** to manage the files in
-your file manager.
+Choose **Trash** in the sidebar to see a square grid of thumbnails. Select files and click
+**Restore to source** to return them to their original folders. Imagory rescans registered
+sources after restoring files and leaves any file already at the destination in place. For
+files without a saved source location, use **Open trash folder** to move them manually. Those
+files stay in Trash if selected alongside files with saved locations.
 
 To remove extra copies, turn on **Filter › Duplicates** and click **Select all duplicates**.
 Imagory keeps one visible copy of each photo, preferring the primary copy when it is visible.
