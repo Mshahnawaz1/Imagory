@@ -19,6 +19,7 @@ from PySide6.QtGui import QImage, QTransform  # noqa: E402
 from PySide6.QtMultimedia import (  # noqa: E402
     QMediaMetaData,
     QMediaPlayer,
+    QtVideo,
     QVideoFrame,
     QVideoSink,
 )
@@ -45,8 +46,8 @@ def create_media_player(parent: QObject | None = None) -> QMediaPlayer:
     return player
 
 
-def read_video(path: Path, max_size: tuple[int, int]) -> VideoPreview:
-    """Decode a frame without audio or widgets. A recognized track can lack a frame."""
+def read_video(path: Path, max_size: tuple[int, int] | None = None) -> VideoPreview:
+    """Read track metadata, optionally decoding a frame without audio or widgets."""
     global _worker_app
     if QCoreApplication.instance() is None:
         if current_thread() is not main_thread():
@@ -56,7 +57,7 @@ def read_video(path: Path, max_size: tuple[int, int]) -> VideoPreview:
 
     loop = QEventLoop()
     player = create_media_player()
-    sink = QVideoSink()
+    sink = QVideoSink() if max_size is not None else None
     timer = QTimer()
     timer.setSingleShot(True)
     image = None
@@ -70,7 +71,7 @@ def read_video(path: Path, max_size: tuple[int, int]) -> VideoPreview:
 
     def capture(frame: QVideoFrame) -> None:
         nonlocal image, width, height
-        if not frame.isValid():
+        if finished or max_size is None or not frame.isValid():
             return
         decoded = frame.toImage()
         if decoded.isNull():
@@ -107,27 +108,38 @@ def read_video(path: Path, max_size: tuple[int, int]) -> VideoPreview:
         if status in (
             QMediaPlayer.MediaStatus.EndOfMedia,
             QMediaPlayer.MediaStatus.InvalidMedia,
-        ) or (status == QMediaPlayer.MediaStatus.LoadedMedia and not player.hasVideo()):
+        ) or (
+            status == QMediaPlayer.MediaStatus.LoadedMedia
+            and (sink is None or not player.hasVideo())
+        ):
             finish()
 
     timer.timeout.connect(finish)
-    sink.videoFrameChanged.connect(capture)
     player.mediaStatusChanged.connect(media_changed)
     player.errorOccurred.connect(finish)
-    player.setVideoSink(sink)
+    if sink is not None:
+        sink.videoFrameChanged.connect(capture)
+        player.setVideoSink(sink)
 
     try:
         player.setSource(QUrl.fromLocalFile(str(path.absolute())))
         if not finished:
             timer.start(_PREVIEW_TIMEOUT_MS)
-            player.play()
+            if sink is not None:
+                player.play()
             if not finished:
                 loop.exec()
         if image is not None:
             return VideoPreview(width, height, image)
         if player.hasVideo() or player.videoTracks():
-            resolution = player.metaData().value(QMediaMetaData.Key.Resolution)
+            metadata = player.metaData()
+            resolution = metadata.value(QMediaMetaData.Key.Resolution)
             if isinstance(resolution, QSize) and not resolution.isEmpty():
+                if metadata.value(QMediaMetaData.Key.Orientation) in (
+                    QtVideo.Rotation.Clockwise90,
+                    QtVideo.Rotation.Clockwise270,
+                ):
+                    resolution.transpose()
                 return VideoPreview(resolution.width(), resolution.height(), None)
             return VideoPreview(None, None, None)
         raise OSError(player.errorString() or "No readable video track was found")

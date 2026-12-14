@@ -34,6 +34,7 @@ SKIPPED_DIR_NAMES = frozenset({"system volume information"})
 COMMIT_BATCH = 200
 WORKER_BATCH = 16
 VIDEO_SCAN_UPDATE_INTERVAL = 0.5
+VIDEO_PROBE_WORKERS = 2
 
 
 # --- walk -------------------------------------------------------------------------------
@@ -514,35 +515,46 @@ class Scanner:
                 if rows:
                     self._on_added(rows)
 
-        batches = self._batches([f for _, f in jobs])
-        publish_during_video_scan = self._on_added is not None and any(
-            extension_of(file.relative_path) in VIDEO_EXTENSIONS for _, file in jobs
+        photos, videos = [], []
+        for _, file in jobs:
+            (videos if extension_of(file.relative_path) in VIDEO_EXTENSIONS else photos).append(
+                file
+            )
+        video_workers = min(self.workers, VIDEO_PROBE_WORKERS)
+        batches = (
+            (True, ([self._make_job(file)] for file in videos), video_workers),
+            (False, self._batches(photos), self.workers * 2),
         )
+        publish_during_video_scan = self._on_added is not None and bool(videos)
         next_update = 0.0
-        max_in_flight = self.workers * 2
         context = multiprocessing.get_context("spawn")
-        with ProcessPoolExecutor(max_workers=self.workers, mp_context=context) as pool:
-            in_flight: set[Future[list[FileResult]]] = set()
+        with ProcessPoolExecutor(
+            max_workers=self.workers if photos else video_workers, mp_context=context
+        ) as pool:
+            in_flight: dict[Future[list[FileResult]], bool] = {}
             root = str(self.source.root_path)
             thumbs_root = str(self.thumbs_root)
             # A cleaned source's dates come from its output database, applied when storing;
             # workers compute the plain-folder date as the fallback (PRD §8.10).
             source_type = "plain" if self.source.type == "cleaned" else self.source.type
-            exhausted = False
             try:
                 while True:
-                    while not exhausted and not self.cancelled and len(in_flight) < max_in_flight:
-                        batch = next(batches, None)
-                        if batch is None:
-                            exhausted = True
-                            break
-                        in_flight.add(
-                            pool.submit(process_batch, root, thumbs_root, batch, source_type)
-                        )
+                    for is_video, queue, limit in batches:
+                        active = sum(kind == is_video for kind in in_flight.values())
+                        while not self.cancelled and active < limit:
+                            batch = next(queue, None)
+                            if batch is None:
+                                break
+                            future = pool.submit(
+                                process_batch, root, thumbs_root, batch, source_type
+                            )
+                            in_flight[future] = is_video
+                            active += 1
                     if not in_flight:
                         break
-                    done, in_flight = wait(in_flight, return_when=FIRST_COMPLETED)
+                    done, _ = wait(in_flight, return_when=FIRST_COMPLETED)
                     for fut in done:
+                        del in_flight[fut]
                         results = fut.result()
                         pending.extend(results)
                         processed += len(results)
@@ -624,16 +636,10 @@ class Scanner:
 
     def _batches(self, files: list[WalkedFile]) -> Iterator[list[FileJob]]:
         batch: list[FileJob] = []
-        units = 0
-        # Larger video jobs should not hold up a full batch of other files.
-        video_units = (self.worker_batch + 1) // 2
         for file in files:
-            cost = video_units if extension_of(file.relative_path) in VIDEO_EXTENSIONS else 1
-            if units + cost > self.worker_batch and batch:
+            if len(batch) >= self.worker_batch:
                 yield batch
                 batch = []
-                units = 0
             batch.append(self._make_job(file))
-            units += cost
         if batch:
             yield batch

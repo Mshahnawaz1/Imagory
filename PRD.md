@@ -86,8 +86,8 @@ The code is split into small modules with one job each. The UI never touches fil
 
 - **Main thread:** Qt UI only.
 - **Scan coordinator (one QThread):** walks the folders, sends work to the process pool, and is the **only writer** to the database during a scan. Results are committed in batches (around 200 files per transaction) so work is never lost in large chunks.
-- **Worker processes (ProcessPoolExecutor, CPU count minus one):** for each file they read metadata, compute the hash (V1 and later), and generate the thumbnail, all in a single read of the file where possible. Workers return plain results and **never write to the database.**
-- **Thumbnail loader (QThreadPool):** loads cached thumbnail files for the visible part of the grid. Decoded images are kept in a size-limited in-memory cache.
+- **Worker processes (ProcessPoolExecutor):** read metadata, compute the hash, and generate photo thumbnails, in a single read where possible. At most two workers probe video tracks during a scan. Workers return plain results and **never write to the database.**
+- **Thumbnail loader (QThreadPool):** loads thumbnails for visible items into a cache bounded by bytes and item count. Missing video posters are generated on demand in one separate process at a time, shared by the grid and preview.
 - **Face thread (V2, one QThread, branch `feat/faces`):** runs a face run against the separate faces helper and is the **only writer of face data** during it, committing one batch of 32 photos per transaction. A scan pauses the run, starts once the face thread has stopped, and resumes the run afterwards; cleanup and face runs exclude each other; people and album edits stay allowed. After a run that wasn't paused, a **group step** on the same helper joins faces to people and groups the rest; people edits are locked only while its results are written, in one transaction that re-checks the user's edits. Every write transaction takes the write lock at its start (`BEGIN IMMEDIATE`), so the face thread and the main thread wait for each other rather than fail. Review suggestions are ranked by a second, read-only thread with a helper of its own. Closing the app kills the helper and the unsaved batch is redone next run (`docs/face-recognition.md`).
 - `multiprocessing.freeze_support()` must be called at startup, or worker processes fail inside a PyInstaller build.
 
@@ -95,7 +95,7 @@ The code is split into small modules with one job each. The UI never touches fil
 
 1. **Walk** the source with `os.scandir`, collecting path, size, and modified time. This step is fast and does not open files. Each folder's entries are sorted by name (case-insensitive), so the scan order, and with it which copy wins when copies of a photo disagree, is the same on every filesystem.
 2. **Diff** against the `files` table: new, changed (size or modified time differs), unchanged, disappeared.
-3. **Process** new and changed files in the worker pool (metadata, hash, thumbnail). Unchanged files are skipped entirely.
+3. **Process** new and changed files in the worker pool (metadata, hash, and thumbnails for photos). Unchanged files are skipped entirely.
 4. **Apply** results: insert or update file rows, attach each file to a photo by its hash, and recompute the photo's primary file and date.
 5. **Mark** disappeared files as missing (section 8.2).
 6. **Record** a scan run with its counts.
@@ -119,7 +119,7 @@ The code is split into small modules with one job each. The UI never touches fil
 - **EXIF orientation is applied** (Pillow `ImageOps.exif_transpose`) to both thumbnails and the viewer, otherwise phone photos appear sideways.
 - JPEG decoding uses Pillow's draft mode to decode at reduced size, which makes thumbnail generation several times faster.
 - GIFs and animated WebP use the first frame. Video thumbnails use a decoded frame when available.
-- **Missing thumbnails are regenerated on demand** by the thumbnail loader, so the cache can be deleted at any time (principle 3).
+- **Missing thumbnails are regenerated on demand**, so the cache can be deleted at any time (principle 3). Missing video posters show a play icon while the visible item's poster is generated.
 - V0 keyed thumbnails by a hash of the relative path. V1 keys them by content hash. The cache is cleared once when its layout version changes, and it rebuilds on demand.
 
 ### 6.6 Logging and errors
@@ -241,10 +241,10 @@ Each file gets one best date and a `date_source` recording where it came from (`
 ### 8.6 Browsing
 
 - **Grid:** sorted newest first by `taken_at_local`. From 0.4.0 it shows justified rows (no captions), a header for each day inside each month ("Saturday, 3 Dec"), a month header that sticks to the top while you scroll through the month, and a year scrubber down the right edge. Photos with no date at all sort into an "Unknown date" section at the end. Thumbnail height has three sizes (Ctrl+scroll, Ctrl+= / − / 0, or the Photos ⋯ menu), saved in `ui.json`.
-- The grid is a custom virtualized view (based on QAbstractScrollArea) with a pure layout module. It lays out from per-day photo counts and aspect ratios, using an estimate for the first screen until all rows are loaded, and only paints and loads the visible rows. Thumbnails are decoded to the row height, with a size-limited cache of 1,000. This keeps scrolling smooth at 100,000 photos with headers.
+- The grid is a custom virtualized view (based on QAbstractScrollArea) with a pure layout module. It lays out from per-day photo counts and aspect ratios, using an estimate for the first screen until all rows are loaded, and only paints and loads the visible rows. Thumbnails are decoded to the row height, with a cache limited to 1,000 items or 96 MiB of pixel data.
 - **Selection:** Ctrl-click, Shift-click, Ctrl+A, and a ◯ that appears on a hovered thumbnail and starts selection mode, where a plain click toggles. Outside selection mode a plain click or arrow key only focuses, a right-click selects the photo it is on, and a double-click or Enter opens. While photos are selected the header becomes an action bar (Add to album, Add to person, info, ⋯); right-click offers the same actions. The info panel can be shown beside the grid (ⓘ or I).
 - **Viewer:** opens in a separate, resizable window while the library stays available. It has an overlay top bar that fades when nothing happens, previous and next buttons, fit-to-window view, zoom and pan, next and previous (arrow keys), and an info panel with date and its source, location coordinates if known, camera, lens and exposure (from EXIF) when present, source label, full path, size, dimensions, duplicate locations, and, for Takeout photos, the people, caption, favourite flag, and Google Photos upload date. "Show in Explorer" opens the folder containing the file (read-only, allowed by principle 1).
-- **Video preview:** videos share the gallery's sort order, duplicate handling, and album membership. Their tiles show a frame or a placeholder with a play badge. In the viewer, playback starts on request and stops when navigating away or closing. The viewer provides seeking when supported by the stream and shows an error if the file cannot play. Separately exported Live Photo or Motion Photo clips appear on their own tiles. Face detection runs on images only.
+- **Video preview:** videos share the gallery's sort order, duplicate handling, and album membership. Their tiles show a frame or a play icon. The viewer fits the poster to the available space and opens a separate playback window on Play. Playback can continue while browsing. The playback window provides seeking when supported by the stream and shows an error if the file cannot play. Separately exported Live Photo or Motion Photo clips appear on their own tiles. Face detection runs on images only.
 - **WebP preview:** static WebP opens as a still image. Animated WebP shows its first frame in the grid and animates in the viewer.
 
 ### 8.7 Search and filters

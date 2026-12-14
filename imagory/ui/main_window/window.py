@@ -117,7 +117,9 @@ class MainWindow(QMainWindow):
         self.grid.customContextMenuRequested.connect(self._show_grid_menu)
         self.no_results = empty_state.no_results(lambda: self.filter_bar.clear())
         self.no_results.cover(self.grid.viewport())
-        self.viewer = PhotoViewer(self, thumbs_root=self.thumbs_root)
+        self.viewer = PhotoViewer(
+            self, thumbs_root=self.thumbs_root, posters=self.thumbnails.posters
+        )
         self._viewer_filter: db.PhotoFilter | None = None
         self.viewer.set_connection(self.conn)
         self.viewer.closed.connect(self._on_viewer_closed)
@@ -131,6 +133,7 @@ class MainWindow(QMainWindow):
             device_pixel_ratio=self.devicePixelRatioF(),
             icon_size=thumbs.THUMB_SIZE,
             cache_items=200,
+            posters=self.thumbnails.posters,
             parent=self,
         )
         self.people_page = PeoplePage(
@@ -764,8 +767,10 @@ class MainWindow(QMainWindow):
     def release_grid(self) -> None:
         """Let go of the photos on screen before a source's rows and thumbnails are removed."""
         self.viewer.close()  # the photo showing may belong to this source
+        self.viewer.close_playback()
         self.grid_source.clear()
         self.grid.set_data_source(self.grid_source)  # also drops queued thumbnail loads
+        self.thumbnails.posters.stop()
         self.thumbnails.wait()  # no thumbnail is written into the folder being removed
         self.people_thumbnails.wait()
 
@@ -814,6 +819,8 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:
         self.closing = True
         self.viewer.close()
+        self.viewer.close_playback()
+        self.thumbnails.posters.stop()
         self.cleanup.stop()
         self.scan.stop()
         self.faces.stop()

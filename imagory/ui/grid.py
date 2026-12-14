@@ -28,6 +28,7 @@ from imagory.media import VIDEO_FORMAT
 from imagory.ui.grid_layout import DayKey, day_key
 from imagory.ui.grid_query import GridQuery
 from imagory.ui.photo_grid import ICON_SIZE, PooledThumbnailProvider
+from imagory.ui.video_posters import VideoPoster, VideoPosters
 
 # Rows loaded synchronously: more than a 4K screen of thumbnails holds.
 FIRST_PAGE = 500
@@ -376,6 +377,7 @@ class PhotoThumbnails(PooledThumbnailProvider):
         device_pixel_ratio: float = 1.0,
         icon_size: int = ICON_SIZE,
         cache_items: int | None = None,
+        posters: VideoPosters | None = None,
         parent: QObject | None = None,
     ) -> None:
         self.thumbs_root = thumbs_root
@@ -385,10 +387,15 @@ class PhotoThumbnails(PooledThumbnailProvider):
             self._load_item,
             _photo_id,
             device_pixel_ratio=device_pixel_ratio,
+            cache_bytes=96 * 1024 * 1024,
             parent=parent,
             **extra,
         )
         self._sources = sources
+        self.posters = posters if posters is not None else VideoPosters(self)
+        self.posters.ready.connect(self._poster_ready)
+        self._visible_videos: dict[int, int] = {}
+        self._waiting_for_poster: dict[Path, set[int]] = {}
 
     def set_height(self, height: int) -> None:
         pixel_size = round(height * self.device_pixel_ratio)
@@ -402,15 +409,64 @@ class PhotoThumbnails(PooledThumbnailProvider):
         source = self._sources.get(item.source_id)
         if source is None:
             return None  # its source is being removed
+        if item.format == VIDEO_FORMAT:
+            self._visible_videos[item.photo_id] = index
+            if item.photo_id in self._failed:
+                return None
         return super().thumbnail(index, (item, source))
 
     def is_video(self, item: object) -> bool:
         return isinstance(item, GridPhoto) and item.format == VIDEO_FORMAT
 
-    def _load_item(self, item: object) -> QImage:
+    def _load_item(self, item: object) -> QImage | VideoPoster:
         photo, source = item  # type: ignore[misc]
+        if photo.format == VIDEO_FORMAT:
+            original = Path(source.root_path).joinpath(*photo.relative_path.split("/"))
+            poster = VideoPoster.for_file(original, self.thumbs_root, photo.content_hash)
+            if poster.destination.is_file():
+                image = load_thumbnail(poster.destination, self.pixel_size)
+                if not image.isNull():
+                    return image
+            return poster
         path = thumbnail_file(self.thumbs_root, source, photo)
         return load_thumbnail(path, self.pixel_size) if path else QImage()
+
+    def _on_loaded(
+        self, generation: int, index: int, key: int, result: QImage | VideoPoster
+    ) -> None:
+        if not isinstance(result, VideoPoster):
+            super()._on_loaded(generation, self._visible_videos.get(key, index), key, result)
+            return
+        if generation != self._generation:
+            return
+        if key not in self._visible_videos:
+            self._pending.discard(key)
+            return
+        self._waiting_for_poster.setdefault(result.destination, set()).add(key)
+        self.posters.request(result, self)
+
+    def _poster_ready(self, path: Path, success: bool) -> None:
+        for key in self._waiting_for_poster.pop(path, ()):
+            if (index := self._visible_videos.get(key)) is not None:
+                if success:
+                    self._queue_load(
+                        index, key, path, lambda path: load_thumbnail(path, self.pixel_size)
+                    )
+                else:
+                    super()._on_loaded(self._generation, index, key, QImage())
+
+    def _discard_video_requests(self) -> None:
+        self._visible_videos.clear()
+        self._waiting_for_poster.clear()
+        self.posters.discard(self)
+
+    def cancel_pending(self) -> None:
+        super().cancel_pending()
+        self._discard_video_requests()
+
+    def reset(self) -> None:
+        super().reset()
+        self._discard_video_requests()
 
 
 def _photo_id(item: object) -> int:

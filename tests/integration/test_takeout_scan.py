@@ -153,10 +153,7 @@ def test_takeout_scan_indexes_video_and_webp(takeout_dir, lib, qapp):
     clip = grid[f"{YEAR}/{video.name}"]
     assert (clip.width, clip.height, clip.format) == (16, 16, VIDEO_FORMAT)
     thumb = thumbs.video_thumb_path(paths.thumbs_dir(root), clip.content_hash)
-    assert thumb.is_file()
-    with Image.open(thumb) as poster:
-        assert poster.size == (16, 16)  # the generated AVI itself is only 16 px wide
-    thumb.unlink()
+    assert not thumb.exists()
     assert (
         thumbs.ensure_thumbnail(
             takeout_dir, paths.thumbs_dir(root), clip.relative_path, clip.content_hash
@@ -164,6 +161,14 @@ def test_takeout_scan_indexes_video_and_webp(takeout_dir, lib, qapp):
         == thumb
     )
     assert thumb.is_file()
+    with Image.open(thumb) as poster:
+        assert poster.size == (16, 16)
+    assert (
+        thumbs.ensure_thumbnail(
+            takeout_dir, paths.thumbs_dir(root), "missing.avi", clip.content_hash
+        )
+        == thumb
+    )
 
     again = Scanner(conn, source, paths.thumbs_dir(root), root, workers=2).run()
     assert (again.counts.unchanged, again.counts.added, again.counts.errors) == (8, 0, 1)

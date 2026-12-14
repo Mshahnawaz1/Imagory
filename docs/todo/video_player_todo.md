@@ -7,7 +7,7 @@ This is a medium-sized change across indexing, preview, and Windows packaging. T
 ## Proposed behavior
 
 - Show a representative frame and play badge for each video. Use a video placeholder when a frame is unavailable. Keep the grid still during browsing.
-- Open videos with double-click or Enter, as for photos. Start paused and provide play/pause, a seek bar for seekable streams, and mute or volume for clips with audio. Keep Previous, Next, and Esc working across mixed photo and video results. Stop playback and release the file when moving to another item or closing the viewer.
+- Open video previews with double-click or Enter, as for photos. Fit the poster to the viewer, and open a separate playback window on Play. Provide play/pause, seek for seekable streams, and mute for clips with audio. Keep Previous, Next, and Esc working in the viewer. Release the video when its playback window closes or starts another clip.
 - Show static WebP through the image viewer and animate multi-frame WebP in the preview. Keep its first frame as the grid thumbnail.
 - Give separately exported Live Photo and Motion Photo clips their own tiles for the first release. Paired playback from the photo tile is a follow-up option.
 - If playback fails, keep navigation available, show a readable error, and let the user reveal the original file.
@@ -21,13 +21,13 @@ This is a medium-sized change across indexing, preview, and Windows packaging. T
 
 2. **Index media and reuse existing library behavior.**
    - [x] Separate gallery and cleanup extension sets. Include supported media in folder scans, including direct Takeout and cleaned sources. Preserve cleanup copy, sidecar, and duplicate behavior so a normal rescan can add newly supported media to the gallery.
-   - [x] Stream the existing content hash algorithm, probe readable media, and generate a bounded, correctly oriented frame thumbnail in the existing cache. Use a placeholder when a frame is unavailable and regenerate thumbnails on demand. Report corrupt files and continue the scan.
+   - [x] Stream the existing content hash algorithm and probe readable media during scans. Show a placeholder and generate a bounded, correctly oriented poster on demand in one background process at a time. Report corrupt files and continue the scan.
    - [x] Use `VIDEO` in the existing format field. Reuse `files` and `photos` records, exact duplicate handling, sorting, and album membership. Exclude video rows from face detection and its eligibility counts.
    - [x] Reuse Takeout sidecar matching and cleaned-source metadata. Direct Takeout videos use sidecar dates, recognized filename dates, then **Unknown date**. Ordinary folder videos use the filename date or modified time.
 
-3. **Add playback to the existing viewer.**
-   - [x] Route still images, animated WebP, and video to their respective rendering paths inside the same viewer. Show playback controls as appropriate and resolve only local source paths.
-   - [x] Stop and clear playback on navigation, close, or source removal. Ignore stale load results after rapid navigation between media. Handle missing files, invalid media, and unsupported codecs without blocking the viewer.
+3. **Separate playback from browsing.**
+   - [x] Show still images, animated WebP, and video posters in the viewer. Open the playback controls and video surface in a separate window and resolve only local source paths.
+   - [x] Release playback when its window closes, a different video starts, or the source is removed. Ignore stale poster results after rapid navigation. Handle missing files, invalid media, and unsupported codecs without blocking the viewer.
 
 4. **Verify and document the feature.**
    - [x] Test indexing and rescanning, mixed galleries and albums, Takeout sidecar dates, cleaned sources, thumbnail regeneration, corrupt files, and face-scan exclusion. Verify originals remain untouched and cleanup still preserves videos and metadata.

@@ -223,7 +223,8 @@ tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
    folder, people, dates, show only videos, duplicates, or missing files). **People** and
    **Albums** in the sidebar have their own pages. Select photos to add them to an album or a person.
 4. **View:** double-click a thumbnail or press Enter to open the preview in a separate
-   window. Use its play button to start a video. **Left** and **Right** move between items.
+   window. **Left** and **Right** move between items. For videos, **Play** opens a separate
+   playback window so you can keep browsing.
    **Esc** closes the viewer. The info panel shows available dates, people, and file details.
 5. **Rescan all** (the Sources page, or F5): finds new, changed, and missing files in every source, and carries on
    where a cancelled scan stopped.

@@ -1,15 +1,24 @@
-"""Local video playback controls and a frame surface for the viewer."""
+"""A separate window for playback of one local video at a time."""
 
 from __future__ import annotations
 
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal, Slot
-from PySide6.QtGui import QColor, QKeyEvent, QPainter
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QColor, QKeyEvent, QKeySequence, QPainter, QShortcut
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoFrame
 from PySide6.QtMultimediaWidgets import QVideoWidget
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSlider, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QSlider,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from imagory.ui import theme
 from imagory.video import create_media_player
@@ -18,31 +27,16 @@ log = logging.getLogger(__name__)
 
 
 class VideoSurface(QVideoWidget):
-    """Render directly through Qt Multimedia and reveal the surface on the first frame."""
+    """Render directly through Qt Multimedia, fitted to the available space."""
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.videoSink().videoFrameChanged.connect(self._show_first_frame)
-        self.hide()
-
-    @Slot(QVideoFrame)
-    def _show_first_frame(self, frame: QVideoFrame) -> None:
-        if self.isHidden() and frame.isValid():
-            self.show()
+        self.setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
 
     def clear(self) -> None:
-        self.hide()
         self.videoSink().setVideoFrame(QVideoFrame())
-
-
-class _PlaybackButton(QPushButton):
-    def keyPressEvent(self, event: QKeyEvent) -> None:
-        # Left and Right still navigate the gallery from buttons.
-        if event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right):
-            event.ignore()
-        else:
-            super().keyPressEvent(event)
 
 
 class VideoPlayer(QWidget):
@@ -55,7 +49,8 @@ class VideoPlayer(QWidget):
         self._player: QMediaPlayer | None = None
         self._audio: QAudioOutput | None = None
         self._muted = False
-        self.play_button = _PlaybackButton("Play", self)
+        self._autoplay = False
+        self.play_button = QPushButton("Play", self)
         self.play_button.setObjectName("videoPlay")
         self.play_button.setProperty("overlay", "button")
         self.play_button.clicked.connect(self.toggle_playing)
@@ -68,7 +63,7 @@ class VideoPlayer(QWidget):
         self.position.actionTriggered.connect(self._seek)
         self.seek_notice = QLabel("Seeking unavailable", self)
         self.elapsed = QLabel(self)
-        self.mute_button = _PlaybackButton("Mute", self)
+        self.mute_button = QPushButton("Mute", self)
         self.mute_button.setObjectName("videoMute")
         self.mute_button.setProperty("overlay", "button")
         self.mute_button.clicked.connect(self._toggle_mute)
@@ -88,6 +83,8 @@ class VideoPlayer(QWidget):
 
     def open(self, path: Path, surface: VideoSurface) -> None:
         self.clear()
+        surface.clear()
+        self._autoplay = True
         player = self._player = create_media_player(self)
         player.setVideoOutput(surface)
         player.positionChanged.connect(lambda pos: self._update_position(player, pos))
@@ -104,6 +101,7 @@ class VideoPlayer(QWidget):
     def clear(self) -> None:
         player, self._player = self._player, None
         self._audio = None
+        self._autoplay = False
         if player is not None:
             player.stop()
             player.setVideoOutput(None)
@@ -150,6 +148,10 @@ class VideoPlayer(QWidget):
             "This video has no known duration." if duration <= 0 else "This stream cannot seek."
         )
         self._update_position(player, player.position())
+        if playable and self._autoplay:
+            self._autoplay = False
+            if not player.isPlaying():
+                self.toggle_playing()
 
     def _update_position(self, player: QMediaPlayer, position: int) -> None:
         if player is self._player and not self.position.isSliderDown():
@@ -174,6 +176,57 @@ class VideoPlayer(QWidget):
             log.warning("Video playback failed for %s: %s", player.source().toLocalFile(), message)
             self.clear()
             self.failed.emit(message)
+
+
+class VideoPlaybackWindow(QWidget):
+    def __init__(self, parent: QWidget | None) -> None:
+        super().__init__(parent, Qt.WindowType.Window)
+        self.resize(960, 640)
+        self.stage = QStackedWidget(self)
+        self.surface = VideoSurface(self.stage)
+        self.error = QLabel(self.stage)
+        self.error.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.error.setWordWrap(True)
+        self.error.setTextFormat(Qt.TextFormat.PlainText)
+        self.stage.addWidget(self.surface)
+        self.stage.addWidget(self.error)
+        self.controls = VideoPlayer(self)
+        self.controls.failed.connect(self._show_error)
+        self.path: Path | None = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self.stage, 1)
+        layout.addWidget(self.controls)
+        QShortcut(QKeySequence(Qt.Key.Key_Escape), self, activated=self.close)
+
+    def play(self, path: Path) -> None:
+        if self.isMinimized():
+            self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        if self.path != path or not self.controls.active:
+            self.path = path
+            self.setWindowTitle(f"{path.name} – Imagory Video Player")
+            self.stage.setCurrentWidget(self.surface)
+            self.controls.open(path, self.surface)
+
+    def _show_error(self, error: str) -> None:
+        self.error.setText(f"Cannot play this video.\n{error}")
+        self.stage.setCurrentWidget(self.error)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() == Qt.Key.Key_Space:
+            self.controls.toggle_playing()
+        else:
+            super().keyPressEvent(event)
+
+    def closeEvent(self, event) -> None:
+        self.controls.clear()
+        self.surface.clear()
+        self.path = None
+        super().closeEvent(event)
 
 
 def _timestamp(milliseconds: int) -> str:

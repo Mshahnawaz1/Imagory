@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from imagory import db, paths, thumbs  # noqa: E402
+from imagory.media import VIDEO_FORMAT  # noqa: E402
 from imagory.ui import grid  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, sorts_before  # noqa: E402
@@ -19,6 +20,7 @@ from imagory.ui.grid_layout import day_key, month_label  # noqa: E402
 from imagory.ui.photo_grid import PhotoGrid  # noqa: E402
 from tests.db_helpers import count  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
+from tests.video import make_video  # noqa: E402
 
 NOW = "2026-01-01T00:00:00Z"
 
@@ -307,6 +309,35 @@ def mw_icon_size():
     from imagory.ui.photo_grid import ICON_SIZE
 
     return ICON_SIZE
+
+
+def test_video_poster_is_generated_once_and_reused_offline(tmp_path, qtbot):
+    src = tmp_path / "originals"
+    clip = make_video(src / "clip.avi")
+    digest = thumbs.hash_file(clip)
+    photo = db.GridPhoto(1, 1, clip.name, 16, 16, VIDEO_FORMAT, None, None, digest)
+    source = db.Source(1, "A", str(src), "plain", False, NOW, None)
+    provider = PhotoThumbnails(tmp_path / "thumbs", {1: source})
+    generated = []
+    provider.posters.ready.connect(lambda path, success: generated.append((path, success)))
+    try:
+        assert provider.thumbnail(0, photo) is None
+        qtbot.waitUntil(lambda: provider.posters._active is not None)
+        provider.cancel_pending()
+        assert provider.thumbnail(1, photo) is None
+        qtbot.waitUntil(lambda: provider.cached(1) is not None, timeout=15_000)
+        expected = thumbs.video_thumb_path(provider.thumbs_root, digest)
+        assert generated == [(expected, True)]
+
+        clip.rename(src / "offline.avi")
+        provider.reset()
+        with qtbot.waitSignal(provider.ready):
+            assert provider.thumbnail(0, photo) is None
+        assert provider.cached(1) is not None
+        assert generated == [(expected, True)]
+    finally:
+        provider.posters.stop()
+        provider.wait()
 
 
 # --- PhotoGrid.items_inserted ------------------------------------------------------------

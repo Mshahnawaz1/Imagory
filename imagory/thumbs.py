@@ -1,7 +1,7 @@
 """Generating and locating cached thumbnails, and the single-pass worker job.
 
 Thumbnails are disposable: any of them can be deleted and is regenerated on demand.
-Worker code here must not import Qt or touch the database.
+Only video processing needs Qt. Workers never touch the database.
 """
 
 from __future__ import annotations
@@ -227,14 +227,11 @@ class FileResult:
     camera: metadata.CameraInfo = metadata.CameraInfo()  # EXIF camera, lens and exposure
 
 
-def _process_video(path: Path, thumbs_root: Path, job: FileJob, source_type: str) -> FileResult:
+def _process_video(path: Path, job: FileJob, source_type: str) -> FileResult:
     from imagory.video import read_video
 
-    video = read_video(path, (VIDEO_THUMB_SIZE, VIDEO_THUMB_SIZE))
+    video = read_video(path)
     content_hash = hash_file(path)
-    dest = video_thumb_path(thumbs_root, content_hash)
-    if video.image is not None and not dest.exists():
-        make_thumbnail(video.image, dest, VIDEO_THUMB_SIZE, VIDEO_THUMB_QUALITY)
     date = dates.resolve_video_date(
         source_type,
         mtime_ns=job.modified_time,
@@ -266,7 +263,7 @@ def process_file(
     path = Path(source_root).joinpath(*job.relative_path.split("/"))
     try:
         if path.suffix.lower() in VIDEO_EXTENSIONS:
-            return _process_video(path, Path(thumbs_root), job, source_type)
+            return _process_video(path, job, source_type)
         register_heif()
         with open(path, "rb") as fh:
             data = fh.read()
@@ -317,6 +314,17 @@ def process_batch(
     return [process_file(source_root, thumbs_root, job, source_type) for job in jobs]
 
 
+def write_video_thumbnail(src: Path, dest: Path) -> bool:
+    """Generate a bounded poster. The caller owns scheduling and process isolation."""
+    from imagory.video import read_video
+
+    video = read_video(src, (VIDEO_THUMB_SIZE, VIDEO_THUMB_SIZE))
+    if video.image is None:
+        return False
+    make_thumbnail(video.image, dest, VIDEO_THUMB_SIZE, VIDEO_THUMB_QUALITY)
+    return True
+
+
 def ensure_thumbnail(
     source_root: Path, thumbs_root: Path, relative_path: str, content_hash: str | None
 ) -> Path | None:
@@ -326,22 +334,15 @@ def ensure_thumbnail(
     ``content_hash`` None (a row stored without a hash): the file is read and hashed to
     find (or write) its thumbnail. The source file is only ever opened for reading.
     """
-    if content_hash is not None:
-        dest = thumb_path(thumbs_root, content_hash)
-        if dest.exists():
-            return dest
     src = source_root.joinpath(*relative_path.split("/"))
     try:
         if src.suffix.lower() in VIDEO_EXTENSIONS:
-            from imagory.video import read_video
-
-            video = read_video(src, (VIDEO_THUMB_SIZE, VIDEO_THUMB_SIZE))
-            if video.image is None:
-                return None
             dest = video_thumb_path(thumbs_root, content_hash or hash_file(src))
-            if not dest.exists():
-                make_thumbnail(video.image, dest, VIDEO_THUMB_SIZE, VIDEO_THUMB_QUALITY)
-            return dest
+            return dest if dest.exists() or write_video_thumbnail(src, dest) else None
+        if content_hash is not None:
+            dest = thumb_path(thumbs_root, content_hash)
+            if dest.exists():
+                return dest
         register_heif()
         with open(src, "rb") as fh:
             data = fh.read()

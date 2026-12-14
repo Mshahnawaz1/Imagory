@@ -314,7 +314,7 @@ def test_viewer_plays_animated_webp_and_stops_on_next_photo(qtbot, conn, tmp_pat
     assert viewer.row == 1
 
 
-def test_viewer_plays_video_from_a_paused_poster_and_releases_it(qtbot, conn, tmp_path):
+def test_viewer_fits_video_poster_and_opens_independent_playback(qtbot, conn, tmp_path):
     pytest.importorskip("PySide6.QtMultimedia", exc_type=ImportError)
     source = db.create_source(conn, str(tmp_path), "Takeout")
     make_video(tmp_path / "a.avi")
@@ -330,25 +330,30 @@ def test_viewer_plays_video_from_a_paused_poster_and_releases_it(qtbot, conn, tm
     qtbot.addWidget(viewer)
     viewer.show()
     viewer.show_photo(db.grid_photos(conn), {source.id: source}, 0)
-    controls, surface = viewer._video_player, viewer._video_surface
-    assert controls is not None and surface is not None
-    qtbot.waitUntil(lambda: controls.play_button.isEnabled() and not viewer.canvas._image.isNull())
-    assert not controls._player.isPlaying()
+    assert viewer._playback is None
+    qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())
     assert viewer.canvas._image.width() == 32
+    assert viewer.canvas._fit_scale() == pytest.approx(
+        min(viewer.canvas.width() / 32, viewer.canvas.height() / 24)
+    )
+    assert viewer.canvas._fit_scale() > 1
 
     qtbot.keyClick(viewer, Qt.Key.Key_Space)
-    qtbot.waitUntil(
-        lambda: controls._player.isPlaying() and surface.videoSink().videoFrame().width() == 16
-    )
-    assert surface.isVisible()
-    assert not surface.geometry().intersects(viewer.bar.geometry())
-    assert not surface.geometry().intersects(controls.geometry())
+    playback = viewer._playback
+    assert playback.isWindow() and playback.window() is not viewer
+    qtbot.addWidget(playback)
+    qtbot.waitUntil(lambda: playback.surface.videoSink().videoFrame().width() == 16)
+    assert playback.surface.aspectRatioMode() == Qt.AspectRatioMode.KeepAspectRatio
+    assert playback.surface.size() == playback.stage.size()
 
     qtbot.keyClick(viewer, Qt.Key.Key_Right)
     qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())
-    assert controls._player is None
-    assert not surface.isVisible()
     assert viewer.row == 1
+    assert playback.isVisible() and playback.controls.active
+    assert not viewer.canvas.fit_poster
+
+    playback.close()
+    assert not playback.controls.active
 
 
 def test_viewer_stays_usable_after_video_backend_cannot_load(qtbot, conn, tmp_path, monkeypatch):
@@ -361,6 +366,7 @@ def test_viewer_stays_usable_after_video_backend_cannot_load(qtbot, conn, tmp_pa
     viewer = PhotoViewer()
     qtbot.addWidget(viewer)
     viewer.show_photo(db.grid_photos(conn), {source.id: source}, 0)
+    qtbot.keyClick(viewer, Qt.Key.Key_Space)
     assert "Cannot play this video" in viewer.canvas.message
     assert viewer._path == tmp_path / "a.mp4"
 
