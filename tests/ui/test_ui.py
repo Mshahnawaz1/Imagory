@@ -182,7 +182,7 @@ def test_duplicate_copy_grid_selects_and_trashes_only_extra_files(
         copy2(photos / original, copies / name)
     window.source_actions.add_source(copies)
     wait_scan(qtbot, window)
-    assert len(window.photos) == 3 and not window.select_duplicates_button.isVisible()
+    assert len(window.photos) == 3 and window.select_all_action.text() == "Select all"
 
     window.thumbnails.wait()
     thumbs.clear_thumbs(window.thumbs_root)
@@ -192,7 +192,8 @@ def test_duplicate_copy_grid_selects_and_trashes_only_extra_files(
         db.PhotoFilter(has_duplicates=True, source_ids=frozenset({copy_source.id}))
     )
     qtbot.waitUntil(lambda: window.grid_source.complete)
-    window.select_duplicates_button.click()
+    assert window.select_all_action.text() == "Select all duplicates"
+    window.select_all_action.trigger()
     assert [window.photos[i].relative_path for i in window.grid.selected_indexes()] == [
         "new-extra.jpg"
     ]
@@ -216,7 +217,7 @@ def test_duplicate_copy_grid_selects_and_trashes_only_extra_files(
     window.viewer.close()
     assert window.grid.current_index() == 1
 
-    window.select_duplicates_button.click()
+    window.select_all_action.trigger()
     assert window.grid.selected_indexes() == [1, 2, 4]
     asked = answer_destructive(monkeypatch, main_window)
     window.trash_action.trigger()

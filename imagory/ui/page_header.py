@@ -2,8 +2,8 @@
 optional breadcrumb (with a picture and one button beside the title), a slot for search,
 Filter, ⓘ and ⋯ (the page's own QMenu).
 
-While photos are selected it becomes the action bar: ✕, "3 selected" and the actions set with
-``set_selection_actions``. No database access.
+While photos are selected it becomes the action bar with Clear selection, a count and
+actions set with ``set_selection_actions``. No database access.
 """
 
 from __future__ import annotations
@@ -29,11 +29,16 @@ from imagory.ui.icons import icon
 HEIGHT = 56
 
 
-def _icon_button(parent: QWidget, name: str, tip: str) -> QToolButton:
+def _icon_button(parent: QWidget, name: str, tip: str, *, text: str = "") -> QToolButton:
     button = QToolButton(parent)
     button.setObjectName("header-icon")
     button.setProperty("icon_name", name)
-    button.setFixedSize(32, 32)
+    button.setFixedHeight(32)
+    if text:
+        button.setText(text)
+        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    else:
+        button.setFixedWidth(32)
     button.setToolTip(tip)
     button.setAccessibleName(tip)
     return button
@@ -103,7 +108,13 @@ class PageHeader(QWidget):
         self._stack.addWidget(normal)
 
         selection = QWidget(self)
-        self.clear_button = _icon_button(selection, "x", "Clear selection (Esc)")
+        self.selection_select_all_button = QToolButton(selection)
+        self.selection_select_all_button.setProperty("variant", "primary")
+        self.selection_select_all_button.setFixedHeight(32)
+        self.selection_select_all_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.clear_button = _icon_button(
+            selection, "x", "Clear selection (Esc)", text="Clear selection"
+        )
         self.clear_button.clicked.connect(self.selectionCleared)
         self.selected_label = QLabel(selection)
         self.selected_label.setFont(role_font(16, QFont.Weight.DemiBold))
@@ -112,6 +123,7 @@ class PageHeader(QWidget):
         row = QHBoxLayout(selection)
         row.setContentsMargins(16, 0, 16, 0)
         row.setSpacing(8)
+        row.addWidget(self.selection_select_all_button)
         row.addWidget(self.clear_button)
         row.addWidget(self.selected_label)
         row.addStretch(1)
@@ -186,6 +198,9 @@ class PageHeader(QWidget):
 
     def in_selection_mode(self) -> bool:
         return self._stack.currentIndex() == 1
+
+    def set_select_all_action(self, action: QAction) -> None:
+        self.selection_select_all_button.setDefaultAction(action)
 
     def set_selection_actions(self, actions: Iterable[QAction]) -> None:
         """The action bar's buttons, one per action (they follow its text and enabled state).

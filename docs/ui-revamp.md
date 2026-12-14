@@ -222,11 +222,14 @@ a tooltip.
 - **Thumbnails:** a 4 px radius, no caption, and a tooltip with the filename and date. Thumbnails
   that are still loading are flat `surface_inset` boxes of the right size, which fade in when
   ready.
-- **Selection mode:** hovering a thumbnail shows ◯ in its top-left; clicking ◯ selects it and
-  starts selection mode, where a plain click toggles. Esc or ✕ clears the selection. Outside
-  selection mode, a plain click or arrow key only focuses (and clears a Ctrl/Shift selection), a
-  right-click selects the photo it is on, and a double-click or Enter opens (author, 2026-12-04).
-- **Action bar:** "✕ 3 selected" with + Album, + Person, ⓘ and ⋯. The ⋯ holds Remove from album
+- **Selection mode:** hover over a thumbnail, day or month to see its check circle. Click a
+  date's circle to select the displayed photos in that group, or click it again to clear
+  the fully selected group. Selecting multiple photos or using a check circle starts
+  selection mode. A plain click toggles photos and arrow keys move focus. Use **Clear
+  selection** or Esc to clear the selection, or **Select all** to select the current view.
+  Outside selection mode, a plain click or arrow key focuses a photo, a right-click
+  selects it, and a double-click or Enter opens it.
+- **Action bar:** **Select all**, **Clear selection**, the selected count, + Album, + Person, ⓘ and ⋯. The ⋯ holds Remove from album
   (inside an album), Remove from person, Open in viewer and Show in folder. Right-click shows the
   same actions.
 - **Empty library:** a centred message ("Add a folder or a Google Takeout export. Imagory only

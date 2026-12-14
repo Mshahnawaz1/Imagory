@@ -116,12 +116,12 @@ def test_header_positions_month_and_year_marks():
     layout = make(days, [1.0] * 8)  # every day fits on one unstretched row
     row = ROW + GAP
     assert list(layout.visible_headers(0, layout.height)) == [
-        Header("month", "May 2024", Rect(0, 0, 1000, MONTH)),
-        Header("day", "Thursday, 2 May", Rect(0, 40, 1000, DAY)),
-        Header("day", "Wednesday, 1 May", Rect(0, 60 + row, 1000, DAY)),
-        Header("month", "April 2023", Rect(0, 80 + 2 * row, 1000, MONTH)),
-        Header("day", "Sunday, 30 Apr", Rect(0, 120 + 2 * row, 1000, DAY)),
-        Header("month", "Unknown date", Rect(0, 140 + 3 * row, 1000, MONTH)),
+        Header("month", "May 2024", Rect(0, 0, 1000, MONTH), 0, 5),
+        Header("day", "Thursday, 2 May", Rect(0, 40, 1000, DAY), 0, 3),
+        Header("day", "Wednesday, 1 May", Rect(0, 60 + row, 1000, DAY), 3, 5),
+        Header("month", "April 2023", Rect(0, 80 + 2 * row, 1000, MONTH), 5, 6),
+        Header("day", "Sunday, 30 Apr", Rect(0, 120 + 2 * row, 1000, DAY), 5, 6),
+        Header("month", "Unknown date", Rect(0, 140 + 3 * row, 1000, MONTH), 6, 8),
     ]
     assert layout.item_rect(7).y == 180 + 3 * row  # "Unknown date" has no day header
     assert layout.height == 180 + 4 * row

@@ -101,6 +101,8 @@ class Header:
     kind: str  # "month" or "day"
     label: str
     rect: Rect
+    first_item: int
+    end_item: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -302,6 +304,16 @@ class JustifiedLayout:
     def month_top(self, month: int) -> int:
         return self._month_top[month]
 
+    def month_header(self, month: int, y: int) -> Header:
+        first_day, end_day = self._month_first_day[month : month + 2]
+        return Header(
+            "month",
+            month_label(self.month_keys[month]),
+            Rect(0, y, self.width, self.month_header_height),
+            self._day_first[first_day],
+            self._day_first[end_day],
+        )
+
     def year_marks(self) -> list[tuple[int, int]]:
         """``(year, y)`` at the top of each year's newest month, for the year scrubber."""
         marks: list[tuple[int, int]] = []
@@ -370,8 +382,7 @@ class JustifiedLayout:
         for m in range(first_month, bisect_left(self._month_top, bottom)):
             y = self._month_top[m]
             if month_h and y + month_h > top:
-                rect = Rect(0, y, self.width, month_h)
-                yield Header("month", month_label(self.month_keys[m]), rect)
+                yield self.month_header(m, y)
             first_day = max(self._month_first_day[m], bisect_right(self._day_top, top) - 1)
             for d in range(first_day, self._month_first_day[m + 1]):
                 y = self._day_top[d]
@@ -379,7 +390,13 @@ class JustifiedLayout:
                     return
                 key = self.day_keys[d]
                 if key is not None and day_h and y + day_h > top:
-                    yield Header("day", day_label(key), Rect(0, y, self.width, day_h))
+                    yield Header(
+                        "day",
+                        day_label(key),
+                        Rect(0, y, self.width, day_h),
+                        self._day_first[d],
+                        self._day_first[d + 1],
+                    )
 
     # Keyboard navigation -----------------------------------------------------------
 

@@ -21,6 +21,7 @@ from PySide6.QtCore import (
     QEasingCurve,
     QEvent,
     QObject,
+    QPoint,
     QPointF,
     QRect,
     QRectF,
@@ -51,7 +52,7 @@ from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QToolTip, QWidg
 
 from imagory.ui import theme
 from imagory.ui.fonts import role_font
-from imagory.ui.grid_layout import DayKey, ItemAnchor, JustifiedLayout, month_label
+from imagory.ui.grid_layout import DayKey, Header, ItemAnchor, JustifiedLayout, month_label
 from imagory.ui.icons import icon
 
 # Thumbnail sizes: name -> target row height in px (thumbnails on disk are 320 px).
@@ -264,8 +265,8 @@ class PhotoGrid(QAbstractScrollArea):
     photos; the layout's coordinates start below it.
 
     Selection works like a file manager (click, Ctrl-click, Shift-click, Ctrl+A). Clicking
-    the ◯ that shows on a hovered photo starts selection mode, where a plain click toggles
-    a photo too; it ends when nothing is selected (Esc clears the selection).
+    The ◯ on a photo or date header starts selection mode, as does selecting multiple
+    photos. A plain click toggles photos in this mode until the selection is empty.
     """
 
     activated = Signal(int)  # index; double-click or Enter
@@ -291,6 +292,7 @@ class PhotoGrid(QAbstractScrollArea):
         self._current = -1
         self._anchor = -1  # where Shift-selection starts
         self._hover = -1  # the photo under the mouse
+        self._pointer: QPoint | None = None
         self._scrubber_hover: float | None = None  # mouse y over the scrubber
         self._scrubbing = False
         self._wheel_zoom = 0  # Ctrl+wheel angle not yet turned into a size step
@@ -386,6 +388,8 @@ class PhotoGrid(QAbstractScrollArea):
         self._build_layout()
         n = self.count()
         self._selected = selected[:n] + bytearray(max(0, n - len(selected)))
+        if self._selection_mode and 1 not in self._selected:
+            self._selection_mode = False
         self._anchor = anchor if anchor < n else -1
         self._set_current(current if current < n else -1)
         if top_item >= 0:
@@ -558,6 +562,9 @@ class PhotoGrid(QAbstractScrollArea):
         x, y = int(pos.x()), int(pos.y())
         if self._scrubber_rect().contains(x, y):
             return None
+        sticky = self._sticky_header()
+        if sticky is not None and self._header_rect(sticky).contains(x, y):
+            return None
         return self.grid_layout.item_at(x - PADDING + GAP, y + self._offset())
 
     def visual_rect(self, index: int) -> QRect:
@@ -657,6 +664,41 @@ class PhotoGrid(QAbstractScrollArea):
 
     # Painting --------------------------------------------------------------------
 
+    def _sticky_header(self) -> Header | None:
+        layout = self.grid_layout
+        height = layout.month_header_height
+        top = self._offset()
+        if height and layout.count:
+            month = layout.month_at_y(top)
+            if layout.month_top(month) < top:
+                if month + 1 < len(layout.month_keys):
+                    top = min(top, layout.month_top(month + 1) - height)
+                return layout.month_header(month, top)
+        return None
+
+    def _header_rect(self, header: Header) -> QRect:
+        return QRect(
+            PADDING,
+            header.rect.y - self._offset(),
+            self.viewport().width() - PADDING - RIGHT_PADDING,
+            header.rect.height,
+        )
+
+    def _header_check_rect(self, header: Header) -> QRect:
+        row = self._header_rect(header)
+        return QRect(
+            row.left(), row.top() + (row.height() - CHECK_SIZE) // 2, CHECK_SIZE, CHECK_SIZE
+        )
+
+    def _header_at(self, point: QPoint | None) -> Header | None:
+        if point is None or not PADDING <= point.x() < self.viewport().width() - RIGHT_PADDING:
+            return None
+        sticky = self._sticky_header()
+        if sticky is not None and self._header_rect(sticky).contains(point):
+            return sticky
+        y = self._offset() + point.y()
+        return next(self.grid_layout.visible_headers(y, y + 1), None)
+
     def paintEvent(self, event: QPaintEvent) -> None:
         layout = self.grid_layout  # reflowed first, which may scroll
         t = theme.tokens()
@@ -669,38 +711,57 @@ class PhotoGrid(QAbstractScrollArea):
         if not layout.count and self._empty_text:
             painter.setPen(QColor(t.text_muted))
             painter.drawText(self.viewport().rect(), Qt.AlignmentFlag.AlignCenter, self._empty_text)
-        for header in layout.visible_headers(top, bottom):
-            self._paint_header(painter, t, header.kind, header.label, header.rect.y - dy)
+        hovered_header = self._header_at(self._pointer)
+        selecting = 1 in self._selected
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for header in layout.visible_headers(top, bottom):
+            self._paint_header(painter, t, header, selecting, header == hovered_header)
         # Photos under the month header at the top never show.
         month_height = layout.month_header_height
         cells = layout.visible_cells(max(top, dy + month_height), bottom)
         self._paint_cells(painter, t, cells, dx, dy)
         # The sticky month header: the month at the top, pushed up by the next one.
-        if layout.count and clip.top() < month_height:
-            month = layout.month_at_y(dy)
-            if layout.month_top(month) < dy:
-                y = 0
-                if month + 1 < len(layout.month_keys):
-                    y = min(0, layout.month_top(month + 1) - dy - month_height)
-                painter.fillRect(
-                    QRectF(0, y, self.viewport().width(), month_height), QColor(t.canvas)
-                )
-                self._paint_header(painter, t, "month", month_label(layout.month_keys[month]), y)
+        if clip.top() < month_height and (sticky := self._sticky_header()) is not None:
+            y = sticky.rect.y - dy
+            painter.fillRect(QRectF(0, y, self.viewport().width(), month_height), QColor(t.canvas))
+            self._paint_header(painter, t, sticky, selecting, sticky == hovered_header)
         self._paint_scrubber(painter, t)
         painter.end()
 
-    def _paint_header(self, painter: QPainter, t: theme.Tokens, kind: str, label: str, y) -> None:
-        width = self.viewport().width() - PADDING - RIGHT_PADDING
-        if kind == "month":
+    def _paint_header(
+        self, painter: QPainter, t: theme.Tokens, header: Header, selecting: bool, hovered: bool
+    ) -> None:
+        row = self._header_rect(header)
+        if header.kind == "month":
             painter.setFont(role_font(18, QFont.Weight.DemiBold))
             painter.setPen(QColor(t.text))
-            rect = QRectF(PADDING, y + 16, width, 24)
         else:
             painter.setFont(role_font(13, QFont.Weight.Medium))
             painter.setPen(QColor(t.text_secondary))
-            rect = QRectF(PADDING, y + 12, width, 20)
-        painter.drawText(rect, _ALIGN_LEFT, label)
+        text = row.adjusted(CHECK_SIZE + GAP * 2, 0, 0, 0)
+        label = painter.fontMetrics().elidedText(
+            header.label, Qt.TextElideMode.ElideRight, text.width()
+        )
+        painter.drawText(text, _ALIGN_LEFT, label)
+        if not (selecting or hovered):
+            return
+        check = QRectF(self._header_check_rect(header)).adjusted(2, 2, -2, -2)
+        count = self._selected.count(1, header.first_item, header.end_item)
+        if count:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(t.accent))
+            painter.drawEllipse(check)
+            center = check.center()
+            if count == header.end_item - header.first_item:
+                tick = icon("check", t.on_accent, 16).pixmap(16, 16)
+                painter.drawPixmap(center - QPointF(8, 8), tick)
+            else:
+                painter.setPen(QPen(QColor(t.on_accent), 2))
+                painter.drawLine(center - QPointF(4, 0), center + QPointF(4, 0))
+        else:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(t.accent if hovered else t.text_secondary), 2))
+            painter.drawEllipse(check)
 
     def _paint_cells(self, painter: QPainter, t: theme.Tokens, cells, dx: int, dy: int) -> None:
         source, provider, selected = self._source, self._provider, self._selected
@@ -809,6 +870,7 @@ class PhotoGrid(QAbstractScrollArea):
         n = self.count()
         if n:
             self._selected = bytearray(b"\x01") * n
+            self._selection_mode = True
             self.viewport().update()
             self.selection_changed.emit()
 
@@ -817,6 +879,16 @@ class PhotoGrid(QAbstractScrollArea):
         self._reset_selection()
         for index in indexes:
             self._selected[index] = 1
+        self._selection_mode = self.selected_count() >= 2
+        self.viewport().update()
+        self.selection_changed.emit()
+
+    def _toggle_header(self, header: Header) -> None:
+        first, end = header.first_item, header.end_item
+        full = self._selected.count(1, first, end) == end - first
+        self._selected[first:end] = (b"\x00" if full else b"\x01") * (end - first)
+        self._selection_mode = 1 in self._selected
+        self._anchor = first if self._selection_mode else -1
         self.viewport().update()
         self.selection_changed.emit()
 
@@ -844,8 +916,7 @@ class PhotoGrid(QAbstractScrollArea):
         self._selected[lo : hi + 1] = b"\x01" * (hi - lo + 1)
 
     def click(self, index: int | None, modifiers: Qt.KeyboardModifier) -> None:
-        """Apply a click (also used by keyboard moves). A plain click only focuses, and
-        clears any selection; in selection mode it toggles, like Ctrl-click."""
+        """Apply tile selection. A plain click toggles a photo while in selection mode."""
         if index is None:
             if not modifiers & (_CTRL | _SHIFT):
                 self.clear_selection()
@@ -855,13 +926,13 @@ class PhotoGrid(QAbstractScrollArea):
         elif modifiers & _CTRL or self._selection_mode:
             self._selected[index] ^= 1
             self._anchor = index
-            if not self._selected.count(1):
-                self._selection_mode = False
         else:
             self._reset_selection()
             if self._select_on_click:
                 self._selected[index] = 1
             self._anchor = index
+        count = self.selected_count()
+        self._selection_mode = count >= 2 or (count == 1 and self._selection_mode)
         self._set_current(index)
         self.viewport().update()
         self.selection_changed.emit()
@@ -887,6 +958,10 @@ class PhotoGrid(QAbstractScrollArea):
                 self._scrubbing = True
                 self.verticalScrollBar().setValue(self._scroll_for(pos.y()))
                 return
+            header = self._header_at(pos.toPoint())
+            if header is not None and self._header_check_rect(header).contains(pos.toPoint()):
+                self._toggle_header(header)
+                return
             index = self.index_at(pos)
             on_check = index is not None and _check_rect(self.visual_rect(index)).contains(pos)
             if on_check and not event.modifiers() & (_CTRL | _SHIFT):
@@ -898,6 +973,13 @@ class PhotoGrid(QAbstractScrollArea):
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         pos = event.position()
+        old_header = self._header_at(self._pointer)
+        self._pointer = pos.toPoint()
+        header = self._header_at(self._pointer)
+        if header != old_header:
+            for changed in (old_header, header):
+                if changed is not None:
+                    self.viewport().update(self._header_rect(changed))
         if self._scrubbing:
             self.verticalScrollBar().setValue(self._scroll_for(pos.y()))
         scrubber = self._scrubber_rect()
@@ -967,7 +1049,9 @@ class PhotoGrid(QAbstractScrollArea):
     def keyPressEvent(self, event: QKeyEvent) -> None:
         key, mods = event.key(), event.modifiers()
         if event.matches(QKeySequence.StandardKey.SelectAll):
-            self.select_all()
+            shortcut = QKeySequence(QKeySequence.StandardKey.SelectAll)
+            if not any(action.shortcut() == shortcut for action in self.actions()):
+                self.select_all()
             return
         if mods & _CTRL and key in (Qt.Key.Key_Equal, Qt.Key.Key_Plus):
             self.step_thumbnail_size(1)
@@ -988,8 +1072,8 @@ class PhotoGrid(QAbstractScrollArea):
                 target = self.count() - 1
             else:
                 target = self.grid_layout.step(self._current, _ARROWS[key])
-            if mods & _CTRL and not mods & _SHIFT:
-                self._set_current(target)  # move focus only, like Explorer
+            if not mods & _SHIFT and (mods & _CTRL or self._selection_mode):
+                self._set_current(target)
             else:
                 if self._anchor < 0:
                     self._anchor = max(self._current, 0)
@@ -1007,6 +1091,13 @@ class PhotoGrid(QAbstractScrollArea):
         if event.type() == QEvent.Type.ToolTip and isinstance(event, QHelpEvent):
             index = self.index_at(event.pos())
             text = self._source.tooltip(index) if index is not None and self._source else ""
+            header = self._header_at(event.pos())
+            if header is not None and self._header_check_rect(header).contains(event.pos()):
+                full = self._selected.count(1, header.first_item, header.end_item) == (
+                    header.end_item - header.first_item
+                )
+                action = "Deselect" if full else "Select"
+                text = f"{action} all for {header.label}"
             if text:
                 QToolTip.showText(event.globalPos(), text, self.viewport())
             else:
@@ -1015,6 +1106,10 @@ class PhotoGrid(QAbstractScrollArea):
             return True
         if event.type() == QEvent.Type.Leave:
             self._set_hover(-1)
+            header = self._header_at(self._pointer)
+            self._pointer = None
+            if header is not None:
+                self.viewport().update(self._header_rect(header))
             if self._scrubber_hover is not None and not self._scrubbing:
                 self._scrubber_hover = None
                 self.viewport().update()

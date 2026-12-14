@@ -28,7 +28,6 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
-    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -194,6 +193,7 @@ class MainWindow(QMainWindow):
         self.filter_bar.attach(self.header.filter_button)
         self.header.breadcrumbClicked.connect(self._on_breadcrumb)
         self.header.selectionCleared.connect(self.grid.clear_selection)
+        self.header.selectionCleared.connect(self.grid.setFocus)
         self.header.info_button.clicked.connect(self.grid_page.info_action.trigger)
         self.grid_page.info_toggled.connect(self.header.info_button.setChecked)
         self.header.info_button.setChecked(self.grid_page.info_shown())
@@ -255,6 +255,13 @@ class MainWindow(QMainWindow):
         self.trash_action.triggered.connect(self.trash_selection)
         self.people.add_action.setProperty("icon_name", "user-plus")
         self.selection_more = more_action(self)
+        # The search box keeps its own Ctrl+A.
+        self.select_all_action = QAction("Select all", self)
+        self.select_all_action.setShortcut(QKeySequence.StandardKey.SelectAll)
+        self.select_all_action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+        self.select_all_action.triggered.connect(self.select_all_photos)
+        self.grid.addAction(self.select_all_action)
+        self.header.set_select_all_action(self.select_all_action)
         self.header.set_selection_actions(
             [
                 self.add_to_album_action,
@@ -264,16 +271,6 @@ class MainWindow(QMainWindow):
             ]
         )
 
-        # Select all works where the grid has focus; the search box keeps its own Ctrl+A.
-        self.select_all_action = QAction("Select all", self)
-        self.select_all_action.setShortcut(QKeySequence.StandardKey.SelectAll)
-        self.select_all_action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
-        self.select_all_action.triggered.connect(self.select_all_photos)
-        self.grid.addAction(self.select_all_action)
-        self.select_duplicates_button = QPushButton("Select all duplicates", self)
-        self.select_duplicates_button.setToolTip("Select extra copies and keep one per photo")
-        self.select_duplicates_button.clicked.connect(self.select_all_photos)
-        self.header.add_page_widget(self.select_duplicates_button)
         self.photos_menu = QMenu(self)
         self.photos_menu.addAction("Larger thumbnails", lambda: self.grid.step_thumbnail_size(1))
         self.photos_menu.addAction("Smaller thumbnails", lambda: self.grid.step_thumbnail_size(-1))
@@ -431,10 +428,6 @@ class MainWindow(QMainWindow):
         self.sources_page.header_buttons.setVisible(page == PAGE_SOURCES)
         self.trash_page.open_button.setVisible(page == PAGE_TRASH)
         self.trash_page.restore_button.setVisible(page == PAGE_TRASH)
-        f = self.current_filter()
-        self.select_duplicates_button.setVisible(
-            page == PAGE_GRID and f.has_duplicates and not f.missing
-        )
         search = self.people_page.search_box if page == PAGE_PEOPLE else self.filter_bar.search_box
         header.set_search_widget(search)
         if page != PAGE_PEOPLE:
@@ -712,6 +705,7 @@ class MainWindow(QMainWindow):
         f = self.current_filter()
         if not f.has_duplicates:
             self.grid.select_all()
+            self.grid.setFocus()
             return
         if f.missing or self.busy or not self.grid_source.complete:
             return
@@ -723,6 +717,7 @@ class MainWindow(QMainWindow):
                 indexes.append(index)
             kept.add(photo.photo_id)
         self.grid.select_indexes(indexes)
+        self.grid.setFocus()
         if not indexes:
             self.show_message("Each visible group has at most one available copy.")
 
@@ -748,12 +743,16 @@ class MainWindow(QMainWindow):
         idle = not self.busy
         f = self.current_filter()
         duplicates = f.has_duplicates and self.pages.currentIndex() == PAGE_GRID
-        self.select_duplicates_button.setEnabled(
-            idle and not f.missing and self.grid_source.complete and bool(self.photos)
-        )
         self.select_all_action.setText("Select all duplicates" if duplicates else "Select all")
+        self.select_all_action.setToolTip(
+            "Select extra copies and keep one per photo"
+            if duplicates
+            else "Select every photo in this view (Ctrl+A)"
+        )
         self.select_all_action.setEnabled(
-            not duplicates or self.select_duplicates_button.isEnabled()
+            (idle and not f.missing and self.grid_source.complete and bool(self.photos))
+            if duplicates
+            else self.grid.count() > 0
         )
         has_selection = idle and self.grid.selected_count() > 0
         self.add_to_album_action.setEnabled(has_selection)

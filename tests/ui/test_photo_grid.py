@@ -13,7 +13,10 @@ from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 from imagory.ui.grid_layout import month_label  # noqa: E402
 from imagory.ui.photo_grid import (  # noqa: E402
     CHECK_INSET,
+    CHECK_SIZE,
+    DAY_HEADER_HEIGHT,
     MONTH_HEADER_HEIGHT,
+    PADDING,
     THUMBNAIL_SIZES,
     TOP_MARGIN,
     PhotoGrid,
@@ -165,17 +168,17 @@ def test_click_ctrl_shift_and_select_all(qtbot, grid):
     assert grid.selected_indexes() == [] and grid.current_index() == 3
     click(qtbot, grid, 3, CTRL)
     click(qtbot, grid, 5, CTRL)
-    assert grid.selected_indexes() == [3, 5]
-    click(qtbot, grid, 3, CTRL)
-    assert grid.selected_indexes() == [5]
+    assert grid.selected_indexes() == [3, 5] and grid.selection_mode
+    click(qtbot, grid, 3)
+    assert grid.selected_indexes() == [5] and grid.selection_mode
     click(qtbot, grid, 12, SHIFT)  # from the last clicked item, across a header
     assert grid.selected_indexes() == list(range(3, 13))
     click(qtbot, grid, 8, SHIFT)  # Shift again replaces the range from the same anchor
     assert grid.selected_indexes() == list(range(3, 9))
     click(qtbot, grid, 15, CTRL | SHIFT)  # Ctrl+Shift adds the range
     assert grid.selected_indexes() == list(range(3, 16))
-    click(qtbot, grid, 1)  # a plain click clears the selection
-    assert grid.selected_indexes() == [] and grid.current_index() == 1
+    click(qtbot, grid, 1)
+    assert grid.selected_indexes() == [1, *range(3, 16)] and grid.current_index() == 1
     qtbot.keyClick(grid, Qt.Key.Key_A, CTRL)
     assert grid.selected_count() == 20
     # Clicking the empty header area clears the selection.
@@ -183,6 +186,37 @@ def test_click_ctrl_shift_and_select_all(qtbot, grid):
     qtbot.mouseClick(grid.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(40, 10))
     assert grid.selected_count() == 0
     assert seen[-1] == []
+
+
+def test_date_checks_toggle_only_their_group(qtbot, grid):
+    grid.set_data_source(ListSource([((2020, 2, 2), 3), ((2020, 2, 1), 2), ((2020, 1, 1), 3)]))
+    viewport = grid.viewport()
+    month = QPoint(PADDING + CHECK_SIZE // 2, MONTH_HEADER_HEIGHT // 2)
+    day = QPoint(month.x(), MONTH_HEADER_HEIGHT + DAY_HEADER_HEIGHT // 2)
+
+    qtbot.mouseMove(viewport, day)
+    qtbot.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=day)
+    assert grid.selected_indexes() == [0, 1, 2]
+    click(qtbot, grid, 6)  # an outside photo remains selected when the month changes
+    grid.verticalScrollBar().setValue(0)
+    qtbot.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=month)
+    assert grid.selected_indexes() == [0, 1, 2, 3, 4, 6]
+    qtbot.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=day)
+    assert grid.selected_indexes() == [3, 4, 6]
+    qtbot.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=month)
+    qtbot.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=month)
+    assert grid.selected_indexes() == [6]
+
+
+def test_sticky_month_check_selects_photos_above_and_below_the_viewport(qtbot, grid):
+    grid.set_data_source(ListSource([((2020, 2, 1), 48), ((2020, 1, 31), 20)]))
+    grid.verticalScrollBar().setValue(MONTH_HEADER_HEIGHT + DAY_HEADER_HEIGHT + 10)
+    point = QPoint(PADDING + CHECK_SIZE // 2, MONTH_HEADER_HEIGHT // 2)
+    qtbot.mouseMove(grid.viewport(), point)
+    qtbot.mouseClick(grid.viewport(), Qt.MouseButton.LeftButton, pos=point)
+    assert grid.selected_indexes() == list(range(48))
+    qtbot.mouseClick(grid.viewport(), Qt.MouseButton.LeftButton, pos=point)
+    assert grid.selected_indexes() == [] and not grid.selection_mode
 
 
 def test_check_circle_starts_selection_mode(qtbot, grid):
@@ -245,7 +279,7 @@ def test_arrow_keys_move_and_extend(qtbot, grid):
     qtbot.keyClick(grid, Qt.Key.Key_Down, SHIFT)
     assert grid.selected_indexes() == list(range(1, below + 1))
     qtbot.keyClick(grid, Qt.Key.Key_End)
-    assert grid.current_index() == 39 and grid.selected_indexes() == []
+    assert grid.current_index() == 39 and grid.selected_indexes() == list(range(1, below + 1))
     # The last item is scrolled into view.
     assert grid.visual_rect(39).bottom() <= grid.viewport().height()
 

@@ -132,6 +132,11 @@ cancelled at any time, and carry on where they stopped.
 3. Browse. Double-click a photo to open it in a separate window. Use **Left** and **Right**
    to move between photos and **Esc** to close the preview.
 
+Use **Select all** in the selection bar or the Photos **More** menu to select the current
+view. To select a day or month, hover over its heading and click the check circle. Once you
+have multiple photos selected, click any thumbnail to toggle it. Use **Clear selection** or
+Esc to start over.
+
 To remove items from the library, select them and choose **Move to trash…** from the grid's
 right-click menu or the selection bar's **More** menu. This moves every indexed copy out of its
 source and into `trash` in your Imagory data folder. For example, `IMG_1234.jpg` becomes
@@ -142,7 +147,8 @@ sources after restoring files and leaves any file already at the destination in 
 files without a saved source location, use **Open trash folder** to move them manually. Those
 files stay in Trash if selected alongside files with saved locations.
 
-To remove extra copies, turn on **Filter › Duplicates** and click **Select all duplicates**.
+To remove extra copies, turn on **Filter › Duplicates** and choose **Select all duplicates**
+from the Photos **More** menu.
 Imagory keeps one visible copy of each photo, preferring the primary copy when it is visible.
 **Move to trash** then moves the selected files and keeps the photo in your library.
 
