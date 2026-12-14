@@ -8,6 +8,8 @@ from datetime import date, timedelta
 from itertools import starmap
 from typing import NamedTuple
 
+from imagory.media import VIDEO_FORMAT
+
 
 class GridPhoto(NamedTuple):
     # A NamedTuple, not a dataclass: building 100,000 of them must stay fast.
@@ -150,6 +152,7 @@ class PhotoFilter:
     missing: bool = False  # show only photos whose files are all missing
     album_id: int | None = None  # only photos in this album
     person_ids: frozenset[int] = frozenset()  # only photos with every one of these people
+    videos_only: bool = False
 
     @property
     def is_empty(self) -> bool:
@@ -246,6 +249,10 @@ def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
             "EXISTS (SELECT 1 FROM photo_people pq WHERE pq.person_id = ? AND pq.photo_id = p.id)"
         )
         params.append(person_id)
+    if f.videos_only:
+        where.append("p.format = ?")
+        params.append(VIDEO_FORMAT)
+
     # With EXISTS in the WHERE clause the planner stops using the date index and sorts
     # everything; ``ordered`` pins it so a LIMIT stops early (counts do better without it).
     index = " INDEXED BY idx_photos_taken_at_local" if ordered else ""

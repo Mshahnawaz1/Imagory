@@ -1,7 +1,7 @@
 """Generating and locating cached thumbnails, and the single-pass worker job.
 
 Thumbnails are disposable: any of them can be deleted and is regenerated on demand.
-Worker code here must not import Qt or touch the database.
+Only video processing needs Qt. Workers never touch the database.
 """
 
 from __future__ import annotations
@@ -11,24 +11,28 @@ import io
 import logging
 import os
 import shutil
-import threading
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from threading import get_ident
 
 from PIL import Image, ImageOps
 
 from imagory import dates, metadata, paths
 from imagory.faces.crops import CROP_QUALITY, CROP_SIZE, crop_rect, crop_relative_path
+from imagory.media import VIDEO_EXTENSIONS, VIDEO_FORMAT
 
 log = logging.getLogger(__name__)
 
 THUMB_SIZE = 320
 THUMB_QUALITY = 85
+VIDEO_THUMB_SIZE = 384
+VIDEO_THUMB_QUALITY = 88
 # Version of the cache layout below; a different stored value means the cache is cleared.
 LAYOUT_VERSION = "3"  # 3: keyed by content hash, shared across sources
 HASH_BYTES = 16
+HASH_CHUNK = 1024 * 1024
 # Large panoramas are legitimate photos; keep a limit against decompression bombs.
 Image.MAX_IMAGE_PIXELS = 300_000_000
 
@@ -62,9 +66,23 @@ def hash_bytes(data: bytes) -> str:
     return hashlib.blake2b(data, digest_size=HASH_BYTES).hexdigest()
 
 
+def hash_file(path: str | Path) -> str:
+    """Compute the same content hash in chunks so large videos stay out of memory."""
+    hasher = hashlib.blake2b(digest_size=HASH_BYTES)
+    with open(path, "rb") as fh:
+        while chunk := fh.read(HASH_CHUNK):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
 def thumb_path(thumbs_root: Path, content_hash: str) -> Path:
     """``thumbs/ab/cd/<hash>.jpg``, shared by every file of a photo in every source."""
     return thumbs_root / content_hash[0:2] / content_hash[2:4] / f"{content_hash}.jpg"
+
+
+def video_thumb_path(thumbs_root: Path, content_hash: str) -> Path:
+    """A slightly larger, higher quality poster for a video."""
+    return thumbs_root / content_hash[0:2] / content_hash[2:4] / f"{content_hash}.video.jpg"
 
 
 def clear_thumbs(thumbs_root: Path) -> None:
@@ -80,6 +98,7 @@ def remove_thumbnails(thumbs_root: Path, hashes: Iterable[str]) -> None:
     for content_hash in hashes:
         try:
             thumb_path(thumbs_root, content_hash).unlink(missing_ok=True)
+            video_thumb_path(thumbs_root, content_hash).unlink(missing_ok=True)
         except OSError as exc:
             log.warning("Could not delete thumbnail %s: %s", content_hash, exc)
 
@@ -104,17 +123,22 @@ def fit_within(size: tuple[int, int], max_w: int, max_h: int) -> tuple[int, int]
     return max(1, round(width * scale)), max(1, round(height * scale))
 
 
-def make_thumbnail(img: Image.Image, dest: Path) -> None:
-    """Write a 320 px JPEG thumbnail of ``img`` with EXIF orientation applied.
+def make_thumbnail(
+    img: Image.Image,
+    dest: Path,
+    size: int = THUMB_SIZE,
+    quality: int = THUMB_QUALITY,
+) -> None:
+    """Write a bounded JPEG thumbnail of ``img`` with EXIF orientation applied.
 
     The file is written atomically, so a reader never sees a half-written thumbnail.
     """
     if img.format == "JPEG":
         # Decode at reduced size; several times faster for large JPEGs.
-        img.draft("RGB", fit_within(img.size, THUMB_SIZE, THUMB_SIZE))
+        img.draft("RGB", fit_within(img.size, size, size))
     img = ImageOps.exif_transpose(img)
-    img.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.Resampling.LANCZOS, reducing_gap=3.0)
-    _write_jpeg(_to_rgb(img), dest, THUMB_QUALITY)
+    img.thumbnail((size, size), Image.Resampling.LANCZOS, reducing_gap=3.0)
+    _write_jpeg(_to_rgb(img), dest, quality)
 
 
 def ensure_face_crop(
@@ -152,7 +176,7 @@ def _write_jpeg(img: Image.Image, dest: Path, quality: int) -> None:
     """Save ``img`` as a JPEG atomically, so a reader never sees a half-written file."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     # Duplicate tiles can regenerate the same cached image on different threads.
-    tmp = dest.with_name(f"{dest.stem}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp = dest.with_name(f"{dest.stem}.{os.getpid()}.{get_ident()}.tmp")
     try:
         img.save(tmp, "JPEG", quality=quality)
         _replace(tmp, dest)
@@ -192,8 +216,8 @@ class FileResult:
     width: int = 0
     height: int = 0
     format: str = ""
-    taken_at_local: str = ""
-    date_source: str = ""
+    taken_at_local: str | None = None
+    date_source: str | None = None
     error: str | None = None
     content_hash: str = ""
     taken_at_utc: str | None = None
@@ -204,18 +228,44 @@ class FileResult:
     camera: metadata.CameraInfo = metadata.CameraInfo()  # EXIF camera, lens and exposure
 
 
+def _process_video(path: Path, job: FileJob, source_type: str) -> FileResult:
+    from imagory.video import read_video
+
+    video = read_video(path)
+    content_hash = hash_file(path)
+    date = dates.resolve_video_date(
+        source_type,
+        mtime_ns=job.modified_time,
+        takeout_timestamp=job.takeout_timestamp,
+        filename=path.name,
+    )
+    return FileResult(
+        job.relative_path,
+        job.size,
+        job.modified_time,
+        width=video.width or 0,
+        height=video.height or 0,
+        format=VIDEO_FORMAT,
+        taken_at_local=date.taken_at_local if date is not None else None,
+        date_source=date.date_source if date is not None else None,
+        content_hash=content_hash,
+        taken_at_utc=date.taken_at_utc if date is not None else None,
+    )
+
+
 def process_file(
     source_root: str, thumbs_root: str, job: FileJob, source_type: str = "plain"
 ) -> FileResult:
-    """Hash the file, read its metadata and best date, and write its thumbnail (unless
-    a copy with the same contents already has one), all from a single read of the file.
+    """Hash the file, read its metadata and best date, and cache its thumbnail.
 
-    Never raises for a bad image: the error is returned in the result instead.
+    Never raises for bad media: the error is returned in the result instead.
     The source file is only ever opened for reading.
     """
-    register_heif()
-    path = os.path.join(source_root, *job.relative_path.split("/"))
+    path = Path(source_root).joinpath(*job.relative_path.split("/"))
     try:
+        if path.suffix.lower() in VIDEO_EXTENSIONS:
+            return _process_video(path, job, source_type)
+        register_heif()
         with open(path, "rb") as fh:
             data = fh.read()
         content_hash = hash_bytes(data)
@@ -235,7 +285,7 @@ def process_file(
             exif_offset=offset,
             filename=job.relative_path.rsplit("/", 1)[-1],
         )
-    except Exception as exc:  # one bad image must never stop a scan
+    except Exception as exc:  # one bad file must never stop a scan
         return FileResult(
             job.relative_path, job.size, job.modified_time, error=f"{type(exc).__name__}: {exc}"
         )
@@ -265,6 +315,17 @@ def process_batch(
     return [process_file(source_root, thumbs_root, job, source_type) for job in jobs]
 
 
+def write_video_thumbnail(src: Path, dest: Path) -> bool:
+    """Generate a bounded poster. The caller owns scheduling and process isolation."""
+    from imagory.video import read_video
+
+    video = read_video(src, (VIDEO_THUMB_SIZE, VIDEO_THUMB_SIZE))
+    if video.image is None:
+        return False
+    make_thumbnail(video.image, dest, VIDEO_THUMB_SIZE, VIDEO_THUMB_QUALITY)
+    return True
+
+
 def ensure_thumbnail(
     source_root: Path, thumbs_root: Path, relative_path: str, content_hash: str | None
 ) -> Path | None:
@@ -274,13 +335,16 @@ def ensure_thumbnail(
     ``content_hash`` None (a row stored without a hash): the file is read and hashed to
     find (or write) its thumbnail. The source file is only ever opened for reading.
     """
-    if content_hash is not None:
-        dest = thumb_path(thumbs_root, content_hash)
-        if dest.exists():
-            return dest
-    register_heif()
     src = source_root.joinpath(*relative_path.split("/"))
     try:
+        if src.suffix.lower() in VIDEO_EXTENSIONS:
+            dest = video_thumb_path(thumbs_root, content_hash or hash_file(src))
+            return dest if dest.exists() or write_video_thumbnail(src, dest) else None
+        if content_hash is not None:
+            dest = thumb_path(thumbs_root, content_hash)
+            if dest.exists():
+                return dest
+        register_heif()
         with open(src, "rb") as fh:
             data = fh.read()
         dest = thumb_path(thumbs_root, content_hash or hash_bytes(data))

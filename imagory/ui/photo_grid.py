@@ -113,6 +113,10 @@ class ThumbnailProvider(QObject):
     def thumbnail(self, index: int, item: object) -> QPixmap | None:
         return None
 
+    def is_video(self, item: object) -> bool:
+        """Whether a tile has video playback in the preview."""
+        return False
+
     def cancel_pending(self) -> None:
         """Drop queued loads; called when the visible area scrolls away."""
 
@@ -124,7 +128,7 @@ class ThumbnailProvider(QObject):
 
 
 class _LoadSignals(QObject):
-    loaded = Signal(int, int, object, QImage)  # generation, index, key, image
+    loaded = Signal(int, int, object, object)  # generation, index, key, result
 
 
 class _LoadTask(QRunnable):
@@ -155,11 +159,12 @@ class PooledThumbnailProvider(ThumbnailProvider):
 
     def __init__(
         self,
-        load: Callable[[object], QImage],
+        load: Callable[[object], object],
         key: Callable[[object], Hashable],
         *,
         device_pixel_ratio: float = 1.0,
         cache_items: int = CACHE_ITEMS,
+        cache_bytes: int | None = None,
         threads: int = 2,
         parent: QObject | None = None,
     ) -> None:
@@ -168,6 +173,8 @@ class PooledThumbnailProvider(ThumbnailProvider):
         self._key = key
         self.device_pixel_ratio = device_pixel_ratio
         self.cache_items = cache_items
+        self.cache_bytes = cache_bytes
+        self._cached_bytes = 0
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(threads)  # more threads add GIL contention with the UI
         self._cache: OrderedDict[Hashable, QPixmap] = OrderedDict()
@@ -188,11 +195,12 @@ class PooledThumbnailProvider(ThumbnailProvider):
         if key in self._failed:
             return self._broken
         if key not in self._pending:
-            self._pending.add(key)
-            self._pool.start(
-                _LoadTask(self._signals, self._generation, index, key, item, self._load)
-            )
+            self._queue_load(index, key, item, self._load)
         return None
+
+    def _queue_load(self, index, key, item, load) -> None:
+        self._pending.add(key)
+        self._pool.start(_LoadTask(self._signals, self._generation, index, key, item, load))
 
     def cancel_pending(self) -> None:
         self._pool.clear()
@@ -209,6 +217,7 @@ class PooledThumbnailProvider(ThumbnailProvider):
         self._generation += 1
         self._pool.clear()
         self._cache.clear()
+        self._cached_bytes = 0
         self._failed.clear()
         self._pending.clear()
 
@@ -224,10 +233,21 @@ class PooledThumbnailProvider(ThumbnailProvider):
         else:
             pix = QPixmap.fromImage(image)
             pix.setDevicePixelRatio(self.device_pixel_ratio)
+            previous = self._cache.pop(key, None)
+            if previous is not None:
+                self._cached_bytes -= _pixmap_bytes(previous)
             self._cache[key] = pix
-            while len(self._cache) > self.cache_items:
-                self._cache.popitem(last=False)
+            self._cached_bytes += _pixmap_bytes(pix)
+            while len(self._cache) > self.cache_items or (
+                self.cache_bytes is not None and self._cached_bytes > self.cache_bytes
+            ):
+                _, removed = self._cache.popitem(last=False)
+                self._cached_bytes -= _pixmap_bytes(removed)
         self.ready.emit(index)
+
+
+def _pixmap_bytes(pixmap: QPixmap) -> int:
+    return pixmap.width() * pixmap.height() * pixmap.depth() // 8
 
 
 def _colour(hex_colour: str, alpha: float = 1.0) -> QColor:
@@ -775,8 +795,11 @@ class PhotoGrid(QAbstractScrollArea):
         for index, r in cells:
             rect = QRectF(r.x + dx, r.y - dy, r.width, r.height)
             pix = None
+            is_video = False
             if provider is not None and source is not None:
-                pix = provider.thumbnail(index, source.item(index))
+                item = source.item(index)
+                pix = provider.thumbnail(index, item)
+                is_video = provider.is_video(item)
             path = QPainterPath()
             path.addRoundedRect(rect, CORNER_RADIUS, CORNER_RADIUS)
             opacity = 1.0
@@ -791,6 +814,8 @@ class PhotoGrid(QAbstractScrollArea):
                 painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
                 painter.drawPixmap(rect, pix, _cover(pix, rect))
                 painter.restore()
+            if is_video:
+                _paint_play_badge(painter, rect, t, placeholder=pix is None)
             is_selected = selected[index]
             if is_selected:
                 painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -1130,6 +1155,25 @@ class PhotoGrid(QAbstractScrollArea):
 def _check_rect(cell: QRectF | QRect) -> QRectF:
     """Where a photo's ◯ goes: its top-left corner."""
     return QRectF(cell.x() + CHECK_INSET, cell.y() + CHECK_INSET, CHECK_SIZE, CHECK_SIZE)
+
+
+def _paint_play_badge(
+    painter: QPainter, tile: QRectF, t: theme.Tokens, *, placeholder: bool
+) -> None:
+    badge = QRectF(tile.left() + 8, tile.bottom() - 32, 30, 24)
+    if placeholder:
+        badge.moveCenter(tile.center())
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(_colour(t.photo_overlay, 0.88))
+    painter.drawRoundedRect(badge, 6, 6)
+    x, y = badge.center().x(), badge.center().y()
+    triangle = QPainterPath(QPointF(x - 3, y - 5))
+    triangle.lineTo(x + 5, y)
+    triangle.lineTo(x - 3, y + 5)
+    triangle.closeSubpath()
+    painter.fillPath(triangle, QColor(t.photo_overlay_text))
+    painter.restore()
 
 
 def _cover(pix: QPixmap, target: QRectF) -> QRectF:

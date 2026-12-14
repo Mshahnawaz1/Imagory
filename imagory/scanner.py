@@ -14,13 +14,15 @@ import os
 import sqlite3
 import threading
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
+from time import monotonic
 from typing import TYPE_CHECKING
 
 from imagory import db, paths
+from imagory.media import GALLERY_EXTENSIONS, VIDEO_EXTENSIONS
 from imagory.thumbs import FileJob, FileResult, fold_path, process_batch
 
 if TYPE_CHECKING:
@@ -28,10 +30,11 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-SUPPORTED_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".gif", ".heic", ".heif"})
 SKIPPED_DIR_NAMES = frozenset({"system volume information"})
 COMMIT_BATCH = 200
 WORKER_BATCH = 16
+VIDEO_SCAN_UPDATE_INTERVAL = 0.5
+VIDEO_PROBE_WORKERS = 2
 
 
 # --- walk -------------------------------------------------------------------------------
@@ -52,6 +55,7 @@ class WalkResult:
     # Folder (relative, "" for the root) -> JSON file names in it. Filled only when the
     # caller asks for it (Takeout sources need the sidecar names).
     json_names: dict[str, list[str]] = field(default_factory=dict)
+    found_by_ext: Counter[str] = field(default_factory=Counter)
 
 
 def is_skipped_dir(name: str) -> bool:
@@ -74,8 +78,9 @@ def walk_source(
     *,
     skip_dir: Callable[[str], bool] | None = None,
     collect_json: bool = False,
+    extensions: Collection[str] = GALLERY_EXTENSIONS,
 ) -> WalkResult:
-    """List supported image files under ``root`` without opening any of them.
+    """List supported media under ``root`` without opening any of the files.
 
     Symlinks and junctions are never followed, hidden and system folders are skipped,
     and ``exclude`` (the library folder) is skipped if it lies inside the source.
@@ -121,7 +126,7 @@ def walk_source(
                 ext = extension_of(entry.name)
                 if collect_json and ext == ".json":
                     result.json_names.setdefault(rel_dir, []).append(entry.name)
-                if ext not in SUPPORTED_EXTENSIONS:
+                if ext not in extensions:
                     result.skipped_by_ext[ext] += 1
                     continue
                 st = entry.stat(follow_symlinks=False)
@@ -129,6 +134,7 @@ def walk_source(
                 log.warning("Cannot stat %s: %s", entry.path, exc)
                 continue
             result.files.append(WalkedFile(rel, st.st_size, st.st_mtime_ns))
+            result.found_by_ext[ext] += 1
         # Reverse so folders are visited in on-disk order when popped from the stack.
         stack.extend(reversed(subdirs))
     return result
@@ -289,6 +295,7 @@ class Scanner:
         progress: ProgressCallback | None = None,
         cancel_event: threading.Event | None = None,
         on_added: AddedCallback | None = None,
+        extensions: Collection[str] = GALLERY_EXTENSIONS,
     ) -> None:
         self.conn = conn
         self.source = source
@@ -300,6 +307,7 @@ class Scanner:
         self._progress = progress or (lambda p: None)
         self._cancel = cancel_event or threading.Event()
         self._on_added = on_added
+        self._extensions = extensions
         # Takeout: image path -> sidecar path (both relative to the source), and the
         # sidecars read for files being processed (location is applied when storing).
         self._sidecar_of: dict[str, str] = {}
@@ -358,8 +366,10 @@ class Scanner:
             lambda: self.cancelled,
             skip_dir=takeout.is_trash_dir if is_takeout else None,
             collect_json=is_takeout,
+            extensions=self._extensions,
         )
         counts.found = len(walk.files)
+        counts.found_by_ext = dict(walk.found_by_ext)
         counts.skipped_by_ext = dict(sorted(walk.skipped_by_ext.items()))
         if not walk.complete:
             return "cancelled"
@@ -425,7 +435,7 @@ class Scanner:
         log.info("Cleaned source %d: metadata refreshed for %d files", self.source.id, len(targets))
 
     def _match_sidecars(self, root: Path, walk: WalkResult) -> None:
-        """Match every image of a Takeout source to its sidecar, folder by folder, and log the
+        """Match each media file in a Takeout source to its sidecar, folder by folder, and log the
         matching report (PRD §8.3). Only names are used here; titles are read on demand."""
         from imagory import takeout
 
@@ -440,7 +450,7 @@ class Scanner:
                 return
             folder = root.joinpath(*rel_dir.split("/")) if rel_dir else root
             names = by_dir.get(rel_dir, []) + walk.json_names.get(rel_dir, [])
-            result = takeout.match_folder(folder, names)
+            result = takeout.match_folder(folder, names, extensions=self._extensions)
             report.add(rel_dir, result)
             prefix = f"{rel_dir}/" if rel_dir else ""
             for image, sidecar in result.matches.items():
@@ -489,7 +499,7 @@ class Scanner:
             for res in pending:
                 if res.error:
                     counts.errors += 1
-                    log.warning("Unreadable image %s: %s", res.relative_path, res.error)
+                    log.warning("Unreadable file %s: %s", res.relative_path, res.error)
             for outcome, fid in outcomes:
                 if outcome == "added":
                     counts.added += 1
@@ -508,36 +518,55 @@ class Scanner:
                 if rows:
                     self._on_added(rows)
 
-        batches = self._batches([f for _, f in jobs])
-        max_in_flight = self.workers * 2
+        photos, videos = [], []
+        for _, file in jobs:
+            (videos if extension_of(file.relative_path) in VIDEO_EXTENSIONS else photos).append(
+                file
+            )
+        video_workers = min(self.workers, VIDEO_PROBE_WORKERS)
+        batches = (
+            (True, ([self._make_job(file)] for file in videos), video_workers),
+            (False, self._batches(photos), self.workers * 2),
+        )
+        publish_during_video_scan = self._on_added is not None and bool(videos)
+        next_update = 0.0
         context = multiprocessing.get_context("spawn")
-        with ProcessPoolExecutor(max_workers=self.workers, mp_context=context) as pool:
-            in_flight: set[Future[list[FileResult]]] = set()
+        with ProcessPoolExecutor(
+            max_workers=self.workers if photos else video_workers, mp_context=context
+        ) as pool:
+            in_flight: dict[Future[list[FileResult]], bool] = {}
             root = str(self.source.root_path)
             thumbs_root = str(self.thumbs_root)
             # A cleaned source's dates come from its output database, applied when storing;
             # workers compute the plain-folder date as the fallback (PRD §8.10).
             source_type = "plain" if self.source.type == "cleaned" else self.source.type
-            exhausted = False
             try:
                 while True:
-                    while not exhausted and not self.cancelled and len(in_flight) < max_in_flight:
-                        batch = next(batches, None)
-                        if batch is None:
-                            exhausted = True
-                            break
-                        in_flight.add(
-                            pool.submit(process_batch, root, thumbs_root, batch, source_type)
-                        )
+                    for is_video, queue, limit in batches:
+                        active = sum(kind == is_video for kind in in_flight.values())
+                        while not self.cancelled and active < limit:
+                            batch = next(queue, None)
+                            if batch is None:
+                                break
+                            future = pool.submit(
+                                process_batch, root, thumbs_root, batch, source_type
+                            )
+                            in_flight[future] = is_video
+                            active += 1
                     if not in_flight:
                         break
-                    done, in_flight = wait(in_flight, return_when=FIRST_COMPLETED)
+                    done, _ = wait(in_flight, return_when=FIRST_COMPLETED)
                     for fut in done:
+                        del in_flight[fut]
                         results = fut.result()
                         pending.extend(results)
                         processed += len(results)
-                    if len(pending) >= self.commit_batch:
+                    now = monotonic()
+                    if len(pending) >= self.commit_batch or (
+                        publish_during_video_scan and now >= next_update
+                    ):
                         flush()
+                        next_update = now + VIDEO_SCAN_UPDATE_INTERVAL
                     self._progress(Progress("processing", found, processed, total))
             finally:
                 # Whatever finished is kept, even if the scan stops on an unexpected error.
@@ -609,5 +638,11 @@ class Scanner:
         return outcome, stored
 
     def _batches(self, files: list[WalkedFile]) -> Iterator[list[FileJob]]:
-        for start in range(0, len(files), self.worker_batch):
-            yield [self._make_job(f) for f in files[start : start + self.worker_batch]]
+        batch: list[FileJob] = []
+        for file in files:
+            if len(batch) >= self.worker_batch:
+                yield batch
+                batch = []
+            batch.append(self._make_job(file))
+        if batch:
+            yield batch

@@ -11,11 +11,10 @@ from imagory import __version__
 ONEFILE = True
 NAME = f"Imagory-{__version__}"
 
-# Qt modules Imagory never uses. QtNetwork is excluded on purpose: the app is offline.
+# Qt modules Imagory never uses. QtMultimedia needs the QtNetwork binding even for local files.
 QT_EXCLUDES = [
     f"PySide6.{name}"
     for name in (
-        "QtNetwork",
         "QtQml",
         "QtQuick",
         "QtQuickWidgets",
@@ -34,8 +33,6 @@ QT_EXCLUDES = [
         "QtDesigner",
         "QtHelp",
         "QtUiTools",
-        "QtMultimedia",
-        "QtMultimediaWidgets",
         "QtNetworkAuth",
         "QtWebSockets",
         "QtBluetooth",

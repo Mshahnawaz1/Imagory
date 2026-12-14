@@ -13,14 +13,15 @@ import logging
 import os
 import re
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
 from imagory.dates import to_utc_iso
+from imagory.media import CLEANUP_IMAGE_EXTENSIONS, GALLERY_EXTENSIONS
 from imagory.metadata import valid_location
-from imagory.scanner import SUPPORTED_EXTENSIONS, extension_of, is_skipped_dir
+from imagory.scanner import extension_of, is_skipped_dir
 
 log = logging.getLogger(__name__)
 
@@ -237,7 +238,7 @@ def match_directory(
     """
     all_names = list(names)
     if is_media is None:
-        images = sorted(n for n in all_names if extension_of(n) in SUPPORTED_EXTENSIONS)
+        images = sorted(n for n in all_names if extension_of(n) in CLEANUP_IMAGE_EXTENSIONS)
     else:
         images = sorted(n for n in all_names if is_media(n))
     index = _SidecarIndex(n for n in all_names if n.casefold().endswith(SIDECAR_SUFFIX))
@@ -461,10 +462,19 @@ def read_title(path: Path | str) -> str | None:
     return sidecar.title if sidecar else None
 
 
-def match_folder(folder: Path | str, names: Iterable[str]) -> DirectoryMatch:
+def match_folder(
+    folder: Path | str,
+    names: Iterable[str],
+    *,
+    extensions: Collection[str] = CLEANUP_IMAGE_EXTENSIONS,
+) -> DirectoryMatch:
     """``match_directory`` for a real folder: sidecar titles are read (read-only) on demand."""
     base = Path(folder)
-    return match_directory(names, lambda json_name: read_title(base / json_name))
+    return match_directory(
+        names,
+        lambda json_name: read_title(base / json_name),
+        lambda n: extension_of(n) in extensions,
+    )
 
 
 # --- matching report ----------------------------------------------------------------------
@@ -510,7 +520,7 @@ def detect_source_type(root: Path | str) -> Detection:
     """Guess whether ``root`` is a Google Takeout export (PRD §8.1).
 
     Takeout if the folder or a direct child is named "Google Photos" (or a localized name),
-    or if JSON sidecars sit next to at least half of a bounded sample of its images.
+    or if JSON sidecars sit next to at least half of a bounded sample of its media files.
     """
     root = Path(root)
     if is_google_photos_name(root.name):
@@ -550,7 +560,7 @@ def _sample_sidecars(root: Path) -> tuple[int, int]:
                             queue.append(entry.path)
                     elif entry.name.casefold().endswith(".json"):
                         json_names.append(entry.name)
-                    elif extension_of(entry.name) in SUPPORTED_EXTENSIONS:
+                    elif extension_of(entry.name) in GALLERY_EXTENSIONS:
                         image_names.append(entry.name)
         except OSError as exc:
             log.warning("Cannot read %s for type detection: %s", path, exc)

@@ -1,14 +1,16 @@
 """The filter bar in the main window: filtered grid, counts, and scan rows (PRD §8.7)."""
 
 import os
+from dataclasses import replace
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QMessageBox, QPushButton, QToolButton  # noqa: E402
 
 from imagory import db, paths  # noqa: E402
+from imagory.media import VIDEO_FORMAT  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.grid import photo_matches, view_queries  # noqa: E402
 from imagory.ui.grid_layout import month_label  # noqa: E402
@@ -167,3 +169,62 @@ def test_filter_button_counts_active_filters(qtbot, photos_dir):
     assert button.text() == "Filter (2)"
     window.filter_bar.clear()
     assert button.text() == "Filter"
+
+
+def test_videos_filter_updates_grid_count_and_chip(qtbot, tmp_path):
+    root = paths.ensure_library_dir()
+    conn = db.open_database(paths.db_path(root))
+    source = db.create_source(conn, str(tmp_path), "Media")
+    for name, fmt in (
+        ("clip.mp4", VIDEO_FORMAT),
+        ("animation.webp", "WEBP"),
+        ("still.jpg", "JPEG"),
+    ):
+        record = db.FileRecord(
+            name, 1, 0, 4, 3, fmt, "2020-01-05T10:00:00", "filename", content_hash=fmt
+        )
+        db.insert_file(conn, source.id, record, db.utc_now())
+        if fmt in (VIDEO_FORMAT, "JPEG"):
+            backup = replace(record, relative_path=f"backup-{name}")
+            db.insert_file(conn, source.id, backup, db.utc_now())
+
+    window = mw.MainWindow(root, conn)
+    qtbot.addWidget(window)
+    window.show()
+    wait_loaded(qtbot, window)
+    form = window.header.filter_button.menu().actions()[0].defaultWidget()
+    dropdown = form.findChild(QToolButton, "filter-show-only")
+    assert dropdown.text() == "All items"
+    videos, duplicates, _ = dropdown.menu().actions()
+    videos.trigger()
+    wait_loaded(qtbot, window)
+    assert [item.relative_path for item in window.photos] == ["clip.mp4"]
+    assert window.header.count.text() == "1 video"
+    assert window.header.filter_button.text() == "Filter (1)"
+    assert dropdown.text() == "Videos"
+    assert photo_matches(window.current_filter(), window.photos[0])
+    assert not photo_matches(window.current_filter(), photo("still.jpg", None))
+    duplicates.trigger()
+    wait_loaded(qtbot, window)
+    assert dropdown.text() == "Videos, Duplicates"
+    assert window.current_filter() == db.PhotoFilter(videos_only=True, has_duplicates=True)
+    assert {item.relative_path for item in window.photos} == {"clip.mp4", "backup-clip.mp4"}
+    assert window.header.count.text() == "2 copies"
+    window.filter_bar.set_filter(db.PhotoFilter(videos_only=True, text="animation"))
+    wait_loaded(qtbot, window)
+    assert window.photos == []
+    assert window.no_results.title.text() == "No videos match these filters"
+    window.filter_bar.set_filter(db.PhotoFilter(videos_only=True))
+
+    (chip,) = [
+        button
+        for button in window.filter_bar.findChildren(QPushButton)
+        if button.accessibleName() == "Remove filter: Videos"
+    ]
+    chip.click()
+    wait_loaded(qtbot, window)
+    assert not videos.isChecked()
+    assert dropdown.text() == "All items"
+    assert len(window.photos) == 3
+    window.close()
+    conn.close()

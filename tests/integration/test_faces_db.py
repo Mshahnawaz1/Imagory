@@ -10,6 +10,7 @@ import pytest
 
 from imagory import db
 from imagory.faces.protocol import DetectedItem, Face
+from imagory.media import VIDEO_FORMAT
 from tests.fs_snapshot import assert_unchanged, snapshot
 
 MODEL = "yunet-2023mar+sface-2021dec"
@@ -207,6 +208,23 @@ def test_duplicates_are_one_photo_and_use_the_primary_file(conn, tmp_path):
     db.mark_missing(conn, [x])
     [work] = db.face_work(conn, MODEL, 10)
     assert work.path == tmp_path / "two" / "y.jpg"
+
+
+def test_face_work_and_counts_exclude_videos(conn, tmp_path):
+    source = add_source(conn, tmp_path / "mixed")
+    videos = add_source(conn, tmp_path / "videos")
+    still = add_photo(conn, source, ("a.jpg", "ok"))
+    first_clip = add_photo(conn, source, ("b.mp4", "ok"))
+    second_clip = add_photo(conn, videos, ("c.mov", "ok"))
+    conn.execute(
+        "UPDATE photos SET format = ? WHERE id IN (?, ?)", (VIDEO_FORMAT, first_clip, second_clip)
+    )
+
+    assert work_ids(conn) == [still]
+    assert db.face_work(conn, MODEL, 100, source_id=videos) == []
+    assert db.face_counts(conn, MODEL) == db.FaceCounts(photos=1, done=0, errors=0, faces=0)
+    assert db.face_counts(conn, MODEL, videos) == db.FaceCounts(photos=0, done=0, errors=0, faces=0)
+    assert db.face_counts_by_source(conn, MODEL) == {source: db.face_counts(conn, MODEL)}
 
 
 def test_a_moved_file_keeps_its_faces(conn, tmp_path):

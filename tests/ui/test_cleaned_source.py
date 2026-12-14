@@ -24,6 +24,7 @@ from imagory.scanner import Scanner
 from tests.db_helpers import album_ids_of
 from tests.fs_snapshot import assert_unchanged, snapshot
 from tests.imaging import make_image
+from tests.video import make_video
 
 TS = datetime(2019, 7, 4, 10, 0, 0, tzinfo=UTC)
 LOCAL = "2019-07-04T12:00:00"
@@ -57,7 +58,7 @@ def _write(out: Path, item: Item) -> bytes:
     if item.data is not None:
         dest.write_bytes(item.data)
     elif item.video:
-        dest.write_bytes(b"\x00\x00\x00\x18ftypmp42" + bytes(item.color) * 50)
+        make_video(dest, color=item.color)
     else:
         make_image(dest, color=item.color, taken=item.exif)
     return dest.read_bytes()
@@ -192,11 +193,11 @@ def standard_items() -> list[Item]:
             albums={"Google Photos/Photos from 2018/IMG_2.jpg": "Trip"},
         ),
         Item(
-            "2019/07/clip.mp4",
-            ("Google Photos/Clips/clip.mp4",),
+            "2019/07/clip.avi",
+            ("Google Photos/Clips/clip.avi",),
             color=(9, 9, 9),
             video=True,
-            albums={"Google Photos/Clips/clip.mp4": "Clips"},
+            albums={"Google Photos/Clips/clip.avi": "Clips"},
         ),
     ]
 
@@ -256,7 +257,7 @@ def test_scan_carries_metadata_from_the_output_database(output, lib):
 
     source = sources.add_cleaned_source(conn, output, "Clean")
     summary = scan(conn, root, source)
-    assert (summary.status, summary.counts.added, summary.counts.errors) == ("completed", 5, 0)
+    assert (summary.status, summary.counts.added, summary.counts.errors) == ("completed", 6, 0)
     assert_unchanged(output, before)
     no_side_files(output)
 
@@ -281,6 +282,8 @@ def test_scan_carries_metadata_from_the_output_database(output, lib):
 
     exif_row = file_row(conn, source.id, "2018/03/IMG_2.jpg")
     assert tuple(exif_row[2:5]) == ("2018-03-01T10:00:00", None, "exif")
+    clip = file_row(conn, source.id, "2019/07/clip.avi")
+    assert tuple(clip[2:5]) == (LOCAL, UTC_ISO, "takeout_json")
 
     # Not in the output database: the plain-folder rules, mtime included.
     assert file_row(conn, source.id, "Later/exif.jpg")[4] == "exif"
@@ -309,7 +312,7 @@ def test_rescan_is_incremental_and_output_untouched(output, lib):
     scan(conn, root, source)
     before = snapshot(output)
     again = scan(conn, root, db.get_source(conn, source.id))
-    assert (again.counts.added, again.counts.unchanged, again.counts.missing) == (0, 3, 0)
+    assert (again.counts.added, again.counts.unchanged, again.counts.missing) == (0, 4, 0)
     assert_unchanged(output, before)
     no_side_files(output)
 
@@ -371,7 +374,7 @@ def test_relocated_output_keeps_its_metadata(output, lib, tmp_path):
 
     source = db.get_source(conn, source.id)
     summary = scan(conn, root, source)
-    assert (summary.counts.unchanged, summary.counts.missing) == (3, 0)
+    assert (summary.counts.unchanged, summary.counts.missing) == (4, 0)
     assert file_row(conn, source.id, "2019/07/IMG_1.jpg")[4] == "takeout_json"
     assert file_row(conn, source.id, "Unknown date/scan.jpg")[2] is None
     assert_unchanged(moved, before)
@@ -443,7 +446,7 @@ def test_second_run_rescans_cleanly(output, lib):
     )
     before = snapshot(output)
     summary = scan(conn, root, db.get_source(conn, source.id))
-    assert (summary.counts.added, summary.counts.unchanged, summary.counts.errors) == (1, 3, 0)
+    assert (summary.counts.added, summary.counts.unchanged, summary.counts.errors) == (1, 4, 0)
     assert (summary.counts.missing, summary.counts.updated) == (0, 0)
     assert_unchanged(output, before)
     no_side_files(output)
@@ -456,7 +459,7 @@ def test_second_run_rescans_cleanly(output, lib):
     imported = sources.import_run_albums(conn, paths.cleanup_db_path(output), None, source.id)
     names = sorted(a.name for a in imported)
     # Both runs imported together: one "Trip" holding the members of both runs.
-    assert names == ["Archive", "Trip"]
+    assert names == ["Archive", "Clips", "Trip"]
     trip = next(a for a in imported if a.name == "Trip")
     assert trip.photos == 3
     assert sources.import_run_albums(conn, paths.cleanup_db_path(output), run2, source.id) == []
@@ -495,8 +498,10 @@ def test_import_run_albums_clash_rule(output, lib):
     assert_unchanged(output, before)
     no_side_files(output)
     by_output = {a.output_name: a for a in imported}
-    # "Clips" holds only a video, which is not in the grid: not created.
-    assert set(by_output) == {"Trip", "Archive"}
+    assert set(by_output) == {"Trip", "Archive", "Clips"}
+    assert album_ids_of(conn, file_row(conn, source.id, "2019/07/clip.avi")[1]) == [
+        by_output["Clips"].album_id
+    ]
     assert by_output["Trip"].name == "Trip (Takeout 2)"
     assert by_output["Archive"].name == "Archive"
     trip_photos = {
@@ -690,7 +695,7 @@ def test_dialogs_show_cleaned_type_without_change_type(qtbot, output, lib, monke
     assert source.type == "cleaned"
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
     assert_unchanged(output, before)
-    assert len(window.photos) == 4
+    assert len(window.photos) == 5
 
     window.show_sources()
     cards = {c.source.label: c for c in window.sources_page.cards.values()}
@@ -823,7 +828,7 @@ def test_rescan_after_a_later_run_refreshes_unchanged_files(output, lib):
 
     before = snapshot(output)
     summary = scan(conn, root, db.get_source(conn, source.id))
-    assert (summary.counts.added, summary.counts.updated, summary.counts.unchanged) == (0, 0, 3)
+    assert (summary.counts.added, summary.counts.updated, summary.counts.unchanged) == (0, 0, 4)
     assert_unchanged(output, before)
     no_side_files(output)
     assert [p.name for p in db.people_for_photo(conn, img1[1])] == ["Ana", "Ben", "Dana"]

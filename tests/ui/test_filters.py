@@ -296,15 +296,15 @@ def test_bar_toggles_emit_at_once_and_flush_text(bar):
     assert len(seen) == 2
 
 
-def test_filter_popover_checkboxes_follow_programmatic_changes(bar):
+def test_filter_popover_actions_follow_programmatic_changes(bar):
     seen = collect(bar)
     bar.set_filter(PhotoFilter(has_duplicates=True, missing=True))
-    assert bar._duplicates_box.isChecked() and bar._missing_box.isChecked()
+    assert bar.duplicates_action.isChecked() and bar.missing_action.isChecked()
     assert seen == [PhotoFilter(has_duplicates=True, missing=True)]
 
     bar.clear()
-    assert not bar._duplicates_box.isChecked() and not bar._missing_box.isChecked()
-    bar._duplicates_box.click()
+    assert not bar.duplicates_action.isChecked() and not bar.missing_action.isChecked()
+    bar.duplicates_action.trigger()
     assert seen[-2:] == [PhotoFilter(), PhotoFilter(has_duplicates=True)]
 
 

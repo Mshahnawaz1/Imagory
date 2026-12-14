@@ -67,6 +67,7 @@ from imagory.cleanup.types import (
     PreviewCounts,
     Rename,
 )
+from imagory.media import CLEANUP_IMAGE_EXTENSIONS
 from imagory.scanner import Progress, Scanner, WalkedFile, default_workers
 from imagory.thumbs import fold_path
 
@@ -337,6 +338,7 @@ class CleanupPipeline:
             workers=self.workers,
             progress=on_progress,
             cancel_event=self._cancel,
+            extensions=CLEANUP_IMAGE_EXTENSIONS,
         )
         try:
             summary = self._scanner.run()

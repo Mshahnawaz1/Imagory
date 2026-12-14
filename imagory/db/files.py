@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Iterable
-from dataclasses import astuple, dataclass, fields
+from dataclasses import astuple, dataclass, field, fields
 from typing import NamedTuple
 
 from imagory.db.connection import transaction, utc_now
@@ -116,8 +116,8 @@ class FileRecord:
     width: int
     height: int
     format: str
-    taken_at_local: str
-    date_source: str
+    taken_at_local: str | None
+    date_source: str | None
     content_hash: str | None = None
     taken_at_utc: str | None = None
     exif_taken_at: str | None = None  # EXIF date inputs, kept so dates can be recomputed
@@ -384,6 +384,7 @@ class ScanCounts:
     errors: int = 0
     skipped_by_ext: dict[str, int] | None = None
     moved: int = 0  # new paths re-pointed to a missing row with the same hash (PRD §8.2)
+    found_by_ext: dict[str, int] = field(default_factory=dict)
 
 
 def start_scan_run(conn: sqlite3.Connection, source_id: int, started_at: str) -> int:

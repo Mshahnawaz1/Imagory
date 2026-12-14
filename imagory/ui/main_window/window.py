@@ -124,7 +124,9 @@ class MainWindow(QMainWindow):
         self.grid.customContextMenuRequested.connect(self._show_grid_menu)
         self.no_results = empty_state.no_results(lambda: self.filter_bar.clear())
         self.no_results.cover(self.grid.viewport())
-        self.viewer = PhotoViewer(self)
+        self.viewer = PhotoViewer(
+            self, thumbs_root=self.thumbs_root, posters=self.thumbnails.posters
+        )
         self._viewer_filter: db.PhotoFilter | None = None
         self.viewer.set_connection(self.conn)
         self.viewer.closed.connect(self._on_viewer_closed)
@@ -138,6 +140,7 @@ class MainWindow(QMainWindow):
             device_pixel_ratio=self.devicePixelRatioF(),
             icon_size=thumbs.THUMB_SIZE,
             cache_items=200,
+            posters=self.thumbnails.posters,
             parent=self,
         )
         self.people_page = PeoplePage(
@@ -542,16 +545,21 @@ class MainWindow(QMainWindow):
     def update_empty_text(self) -> None:
         """What the grid says while it has no photos. Filters that match nothing also get
         the Clear filters button."""
-        filtered = not self.filter_bar.filter().is_empty
+        filters = self.filter_bar.filter()
+        filtered = not filters.is_empty
+        no_results = (
+            "No videos match these filters" if filters.videos_only else empty_state.NO_RESULTS
+        )
         if self.scanning:
             text = "Looking for photos…"
         elif filtered:
-            text = empty_state.NO_RESULTS
+            text = no_results
         elif self.album is not None:
             text = "This album has no photos to show. Select photos and use Add to album."
         else:
             text = "No photos to show. Add photos to your folders, then use Rescan all."
         self.grid.set_empty_text(text)
+        self.no_results.title.setText(no_results)
         self.no_results.setVisible(filtered and not self.scanning and not self.grid.count())
 
     def show_photo_count(self) -> None:
@@ -571,7 +579,12 @@ class MainWindow(QMainWindow):
             return
         total = self.grid_source.count()
         f = self.current_filter()
-        singular, plural = ("copy", "copies") if f.has_duplicates else ("photo", "photos")
+        if f.has_duplicates:
+            singular, plural = "copy", "copies"
+        elif f.videos_only:
+            singular, plural = "video", "videos"
+        else:
+            singular, plural = "photo", "photos"
         text = f"{total:,} {singular if total == 1 else plural}"
         one_person = f.person_ids if len(f.person_ids) == 1 else frozenset()  # their page
         scope = db.PhotoFilter(
@@ -579,6 +592,7 @@ class MainWindow(QMainWindow):
             person_ids=one_person,
             has_duplicates=f.has_duplicates,
             missing=f.has_duplicates and f.missing,
+            videos_only=f.videos_only,
         )
         if f != scope:  # filtered within the page: "6 of 10 photos"
             text = f"{total:,} of {self._count_of(scope):,} {plural}"
@@ -936,8 +950,10 @@ class MainWindow(QMainWindow):
     def release_grid(self) -> None:
         """Let go of the photos on screen before a source's rows and thumbnails are removed."""
         self.viewer.close()  # the photo showing may belong to this source
+        self.viewer.close_playback()
         self.grid_source.clear()
         self.grid.set_data_source(self.grid_source)  # also drops queued thumbnail loads
+        self.thumbnails.posters.stop()
         self.thumbnails.wait()  # no thumbnail is written into the folder being removed
         self.people_thumbnails.wait()
 
@@ -991,6 +1007,8 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:
         self.closing = True
         self.viewer.close()
+        self.viewer.close_playback()
+        self.thumbnails.posters.stop()
         self.cleanup.stop()
         self.scan.stop()
         self.faces.stop()
