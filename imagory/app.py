@@ -67,9 +67,9 @@ def apply_interface_size(percent: int) -> None:
 
 
 def run(argv: list[str] | None = None) -> int:
-    from imagory.qt_logging import configure_ffmpeg_logging
+    from imagory.qt_logging import configure_multimedia_logging
 
-    configure_ffmpeg_logging()
+    configure_multimedia_logging()
 
     from PySide6.QtWidgets import QApplication, QMessageBox
 

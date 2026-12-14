@@ -10,9 +10,9 @@ from typing import TYPE_CHECKING
 
 from PIL import Image
 
-from imagory.qt_logging import configure_ffmpeg_logging, lower_ffmpeg_log_level
+from imagory.qt_logging import configure_multimedia_logging
 
-configure_ffmpeg_logging()
+configure_multimedia_logging()
 
 from PySide6.QtCore import QCoreApplication, QEventLoop, QSize, Qt, QTimer, QUrl  # noqa: E402
 from PySide6.QtGui import QImage, QTransform  # noqa: E402
@@ -41,9 +41,7 @@ class VideoPreview:
 def create_media_player(parent: QObject | None = None) -> QMediaPlayer:
     # The FFmpeg backend can open nested URLs from a local container. Keep them local too.
     os.environ["QT_FFMPEG_PROTOCOL_WHITELIST"] = "file"
-    player = QMediaPlayer(parent)
-    lower_ffmpeg_log_level()
-    return player
+    return QMediaPlayer(parent)
 
 
 def read_video(path: Path, max_size: tuple[int, int] | None = None) -> VideoPreview:
