@@ -133,7 +133,7 @@ class FilterBar(QWidget):
         self._person.setVisible(False)  # shown once there are people
         self._person.activated.connect(self._person_picked)
 
-        self.duplicates_action = QAction("Only photos with duplicates", self)
+        self.duplicates_action = QAction("Duplicates", self)
         self.duplicates_action.setStatusTip("Show the individual files for photos with duplicates")
         self.duplicates_action.setCheckable(True)
         self.duplicates_action.toggled.connect(self._on_changed)
@@ -403,7 +403,9 @@ class FilterBar(QWidget):
         grid.addWidget(QLabel("Show only"), 4, 0)
         extras = QHBoxLayout()
         extras.setSpacing(16)
-        self._duplicates_box = self._action_checkbox("Duplicates", self.duplicates_action)
+        self._duplicates_box = self._action_checkbox(
+            self.duplicates_action.text(), self.duplicates_action
+        )
         self._missing_box = self._action_checkbox("Missing", self.missing_action)
         extras.addWidget(self._duplicates_box)
         extras.addWidget(self._missing_box)
@@ -530,7 +532,9 @@ class FilterBar(QWidget):
                 )
             )
         if self.duplicates_action.isChecked():
-            chips.append(("Has duplicates", lambda: self.duplicates_action.setChecked(False)))
+            chips.append(
+                (self.duplicates_action.text(), lambda: self.duplicates_action.setChecked(False))
+            )
         if self.missing_action.isChecked():
             chips.append(("Missing", lambda: self.missing_action.setChecked(False)))
         return chips

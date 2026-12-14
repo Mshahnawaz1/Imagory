@@ -428,14 +428,18 @@ def test_calendar_of_unset_date_opens_on_start_day(bar, qtbot):
     assert bar.filter().date_from is None
 
 
-def test_chips_show_and_remove_active_filters(bar, qtbot):
+@pytest.mark.parametrize(
+    ("action_name", "label"), [("missing_action", "Missing"), ("duplicates_action", "Duplicates")]
+)
+def test_chips_show_and_remove_active_filters(bar, action_name, label):
     from PySide6.QtWidgets import QPushButton
 
     bar.set_shown(True)
     assert bar.isHidden()  # no filter, no chip row
-    bar.missing_action.setChecked(True)
+    action = getattr(bar, action_name)
+    action.setChecked(True)
     assert not bar.isHidden()
     chips = [b for b in bar.findChildren(QPushButton) if b.objectName() == "chip"]
-    assert [c.text() for c in chips] == ["Missing  ✕"]
+    assert [c.text() for c in chips] == [f"{label}  ✕"]
     chips[0].click()
-    assert not bar.missing_action.isChecked() and bar.isHidden()
+    assert not action.isChecked() and bar.isHidden()

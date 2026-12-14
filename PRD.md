@@ -247,7 +247,7 @@ Each file gets one best date and a `date_source` recording where it came from (`
 ### 8.7 Search and filters
 
 - **Text search** on filename, relative folder path, person names, and the caption (SQL `LIKE`, which is fast enough at this scale). Every word must match at least one of these.
-- **Filters:** date range, source, folder, album, people, "Has duplicates", and "Missing". Picking several people shows the photos with all of them (0.4.0).
+- **Filters:** date range, source, folder, album, people, "Duplicates", and "Missing". Picking several people shows the photos with all of them (0.4.0).
 - **Suggestions (0.4.0):** the search box suggests people (not hidden ones) and folders as you type; picking one replaces the text with that filter.
 - Filters combine with AND, and the grid and month headers update to the filtered set.
 - **Layout (0.4.0):** the search box and a Filter button sit in the page header. The Filter popover holds source, folder, person, date range, and a Show only row with Duplicates and Missing. A chip under the title lists each active filter with a ✕, with Clear, and the button shows how many are on.
@@ -471,7 +471,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Architecture | One database writer thread, worker processes for CPU work, commit per batch |
 | Walk order (2026-11-12) | Each folder's entries are sorted by name (casefold) during the walk. `os.scandir` order differs by filesystem (NTFS is sorted, ext4 is not), so where copies of one photo disagree (a person's name case, a caption) the first file seen won differently on Linux and Windows |
 | Photo identity | Content hash (BLAKE2b); albums reference photos |
-| Duplicates | Exact hash, hidden not deleted, "Has duplicates" filter |
+| Duplicates | Exact hash, hidden not deleted, "Duplicates" filter |
 | Primary file | First non-missing file by source added date, then first seen |
 | Missing files | Mark missing, keep rows, detect moves by hash, manual per-source removal |
 | Dates | Per-file best date with date_source; local wall-clock for sorting, UTC kept when known |
@@ -524,7 +524,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Albums during a scan | Album actions (create, rename, delete, add, remove) are disabled while a scan runs, so the scan thread stays the only database writer |
 | Albums | Names unique, case-insensitive, trimmed. `ON DELETE CASCADE` on both album_photos keys covers album, photo, and source deletion. Album counts exclude missing photos; memberships of missing photos are kept |
 | Search text | Words split on whitespace and AND-ed, each a case-insensitive `LIKE` on the relative path (filename and folders) of any of its files, with `%`, `_` and `\` escaped |
-| Filters | Source, folder and text must hold for one file; folder matches whole path segments; date range inclusive, excluding unknown dates when set; "Missing" shows only photos with no ok file; "Has duplicates" means more than one file row. Filtered queries pin the `taken_at_local` index, because SQLite otherwise sorts every row |
+| Filters | Source, folder and text must hold for one file; folder matches whole path segments; date range inclusive, excluding unknown dates when set; "Missing" shows only photos with no ok file; "Duplicates" means more than one file row. Filtered queries pin the `taken_at_local` index, because SQLite otherwise sorts every row |
 | Grid in the app | `PhotoGrid` with a database data source whose row and count queries are injected (plain, filtered, or album); total height known from month counts before all rows load; unloaded cells paint as placeholders. Month counts use index seeks (about 25 ms at 100,000), so the unfiltered grid uses them instead of the filtered query |
 | Scan rows in the grid | Inserted at their sorted positions keeping the selection, current photo and top visible photo; only photos that became visible in the batch are reported, so a new file of a photo never shows twice |
 | Date logic (V1) | Pure functions in `imagory/dates.py`; "now" and the computer's time zone are injectable for tests |
