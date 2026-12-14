@@ -50,7 +50,7 @@ each photo was actually taken.
   `IMG_20190131_235959`), then the file's modified time.
 - **Locations** from the photo's GPS data, shown in the photo's info panel, along with the
   camera, lens and exposure settings when the photo has them.
-- **Duplicates shown once:** the same photo in three backup folders appears a single time.
+- **Duplicates shown once by default:** use the **Duplicates** filter to review individual copies.
 - **Search and filter:** by file name, folder, person, or caption, with suggestions of
   people and folders as you type, and by date, source, folder, or several people at once.
 - **Moved a folder or plugged the drive into a new letter?** Point the source at its new place
@@ -138,6 +138,10 @@ source and into `trash` in your Imagory data folder. For example, `IMG_1234.jpg`
 `.trash-IMG_1234.jpg`. The files disappear from the library, including Albums and People views.
 To see them, choose **Trash** in the sidebar. Use **Open trash folder** to manage the files in
 your file manager.
+
+To remove extra copies, turn on **Filter › Duplicates** and click **Select all duplicates**.
+Imagory keeps one visible copy of each photo, preferring the primary copy when it is visible.
+**Move to trash** then moves the selected files and keeps the photo in your library.
 
 Leaving Google Photos? Download your export from
 [takeout.google.com](https://takeout.google.com), **extract the zip files** (Imagory doesn't

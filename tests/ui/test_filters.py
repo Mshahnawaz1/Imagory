@@ -178,7 +178,13 @@ def test_folder_filter_prefix_subfolders_nocase(conn, lib):
 
 def test_has_duplicates(conn, lib):
     f = PhotoFilter(has_duplicates=True)
-    assert pids(conn, f) == {lib["dup"], lib["partly_missing"]}
+    rows = db.filtered_grid_photos(conn, f)
+    assert [row.photo_id for row in rows] == [lib["dup"], lib["dup"]]
+    assert [row.relative_path for row in rows] == ["Trips/Beach/IMG_2.jpg", "Takeout/IMG_2.jpg"]
+    assert len({row.grid_key for row in rows}) == 2
+    assert paths(conn, PhotoFilter(has_duplicates=True, source_ids=frozenset({lib["s2"]}))) == [
+        "Takeout/IMG_2.jpg"
+    ]
     assert pids(conn, PhotoFilter(has_duplicates=True, missing=True)) == {lib["all_missing_dup"]}
 
 
@@ -290,6 +296,18 @@ def test_bar_toggles_emit_at_once_and_flush_text(bar):
     assert len(seen) == 2
 
 
+def test_filter_popover_checkboxes_follow_programmatic_changes(bar):
+    seen = collect(bar)
+    bar.set_filter(PhotoFilter(has_duplicates=True, missing=True))
+    assert bar._duplicates_box.isChecked() and bar._missing_box.isChecked()
+    assert seen == [PhotoFilter(has_duplicates=True, missing=True)]
+
+    bar.clear()
+    assert not bar._duplicates_box.isChecked() and not bar._missing_box.isChecked()
+    bar._duplicates_box.click()
+    assert seen[-2:] == [PhotoFilter(), PhotoFilter(has_duplicates=True)]
+
+
 def test_bar_dates(bar):
     from PySide6.QtCore import QDate
 
@@ -390,7 +408,7 @@ def test_real_scan_with_duplicates_and_missing(tmp_path):
     assert len(db.grid_photos(c)) == 2
     assert db.filtered_month_counts(c, PhotoFilter()) == [("2021-01", 1), ("2020-05", 1)]
     dup = db.filtered_grid_photos(c, PhotoFilter(has_duplicates=True))
-    assert [r.relative_path for r in dup] == ["Trip/x.jpg"]
+    assert [r.relative_path for r in dup] == ["Trip/x.jpg", "Copy/x.jpg"]
     gone = db.filtered_grid_photos(c, PhotoFilter(missing=True))
     assert [r.relative_path for r in gone] == ["gone.jpg"]
     assert count(c, PhotoFilter(folder=(sb.id, "copy"))) == 1

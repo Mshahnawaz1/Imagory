@@ -49,4 +49,4 @@ If you move a file to another folder inside the same source, Imagory recognises 
 
 ## Duplicates
 
-Identical files, with exactly the same contents, show **once** in the grid, even when they sit in different folders or sources. Imagory hides the extra copies and never deletes them. The viewer lists every place the photo was found. To see only photos that have copies, use **Filter › Only photos with duplicates**.
+Identical files show **once** in the grid by default. Use **Filter › Duplicates** to see each available copy. **Select all duplicates** selects the extra copies in view and keeps one per photo. Choose **Move to trash** to move the selected files to the trash folder and keep the photo in your library.

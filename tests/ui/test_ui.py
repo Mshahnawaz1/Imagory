@@ -2,6 +2,7 @@
 
 import os
 from datetime import UTC, datetime
+from shutil import copy2
 
 import pytest
 
@@ -13,7 +14,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from imagory import db, paths, thumbs  # noqa: E402
 from imagory.scanner import ScanSummary  # noqa: E402
-from imagory.ui import grid  # noqa: E402
+from imagory.ui import grid, info_panel  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.main_window import source_actions  # noqa: E402
 from imagory.ui.main_window import window as main_window  # noqa: E402
@@ -109,15 +110,94 @@ def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypat
     ]
 
     opened = []
+    monkeypatch.setattr(info_panel, "is_wsl", lambda: False)
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))
     page.open_button.click()
     assert opened == [str(folder)]
+
+    commands = []
+    windows_path = r"\\wsl.localhost\Ubuntu\Imagory data\trash"
+    monkeypatch.setattr(info_panel, "_wsl_windows_path", lambda _folder: windows_path)
+    monkeypatch.setattr(info_panel.subprocess, "Popen", commands.append)
+    page.open_button.click()
+    assert commands == [["explorer.exe", windows_path]]
+
     clip.unlink()
     qtbot.waitUntil(lambda: page.files.count() == 1)
     assert window.header.count.text() == "1 file"
 
     window.sidebar.rows["photos"].click()
     assert window.pages.currentIndex() == mw.PAGE_EMPTY and not page.open_button.isVisible()
+    window.close()
+    conn.close()
+
+
+def test_duplicate_copy_grid_selects_and_trashes_only_extra_files(
+    qtbot, photos, tmp_path, no_dialogs, monkeypatch
+):
+    window, conn = open_window(qtbot)
+    window.source_actions.add_source(photos)
+    wait_scan(qtbot, window)
+    copies = tmp_path / "copies"
+    copies.mkdir()
+    for name, original in (
+        ("new-backup.jpg", "new.jpg"),
+        ("new-extra.jpg", "new.jpg"),
+        ("old-backup.jpg", "old.jpg"),
+    ):
+        copy2(photos / original, copies / name)
+    window.source_actions.add_source(copies)
+    wait_scan(qtbot, window)
+    assert len(window.photos) == 3 and not window.select_duplicates_button.isVisible()
+
+    window.thumbnails.wait()
+    thumbs.clear_thumbs(window.thumbs_root)
+    window.grid_source.first_page = 2
+    copy_source = next(source for source in window.sources if source.root_path == str(copies))
+    window.filter_bar.set_filter(
+        db.PhotoFilter(has_duplicates=True, source_ids=frozenset({copy_source.id}))
+    )
+    qtbot.waitUntil(lambda: window.grid_source.complete)
+    window.select_duplicates_button.click()
+    assert [window.photos[i].relative_path for i in window.grid.selected_indexes()] == [
+        "new-extra.jpg"
+    ]
+
+    window.filter_bar.set_filter(db.PhotoFilter(has_duplicates=True))
+    qtbot.waitUntil(lambda: window.grid_source.complete)
+    assert window.header.count.text() == "5 copies"
+    assert [photo.relative_path for photo in window.photos] == [
+        "new.jpg",
+        "new-backup.jpg",
+        "new-extra.jpg",
+        "old.jpg",
+        "old-backup.jpg",
+    ]
+    qtbot.waitUntil(
+        lambda: all(window.thumbnails.cached(photo.grid_key) for photo in window.photos)
+    )
+    assert str(copies) in window.grid_source.tooltip(1)
+    window.open_viewer(1)
+    assert window.viewer._path == copies / "new-backup.jpg"
+    window.viewer.close()
+    assert window.grid.current_index() == 1
+
+    window.select_duplicates_button.click()
+    assert window.grid.selected_indexes() == [1, 2, 4]
+    asked = answer_destructive(monkeypatch, main_window)
+    window.trash_action.trigger()
+    qtbot.waitUntil(lambda: not window.trashing)
+    assert "Only the selected copies" in asked[0][1]
+    assert not window.photos and not list(copies.iterdir())
+    assert (photos / "new.jpg").exists() and (photos / "old.jpg").exists()
+    assert {path.name for path in paths.trash_dir(window.library_root).iterdir()} == {
+        ".trash-new-backup.jpg",
+        ".trash-new-extra.jpg",
+        ".trash-old-backup.jpg",
+    }
+    window.sidebar.rows["photos"].click()
+    qtbot.waitUntil(lambda: window.grid_source.complete)
+    assert len(window.photos) == 3
     window.close()
     conn.close()
 

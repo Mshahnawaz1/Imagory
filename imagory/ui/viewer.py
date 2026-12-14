@@ -660,7 +660,8 @@ class PhotoViewer(QWidget):
         if not self.info_panel.isHidden() and 0 <= self._row < len(self._photos):
             info = None
             if self._conn is not None:
-                info = db.photo_info(self._conn, self._photos[self._row].photo_id)
+                photo = self._photos[self._row]
+                info = db.photo_info(self._conn, photo.photo_id, photo.file_id)
             self.info_panel.set_info(info)
 
     @property
@@ -673,6 +674,9 @@ class PhotoViewer(QWidget):
 
     def current_photo_id(self) -> int | None:
         return self._photos[self._row].photo_id if 0 <= self._row < len(self._photos) else None
+
+    def current_grid_key(self) -> int | None:
+        return self._photos[self._row].grid_key if 0 <= self._row < len(self._photos) else None
 
     def rebind(self, photos: list[GridPhoto], row: int) -> None:
         """Point at a reloaded grid list, where the photo showing is now at ``row``."""

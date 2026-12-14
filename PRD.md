@@ -231,9 +231,10 @@ Each file gets one best date and a `date_source` recording where it came from (`
 ### 8.5 Duplicate detection (exact only)
 
 - Exact duplicates are files with the same BLAKE2b hash of the full file contents. **The photo's identity is its hash:** all files with the same hash belong to one photo.
-- Duplicates are **hidden, not deleted.** The grid shows one photo, and the viewer shows an "Also found in..." list of every file with its source and path.
+- The default grid shows one tile per photo. The viewer shows an "Also found in..." list of every file with its source and path.
 - **Primary file:** the first file that is not missing, ordered by source added date, then by first-seen date. If the primary file goes missing, the next file takes over automatically.
-- A **"Has duplicates"** filter shows only photos with more than one file.
+- **Filter › Duplicates** shows each available file of a photo with multiple available copies. Source, folder and search filters apply to the displayed copies. **Select all duplicates** selects the extra copies in view and leaves one per photo. It prefers the primary copy when visible.
+- **Move to trash** in the Duplicates view moves only selected copies. It skips a group unless another copy is still available at its indexed path. Album and People links stay with the photo.
 - Known limit: Takeout can rewrite metadata inside files, so the same original may appear with different hashes and not be detected. Near-duplicate detection is future work.
 
 ### 8.6 Browsing
@@ -311,7 +312,7 @@ Make a clean copy of an extracted Google Takeout folder: one file per unique pho
 
 ### 8.11 Move to trash
 
-- The grid context menu and selection bar offer **Move to trash** for selected items. Confirmation shows the destination and explains that every indexed copy moves out of its source.
+- The grid context menu and selection bar offer **Move to trash** for selected items. Confirmation shows the destination and explains which files move. In the Duplicates view it moves only selected copies. In other photo views it moves every indexed copy of the selected photo.
 - Imagory keeps the media in `<library>/trash/` with a `.trash-` prefix. Filename clashes get a numbered suffix. The user can permanently delete files from that folder manually.
 - **Trash** in the sidebar lists the files in that folder and provides **Open trash folder** for managing them in the system file manager.
 - The library forgets moved copies. A photo with no remaining indexed copies disappears from the grid, its albums and People. Source sidecars stay in place. Rescans skip `.trash-` files.

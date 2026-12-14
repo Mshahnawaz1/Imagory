@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
+    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -102,7 +103,9 @@ class MainWindow(QMainWindow):
         self.resize(1200, 800)
 
         # The grid reads the database through these two; it never touches it itself.
-        self.grid_source = PhotoDataSource(conn, self.db_file, parent=self)
+        self.grid_source = PhotoDataSource(
+            conn, self.db_file, sources=self.sources_by_id, parent=self
+        )
         self.grid_source.completed.connect(self._on_rest_of_grid)
         self.thumbnails = PhotoThumbnails(
             self.thumbs_root,
@@ -263,8 +266,12 @@ class MainWindow(QMainWindow):
         self.select_all_action = QAction("Select all", self)
         self.select_all_action.setShortcut(QKeySequence.StandardKey.SelectAll)
         self.select_all_action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
-        self.select_all_action.triggered.connect(self.grid.select_all)
+        self.select_all_action.triggered.connect(self.select_all_photos)
         self.grid.addAction(self.select_all_action)
+        self.select_duplicates_button = QPushButton("Select all duplicates", self)
+        self.select_duplicates_button.setToolTip("Select extra copies and keep one per photo")
+        self.select_duplicates_button.clicked.connect(self.select_all_photos)
+        self.header.add_page_widget(self.select_duplicates_button)
         self.photos_menu = QMenu(self)
         self.photos_menu.addAction("Larger thumbnails", lambda: self.grid.step_thumbnail_size(1))
         self.photos_menu.addAction("Smaller thumbnails", lambda: self.grid.step_thumbnail_size(-1))
@@ -421,6 +428,10 @@ class MainWindow(QMainWindow):
         header.info_button.setVisible(page == PAGE_GRID)
         self.sources_page.header_buttons.setVisible(page == PAGE_SOURCES)
         self.trash_page.open_button.setVisible(page == PAGE_TRASH)
+        f = self.current_filter()
+        self.select_duplicates_button.setVisible(
+            page == PAGE_GRID and f.has_duplicates and not f.missing
+        )
         search = self.people_page.search_box if page == PAGE_PEOPLE else self.filter_bar.search_box
         header.set_search_widget(search)
         if page != PAGE_PEOPLE:
@@ -465,7 +476,9 @@ class MainWindow(QMainWindow):
     def _show_grid_info(self, index: int) -> None:
         """The grid's info panel shows the current photo's details."""
         photo = self.grid_source.item(index)
-        info = db.photo_info(self.conn, photo.photo_id) if photo is not None else None
+        info = (
+            db.photo_info(self.conn, photo.photo_id, photo.file_id) if photo is not None else None
+        )
         self.grid_page.info.set_info(info)
 
     def _on_rest_of_grid(self, positions: list[int]) -> None:
@@ -477,6 +490,7 @@ class MainWindow(QMainWindow):
         self._restore_anchor()
         self._anchor_id = None  # the whole grid is loaded: a photo not found is gone
         self.show_photo_count()
+        self._update_album_actions()
 
     def _current_anchor(self) -> int | None:
         """The photo at the top left of the grid."""
@@ -484,7 +498,7 @@ class MainWindow(QMainWindow):
             return None  # at the top already: stay there
         first, end = self.grid.visible_range()
         photo = self.grid_source.item(first) if first < end else None
-        return photo.photo_id if photo is not None else None
+        return photo.grid_key if photo is not None else None
 
     def _restore_anchor(self) -> bool:
         """Bring the anchor photo back into view; False while it is not loaded yet."""
@@ -501,10 +515,10 @@ class MainWindow(QMainWindow):
         """Reconnect the viewer to reloaded rows when its photo arrives."""
         if self._viewer_filter != self.current_filter() or self.viewer.photos is self.photos:
             return
-        photo_id = self.viewer.current_photo_id()
-        if photo_id is None:
+        grid_key = self.viewer.current_grid_key()
+        if grid_key is None:
             return
-        index = self.grid_source.index_of(photo_id)
+        index = self.grid_source.index_of(grid_key)
         if index is not None:
             self.viewer.rebind(self.photos, index)
 
@@ -559,13 +573,19 @@ class MainWindow(QMainWindow):
         self.sidebar.set_photo_count(self._count_of(db.PhotoFilter()))
         if page != PAGE_GRID:
             return
-        photos = self.grid_source.count()
-        text = f"{photos:,} photo{'s' if photos != 1 else ''}"
+        total = self.grid_source.count()
         f = self.current_filter()
+        singular, plural = ("copy", "copies") if f.has_duplicates else ("photo", "photos")
+        text = f"{total:,} {singular if total == 1 else plural}"
         one_person = f.person_ids if len(f.person_ids) == 1 else frozenset()  # their page
-        scope = db.PhotoFilter(album_id=f.album_id, person_ids=one_person)
+        scope = db.PhotoFilter(
+            album_id=f.album_id,
+            person_ids=one_person,
+            has_duplicates=f.has_duplicates,
+            missing=f.has_duplicates and f.missing,
+        )
         if f != scope:  # filtered within the page: "6 of 10 photos"
-            text = f"{photos:,} of {self._count_of(scope):,} photos"
+            text = f"{total:,} of {self._count_of(scope):,} {plural}"
         self.header.set_count(text)
 
     def _count_of(self, view: db.PhotoFilter) -> int:
@@ -678,9 +698,30 @@ class MainWindow(QMainWindow):
             self.album = current
             self._update_bars()
 
+    def _selected_photos(self) -> list[db.GridPhoto]:
+        rows = (self.grid_source.item(i) for i in self.grid.selected_indexes())
+        return [row for row in rows if row is not None]
+
     def selected_photo_ids(self) -> list[int]:
-        ids = (self.grid_source.item(i) for i in self.grid.selected_indexes())
-        return [p.photo_id for p in ids if p is not None]
+        return list(dict.fromkeys(photo.photo_id for photo in self._selected_photos()))
+
+    def select_all_photos(self) -> None:
+        f = self.current_filter()
+        if not f.has_duplicates:
+            self.grid.select_all()
+            return
+        if f.missing or self.busy or not self.grid_source.complete:
+            return
+        kept = set()
+        indexes = []
+        for index, photo in enumerate(self.photos):
+            # The duplicate query puts the primary copy first if it matches the filters.
+            if photo.photo_id in kept:
+                indexes.append(index)
+            kept.add(photo.photo_id)
+        self.grid.select_indexes(indexes)
+        if not indexes:
+            self.show_message("Each visible group has at most one available copy.")
 
     def add_selection_to_album(self) -> None:
         ids = self.selected_photo_ids()
@@ -702,10 +743,21 @@ class MainWindow(QMainWindow):
 
     def _update_album_actions(self) -> None:
         idle = not self.busy
+        f = self.current_filter()
+        duplicates = f.has_duplicates and self.pages.currentIndex() == PAGE_GRID
+        self.select_duplicates_button.setEnabled(
+            idle and not f.missing and self.grid_source.complete and bool(self.photos)
+        )
+        self.select_all_action.setText("Select all duplicates" if duplicates else "Select all")
+        self.select_all_action.setEnabled(
+            not duplicates or self.select_duplicates_button.isEnabled()
+        )
         has_selection = idle and self.grid.selected_count() > 0
         self.add_to_album_action.setEnabled(has_selection)
         self.remove_from_album_action.setEnabled(has_selection and self.album is not None)
-        self.trash_action.setEnabled(has_selection and not self.faces.running)
+        self.trash_action.setEnabled(
+            has_selection and not (self.faces.running or (duplicates and f.missing))
+        )
         self.albums.update_actions()
         self.people.update_actions()
 
@@ -753,8 +805,8 @@ class MainWindow(QMainWindow):
             self.activateWindow()
         if self.pages.currentIndex() != PAGE_GRID or view != self.current_filter():
             return
-        photo_id = self.viewer.current_photo_id()
-        index = self.grid_source.index_of(photo_id) if photo_id is not None else None
+        grid_key = self.viewer.current_grid_key()
+        index = self.grid_source.index_of(grid_key) if grid_key is not None else None
         if index is not None:
             self.grid.set_current_index(index)
         self.grid.setFocus()
@@ -765,16 +817,23 @@ class MainWindow(QMainWindow):
             self.viewer.rebind(self.viewer.photos, self.viewer.row)
 
     def trash_selection(self) -> None:
-        ids = self.selected_photo_ids()
-        if self.busy or self.faces.running or not ids:
+        rows = self._selected_photos()
+        f = self.current_filter()
+        if self.busy or self.faces.running or not rows or (f.has_duplicates and f.missing):
             return
-        items = "this item" if len(ids) == 1 else f"{len(ids):,} items"
+        ids = list(dict.fromkeys(row.photo_id for row in rows))
+        copy_ids = {row.file_id for row in rows if row.file_id is not None}
+        items = "this item" if len(rows) == 1 else f"{len(rows):,} items"
+        effect = (
+            "Only the selected copies will be moved to:"
+            if copy_ids
+            else ("All indexed copies will be moved from their source folders to:")
+        )
         if (
             not confirm_destructive(
                 self,
                 f"Move {items} to trash?",
-                f"All indexed copies will be moved from their source folders to:\n"
-                f"{paths.trash_dir(self.library_root)}\n\n"
+                f"{effect}\n{paths.trash_dir(self.library_root)}\n\n"
                 "They will disappear from the library. You can manage the files in that folder.",
                 "Move to trash",
             )
@@ -783,7 +842,7 @@ class MainWindow(QMainWindow):
         ):
             return
         self.viewer.close()
-        thread = TrashThread(self.library_root, ids, self)
+        thread = TrashThread(self.library_root, ids, self, copy_ids=copy_ids or None)
         thread.finished.connect(self._trash_finished)
         self.trash_thread = thread
         self.activity.start("trash", "Moving to trash", f"Moving {items} to trash…")

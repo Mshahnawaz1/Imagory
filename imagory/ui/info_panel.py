@@ -148,6 +148,38 @@ def reveal_argv(
     return None
 
 
+def _wsl_windows_path(path: Path) -> str | None:
+    if not is_wsl():
+        return None
+    try:
+        out = subprocess.run(
+            ["wslpath", "-w", str(path)], capture_output=True, text=True, timeout=5
+        )
+        return out.stdout.strip() or None
+    except (OSError, subprocess.SubprocessError) as exc:
+        log.info("wslpath failed: %s", exc)
+        return None
+
+
+def _launch_file_manager(argv: list[str] | str) -> bool:
+    try:
+        subprocess.Popen(argv)  # Explorer can exit non-zero even on success.
+        return True
+    except OSError as exc:
+        log.info("Could not run %s: %s", argv, exc)
+        return False
+
+
+def open_folder(folder: Path) -> bool:
+    """Open a folder in the system file manager, using Windows Explorer under WSL."""
+    if not folder.is_dir():
+        return False
+    wsl_path = _wsl_windows_path(folder)
+    if wsl_path and _launch_file_manager(["explorer.exe", wsl_path]):
+        return True
+    return QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
+
 def show_in_explorer(path: Path) -> bool:
     """Open the folder containing ``path`` with the file selected where possible.
 
@@ -155,22 +187,9 @@ def show_in_explorer(path: Path) -> bool:
     ``wslpath``. Other Linux: the default handler opens the containing folder.
     Returns False when nothing could be launched. Never writes to ``path``.
     """
-    wsl_path = None
-    if is_wsl():
-        try:
-            out = subprocess.run(
-                ["wslpath", "-w", str(path)], capture_output=True, text=True, timeout=5
-            )
-            wsl_path = out.stdout.strip() or None
-        except (OSError, subprocess.SubprocessError) as exc:
-            log.info("wslpath failed: %s", exc)
-    argv = reveal_argv(path, wsl_path=wsl_path)
-    if argv:
-        try:
-            subprocess.Popen(argv)  # Explorer exits non-zero even on success; don't wait
-            return True
-        except OSError as exc:
-            log.info("Could not run %s: %s", argv[0], exc)
+    argv = reveal_argv(path, wsl_path=_wsl_windows_path(path))
+    if argv and _launch_file_manager(argv):
+        return True
     folder = path.parent
     if not folder.is_dir():
         return False

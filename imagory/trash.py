@@ -8,7 +8,7 @@ import os
 import shutil
 import sqlite3
 import stat
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from itertools import count
 from pathlib import Path
@@ -30,9 +30,10 @@ def move_to_trash(
     library_root: Path,
     photo_ids: Iterable[int],
     *,
+    copy_ids: Collection[int] | None = None,
     cancelled: Callable[[], bool] = lambda: False,
 ) -> TrashResult:
-    """Move all indexed copies, keeping failed copies in the library so they can be retried."""
+    """Move whole photos or specific duplicate copies if a usable copy will remain."""
     folder = paths.trash_dir(library_root.resolve())
     folder.mkdir(exist_ok=True)
     if folder.is_symlink() or folder.is_junction():
@@ -46,11 +47,22 @@ def move_to_trash(
         # photo so a later error cannot undo the catalogue changes for completed moves.
         try:
             with db.transaction(conn):
+                files = db.files_for_trash(conn, photo_id)
+                if copy_ids is not None:
+                    chosen = [file for file in files if file.id in copy_ids]
+                    if not chosen:
+                        continue
+                    if not _has_keeper(files, copy_ids, folder):
+                        message = f"{chosen[0].relative_path}: leave one available copy unselected."
+                        log.warning("Skipped duplicate removal: %s", message)
+                        result.errors.append(message)
+                        continue
+                    files = chosen
                 removed = []
-                for file in db.files_for_trash(conn, photo_id):
+                for file in files:
                     try:
                         result.moved += _trash_file(file, folder)
-                    except OSError as exc:
+                    except (OSError, RuntimeError) as exc:
                         log.warning(
                             "Could not trash %s in %s: %s", file.relative_path, file.root_path, exc
                         )
@@ -66,7 +78,29 @@ def move_to_trash(
     return result
 
 
-def _trash_file(file: db.TrashFile, folder: Path) -> bool:
+def _has_keeper(files: list[db.TrashFile], selected: Collection[int], folder: Path) -> bool:
+    # Sources can use different aliases for the same path. A keeper must still exist
+    # after the selected paths move, even if one has a second index entry.
+    selected_paths = set()
+    for file in files:
+        if file.id in selected:
+            try:
+                selected_paths.add((Path(file.root_path) / file.relative_path).resolve())
+            except (OSError, RuntimeError):
+                continue  # This path cannot be moved.
+    for file in files:
+        if file.id in selected or file.status != "ok":
+            continue
+        try:
+            keeper = _source_file(file, folder)
+        except (OSError, RuntimeError):
+            continue
+        if keeper is not None and keeper[0] not in selected_paths:
+            return True
+    return False
+
+
+def _source_file(file: db.TrashFile, folder: Path) -> tuple[Path, os.stat_result] | None:
     root = Path(file.root_path).resolve(strict=True)
     source = root / file.relative_path
     if not source.is_relative_to(root) or source.resolve() != source:
@@ -78,12 +112,19 @@ def _trash_file(file: db.TrashFile, folder: Path) -> bool:
     except FileNotFoundError:
         # This also repairs a stale row after an interrupted move. If the source root is
         # unavailable, resolving it above fails instead and the row remains retryable.
-        return False
+        return None
     if not stat.S_ISREG(original.st_mode):
         raise OSError("The indexed location is no longer a regular file.")
     if (original.st_size, original.st_mtime_ns) != (file.size, file.modified_time):
         raise OSError("The file changed since it was indexed. Rescan the source and try again.")
+    return source, original
 
+
+def _trash_file(file: db.TrashFile, folder: Path) -> bool:
+    current = _source_file(file, folder)
+    if current is None:
+        return False
+    source, original = current
     target = _reserve_name(folder, source.name)
     try:
         _check_unchanged(original, source.lstat())

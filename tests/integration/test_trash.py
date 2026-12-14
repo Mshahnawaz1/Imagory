@@ -116,3 +116,27 @@ def test_trash_uses_indexed_media_without_assuming_an_image_format(library, tmp_
     assert not video.exists() and not db.grid_photos(conn)
     assert (paths.trash_dir(root) / ".trash-clip.mp4").read_bytes() == b"indexed media"
     conn.close()
+
+
+def test_trashing_a_duplicate_keeps_the_photo_and_album(indexed_copies):
+    conn, root, photo_id, original, duplicate, _ = indexed_copies
+    album_id = db.create_album(conn, "Trip")
+    db.add_photos_to_album(conn, album_id, [photo_id])
+    first, second = db.files_for_trash(conn, photo_id)
+
+    refused = trash.move_to_trash(conn, root, [photo_id], copy_ids={first.id, second.id})
+    assert refused.moved == 0 and refused.errors and original.exists() and duplicate.exists()
+
+    # A keeper also has to exist on disk. A stale index must not let the last file move.
+    saved = duplicate.with_name("saved.jpg")
+    duplicate.rename(saved)
+    refused = trash.move_to_trash(conn, root, [photo_id], copy_ids={first.id})
+    assert refused.moved == 0 and refused.errors and original.exists()
+    saved.rename(duplicate)
+
+    result = trash.move_to_trash(conn, root, [photo_id], copy_ids={first.id})
+    assert result.moved == 1 and not result.errors
+    assert not original.exists() and duplicate.exists()
+    [remaining] = db.filtered_grid_photos(conn, db.PhotoFilter(album_id=album_id))
+    assert remaining.photo_id == photo_id
+    assert db.files_for_trash(conn, photo_id) == [second]

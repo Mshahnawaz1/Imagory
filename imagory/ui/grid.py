@@ -167,6 +167,7 @@ class PhotoDataSource(QObject):
         counts: CountsQuery = db.day_counts,
         accepts: Callable[[GridPhoto], bool] | None = None,
         first_page: int | None = None,
+        sources: Mapping[int, Source] | None = None,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -175,9 +176,10 @@ class PhotoDataSource(QObject):
         self.counts_query = counts
         self.accepts = accepts
         self.first_page = first_page
+        self.sources = sources
         self.photos: list[GridPhoto] = []
         self._ids: set[int] = set()
-        self._index: dict[int, int] | None = {}  # photo id -> index; None until rebuilt
+        self._index: dict[int, int] | None = {}  # grid key -> index; None until rebuilt
         self._counts: dict[str | None, int] = {}  # "YYYY-MM-DD" (or None) -> photos
         self._pending: dict[int, GridPhoto] = {}  # scan rows past the loaded rows
         self._recount = False
@@ -225,7 +227,7 @@ class PhotoDataSource(QObject):
     def _replace(self, photos: list[GridPhoto]) -> None:
         # A new list rather than in place: the viewer is rebound once its photo is found.
         self.photos = photos
-        self._ids = {p.photo_id for p in photos}
+        self._ids = {p.grid_key for p in photos}
         self._index = None
 
     def _on_rest(self, token: int, rest: list) -> None:
@@ -233,13 +235,13 @@ class PhotoDataSource(QObject):
             return  # reloaded in the meantime
         # A scan may have shown some already, or committed between the two snapshots.
         ids = self._ids
-        rest = [p for p in rest if p.photo_id not in ids]
+        rest = [p for p in rest if p.grid_key not in ids]
         start = len(self.photos)
         self.photos.extend(rest)  # in place: the viewer may hold this list
-        self._ids.update(p.photo_id for p in rest)
+        self._ids.update(p.grid_key for p in rest)
         if self._index is not None:
-            self._index.update((p.photo_id, start + i) for i, p in enumerate(rest))
-        pending = [p for p in self._pending.values() if p.photo_id not in self._ids]
+            self._index.update((p.grid_key, start + i) for i, p in enumerate(rest))
+        pending = [p for p in self._pending.values() if p.grid_key not in self._ids]
         self._pending.clear()
         self._complete = True
         positions = self._insert_sorted(pending, count=False)
@@ -260,8 +262,8 @@ class PhotoDataSource(QObject):
         new = [
             p
             for p in photos
-            if p.photo_id not in self._ids
-            and p.photo_id not in self._pending
+            if p.grid_key not in self._ids
+            and p.grid_key not in self._pending
             and (self.accepts is None or self.accepts(p))
         ]
         if not new:
@@ -272,7 +274,7 @@ class PhotoDataSource(QObject):
             loaded = []
             for p in new:
                 if insertion_index(self.photos, p) >= len(self.photos):
-                    self._pending[p.photo_id] = p  # its place is not loaded yet
+                    self._pending[p.grid_key] = p  # its place is not loaded yet
                 else:
                     loaded.append(p)
                 key = _day(p.taken_at_local)
@@ -287,7 +289,7 @@ class PhotoDataSource(QObject):
         for p in photos:
             row = insertion_index(self.photos, p, lo)
             self.photos.insert(row, p)  # in place: the viewer holds this list
-            self._ids.add(p.photo_id)
+            self._ids.add(p.grid_key)
             positions.append(row)
             lo = row + 1
             if count:
@@ -319,12 +321,17 @@ class PhotoDataSource(QObject):
         photo = self.item(index)
         if photo is None:
             return ""
-        return f"{photo.relative_path}\n{format_date(photo.taken_at_local)}"
+        location = photo.relative_path
+        if photo.file_id is not None and self.sources is not None:
+            source = self.sources.get(photo.source_id)
+            if source is not None:
+                location = f"{source.label}\n{Path(source.root_path) / location}"
+        return f"{location}\n{format_date(photo.taken_at_local)}"
 
-    def index_of(self, photo_id: int) -> int | None:
+    def index_of(self, grid_key: int) -> int | None:
         if self._index is None:
-            self._index = {p.photo_id: i for i, p in enumerate(self.photos)}
-        return self._index.get(photo_id)
+            self._index = {p.grid_key: i for i, p in enumerate(self.photos)}
+        return self._index.get(grid_key)
 
 
 def thumbnail_file(thumbs_root: Path, source: Source, photo: GridPhoto) -> Path | None:
@@ -357,7 +364,7 @@ def load_thumbnail(path: Path, height: int) -> QImage:
 
 
 class PhotoThumbnails(PooledThumbnailProvider):
-    """Thumbnails of ``GridPhoto`` items, cached in memory by photo id, decoded at
+    """Thumbnails of ``GridPhoto`` items, cached in memory by grid key, decoded at
     ``icon_size`` (or the grid's row height) high.
 
     ``sources`` maps source ids to sources and is read on the UI thread only, when a
@@ -379,7 +386,7 @@ class PhotoThumbnails(PooledThumbnailProvider):
         extra = {} if cache_items is None else {"cache_items": cache_items}
         super().__init__(
             self._load_item,
-            _photo_id,
+            _grid_key,
             device_pixel_ratio=device_pixel_ratio,
             parent=parent,
             **extra,
@@ -406,5 +413,5 @@ class PhotoThumbnails(PooledThumbnailProvider):
         return load_thumbnail(path, self.pixel_size) if path else QImage()
 
 
-def _photo_id(item: object) -> int:
-    return item[0].photo_id  # type: ignore[index]
+def _grid_key(item: object) -> int:
+    return item[0].grid_key  # type: ignore[index]

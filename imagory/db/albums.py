@@ -57,7 +57,7 @@ def album_covers(conn: sqlite3.Connection) -> dict[int, GridPhoto]:
         "FROM album_photos ap JOIN photos p ON p.id = ap.photo_id "
         "JOIN files f ON f.id = p.primary_file_id AND f.status = 'ok') WHERE n = 1"
     )
-    return {row[0]: GridPhoto._make(row[1:-1]) for row in cur}
+    return {row[0]: GridPhoto(*row[1:-1]) for row in cur}
 
 
 def create_album(conn: sqlite3.Connection, name: str) -> int:

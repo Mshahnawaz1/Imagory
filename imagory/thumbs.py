@@ -11,6 +11,7 @@ import io
 import logging
 import os
 import shutil
+import threading
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -150,7 +151,8 @@ def ensure_face_crop(
 def _write_jpeg(img: Image.Image, dest: Path, quality: int) -> None:
     """Save ``img`` as a JPEG atomically, so a reader never sees a half-written file."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_name(f"{dest.stem}.{os.getpid()}.tmp")
+    # Duplicate tiles can regenerate the same cached image on different threads.
+    tmp = dest.with_name(f"{dest.stem}.{os.getpid()}.{threading.get_ident()}.tmp")
     try:
         img.save(tmp, "JPEG", quality=quality)
         _replace(tmp, dest)

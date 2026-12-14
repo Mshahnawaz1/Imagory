@@ -14,7 +14,7 @@ import contextlib
 import time
 from bisect import bisect_right
 from collections import OrderedDict
-from collections.abc import Callable, Hashable, Sequence
+from collections.abc import Callable, Hashable, Iterable, Sequence
 from typing import Protocol
 
 from PySide6.QtCore import (
@@ -804,6 +804,14 @@ class PhotoGrid(QAbstractScrollArea):
             self._selected = bytearray(b"\x01") * n
             self.viewport().update()
             self.selection_changed.emit()
+
+    def select_indexes(self, indexes: Iterable[int]) -> None:
+        """Replace the selection with the supplied rows."""
+        self._reset_selection()
+        for index in indexes:
+            self._selected[index] = 1
+        self.viewport().update()
+        self.selection_changed.emit()
 
     def clear_selection(self) -> None:
         self._reset_selection()

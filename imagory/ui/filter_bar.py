@@ -134,7 +134,7 @@ class FilterBar(QWidget):
         self._person.activated.connect(self._person_picked)
 
         self.duplicates_action = QAction("Only photos with duplicates", self)
-        self.duplicates_action.setStatusTip("Show only photos found in more than one file")
+        self.duplicates_action.setStatusTip("Show the individual files for photos with duplicates")
         self.duplicates_action.setCheckable(True)
         self.duplicates_action.toggled.connect(self._on_changed)
         self.missing_action = QAction("Only missing photos", self)
@@ -199,10 +199,13 @@ class FilterBar(QWidget):
         kept = [i for i in self._chosen if i in f.person_ids]
         self._chosen = kept + sorted((f.person_ids & listed) - set(kept))
         self._fill_people()
-        with QSignalBlocker(self.duplicates_action):
-            self.duplicates_action.setChecked(f.has_duplicates)
-        with QSignalBlocker(self.missing_action):
-            self.missing_action.setChecked(f.missing)
+        for action, box, checked in (
+            (self.duplicates_action, self._duplicates_box, f.has_duplicates),
+            (self.missing_action, self._missing_box, f.missing),
+        ):
+            with QSignalBlocker(action), QSignalBlocker(box):
+                action.setChecked(checked)
+                box.setChecked(checked)
         self._pending_folder = f.folder[1] if f.folder else None
         self._reload_folders()
         self._update_widgets()
@@ -400,8 +403,10 @@ class FilterBar(QWidget):
         grid.addWidget(QLabel("Show only"), 4, 0)
         extras = QHBoxLayout()
         extras.setSpacing(16)
-        extras.addWidget(self._action_checkbox("Duplicates", self.duplicates_action))
-        extras.addWidget(self._action_checkbox("Missing", self.missing_action))
+        self._duplicates_box = self._action_checkbox("Duplicates", self.duplicates_action)
+        self._missing_box = self._action_checkbox("Missing", self.missing_action)
+        extras.addWidget(self._duplicates_box)
+        extras.addWidget(self._missing_box)
         extras.addStretch(1)
         grid.addLayout(extras, 4, 1, 1, 3)
         grid.setColumnStretch(1, 1)
