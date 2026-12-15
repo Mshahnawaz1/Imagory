@@ -299,6 +299,24 @@ def test_pause_from_the_activity_item(window, qtbot):
     assert "Finding faces paused" in window.activity.message()
 
 
+def test_people_shows_face_run_actions(window, qtbot):
+    window.show_people_page()
+    page = window.people_page
+    assert page.face_action.text() == "Choose a source"
+    source = window.sources[0]
+    window.faces.start(source.id)
+    assert page.face_action.text() == "Pause"
+    page.face_action.click()
+    wait_run(window, qtbot)
+    assert page.face_action.text() == "Resume"
+    page.face_action.click()
+    wait_run(window, qtbot)
+    assert page.face_action.text() == "Review groups"
+    page.face_action.click()
+    assert page.tabs.currentIndex() == GROUPS_TAB
+    assert page._groups.intro.text() == "Name a group and press Enter to add the person to People."
+
+
 def test_retry_failed_tries_the_failed_photos_again(window, dialog, qtbot):
     window.faces.start(source(window))
     wait_run(window, qtbot)

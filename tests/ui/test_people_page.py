@@ -119,6 +119,10 @@ def test_hint_links_to_face_recognition_and_is_dismissed_for_good(window):
     assert not page.hint.isVisible() and preferences.load().people_hint_dismissed
     window.show_people_page()
     assert not page.hint.isVisible()
+    page.show_tab(GROUPS_TAB)
+    assert page.face_action.text() == "Set up face recognition"
+    page.face_action.click()
+    assert window.pages.currentIndex() == mw.PAGE_SETTINGS
 
 
 def test_people_menu_opens_the_page_and_shows_newest_photo_as_cover(window):

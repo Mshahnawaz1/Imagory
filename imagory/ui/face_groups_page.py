@@ -210,9 +210,7 @@ class FaceGroupsPage(QScrollArea):
         layout.setContentsMargins(24, 16, 24, 24)
         layout.setSpacing(16)
         header = QHBoxLayout()
-        self.intro = QLabel(
-            "Faces that look like the same person. Name a group to add it to People.", content
-        )
+        self.intro = QLabel("Name a group and press Enter to add the person to People.", content)
         self.intro.setWordWrap(True)
         self.name_these = QPushButton("Name these…", content)
         self.name_these.setToolTip("Give the selected groups one name")
@@ -220,9 +218,7 @@ class FaceGroupsPage(QScrollArea):
         self.name_these.hide()
         header.addWidget(self.intro, 1)
         header.addWidget(self.name_these)
-        self.empty = QLabel(
-            "No face groups yet. Find faces in Settings › Face recognition.", content
-        )
+        self.empty = QLabel("No face groups to review.", content)
         self.empty.setWordWrap(True)
         self.empty.setObjectName("muted")
         self.main = TileFlow(content)
@@ -244,13 +240,22 @@ class FaceGroupsPage(QScrollArea):
         self.main.set_tiles([t for t in shown if t.group.faces >= 3])
         self.other.set_tiles([t for t in shown if t.group.faces < 3])
         self.hidden.set_tiles([t for t in built if t.group.hidden])
-        self.empty.setVisible(not built)
-        self.intro.setVisible(bool(built))
+        self.empty.setVisible(not shown)
+        self.intro.setVisible(bool(shown))
         self._update_button()
         self.countChanged.emit(len(shown))
 
     def set_people_names(self, names: Sequence[str]) -> None:
         self.names_model.setStringList(list(names))
+
+    def focus_first_group(self) -> None:
+        tiles = self.main.tiles or self.other.flow.tiles
+        if tiles:
+            if not self.main.tiles:
+                self.other.toggle.setChecked(True)
+            tile = tiles[0]
+            self.ensureWidgetVisible(tile)
+            (tile.name_box if tile.name_box.isEnabled() else tile).setFocus()
 
     def set_actions_enabled(self, enabled: bool) -> None:
         """Off while the results of a run are applied."""

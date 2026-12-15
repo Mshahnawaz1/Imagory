@@ -153,6 +153,10 @@ class MainWindow(QMainWindow):
         )
         self.people_page.personRequested.connect(self.show_person)
         self.people_page.menuRequested.connect(self._show_person_menu)
+        self.people_page.tabs.currentChanged.connect(self.faces.update_people_status)
+        self.people_page.hintDismissed.connect(self.faces.update_people_status)
+        self.face_groups.page.countChanged.connect(self.faces.update_people_status)
+        self.scan_state_changed.connect(self.faces.update_people_status)
 
         self.settings_page = SettingsPage(library_root, self)
         self.settings_page.set_theme_mode(load_mode(conn))

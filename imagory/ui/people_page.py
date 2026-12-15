@@ -8,7 +8,7 @@ cropped round, else their initial. The window passes people, covers and the grou
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QScrollArea,
     QSizePolicy,
     QStackedWidget,
@@ -322,6 +323,7 @@ class PeoplePage(QWidget):
     personRequested = Signal(int)  # person id
     menuRequested = Signal(int, QPoint)  # person id, global position for the edit menu
     settingsRequested = Signal()  # the hint's link to Settings › Face recognition
+    hintDismissed = Signal()
 
     def __init__(
         self,
@@ -340,6 +342,8 @@ class PeoplePage(QWidget):
             face_crops.ready.connect(self._on_cover_ready)
         self._people: Sequence[PersonCover] = ()
         self._group_count = 0
+        self._face_action: Callable[[], None] | None = None
+        self._groups = groups
 
         self.search_box = QLineEdit()
         self.search_box.setPlaceholderText("Search people")
@@ -349,6 +353,18 @@ class PeoplePage(QWidget):
         self.search_box.textChanged.connect(self._fill)
 
         self.hint = self._build_hint()
+        self.face_status = QWidget(self)
+        self.face_status_text = QLabel(self.face_status)
+        self.face_status_text.setWordWrap(True)
+        self.face_status_text.setObjectName("muted")
+        self.face_action = QPushButton(self.face_status)
+        self.face_action.setProperty("variant", "secondary")
+        self.face_action.clicked.connect(self._run_face_action)
+        status_row = QHBoxLayout(self.face_status)
+        status_row.setContentsMargins(24, 12, 24, 0)
+        status_row.addWidget(self.face_status_text, 1)
+        status_row.addWidget(self.face_action)
+        self.face_status.hide()
         self.tabs = QTabBar(self)
         self.tabs.setDrawBase(False)
         self.tabs.setExpanding(False)
@@ -379,6 +395,7 @@ class PeoplePage(QWidget):
         layout.addWidget(self.hint)
         layout.addLayout(tab_row)
         layout.addWidget(line)
+        layout.addWidget(self.face_status)
         layout.addWidget(self.stack, 1)
         self._fill()
 
@@ -387,7 +404,8 @@ class PeoplePage(QWidget):
         card = QFrame(holder)
         card.setProperty("card", "true")
         text = QLabel(
-            'Find people in your photos with <a href="settings">face recognition in Settings</a>.',
+            'To find faces, <a href="settings">set up the face recognition extension</a>. '
+            "People can also come from Takeout or from tags you add to photos.",
             card,
         )
         text.setWordWrap(True)
@@ -432,9 +450,35 @@ class PeoplePage(QWidget):
         """How many people are not hidden, whatever the search shows."""
         return sum(not person.hidden for person, _ in self._people)
 
+    def group_count(self) -> int:
+        return self._group_count
+
     def set_face_setup(self, ready: bool) -> None:
         """Without face recognition set up, the hint shows until it is dismissed for good."""
         self.hint.setVisible(not ready and not preferences.load().people_hint_dismissed)
+
+    def set_face_status(
+        self,
+        text: str,
+        action: str = "",
+        callback: Callable[[], None] | None = None,
+    ) -> None:
+        self.face_status_text.setText(text)
+        self._face_action = callback
+        self.face_action.setText(action)
+        if not action and self.face_action.hasFocus():
+            self.tabs.setFocus()
+        self.face_action.setVisible(bool(action))
+        self.face_status.setVisible(bool(text))
+
+    def review_groups(self) -> None:
+        self.show_tab(GROUPS_TAB)
+        if self._groups is not None:
+            self._groups.focus_first_group()
+
+    def _run_face_action(self) -> None:
+        if self._face_action is not None:
+            self._face_action()
 
     def show_tab(self, tab: int) -> None:
         """One of ``PEOPLE_TAB``, ``GROUPS_TAB`` and ``HIDDEN_TAB``."""
@@ -442,6 +486,9 @@ class PeoplePage(QWidget):
 
     def tiles(self) -> list[PersonTile]:
         return self.shown.tiles + self.hidden.tiles
+
+    def reveal_tile(self, tile: PersonTile) -> None:
+        self._lists[int(tile.person.hidden)].ensureWidgetVisible(tile)
 
     def cover_pixmap(self, cover: FaceCrop | GridPhoto | None) -> QPixmap | None:
         return cover_pixmap(self.thumbnails, self.face_crops, cover)
@@ -474,6 +521,7 @@ class PeoplePage(QWidget):
     def _dismiss_hint(self) -> None:
         preferences.save(replace(preferences.load(), people_hint_dismissed=True))
         self.hint.hide()
+        self.hintDismissed.emit()
 
     def _on_cover_ready(self, _index: int) -> None:
         for tile in self.tiles():

@@ -64,7 +64,7 @@ class PeopleController:
         fills the Unnamed groups tab)."""
         page = self.window.people_page
         page.set_people(self.with_covers())
-        page.set_face_setup(self.window.faces.ready() is not None)
+        self.window.faces.update_people_status()
 
     def show_in_header(self, person: db.Person, page_menu: QMenu) -> None:
         """The header of one person's photos: "‹ People / (avatar) name", Rename, and a ⋯ with

@@ -64,6 +64,7 @@ class FacesController(QObject):
         self.source_id: int | None = None  # the source of the running or last run
         self.paused_source_id: int | None = None
         self._resume = False  # resume the run once the scan that paused it has ended
+        self._failed_run = False
         self._then: Callable[[], None] | None = None  # the scan waiting for the run to stop
         self.section: FacesSection | None = None  # the Face recognition card's body
 
@@ -76,6 +77,68 @@ class FacesController(QObject):
         """Go to Settings › Face recognition."""
         self.window.show_settings()
         self.window.settings_page.show_faces_card()
+
+    def update_people_status(self, *_args: object) -> None:
+        """Keep the People page's next action aligned with the current face run."""
+        page = self.window.people_page
+        ready = self.ready() is not None
+        page.set_face_setup(ready)
+        in_groups = page.tabs.currentIndex() == GROUPS_TAB
+        if self.thread is not None:
+            if self.grouping:
+                page.set_face_status("Grouping faces…")
+            elif self.thread.pause_requested:
+                page.set_face_status("Pausing face recognition…")
+            else:
+                page.set_face_status("Finding faces…", "Pause", self.pause)
+        elif ready and (blocked := self.blocked_reason()) is not None:
+            page.set_face_status(blocked)
+        elif ready and self.paused_source_id in self.window.sources_by_id:
+            page.set_face_status("Face recognition is paused.", "Resume", self.resume)
+        elif ready and self._failed_run:
+            page.set_face_status(
+                "The last face run stopped with a problem.",
+                "Open face recognition settings",
+                self.show_section,
+            )
+        elif page.group_count() and not in_groups:
+            count = page.group_count()
+            groups = "1 group" if count == 1 else f"{count:,} groups"
+            page.set_face_status(f"{groups} ready to name.", "Review groups", page.review_groups)
+        elif (
+            ready
+            and self.source_id in self.window.sources_by_id
+            and self.counts
+            and self.counts.errors
+        ):
+            errors = self.counts.errors
+            files = "one photo" if errors == 1 else f"{errors:,} photos"
+            page.set_face_status(
+                f"Could not read {files} during face recognition.",
+                "Retry failed photos",
+                self.retry_last_source,
+            )
+        elif ready and not page.group_count():
+            page.set_face_status(
+                "Run face recognition for a source to find groups to review.",
+                "Choose a source",
+                self.show_section,
+            )
+        elif not ready and in_groups and not page.group_count() and not page.hint.isVisibleTo(page):
+            page.set_face_status(
+                "The face recognition extension is needed to find groups.",
+                "Set up face recognition",
+                self.show_section,
+            )
+        else:
+            page.set_face_status("")
+
+    def resume(self) -> None:
+        self.start(self.paused_source_id)
+
+    def retry_last_source(self) -> None:
+        if self.source_id is not None:
+            self.retry_failed(self.source_id)
 
     # --- state --------------------------------------------------------------------------
 
@@ -159,11 +222,12 @@ class FacesController(QObject):
         thread.failed.connect(self._on_failed)
         thread.finished.connect(self._on_thread_finished)
         self.thread = thread
+        self._failed_run = False
         self.grouping = regroup
         if not regroup:
             self.source_id = source_id
         self.counts = None
-        self.window.activity.clear_result()
+        self.window.activity.clear_result("faces")
         self.window.activity.start(
             "faces",
             "Grouping faces" if regroup else "Finding faces",
@@ -221,7 +285,9 @@ class FacesController(QObject):
     def after_delete(self) -> None:
         """Delete all face data has run: show the people that are left."""
         self.paused_source_id = None
-        self.window.activity.clear_result()
+        self._failed_run = False
+        self.counts = None
+        self.window.activity.clear_result("faces")
         self.window.refresh_sidebar()
         self.window.reload_grid()
 
@@ -284,15 +350,23 @@ class FacesController(QObject):
         if not self.window.closing and self._then is None:
             tab = GROUPS_TAB if result.groups else PEOPLE_TAB
             self.window.activity.show_result(
-                "View face results", grouping_text(result), lambda: self._show_results(tab)
+                "View face results",
+                grouping_text(result),
+                lambda: self._show_results(tab),
+                job="faces",
             )
 
     def _show_results(self, tab: int) -> None:
         self.window.show_people_page()
-        self.window.people_page.show_tab(tab)
+        page = self.window.people_page
+        if tab == GROUPS_TAB:
+            page.review_groups()
+        else:
+            page.show_tab(tab)
 
     def _on_failed(self, message: str) -> None:
         self._resume = False
+        self._failed_run = True
         if self.window.closing:
             return
         title = "Grouping faces" if self.grouping else "Finding faces"
