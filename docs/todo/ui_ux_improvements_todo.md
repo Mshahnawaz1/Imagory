@@ -27,35 +27,43 @@ After the control pass, prioritize the browse-to-save workflow. It ties together
 
 - [x] Use stateful icons for video Play/Pause and Mute/Unmute. Update the tooltip and accessible name with the action. Keep seeking and time visible.
 - [x] Pair icons with labels for Rescan, Rescan all, Restore to source, Open trash folder, Show in folder, and path utilities in Settings. Reuse the existing icon renderer and cover the disabled state.
-- [ ] Standardize the remaining repeated actions. Use icon-only controls for familiar, reversible actions with tooltips and accessible names. Keep text for file moves, restores, source removal and replacement, and cleanup confirmation.
-- [ ] Review the page-level and selection-level More menus together. Keep context-specific commands in the selection menu, and reserve visible actions for the most frequent task in each state. Move uncommon or destructive commands only when the label remains easy to find.
-- [ ] Verify focus rings, selected state, disabled contrast, and tooltips with mouse, keyboard, and both themes.
+- [x] Standardize the remaining repeated actions. Use icon-only controls for familiar, reversible actions with tooltips and accessible names. Keep text for file moves, restores, source removal and replacement, and cleanup confirmation.
+- [x] Review the page-level and selection-level More menus together. Keep context-specific commands in the selection menu, and reserve visible actions for the most frequent task in each state. Move uncommon or destructive commands only when the label remains easy to find.
+- [x] Verify focus rings, selected state, disabled contrast, and tooltips with mouse, keyboard, and both themes.
 
 ### 2. Fix the browse, edit, and save path
 
-- [ ] Keep Edit easy to find when a still photo first opens. Verify that fading controls return on keyboard focus and that viewer focus returns to the same tile after close. Test animated photos and videos as separate cases.
-- [ ] Surface the current tool's Apply and Cancel actions while a crop, adjustment, or markup is pending. Keep the existing discard confirmation when leaving with unfinished work.
-- [ ] Show the current photo dimensions and the planned output dimensions in their respective contexts. Put the saved filename and **Show in folder** in the export result. Distinguish the no-space, name-collision, missing-source, cancellation, and clipboard outcomes.
-- [ ] Check the viewer and editor at 100%, 115%, and 130% interface scale and on a narrow window. If the fixed tool panel crowds the canvas, make it collapsible or dock below it without losing the current tool state. Keep export and close controls reachable.
+- [x] Keep Edit easy to find when a still photo first opens. Verify that fading controls return on keyboard focus and that viewer focus returns to the same tile after close. Test animated photos and videos as separate cases.
+- [x] Surface the current tool's Apply and Cancel actions while a crop, adjustment, or markup is pending. Keep the existing discard confirmation when leaving with unfinished work.
+- [x] Show the current photo dimensions and the planned output dimensions in their respective contexts. Put the saved filename and **Show in folder** in the export result. Distinguish the no-space, name-collision, missing-source, cancellation, and clipboard outcomes.
+- [x] Check the viewer and editor at 100%, 115%, and 130% interface scale and on a narrow window. If the fixed tool panel crowds the canvas, make it collapsible or dock below it without losing the current tool state. Keep export and close controls reachable.
 
 ### 3. Make library scope and selection clear
 
-- [ ] Keep a compact breadcrumb or scope summary through Photos, Albums, People, and their selection states. Make it clear whether a count refers to library photos, visible filtered photos, duplicate copies, or selected items.
-- [ ] Compare filter-chip wrapping with a compact “more filters” affordance at narrow widths. Preserve keyboard removal and Clear filters while keeping the grid visible.
-- [ ] Define the focus destination when opening and closing a filter, viewer, album, or person. Tabbing through the header and pressing Esc should leave the user at a predictable control.
-- [ ] Give first launch, scanning, no matching results, no files in a source, missing folders, and a failed query distinct messages and actions.
+- [x] Keep a compact breadcrumb or scope summary through Photos, Albums, People, and their selection states. Make it clear whether a count refers to library photos, visible filtered photos, duplicate copies, or selected items.
+- [x] Compare filter-chip wrapping with a compact “more filters” affordance at narrow widths. Preserve keyboard removal and Clear filters while keeping the grid visible.
+- [x] Define the focus destination when opening and closing a filter, viewer, album, or person. Tabbing through the header and pressing Esc should leave the user at a predictable control.
+- [x] Give first launch, scanning, no matching results, no files in a source, missing folders, and a failed query distinct messages and actions.
 
 ### 4. Make long tasks and file recovery easier to follow
 
-- [ ] Show the phase, source, progress, and next action consistently in Sources and the activity item. Offer a route to any concurrent job and preserve result details long enough to inspect them.
-- [ ] Present Trash selection totals next to Restore, including items whose original location is unknown. Keep occupied destinations untouched and make the retry path visible.
-- [ ] Review the Takeout wizard with a fresh export, cancelled analysis, incomplete copy, and finished cleanup. Keep the original/destination wording and verification status consistent across steps and summary.
-- [ ] Review the People journey with the extension missing, installed, running, paused, and ready to review. Make review, retry, and naming actions explicit in the state where they apply.
+- [x] Show the phase, source, progress, and next action consistently in Sources and the activity item. Offer a route to any concurrent job and preserve result details long enough to inspect them.
+- [x] Present Trash selection totals next to Restore, including items whose original location is unknown. Keep occupied destinations untouched and make the retry path visible.
+- [x] Review the Takeout wizard with a fresh export, cancelled analysis, incomplete copy, and finished cleanup. Keep the original/destination wording and verification status consistent across steps and summary.
+- [x] Review the People journey with the extension missing, installed, running, paused, and ready to review. Make review, retry, and naming actions explicit in the state where they apply.
 
 ### 5. Validate on the target platform
 
 - [ ] Use the packaged Windows build with mouse and keyboard, dark and light themes, Windows display scaling, and a screen reader. Check photo and video controls, header menus, filter chips, editor tabs, the Save menu, and destructive dialogs.
 - [ ] Run representative tasks with users who have a local folder or a Takeout export. Observe whether they can import, locate a photo, crop it and find the exported copy, play a clip, add a photo to an album, and restore a trashed file without prompting. Record missteps, repeated actions, and any task they cannot finish.
-- [ ] Add focused regressions for icon state, keyboard focus, menu access, filter clearing, export results, and mixed Trash selection. Use generated local fixtures and verify that source files are untouched during browsing and export.
-- [ ] Compare first-screen load and scrolling with the existing [performance targets](../../PRD.md#10-performance-targets). Check with a large library and with scanning in progress. Keep icons cached, and defer new UI work outside the grid's paint and thumbnail paths.
-- [ ] Update the README and in-app shortcuts for any changed workflow before release.
+- [x] Add focused regressions for icon state, keyboard focus, menu access, filter clearing, export results, and mixed Trash selection. Use generated local fixtures and verify that source files are untouched during browsing and export.
+- [x] Compare first-screen load and scrolling with the existing [performance targets](../../PRD.md#10-performance-targets). Check with a large library and with scanning in progress. Keep icons cached, and defer new UI work outside the grid's paint and thumbnail paths.
+- [x] Update the README and in-app shortcuts for any changed workflow before release.
+
+#### Validation in this checkout
+
+- The full suite passed with 1,353 tests and one skip. Focused reruns passed for the final library, activity, playback, and restore changes.
+- Offscreen Qt exercised the viewer and editor at 100%, 115%, and 130% in both themes. The editor docked its tools below the canvas at 650 × 520 logical pixels and kept the pending crop and export controls reachable.
+- The filter row uses a single line with an overflow menu at narrow widths. The no-results state provides Clear filters while it is visible. File exports use the filename and Show in folder in the editor result. Scan results stay in the sidebar activity item until opened or replaced by the next result for that job.
+- On WSL2 with 100,000 generated photos, first-screen thumbnails after window creation took 0.59 s before and 0.47 s after. Median wheel repaint was 9.1 ms before and 8.7 ms after. While indexing 3,000 additional photos, median wheel repaint was 10.0 ms and the 95th percentile was 25.3 ms. These are offscreen timings on one synthetic library.
+- The packaged Windows build with display scaling and a screen reader, and usability sessions with people using their own folders or Takeout exports, remain pending.

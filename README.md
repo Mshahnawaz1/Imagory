@@ -104,6 +104,7 @@ can name them. It is an **optional extension**: Imagory works fully without it.
   that folder includes it. **Delete all face data…** on the same page removes it.
 - **You decide the names.** The **Source** picker shows what has been scanned. Click **Find
   faces**, then use **View face results** in the sidebar to open People and name any new groups.
+  From People you can also **Pause**, **Resume**, or **Review groups** as the work progresses.
   Imagory can suggest names from your Takeout export. Open a person you’ve named to
   **Review suggestions** and confirm a whole group of similar faces at once. You can pause
   detection and resume where it stopped.
@@ -136,7 +137,8 @@ cancelled at any time, and carry on where they stopped.
    to move between items and **Esc** to close the preview.
 
 Use **Select all** in the selection bar or the Photos **More** menu to select the current
-view. To select a day or month, hover over its heading and click the check circle. Once you
+view. The header keeps the active library, album, or person scope in view as you select.
+To select a day or month, hover over its heading and click the check circle. Once you
 have multiple photos selected, click any thumbnail to toggle it. Use **Clear selection** or
 Esc to start over.
 
@@ -146,9 +148,10 @@ source and into `trash` in your Imagory data folder. For example, `IMG_1234.jpg`
 `.trash-IMG_1234.jpg`. The files disappear from the library, including Albums and People views.
 Choose **Trash** in the sidebar to see thumbnails for photos and supported videos. Recently
 trashed files appear first, followed by files without a recorded trash date. Video tiles show
-the same play badge as in **Photos**. Select files and click **Restore to source** to return
-them to their original folders. Imagory rescans registered sources after restoring files and
-leaves any file already at the destination in place. For files without a saved source location,
+the same play badge as in **Photos**. Select files to see how many can be restored, then click
+**Restore to source** to return them to their original folders. Imagory rescans registered
+sources after restoring files. If a destination is occupied, move that file aside to free up
+the original path, then retry the restore. For files without a saved source location,
 use **Open trash folder** to move them manually. Those files stay in Trash if selected alongside
 files with saved locations.
 
@@ -170,7 +173,7 @@ videos and WebP in a folder you've already added, **Rescan** the source.
 
 ### Edit a photo
 
-Open a still photo and choose **Edit**. Use the right-hand panel to pick a crop ratio, rotate
+Open a still photo and choose **Edit** or press **E**. Use the editing tools to pick a crop ratio, rotate
 90° left or right, or flip horizontally or vertically. Use **Undo**, **Redo**, or **Reset all**
 in the top toolbar to revisit your edits, and **Show original** to compare with the source photo.
 While cropping a zoomed photo, use the middle mouse button to pan.
@@ -185,8 +188,9 @@ time and puts subsequent edits in numbered copies in the same folder. **Save as 
 choose a different name or folder. **Copy image** puts the edited pixels on the clipboard with
 transparency preserved. PNG and WebP exports preserve transparent areas. JPEG fills them with
 white. Imagory keeps your original and any Takeout sidecar intact. Use **Output** to resize the
-copy in pixels, lock its aspect ratio, or set JPEG quality. To see the saved copy in your library,
-save it in a registered folder and rescan that source.
+copy in pixels, lock its aspect ratio, or set JPEG quality. After saving, choose **Show in folder**
+beside the filename to find the new copy. To see it in Photos, rescan its source or add the
+folder as a source if it is outside your library.
 
 ## Install
 
@@ -269,9 +273,9 @@ tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
    folder, people, dates, show only videos, duplicates, or missing files). **People** and
    **Albums** in the sidebar have their own pages. Select photos to add them to an album or a person.
 4. **View:** double-click a thumbnail or press Enter to open the preview in a separate
-   window. **Left** and **Right** move between items. For videos, **Play** opens a separate
-   playback window so you can keep browsing.
-   **Esc** closes the viewer. The info panel shows available dates, people, and file details.
+   window. **Left** and **Right** move between items. In a video preview, choose **Play** or press
+   **Space** to open playback in a separate window. **Esc** closes playback or the preview.
+   **Info** prioritizes date, dimensions, and location. Use **More details** for paths and metadata.
 5. **Rescan all** (the Sources page, or F5): finds new, changed, and missing files in every source, and carries on
    where a cancelled scan stopped.
 
@@ -289,15 +293,17 @@ The **Sources** page lists your sources with their photo and missing counts. Eac
 | **Reset people…** | Puts back the Takeout people you removed from that source's photos |
 | **Remove from library…** | Forgets the whole source, its thumbnails, and any albums it leaves empty, after you confirm |
 
-None of these touch the photos on disk. A source whose folder is unavailable (an unplugged
-drive, for example) is reported, and the other sources are still scanned.
+These actions leave photos on disk in place. If a source is unavailable, reconnect its drive
+and rescan, or choose **Relocate…** if the folder moved. Use the sidebar activity item to check
+running jobs and open their results.
 
 ### Cleaning up a Google Takeout export
 
 Open **Clean up Takeout** in the sidebar, pick the extracted export and an empty
 output folder, and follow the wizard. It shows what it will copy and the space needed, and
 copies nothing until you click **Start copying**. You can cancel at any time and carry on
-later. When it finishes, **Add to library** adds the clean copy as a source, with its albums.
+later. The preview shows the original and destination folders before you start copying. When
+it finishes, **Add to library** adds the clean copy as a source, with its albums.
 If you minimize the wizard, a bar at the bottom of Imagory shows its progress and lets you
 restore the wizard.
 
@@ -309,7 +315,8 @@ the website.
 ### Settings
 
 **Settings** in the sidebar (Ctrl+,) has the theme, font and interface size, face recognition,
-the data folder, the log folder and the licences. Ctrl+B collapses the sidebar.
+the data folder, the log folder and the licences. Restart Imagory to apply a new interface size.
+Ctrl+B collapses the sidebar.
 
 ### Where Imagory keeps its data
 
