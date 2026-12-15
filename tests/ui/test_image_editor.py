@@ -222,10 +222,29 @@ def test_viewer_edit_workflow(qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr(
         QFileDialog, "getSaveFileName", lambda *_args, **_kwargs: (str(destination), "PNG")
     )
-    editor.save_button.click()
+    assert [action.text() for action in editor.save_menu.actions()] == [
+        "Save",
+        "Save as copy",
+        "Copy image",
+    ]
+    editor.save_copy_action.trigger()
     qtbot.waitUntil(lambda: editor.status.text() == "Copy saved.")
     with Image.open(destination) as image:
         assert image.size == (72, 72)
+    original = source.read_bytes()
+    first_version = destination.read_bytes()
+    editor.save_action.trigger()
+    assert editor.status.text() == "Copy already saved."
+    editor.transforms[0].click()
+    editor.copy_image_action.trigger()
+    qtbot.waitUntil(lambda: editor.status.text() == "Image copied to clipboard.")
+    clipboard = QApplication.clipboard().image()
+    assert (clipboard.width(), clipboard.height()) == (72, 72) and clipboard.hasAlphaChannel()
+    assert not editor.history.isClean()
+    editor.save_action.trigger()
+    qtbot.waitUntil(lambda: editor.status.text() == "Copy saved.")
+    assert (tmp_path / "phone-edited (2).png").is_file()
+    assert destination.read_bytes() == first_version and source.read_bytes() == original
     viewer._go(1 - row)
     qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())
     assert viewer._editor is None and viewer.edit_button.isHidden()

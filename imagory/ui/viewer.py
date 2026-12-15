@@ -528,7 +528,9 @@ class PhotoViewer(QWidget):
         self.zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.zoom_in_button = self._button("plus", "Zoom in", "Zoom in (+)")
         self.zoom_in_button.clicked.connect(lambda: self.canvas.zoom_by(1.25))
-        self.play_button = self._button(None, "Play video", "Play in a separate window (Space)")
+        self.play_button = self._button(
+            "media-play", "Play video", "Play in a separate window (Space)"
+        )
         self.play_button.setText("Play")
         self.play_button.clicked.connect(self._play_video)
         self.play_button.hide()

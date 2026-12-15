@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QSize, Qt
-from PySide6.QtGui import QAction, QFont, QIcon, QResizeEvent, QShowEvent
+from PySide6.QtGui import QAction, QFont, QResizeEvent, QShowEvent
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -36,7 +36,7 @@ from imagory.takeout import Detection
 from imagory.ui import theme
 from imagory.ui.dialogs import StateButton
 from imagory.ui.fonts import role_font
-from imagory.ui.icons import icon
+from imagory.ui.icons import button_icon, icon
 
 if TYPE_CHECKING:
     from imagory.ui.main_window import MainWindow
@@ -369,7 +369,9 @@ class SourceCard(QFrame):
             self.percent.setText(f"{min(done, total) * 100 // total}%" if total else "")
 
     def _tint(self) -> None:
-        self.more_button.setIcon(icon("ellipsis", theme.tokens().text_secondary, 16))
+        t = theme.tokens()
+        self.more_button.setIcon(icon("ellipsis", t.text_secondary, 16))
+        self.rescan_button.setIcon(button_icon("refresh-cw", t.text, t.text_disabled))
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
@@ -482,10 +484,8 @@ class SourcesPage(QWidget):
 
     def _tint(self) -> None:
         t = theme.tokens()
-        plus = QIcon(icon("plus", t.on_accent, 16))  # a copy: the cached icon is shared
-        greyed = icon("plus", t.text_disabled, 16).pixmap(16, 16)
-        plus.addPixmap(greyed, QIcon.Mode.Disabled)
-        self.add_button.setIcon(plus)
+        self.add_button.setIcon(button_icon("plus", t.on_accent, t.text_disabled))
+        self.rescan_all_button.setIcon(button_icon("refresh-cw", t.text, t.text_disabled))
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)

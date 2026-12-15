@@ -6,7 +6,7 @@ import logging
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QFileSystemWatcher, Signal
+from PySide6.QtCore import QEvent, QFileSystemWatcher, Signal
 from PySide6.QtGui import QHideEvent, QImage, QPixmap
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -14,7 +14,9 @@ from imagory import paths
 from imagory.media import VIDEO_EXTENSIONS
 from imagory.thumbs import THUMB_SIZE
 from imagory.trash import preview_content_hash, trash_record_times
+from imagory.ui import theme
 from imagory.ui.grid_layout import DayKey
+from imagory.ui.icons import button_icon
 from imagory.ui.images import load_qimage
 from imagory.ui.info_panel import open_folder
 from imagory.ui.photo_grid import PADDING, PhotoGrid
@@ -105,6 +107,7 @@ class TrashPage(QWidget):
         self.open_button.setEnabled(False)
         self.open_button.clicked.connect(self._open_folder)
         self.restore_button = QPushButton("Restore to source", self)
+        self._tint()
         self._restorable: set[str] = set()
         self._restore_allowed = True
         self.files.selection_changed.connect(self._update_restore_button)
@@ -117,6 +120,18 @@ class TrashPage(QWidget):
         layout.setContentsMargins(0, 16, 0, 0)
         layout.addWidget(self.files, 1)
         layout.addWidget(self.restore_hint)
+
+    def _tint(self) -> None:
+        t = theme.tokens()
+        self.open_button.setIcon(button_icon("folder-open", t.text, t.text_disabled))
+        self.restore_button.setIcon(button_icon("action-restore", t.text, t.text_disabled))
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange) and hasattr(
+            self, "restore_button"
+        ):
+            self._tint()
 
     def item(self, index: int) -> str:
         return self._source.item(index)

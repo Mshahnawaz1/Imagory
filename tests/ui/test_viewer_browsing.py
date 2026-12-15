@@ -345,6 +345,12 @@ def test_viewer_fits_video_poster_and_opens_independent_playback(qtbot, conn, tm
     qtbot.waitUntil(lambda: playback.surface.videoSink().videoFrame().width() == 16)
     assert playback.surface.aspectRatioMode() == Qt.AspectRatioMode.KeepAspectRatio
     assert playback.surface.size() == playback.stage.size()
+    assert not playback.controls.play_button.icon().isNull()
+    assert playback.controls.play_button.accessibleName() == (
+        "Pause" if playback.controls._player.isPlaying() else "Play"
+    )
+    assert not playback.controls.mute_button.icon().isNull()
+    assert playback.controls.mute_button.accessibleName() == "Mute"
 
     qtbot.keyClick(viewer, Qt.Key.Key_Right)
     qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())

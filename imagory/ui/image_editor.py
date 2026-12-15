@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import Callable
+from itertools import count
 from pathlib import Path
 from threading import Event
 from typing import TYPE_CHECKING
@@ -27,7 +29,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QColor,
     QFont,
-    QIcon,
+    QImage,
     QKeySequence,
     QPainter,
     QPainterPath,
@@ -37,6 +39,7 @@ from PySide6.QtGui import (
     QUndoStack,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QFileDialog,
@@ -45,6 +48,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -65,12 +69,13 @@ from imagory.image_editing import (
     Size,
     load_edit_preview,
     on_white,
+    render_clipboard_image,
     render_edits,
     save_edited_copy,
 )
 from imagory.ui.dialogs import confirm_destructive, set_tone
 from imagory.ui.fonts import role_font
-from imagory.ui.icons import icon
+from imagory.ui.icons import button_icon, icon
 from imagory.ui.images import pil_to_qimage
 from imagory.ui.theme import tokens
 
@@ -82,6 +87,15 @@ log = logging.getLogger(__name__)
 _RATIOS = ("Free", "Original", "1:1", "4:3", "3:4", "3:2", "2:3", "4:5", "16:9", "9:16")
 _CORNERS = ((-1, -1), (1, -1), (-1, 1), (1, 1))
 _HANDLE = 9
+
+
+def _available_copy_path(base: Path) -> Path:
+    if not os.path.lexists(base):
+        return base
+    for number in count(2):
+        candidate = base.with_name(f"{base.stem} ({number}){base.suffix}")
+        if not os.path.lexists(candidate):
+            return candidate
 
 
 class CropSelection:
@@ -238,6 +252,8 @@ class ImageEditor(QWidget):
         self.crop: CropSelection | None = None
         self._selecting_markup = False
         self._saved_options: tuple[Size | None, int] = (None, 92)
+        self._last_copy: tuple[Path, Path, str] | None = None
+        self._pending_copy: tuple[Path, Path, str] | None = None
         self._ratio = "Free"
         self.cancellation: Event | None = None
         self.history = QUndoStack(self)
@@ -282,8 +298,18 @@ class ImageEditor(QWidget):
         )
         self.format.currentTextChanged.connect(self._format_changed)
         toolbar.addWidget(self.format)
-        self.save_button = self._button("Save a copy", self.choose_destination)
+        self.save_button = QPushButton("Save")
+        self.save_button.setAccessibleName("Save options")
         self.save_button.setProperty("variant", "primary")
+        self.save_menu = QMenu(self.save_button)
+        self.save_menu.setToolTipsVisible(True)
+        self.save_action = self.save_menu.addAction("Save", self.save)
+        self.save_action.setToolTip("Save a new version in the last folder used")
+        self.save_copy_action = self.save_menu.addAction("Save as copy", self.choose_destination)
+        self.save_copy_action.setToolTip("Choose a folder and filename for an edited copy")
+        self.copy_image_action = self.save_menu.addAction("Copy image", self.copy_image)
+        self.copy_image_action.setToolTip("Copy the edited image to the clipboard")
+        self.save_button.setMenu(self.save_menu)
         toolbar.addWidget(self.save_button)
         self.cancel_save_button = self._button("Cancel save", self.cancel_save)
         toolbar.addWidget(self.cancel_save_button)
@@ -366,6 +392,12 @@ class ImageEditor(QWidget):
         ):
             shortcut = QShortcut(sequence, self)
             shortcut.activated.connect(button.click)
+        for sequence, action in (
+            (QKeySequence.StandardKey.Save, self.save_action),
+            (QKeySequence.StandardKey.SaveAs, self.save_copy_action),
+        ):
+            shortcut = QShortcut(sequence, self)
+            shortcut.activated.connect(action.trigger)
         self.canvas.crop_changed.connect(self._update_controls)
         self.restyle_icons()
         self._status("Preparing photo for editing…")
@@ -391,11 +423,7 @@ class ImageEditor(QWidget):
     def restyle_icons(self) -> None:
         colours = tokens()
         for button, glyph in self._button_icons:
-            button_icon = QIcon(icon(glyph, colours.text, 18))
-            button_icon.addPixmap(
-                icon(glyph, colours.text_disabled, 18).pixmap(18, 18), QIcon.Mode.Disabled
-            )
-            button.setIcon(button_icon)
+            button.setIcon(button_icon(glyph, colours.text, colours.text_disabled, 18))
         for index, glyph in enumerate(self._tab_icons):
             self.tabs.setTabIcon(index, icon(glyph, colours.text_secondary, 14))
 
@@ -587,6 +615,8 @@ class ImageEditor(QWidget):
         self.before_button.setEnabled(editing and bool(self.edits))
         self.format.setEnabled(editing)
         self.save_button.setEnabled(editing)
+        for action in (self.save_action, self.save_copy_action, self.copy_image_action):
+            action.setEnabled(editing)
         self.cancel_save_button.setVisible(saving)
         self.close_button.setEnabled(not saving)
         for widget in (*self._sliders.values(), self.grayscale):
@@ -782,6 +812,25 @@ class ImageEditor(QWidget):
         self.canvas.set_crop(None)
         self._update_controls()
 
+    def save(self) -> None:
+        """Reuse the last export location while keeping every saved version."""
+        if self._last_copy is None:
+            self.choose_destination()
+            return
+        last_path, base, last_format = self._last_copy
+        format_ = self.format.currentText()
+        if (
+            format_ == last_format
+            and self.history.isClean()
+            and self._output_settings() == self._saved_options
+            and last_path.is_file()
+        ):
+            self._status("Copy already saved.")
+            return
+        if base.suffix.lower() not in FORMATS[format_]:
+            base = base.with_suffix(FORMATS[format_][0])
+        self.export(_available_copy_path(base), format_, base=base)
+
     def choose_destination(self) -> None:
         if self.before_button.isChecked():
             self.before_button.setChecked(False)
@@ -790,30 +839,37 @@ class ImageEditor(QWidget):
         suffixes = FORMATS[format_]
         pattern = " ".join(f"*{suffix}" for suffix in suffixes)
         # Start in Pictures rather than pointing the dialog at the source folder.
-        pictures = Path(
-            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation)
+        pictures = (
+            self._last_copy[0].parent
+            if self._last_copy is not None
+            else Path(
+                QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation)
+            )
         )
-        name = pictures / f"{self.path.stem}-edited{suffixes[0]}"
+        base = pictures / f"{self.path.stem}-edited{suffixes[0]}"
+        name = _available_copy_path(base)
         output, _ = QFileDialog.getSaveFileName(
             self,
-            "Save a copy",
+            "Save as copy",
             str(name),
             f"{format_} ({pattern})",
             options=QFileDialog.Option.DontConfirmOverwrite,
         )
         if output:
             destination = Path(output)
-            self.export(
-                destination if destination.suffix else destination.with_suffix(suffixes[0]), format_
-            )
+            if not destination.suffix:
+                destination = destination.with_suffix(suffixes[0])
+            self.export(destination, format_, base=base if destination == name else destination)
 
-    def export(self, destination: Path, format_: str) -> None:
+    def export(self, destination: Path, format_: str, *, base: Path | None = None) -> None:
         if self.preview is None or self.cancellation is not None:
             return
         cancel = self.cancellation = Event()
+        self._pending_copy = destination, base or destination, format_
         path, stamp, edits = self.path, self.preview.stamp, self.edits
         output_size, quality = self._output_settings()
         self.cancel_save_button.setEnabled(True)
+        self.cancel_save_button.setText("Cancel save")
         self._status("Saving a copy…")
         self._update_controls()
         self._run(
@@ -834,19 +890,50 @@ class ImageEditor(QWidget):
         if self.cancellation is not None:
             self.cancellation.set()
             self.cancel_save_button.setEnabled(False)
-            self._status("Cancelling save…")
+            self._status("Cancelling…")
 
     @Slot(object, str)
     def _save_ready(self, saved: bool, error: str) -> None:
         self.cancellation = None
+        pending, self._pending_copy = self._pending_copy, None
         if error:
             self._status(f"Could not save a copy. {error}", error=True)
         elif saved:
+            self._last_copy = pending
             self.history.setClean()
             self._saved_options = self._output_settings()
             self._status("Copy saved.")
         else:
             self._status("Save cancelled.")
+        self._update_controls()
+
+    def copy_image(self) -> None:
+        if self.preview is None or self.cancellation is not None:
+            return
+        cancel = self.cancellation = Event()
+        source, stamp, edits = self.path, self.preview.stamp, self.edits
+        size, _ = self._output_settings()
+        self.cancel_save_button.setText("Cancel copy")
+        self.cancel_save_button.setEnabled(True)
+        self._status("Copying image…")
+        self._update_controls()
+
+        def render() -> QImage:
+            result = render_clipboard_image(source, stamp, edits, size)
+            return QImage() if cancel.is_set() else pil_to_qimage(result)
+
+        self._run(render, self._copy_ready)
+
+    @Slot(object, str)
+    def _copy_ready(self, image: QImage | None, error: str) -> None:
+        cancel, self.cancellation = self.cancellation, None
+        if cancel is not None and cancel.is_set():
+            self._status("Copy cancelled.")
+        elif error or image is None or image.isNull():
+            self._status(f"Could not copy the image. {error}", error=True)
+        else:
+            QApplication.clipboard().setImage(image)
+            self._status("Image copied to clipboard.")
         self._update_controls()
 
     def can_leave(self) -> bool:

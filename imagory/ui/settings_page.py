@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import QEvent, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 from imagory import __version__, paths, preferences
 from imagory.ui import theme
 from imagory.ui.fonts import FONT_CHOICES
+from imagory.ui.icons import button_icon
 
 LICENCES_FILE = "THIRD_PARTY_LICENSES.txt"
 THEME_LABELS = {theme.SYSTEM: "System", theme.LIGHT_MODE: "Light", theme.DARK_MODE: "Dark"}
@@ -82,9 +83,11 @@ def licences_path() -> Path:
     return bundled if bundled.is_file() else Path(__file__).resolve().parents[2] / LICENCES_FILE
 
 
-def _button(text: str, variant: str = "secondary") -> QPushButton:
+def _button(text: str, variant: str = "secondary", *, glyph: str | None = None) -> QPushButton:
     button = QPushButton(text)
     button.setProperty("variant", variant)
+    if glyph:
+        button.setProperty("settings_icon", glyph)
     return button
 
 
@@ -119,6 +122,20 @@ class SettingsPage(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(scroll)
+        self._tint_icons()
+
+    def _tint_icons(self) -> None:
+        t = theme.tokens()
+        for button in self.findChildren(QPushButton):
+            if glyph := button.property("settings_icon"):
+                button.setIcon(button_icon(glyph, t.text, t.text_disabled))
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange) and hasattr(
+            self, "scroll"
+        ):
+            self._tint_icons()
 
     # --- cards --------------------------------------------------------------------------
 
@@ -192,10 +209,10 @@ class SettingsPage(QWidget):
         self.folder_edit.setReadOnly(True)
         self.folder_edit.setAccessibleName("Data folder")
         row.addWidget(self.folder_edit, 1)
-        self.copy_button = _button("Copy")
+        self.copy_button = _button("Copy", glyph="action-copy")
         self.copy_button.clicked.connect(self.copy_folder_path)
         row.addWidget(self.copy_button)
-        open_button = _button("Open folder")
+        open_button = _button("Open folder", glyph="folder-open")
         open_button.clicked.connect(self.openDataFolderRequested)
         row.addWidget(open_button)
         body.addLayout(row)
@@ -234,7 +251,7 @@ class SettingsPage(QWidget):
             body.addWidget(line)
 
         buttons = QHBoxLayout()
-        log_button = _button("Open log folder")
+        log_button = _button("Open log folder", glyph="folder-open")
         log_button.clicked.connect(self.openLogFolderRequested)
         buttons.addWidget(log_button)
         self.licences_button = _button("Third-party licences")

@@ -260,6 +260,47 @@ def _capture_exif(image: Image.Image) -> Image.Exif:
     return exif
 
 
+def _render_source(
+    source: Path, stamp: Stamp, edits: Edits, output_size: Size | None, *, keep_metadata: bool
+) -> tuple[Image.Image, dict]:
+    register_heif()
+    with source.open("rb") as stream, Image.open(stream) as image:
+        if image_stamp(os.fstat(stream.fileno())) != stamp:
+            raise OSError("The source photo changed. Reopen it before exporting.")
+        ImageOps.exif_transpose(image, in_place=True)
+        options = {}
+        if keep_metadata:
+            if exif := _capture_exif(image):
+                options["exif"] = exif.tobytes()
+            profile = image.info.get("icc_profile")
+            if isinstance(profile, bytes) and profile[16:20] == b"RGB ":
+                options["icc_profile"] = profile
+        # Convert palette or keyed transparency before geometric operations.
+        mode = "RGBA" if image.has_transparency_data else "RGB"
+        if image.mode != mode:
+            converted = image.convert(mode)
+            image.close()
+            image = converted
+        result, _ = render_edits(image, image.size, edits)
+        if image is not result:
+            image.close()
+    if output_size is not None and output_size != result.size:
+        if min(output_size) < 1 or math.prod(output_size) > 100_000_000:
+            raise ValueError("Choose output dimensions of up to 100 megapixels.")
+        result = result.resize(output_size, Image.Resampling.LANCZOS, reducing_gap=3.0)
+    return result, options
+
+
+def render_clipboard_image(
+    source: Path, stamp: Stamp, edits: Edits, output_size: Size | None
+) -> Image.Image:
+    """Render the edited pixels for the clipboard, preserving transparency."""
+    result, _ = _render_source(source, stamp, edits, output_size, keep_metadata=False)
+    if image_stamp(source.stat()) != stamp:
+        raise OSError("The source photo changed. Reopen it before copying.")
+    return result
+
+
 def save_edited_copy(
     source: Path,
     destination: Path,
@@ -278,29 +319,7 @@ def save_edited_copy(
         raise ValueError(f"Use a {', '.join(FORMATS[format_])} extension for {format_}.")
     if os.path.lexists(destination):
         raise FileExistsError("A file already exists at that destination. Choose a new name.")
-    register_heif()
-    with source.open("rb") as stream, Image.open(stream) as image:
-        if image_stamp(os.fstat(stream.fileno())) != stamp:
-            raise OSError("The source photo changed. Reopen it before exporting.")
-        ImageOps.exif_transpose(image, in_place=True)
-        exif = _capture_exif(image)
-        profile = image.info.get("icc_profile")
-        options = {"exif": exif.tobytes()} if exif else {}
-        if isinstance(profile, bytes) and profile[16:20] == b"RGB ":
-            options["icc_profile"] = profile
-        # Convert palette or keyed transparency before geometric operations.
-        mode = "RGBA" if image.has_transparency_data else "RGB"
-        if image.mode != mode:
-            converted = image.convert(mode)
-            image.close()
-            image = converted
-        result, _ = render_edits(image, image.size, edits)
-        if image is not result:
-            image.close()
-    if output_size is not None and output_size != result.size:
-        if min(output_size) < 1 or math.prod(output_size) > 100_000_000:
-            raise ValueError("Choose output dimensions of up to 100 megapixels.")
-        result = result.resize(output_size, Image.Resampling.LANCZOS, reducing_gap=3.0)
+    result, options = _render_source(source, stamp, edits, output_size, keep_metadata=True)
     if format_ == "JPEG":
         if result.mode == "RGBA":
             result = on_white(result)

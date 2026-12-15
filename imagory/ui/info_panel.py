@@ -28,6 +28,7 @@ from imagory.db import PhotoInfo, PhotoLocation, PhotoPerson
 from imagory.metadata import CameraInfo
 from imagory.ui import theme
 from imagory.ui.grid import format_date
+from imagory.ui.icons import button_icon
 
 log = logging.getLogger(__name__)
 
@@ -318,6 +319,8 @@ class InfoPanel(QWidget):
     def _restyle(self) -> None:
         """Colour the value text (the label's own colour is in its HTML)."""
         text, muted = self._colours()
+        disabled = muted if self._on_photo else theme.tokens().text_disabled
+        self.reveal_button.setIcon(button_icon("folder-open", text, disabled))
         self.details.setStyleSheet(f"color: {text}; font-size: 14px;")
         if self._on_photo:  # the normal button colours are for the normal surface
             t = theme.tokens()

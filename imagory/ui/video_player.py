@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QKeyEvent, QKeySequence, QPainter, QShortcut
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoFrame
 from PySide6.QtMultimediaWidgets import QVideoWidget
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from imagory.ui import theme
+from imagory.ui.icons import button_icon
 from imagory.video import create_media_player
 
 log = logging.getLogger(__name__)
@@ -50,7 +51,7 @@ class VideoPlayer(QWidget):
         self._audio: QAudioOutput | None = None
         self._muted = False
         self._autoplay = False
-        self.play_button = QPushButton("Play", self)
+        self.play_button = QPushButton(self)
         self.play_button.setObjectName("videoPlay")
         self.play_button.setProperty("overlay", "button")
         self.play_button.clicked.connect(self.toggle_playing)
@@ -63,10 +64,14 @@ class VideoPlayer(QWidget):
         self.position.actionTriggered.connect(self._seek)
         self.seek_notice = QLabel("Seeking unavailable", self)
         self.elapsed = QLabel(self)
-        self.mute_button = QPushButton("Mute", self)
+        self.mute_button = QPushButton(self)
         self.mute_button.setObjectName("videoMute")
         self.mute_button.setProperty("overlay", "button")
         self.mute_button.clicked.connect(self._toggle_mute)
+        for button in (self.play_button, self.mute_button):
+            button.setFixedWidth(42)
+            button.setIconSize(QSize(20, 20))
+        self._tint_controls()
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 8, 12, 8)
         layout.setSpacing(12)
@@ -135,9 +140,8 @@ class VideoPlayer(QWidget):
             QMediaPlayer.MediaStatus.InvalidMedia,
         )
         self.play_button.setEnabled(playable)
-        self.play_button.setText("Pause" if player.isPlaying() else "Play")
         self.mute_button.setEnabled(player.hasAudio())
-        self.mute_button.setText("Unmute" if self._muted else "Mute")
+        self._tint_controls()
         duration = player.duration()
         can_seek = player.isSeekable() and duration > 0
         self.position.setMaximum(min(duration, 2**31 - 1))
@@ -169,7 +173,33 @@ class VideoPlayer(QWidget):
         self._muted = not self._muted
         if self._audio is not None:
             self._audio.setMuted(self._muted)
-        self.mute_button.setText("Unmute" if self._muted else "Mute")
+        self._tint_controls()
+
+    def _tint_controls(self) -> None:
+        playing = self._player is not None and self._player.isPlaying()
+        t = theme.tokens()
+        for button, glyph, label in (
+            (
+                self.play_button,
+                "media-pause" if playing else "media-play",
+                "Pause" if playing else "Play",
+            ),
+            (
+                self.mute_button,
+                "media-muted" if self._muted else "media-volume",
+                "Unmute" if self._muted else "Mute",
+            ),
+        ):
+            button.setAccessibleName(label)
+            button.setToolTip(label)
+            button.setIcon(button_icon(glyph, t.text, t.text_disabled, 20))
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange) and hasattr(
+            self, "mute_button"
+        ):
+            self._tint_controls()
 
     def _on_error(self, player: QMediaPlayer, message: str) -> None:
         if player is self._player:

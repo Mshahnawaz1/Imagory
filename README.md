@@ -29,7 +29,7 @@ with dates, places, albums, and people, all without an internet connection.
 >
 > - **No network connections:** no telemetry, no accounts, no update checks.
 > - **Read-only by default:** scans and browsing read your originals. **Move to trash** moves
->   selected items only after you confirm. **Save a copy** puts edits in a new file.
+>   selected items only after you confirm. The editor saves to a new file.
 > - **Local data only:** the database, thumbnails, and logs stay on your computer, in the one
 >   folder you choose the first time you start Imagory.
 > - **Face recognition is optional and local:** the extension runs on your computer, and no
@@ -180,11 +180,13 @@ Use **Markup** to select an area and add an arrow, text, a solid block, or pixel
 set of changes to add it to the undo history. If you try to leave with unfinished changes,
 choose **Cancel** in the confirmation to keep editing.
 
-Choose JPEG, PNG, or WebP, then select **Save a copy** and pick a destination. PNG and WebP
-preserve transparent areas. JPEG fills them with white. Imagory keeps your original and any
-Takeout sidecar intact. Use **Output** to resize the copy in pixels, lock its aspect ratio, or
-set JPEG quality. To see the saved copy in your library, save it in a registered folder and
-rescan that source.
+Choose JPEG, PNG, or WebP, then open the **Save** menu. **Save** asks for a destination the first
+time and puts subsequent edits in numbered copies in the same folder. **Save as copy** lets you
+choose a different name or folder. **Copy image** puts the edited pixels on the clipboard with
+transparency preserved. PNG and WebP exports preserve transparent areas. JPEG fills them with
+white. Imagory keeps your original and any Takeout sidecar intact. Use **Output** to resize the
+copy in pixels, lock its aspect ratio, or set JPEG quality. To see the saved copy in your library,
+save it in a registered folder and rescan that source.
 
 ## Install
 

@@ -50,3 +50,10 @@ def icon(name: str, colour: str, size: int = 16) -> QIcon:
         pixmap.setDevicePixelRatio(ratio)
         _icons[key] = QIcon(pixmap)
     return _icons[key]
+
+
+def button_icon(name: str, colour: str, disabled: str, size: int = 16) -> QIcon:
+    """Give a themed control its own disabled colour without changing a cached icon."""
+    result = QIcon(icon(name, colour, size))
+    result.addPixmap(icon(name, disabled, size).pixmap(size, size), QIcon.Mode.Disabled)
+    return result
