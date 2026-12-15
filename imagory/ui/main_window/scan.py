@@ -68,7 +68,7 @@ class ScanController:
     def __init__(self, window: MainWindow) -> None:
         self.window = window
         self.thread: ScanThread | None = None
-        self._prefix = ""  # names the source being scanned when there are several
+        self._source_label = ""
         self._source_id: int | None = None  # the source being scanned
         self._quiet = False  # someone else reports the result (the cleanup wizard)
         self.waiting = False  # for the face run to pause before starting
@@ -95,7 +95,10 @@ class ScanController:
             self.waiting = True
             self.window.faces.pause_for_scan(lambda: self._start_now(to_scan, quiet))
             self.window.activity.start(
-                "scan", "Waiting to scan", "Waiting for face finding to pause…"
+                "scan",
+                "Waiting to scan",
+                "Waiting for face finding to pause…",
+                summary=self.window.show_sources,
             )
             self.window.update_actions()
             self.window.scan_state_changed.emit()
@@ -118,16 +121,17 @@ class ScanController:
         thread.succeeded.connect(self._on_succeeded)
         thread.finished.connect(self._on_thread_finished)
         self.thread = thread
-        self._prefix = ""
+        self._source_label = to_scan[0].label
         self.window.update_actions()
         self.window.scan_state_changed.emit()
         self.window.activity.start(
             "scan",
             "Scanning",
-            "Looking for photos…",
+            f"Finding files in {self._source_label}…",
             cancel=self.cancel,
-            cancel_tip="Cancel the scan",
+            cancel_tip="Cancel scan",
             summary=self.window.show_sources,
+            context=self._source_label,
         )
         self.window.update_empty_text()
         thread.start()
@@ -136,61 +140,89 @@ class ScanController:
         if self.thread is not None:
             self.thread.cancel()
             self.window.activity.set_cancel_enabled("scan", False)
-            self.window.activity.update("scan", detail="Stopping after the current files…")
+            self._show_progress("Cancelling scan…", "Stopping after the current files finish.")
 
     def _on_source_started(self, source: db.Source, position: int, total: int) -> None:
-        self._prefix = f"{source.label} ({position} of {total}): " if total > 1 else ""
+        self._source_label = (
+            f"{source.label} ({position} of {total})" if total > 1 else source.label
+        )
         self._source_id = source.id
-        self.window.sources_page.show_progress(source.id)
+        phase = (
+            "Cancelling scan…" if self.thread and self.thread.cancel_requested else "Finding files…"
+        )
+        self._show_progress(phase)
+
+    def _show_progress(self, phase: str, detail: str = "", done: int = 0, total: int = 0) -> None:
+        self.window.sources_page.show_progress(self._source_id, done, total, phase=phase)
+        self.window.activity.update(
+            "scan",
+            done,
+            total,
+            name=phase.rstrip("…"),
+            detail=f"{self._source_label}\n{detail or phase}",
+            context=self._source_label,
+        )
 
     def _on_progress(self, progress: Progress) -> None:
         if self.thread is None or self.thread.cancel_requested:
             return
-        activity = self.window.activity
         if progress.phase == "walking":
-            self.window.sources_page.show_progress(self._source_id)
-            activity.update("scan", 0, 0, detail=f"{self._prefix}Looking for photos…")
+            self._show_progress("Finding files…")
         elif progress.phase == "processing":
-            self.window.sources_page.show_progress(
-                self._source_id, progress.processed, max(1, progress.to_process)
-            )
-            activity.update(
-                "scan",
+            self._show_progress(
+                "Processing files…",
+                f"Processing {progress.processed:,} of {progress.to_process:,} "
+                f"new or changed files ({progress.found:,} found)",
                 progress.processed,
                 max(1, progress.to_process),
-                detail=f"{self._prefix}Processing {progress.processed:,} of "
-                f"{progress.to_process:,} new or changed files ({progress.found:,} found)",
             )
 
     def _on_succeeded(self, results: list[SourceScanResult]) -> None:
         if self.window.closing:
             return
+        for result in results:
+            source_id = result.source.id
+            sources_page = self.window.sources_page
+            if result.summary is None:
+                sources_page.set_scan_outcome(
+                    source_id, "Scan failed", f"{result.error}\nCheck folder access, then rescan."
+                )
+            elif result.summary.status == "cancelled":
+                sources_page.set_scan_outcome(source_id, "Scan cancelled", "Rescan to continue.")
+            elif result.summary.counts.found == 0:
+                sources_page.set_scan_outcome(
+                    source_id,
+                    "No supported files",
+                    "Add photos or videos to this folder and rescan.",
+                )
+            else:
+                sources_page.set_scan_outcome(source_id)
         self.window.sources_updated()  # last scan times
         self.window.reload_grid()
-        if not results:  # cancelled before the first source started
-            QMessageBox.information(self.window, "Scan cancelled", "Nothing was scanned.")
-            return
-        text = results_text(results)
-        if any(r.summary is None for r in results):
-            QMessageBox.warning(
-                self.window,
-                "Scan finished with problems",
-                text + "\n\nDetails are in the log (Settings > Open log folder).",
-            )
-            return
-        if self._quiet:
+        failed = any(r.summary is None or r.summary.counts.errors for r in results)
+        if self._quiet and not failed:
             return
         cancelled = self.thread is not None and self.thread.cancel_requested
-        cancelled = cancelled or any(r.summary.status == "cancelled" for r in results)
+        cancelled = cancelled or any(r.summary and r.summary.status == "cancelled" for r in results)
         title = "Scan cancelled" if cancelled else "Scan finished"
-        note = "\n\nRescan to pick up where it stopped." if cancelled else ""
-        QMessageBox.information(self.window, title, text + note)
+        text = results_text(results) if results else "Nothing was scanned."
+        report = QMessageBox.information
+        if cancelled:
+            text += "\n\nRescan to pick up where it stopped."
+        if failed:
+            title = f"{title} with problems"
+            text += "\n\nSee Settings > Open log folder for details."
+            report = QMessageBox.warning
+        self.window.activity.show_result(
+            "View scan results", title, lambda: report(self.window, title, text), job="scan"
+        )
 
     def _on_thread_finished(self) -> None:
         scanned = list(self.thread.sources) if self.thread is not None else []
         if self.thread is not None:
             self.thread.deleteLater()
         self.thread = None
+        self._source_id = None
         self.window.activity.end("scan")
         self.window.sources_page.show_progress(None)
         self.window.update_actions()

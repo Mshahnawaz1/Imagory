@@ -276,14 +276,15 @@ def test_a_narrow_window_shows_the_strip_without_saving_it(window, qtbot):
 
 def test_the_scan_shows_in_the_activity_item(window, qtbot, tmp_path):
     activity = window.activity
-    assert activity.isHidden()  # nothing runs
+    assert not activity.running("scan") and activity.result_button.isVisible()
     make_image(tmp_path / "more" / "x.jpg", (32, 24))
     window.source_actions.add_source(tmp_path / "more")
     assert activity.running("scan") and activity.isVisible()
     assert activity.label.text() == "Scanning"
+    assert activity.context.text() == "more" and activity.context.isVisible()
     assert not activity.cancel_button.isHidden()
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
-    assert not activity.running("scan") and activity.isHidden()
+    assert not activity.running("scan") and activity.result_button.isVisible()
 
 
 def test_cleanup_cancel_from_the_activity_item_asks_first(window, monkeypatch):
@@ -295,6 +296,29 @@ def test_cleanup_cancel_from_the_activity_item_asks_first(window, monkeypatch):
     assert cancelled == []
     window.cleanup._cancel_from_activity()
     assert cancelled == [True]
+
+
+def test_collapsed_activity_menu_reaches_other_jobs_and_results(qtbot):
+    activity = Activity()
+    qtbot.addWidget(activity)
+    opened = []
+    activity.start("scan", "Scan Phone", summary=lambda: opened.append("scan"))
+    activity.start("copy", "Copy Takeout", summary=lambda: opened.append("copy"))
+    activity.show_result(
+        "View restore results", "2 files restored", lambda: opened.append("restore"), job="trash"
+    )
+    activity.set_collapsed(True)
+    activity.show()
+    qtbot.keyClick(activity, Qt.Key.Key_Return)
+    menu = QApplication.activePopupWidget()
+    assert menu is not None
+    by_text = {action.text(): action for action in menu.actions()}
+    by_text["Scan Phone"].trigger()
+    by_text["View restore results"].trigger()
+    menu.hide()
+    assert opened == ["scan", "restore"]
+    assert activity.label.text() == "Scan Phone"
+    assert activity.running("copy")
 
 
 def test_activity_item(qtbot):

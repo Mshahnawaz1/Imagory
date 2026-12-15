@@ -102,6 +102,8 @@ def walk_source(
                 # disagree (a person's case, a caption), the first one seen wins (PRD §6.3).
                 children = sorted(entries, key=lambda e: (e.name.casefold(), e.name))
         except OSError as exc:
+            if not rel_dir:
+                raise  # A failed root read must not mark every indexed file missing.
             log.warning("Cannot read folder %s: %s", dir_path, exc)
             continue
         subdirs: list[tuple[str, str]] = []

@@ -100,7 +100,7 @@ def window(qtbot, photos, boxes, before):
     win.show()
     win.source_actions.add_source(photos)
     wait_scan(win, qtbot)
-    boxes["information"].clear()  # the scan summary
+    win.activity.clear_result("scan")  # these tests exercise face results separately
     before.update(snapshot(photos))
     yield win
     win.close()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sqlite3
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -51,6 +52,23 @@ class SourceActions:
         self, folder: Path, ignore_id: int | None = None, cleanup_output: bool = False
     ) -> bool:
         """Tell the user why ``folder`` cannot be used, or ask about a warning."""
+        try:
+            with os.scandir(folder) as entries:
+                next(entries, None)
+        except FileNotFoundError:
+            QMessageBox.warning(
+                self.window,
+                "Folder unavailable",
+                f"{folder}\n\nReconnect the drive or choose the folder again.",
+            )
+            return False
+        except OSError:
+            QMessageBox.warning(
+                self.window,
+                "Folder unreadable",
+                f"{folder}\n\nCheck that you can open this folder, then choose it again.",
+            )
+            return False
         check = sources.check_folder(
             folder, self.window.sources, self.window.library_root, ignore_id, cleanup_output
         )
@@ -76,7 +94,7 @@ class SourceActions:
     def add_source_interactive(self) -> None:
         if self.window.busy:
             return
-        folder = self._pick_folder("Add a photo folder or Takeout export")
+        folder = self._pick_folder("Choose a folder to index or a Takeout export to clean up")
         if folder is None or not self.check_folder(folder):
             return
         detection = sources.detect_source_type(folder)

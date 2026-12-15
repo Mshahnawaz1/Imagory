@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 from imagory import db
 from imagory.takeout import Detection
 from imagory.ui import theme
-from imagory.ui.dialogs import StateButton
+from imagory.ui.dialogs import StateButton, set_tone
 from imagory.ui.fonts import role_font
 from imagory.ui.icons import button_icon, icon
 
@@ -110,21 +110,22 @@ class AddSourceDialog(QDialog):
         form.addRow("Label:", self.label_edit)
         form.addRow("Type:", type_field)
         form.addRow("", detected)
-        note = QLabel("Imagory only reads this folder. Your photos are never changed.", self)
+        note = QLabel(self)
         note.setWordWrap(True)
 
         # A Takeout folder is cleaned up first by default (PRD §8.1): its albums only come
         # into the library through a cleanup (PRD §8.10).
         self.clean_radio = QRadioButton("Clean up first (recommended)", self)
         self.clean_note = QLabel(
-            "Makes a cleaned copy in a new folder, without duplicates. Each photo keeps "
-            "its original metadata. The copy needs about as much free space as this "
-            "folder and takes longer than a scan.",
+            "Creates an organized copy in a destination you choose. Cleanup keeps photo "
+            "metadata and includes albums when you add the copy to Imagory. It needs "
+            "about as much free space as this folder.",
             self,
         )
         self.clean_note.setWordWrap(True)
         self.clean_note.setContentsMargins(22, 0, 0, 4)  # under its radio button
-        self.as_is_radio = QRadioButton("Add as is (scan this folder, no albums)", self)
+        self.as_is_radio = QRadioButton("Add this folder as a source (no albums)", self)
+        self.source_note = note
         self.clean_radio.setChecked(True)
         self.choice = QWidget(self)
         choice_box = QVBoxLayout(self.choice)
@@ -153,6 +154,12 @@ class AddSourceDialog(QDialog):
 
     def _update_choice(self) -> None:
         self.choice.setVisible(self.source_type == "takeout")
+        self.source_note.setText(
+            "Cleanup leaves the original Takeout folder in place."
+            if self.clean_up_first
+            else "Imagory indexes the files in this folder so you can browse them in Photos. "
+            "Your files stay where they are."
+        )
         self.ok_button.setText("Continue to cleanup" if self.clean_up_first else "Add and scan")
 
     def _accept(self) -> None:
@@ -236,11 +243,17 @@ class SourceCard(QFrame):
         self.path.setObjectName("muted")
         self.path.setFont(role_font(12))
         self.scanned = _muted(self)
+        self.scan_note = _muted(self)
+        self.scan_note.setWordWrap(True)
+        self.scan_note.setTextFormat(Qt.TextFormat.PlainText)
         self.progress = QProgressBar(self)
         self.progress.setObjectName("activity-bar")
         self.progress.setTextVisible(False)
         self.progress.setFixedSize(120, 4)
         self.percent = _muted(self)
+        self.phase = _ElidedLabel(self)
+        self.phase.setObjectName("muted")
+        self.phase.setFont(role_font(12))
         self.not_found = QLabel("Folder not found", self)
         self.not_found.setObjectName("error")
         self.not_found.setFont(role_font(12))
@@ -252,6 +265,9 @@ class SourceCard(QFrame):
 
         self.rescan_button = QPushButton("Rescan", self)
         self.rescan_button.setProperty("variant", "secondary")
+        self.cancel_button = QPushButton("Cancel scan", self)
+        self.cancel_button.setProperty("variant", "secondary")
+        self.cancel_button.clicked.connect(window.scan.cancel)
         self.more_button = QToolButton(self)
         self.more_button.setObjectName("header-icon")
         self.more_button.setFixedSize(32, 32)
@@ -272,8 +288,6 @@ class SourceCard(QFrame):
             self.type_name,
             self.path,
             self.scanned,
-            self.progress,
-            self.percent,
             self.not_found,
             self.relocate_button,
         ):
@@ -283,11 +297,19 @@ class SourceCard(QFrame):
         lines.setSpacing(4)
         lines.addLayout(first)
         lines.addLayout(second)
+        lines.addWidget(self.scan_note)
+        scan_line = QHBoxLayout()
+        scan_line.setSpacing(8)
+        scan_line.addWidget(self.phase, 1)
+        scan_line.addWidget(self.progress)
+        scan_line.addWidget(self.percent)
+        lines.addLayout(scan_line)
         row = QHBoxLayout(self)
         row.setContentsMargins(16, 12, 12, 12)
         row.setSpacing(8)
         row.addLayout(lines, 1)
         row.addWidget(self.rescan_button)
+        row.addWidget(self.cancel_button)
         row.addWidget(self.more_button)
         self._tint()
 
@@ -318,7 +340,8 @@ class SourceCard(QFrame):
         source: db.Source,
         stats: db.SourceStats,
         idle: bool,
-        progress: tuple[int, int] | None,
+        progress: tuple[int, int, str] | None,
+        outcome: tuple[str, str] | None,
     ) -> None:
         """Show ``source`` as it is now. ``idle`` is False while a scan or cleanup runs, which
         locks every action; ``progress`` is as in :meth:`show_progress`."""
@@ -331,14 +354,29 @@ class SourceCard(QFrame):
         self.path.set_full_text(source.root_path)
         self.scanned.setText(scanned_text(source.last_scan_at, datetime.now(UTC)))
         self.scanned.setToolTip(f"Last scan: {format_scan_time(source.last_scan_at)}")
+        self.scan_note.clear()
+        if outcome is not None:
+            status, detail = outcome
+            self.scanned.setText(status)
+            self.scanned.setToolTip(detail)
+            self.scan_note.setText(detail)
+        set_tone(self.scanned, "warning" if outcome is not None else "")
         self.rescan_button.setAccessibleName(f"Rescan {source.label}")
+        self.cancel_button.setAccessibleName(f"Cancel scan of {source.label}")
         self.more_button.setAccessibleName(f"More actions for {source.label}")
 
-        found = progress is not None or Path(source.root_path).is_dir()
+        try:
+            found = progress is not None or Path(source.root_path).is_dir()
+        except OSError:
+            found = False
         self.show_progress(progress)
         self.scanned.setVisible(progress is None and found)
         self.not_found.setVisible(not found)
+        self.not_found.setToolTip("Reconnect the drive, or use Relocate if the folder moved.")
         self.relocate_button.setVisible(not found)
+        if not found:
+            self.scan_note.setText("Reconnect the drive and rescan, or relocate the folder.")
+        self.scan_note.setVisible(progress is None and bool(self.scan_note.text()))
 
         # The scan thread is the only database writer while a scan runs.
         for control in (
@@ -357,13 +395,18 @@ class SourceCard(QFrame):
         # Only Takeout and cleaned sources bring people.
         self.reset_people_action.setVisible(source.type != "plain")
 
-    def show_progress(self, progress: tuple[int, int] | None) -> None:
-        """``(done, total)`` files while this source is scanned (total 0: not known yet), or
-        ``None`` when it isn't."""
+    def show_progress(self, progress: tuple[int, int, str] | None) -> None:
+        """Update the phase and file progress without rebuilding the card."""
+        self.phase.setVisible(progress is not None)
         self.progress.setVisible(progress is not None)
         self.percent.setVisible(progress is not None and progress[1] > 0)
+        self.rescan_button.setVisible(progress is None)
+        self.cancel_button.setVisible(progress is not None)
         if progress is not None:
-            done, total = progress
+            done, total, phase = progress
+            self.phase.set_full_text(phase)
+            self.progress.setAccessibleName(phase)
+            self.cancel_button.setEnabled(phase != "Cancelling scan…")
             self.progress.setRange(0, total)  # 0 to 0 is Qt's busy bar
             self.progress.setValue(min(done, total))
             self.percent.setText(f"{min(done, total) * 100 // total}%" if total else "")
@@ -387,7 +430,8 @@ class SourcesPage(QWidget):
         super().__init__(parent)
         self.window_ = window
         self.cards: dict[int, SourceCard] = {}
-        self._scanning: tuple[int, int, int] | None = None  # source id, done, total
+        self._scanning: tuple[int, int, int, str] | None = None
+        self._outcomes: dict[int, tuple[str, str]] = {}
 
         self.header_buttons = QWidget(self)
         self.header_buttons.hide()
@@ -412,8 +456,8 @@ class SourcesPage(QWidget):
         self._column.setContentsMargins(24, 16, 24, 24)
         self._column.setSpacing(8)
         self.empty_label = QLabel(
-            "No sources yet. Add a photo folder or an extracted Google Takeout export. "
-            "Imagory only reads your photos.",
+            "Add a source to browse photos from an existing folder, or clean up a Google "
+            "Takeout export to create an organized copy.",
             self._content,
         )
         self.empty_label.setObjectName("muted")
@@ -429,7 +473,7 @@ class SourcesPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(scroll)
 
-        window.sources_changed.connect(self._refresh_if_shown)
+        window.sources_changed.connect(self._sources_changed)
         window.scan_state_changed.connect(self._refresh_if_shown)
         self._tint()
 
@@ -444,6 +488,7 @@ class SourcesPage(QWidget):
         idle = not window.busy
         ids = {s.id for s in window.sources}
         for source_id in [i for i in self.cards if i not in ids]:
+            self._outcomes.pop(source_id, None)
             card = self.cards.pop(source_id)
             card.hide()
             card.deleteLater()
@@ -453,23 +498,35 @@ class SourcesPage(QWidget):
                 card = self.cards[source.id] = SourceCard(window, source, self._content)
                 self._column.insertWidget(position, card)
             card.show_source(
-                source, stats.get(source.id, db.SourceStats()), idle, self._progress_of(source.id)
+                source,
+                stats.get(source.id, db.SourceStats()),
+                idle,
+                self._progress_of(source.id),
+                self._outcomes.get(source.id),
             )
         self.empty_label.setVisible(not window.sources)
         self.add_button.setEnabled(idle)
         self.rescan_all_button.setEnabled(idle and bool(window.sources))
 
-    def show_progress(self, source_id: int | None, done: int = 0, total: int = 0) -> None:
+    def show_progress(
+        self, source_id: int | None, done: int = 0, total: int = 0, *, phase: str = "Finding files…"
+    ) -> None:
         """The scan is at ``done`` of ``total`` files (0: not known yet) in ``source_id``;
         ``None``: no source is being scanned."""
         previous = self._scanning
-        self._scanning = None if source_id is None else (source_id, done, total)
+        self._scanning = None if source_id is None else (source_id, done, total, phase)
         if previous is not None and previous[0] == source_id and source_id in self.cards:
-            self.cards[source_id].show_progress((done, total))  # only the numbers moved
+            self.cards[source_id].show_progress((done, total, phase))
         else:
             self._refresh_if_shown()
 
-    def _progress_of(self, source_id: int) -> tuple[int, int] | None:
+    def set_scan_outcome(self, source_id: int, status: str = "", detail: str = "") -> None:
+        if status:
+            self._outcomes[source_id] = status, detail
+        else:
+            self._outcomes.pop(source_id, None)
+
+    def _progress_of(self, source_id: int) -> tuple[int, int, str] | None:
         if self._scanning is None or self._scanning[0] != source_id:
             return None
         return self._scanning[1:]
@@ -477,6 +534,14 @@ class SourcesPage(QWidget):
     def _refresh_if_shown(self) -> None:
         if self.isVisible():  # showEvent catches up otherwise
             self.refresh()
+
+    def _sources_changed(self) -> None:
+        self._outcomes = {
+            source_id: outcome
+            for source_id, outcome in self._outcomes.items()
+            if source_id in self.window_.sources_by_id
+        }
+        self._refresh_if_shown()
 
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)

@@ -57,6 +57,12 @@ def wait_scan(qtbot, window):
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
 
 
+def open_scan_result(window):
+    button = window.activity.result_button
+    assert button.isVisible() and button.text() == "View scan results"
+    button.click()
+
+
 def test_trash_selected_photo(qtbot, photos, no_dialogs, monkeypatch):
     window, conn = open_window(qtbot)
     window.source_actions.add_source(photos)
@@ -331,6 +337,8 @@ def test_first_launch_scan_browse_and_reopen(qtbot, photos, no_dialogs):
 
     window.source_actions.add_source(photos)
     wait_scan(qtbot, window)
+    assert not no_dialogs
+    open_scan_result(window)
     assert no_dialogs and no_dialogs[-1][0] == "Scan finished"
     assert "Added: 3" in no_dialogs[-1][1]
     assert window.pages.currentIndex() == mw.PAGE_GRID
@@ -375,6 +383,7 @@ def test_rescan_and_missing_thumbnail_regenerates(qtbot, photos, no_dialogs):
     (photos / "old.jpg").unlink()
     window.scan.rescan()
     wait_scan(qtbot, window)
+    open_scan_result(window)
     assert "Missing: 1" in no_dialogs[-1][1]
     assert len(window.photos) == 2
     qtbot.waitUntil(lambda: all(window.thumbnails.cached(p.photo_id) for p in window.photos))
@@ -406,6 +415,7 @@ def test_two_sources_remove_one(qtbot, photos, tmp_path, no_dialogs):
     # Rescan all reports each source under its label.
     window.scan.rescan()
     wait_scan(qtbot, window)
+    open_scan_result(window)
     assert no_dialogs[-1][0] == "Scan finished"
     assert "Phone\nFound: 3" in no_dialogs[-1][1] and "Camera\nFound: 1" in no_dialogs[-1][1]
 
@@ -434,6 +444,7 @@ def test_unavailable_source_is_reported_and_others_scan(qtbot, photos, tmp_path,
     make_image(photos / "later.jpg", color=(0, 90, 0))  # not a copy of x.jpg
     window.scan.rescan()
     wait_scan(qtbot, window)
+    open_scan_result(window)
     title, text = no_dialogs[-1]
     assert title == "Scan finished with problems"
     assert "USB\nNot scanned: Folder not found" in text and "Relocate" in text
@@ -443,6 +454,7 @@ def test_unavailable_source_is_reported_and_others_scan(qtbot, photos, tmp_path,
     usb = next(s for s in window.sources if s.label == "USB")
     window.source_actions.relocate_source(usb.id, moved)
     wait_scan(qtbot, window)
+    open_scan_result(window)
     assert window.sources_by_id[usb.id].root_path == str(moved)
     assert "Unchanged: 1" in no_dialogs[-1][1] and "Missing: 0" in no_dialogs[-1][1]
     window.close()
@@ -645,6 +657,7 @@ def test_cancel_scan_from_ui(qtbot, tmp_path, no_dialogs):
     window.source_actions.add_source(src)
     window.scan.cancel()
     wait_scan(qtbot, window)
+    open_scan_result(window)
     assert no_dialogs[-1][0] in ("Scan cancelled", "Scan finished")
     window.scan.rescan()
     wait_scan(qtbot, window)

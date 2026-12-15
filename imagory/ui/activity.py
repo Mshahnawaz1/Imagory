@@ -1,8 +1,8 @@
 """The sidebar footer's activity item (docs/ui-revamp.md §3): the running scan, cleanup or face
 run, with its name, percentage, a thin bar and ✕, and a short note after a job ends.
 
-The controllers drive it by job key (``"scan"``, ``"cleanup"``, ``"faces"``); when several run,
-the one started last shows. Clicking the item opens that job's summary.
+The controllers drive it by job key. The newest job is shown by default. The item also gives
+access to the other running jobs and completed results.
 """
 
 from __future__ import annotations
@@ -10,12 +10,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from PySide6.QtCore import QEvent, QRectF, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QRectF, Qt, QTimer
 from PySide6.QtGui import QFont, QKeyEvent, QMouseEvent, QPainter
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QProgressBar,
     QSizePolicy,
     QToolButton,
@@ -41,6 +42,17 @@ class _Job:
     cancel_tip: str = "Cancel"
     cancel_enabled: bool = True
     summary: Callable[[], None] | None = None
+    context: str = ""
+
+    def percentage(self) -> str:
+        return f"{min(self.done, self.total) * 100 // self.total}%" if self.total > 0 else ""
+
+
+@dataclass
+class _Result:
+    label: str
+    detail: str
+    action: Callable[[], None]
 
 
 class _Spinner(QWidget):
@@ -86,8 +98,9 @@ class Activity(QFrame):
         self.setFixedHeight(HEIGHT)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._jobs: dict[str, _Job] = {}
+        self._selected_job: str | None = None
         self._message = ""
-        self._result_action: Callable[[], None] | None = None
+        self._results: dict[str, _Result] = {}
         self._collapsed = False
         self._message_timer = QTimer(self)
         self._message_timer.setSingleShot(True)
@@ -95,8 +108,14 @@ class Activity(QFrame):
 
         self.spinner = _Spinner(self)
         self.label = QLabel(self)
+        self.label.setTextFormat(Qt.TextFormat.PlainText)
         self.label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.label.setFont(role_font(13, QFont.Weight.Medium))
+        self.context = QLabel(self)
+        self.context.setObjectName("muted")
+        self.context.setTextFormat(Qt.TextFormat.PlainText)
+        self.context.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.context.setFont(role_font(12))
         self.percent = QLabel(self)
         self.percent.setObjectName("muted")
         self.percent.setFont(role_font(12))
@@ -104,9 +123,16 @@ class Activity(QFrame):
         self.cancel_button.setObjectName("activity-cancel")
         self.cancel_button.setFixedSize(24, 24)
         self.cancel_button.clicked.connect(self._cancel)
+        self.jobs_button = QToolButton(self)
+        self.jobs_button.setObjectName("activity-cancel")
+        self.jobs_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.jobs_button.setFixedSize(24, 24)
+        self.jobs_button.setToolTip("Show jobs and results")
+        self.jobs_button.setAccessibleName("Show jobs and results")
+        self.jobs_button.clicked.connect(lambda: self._open_jobs(self.jobs_button))
         self.result_button = QToolButton(self)
         self.result_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.result_button.clicked.connect(self._open_result)
+        self.result_button.clicked.connect(self._open_latest_result)
         self.bar = QProgressBar(self)
         self.bar.setObjectName("activity-bar")
         self.bar.setTextVisible(False)
@@ -116,10 +142,15 @@ class Activity(QFrame):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(8)
         row.addWidget(self.spinner)
-        row.addWidget(self.label, 1)
+        titles = QVBoxLayout()
+        titles.setSpacing(0)
+        titles.addWidget(self.label)
+        titles.addWidget(self.context)
+        row.addLayout(titles, 1)
         row.addWidget(self.percent)
         row.addWidget(self.cancel_button)
         row.addWidget(self.result_button, 1, Qt.AlignmentFlag.AlignLeft)
+        row.addWidget(self.jobs_button)
         column = QVBoxLayout(self)
         column.setContentsMargins(12, 6, 8, 8)
         column.setSpacing(6)
@@ -139,13 +170,20 @@ class Activity(QFrame):
         cancel: Callable[[], None] | None = None,
         cancel_tip: str = "Cancel",
         summary: Callable[[], None] | None = None,
+        context: str = "",
     ) -> None:
         """Show ``job`` as running (started last, so it shows), with a busy bar until its
         first progress. ``cancel`` is what ✕ does; without it there is no ✕."""
         self._jobs.pop(job, None)
         self._jobs[job] = _Job(
-            name, detail or name, cancel=cancel, cancel_tip=cancel_tip, summary=summary
+            name,
+            detail or name,
+            cancel=cancel,
+            cancel_tip=cancel_tip,
+            summary=summary,
+            context=context,
         )
+        self._selected_job = job
         self._refresh()
 
     def update(
@@ -156,6 +194,7 @@ class Activity(QFrame):
         *,
         name: str | None = None,
         detail: str | None = None,
+        context: str | None = None,
     ) -> None:
         """New progress (``total`` 0: not known), name or detail for a running ``job``."""
         state = self._jobs.get(job)
@@ -169,6 +208,8 @@ class Activity(QFrame):
             state.name = name
         if detail is not None:
             state.detail = detail
+        if context is not None:
+            state.context = context
         self._refresh()
 
     def set_cancel_enabled(self, job: str, enabled: bool) -> None:
@@ -199,17 +240,17 @@ class Activity(QFrame):
     def message(self) -> str:
         return self._message
 
-    def show_result(self, label: str, detail: str, action: Callable[[], None]) -> None:
+    def show_result(
+        self, label: str, detail: str, action: Callable[[], None], *, job: str = "default"
+    ) -> None:
         """Offer a completed job's result until it is opened or cleared."""
-        self._result_action = action
-        self.result_button.setText(label)
-        self.result_button.setAccessibleName(label)
-        self.result_button.setToolTip(detail)
+        self._results.pop(job, None)
+        self._results[job] = _Result(label, detail, action)
         self.show_message(detail)
 
-    def clear_result(self) -> None:
-        self._result_action = None
-        if self._message == self.result_button.toolTip():
+    def clear_result(self, job: str = "default") -> None:
+        result = self._results.pop(job, None)
+        if result is not None and self._message == result.detail:
             self.show_message("")
         else:
             self._refresh()
@@ -227,54 +268,74 @@ class Activity(QFrame):
     # --- internals ----------------------------------------------------------------------
 
     def _current(self) -> _Job | None:
-        return next(reversed(self._jobs.values()), None)
+        return self._jobs.get(self._selected_job) or next(reversed(self._jobs.values()), None)
+
+    def _has_menu(self) -> bool:
+        if len(self._jobs) + len(self._results) > 1:
+            return True
+        result = next(iter(self._results.values()), None)
+        return bool(
+            not self._collapsed and self._message and result and self._message != result.detail
+        )
 
     def _refresh(self) -> None:
         job = self._current()
-        opens = job is not None and job.summary is not None
-        self.setFocusPolicy(Qt.FocusPolicy.TabFocus if opens else Qt.FocusPolicy.NoFocus)
-        self.setAccessibleName(job.detail if job is not None else self._message)
-        result = (
-            job is None
-            and self._result_action is not None
-            and (
-                self._collapsed
-                or not self._message
-                or self._message == self.result_button.toolTip()
-            )
+        result = next(reversed(self._results.values()), None)
+        opens = self._has_menu() or (
+            job is not None and (job.summary is not None or self._collapsed and job.cancel)
         )
-        if result and self._collapsed:
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus if opens else Qt.FocusPolicy.NoFocus)
+        show_context = job is not None and bool(job.context) and not self._collapsed
+        self.context.setVisible(show_context)
+        self.layout().setSpacing(2 if show_context else 6)
+        show_result = (
+            job is None
+            and result is not None
+            and (self._collapsed or not self._message or self._message == result.detail)
+        )
+        if result is not None:
+            self.result_button.setText(result.label)
+            self.result_button.setAccessibleName(result.label)
+            self.result_button.setToolTip(result.detail)
+        if show_result and self._collapsed:
             self.layout().setContentsMargins(0, 6, 0, 8)
         else:
             self.layout().setContentsMargins(12, 6, 8, 8)
-        self.result_button.setVisible(result)
-        shown = job is not None or result or (bool(self._message) and not self._collapsed)
+        self.jobs_button.setVisible(self._has_menu() and not self._collapsed)
+        # In the collapsed sidebar the whole item opens the menu when it contains several entries.
+        self.result_button.setVisible(show_result and not (self._collapsed and self._has_menu()))
+        shown = job is not None or show_result or (bool(self._message) and not self._collapsed)
         self.setVisible(shown)
+        description = job.detail if job is not None else self._message
+        if self._has_menu():
+            description = f"Show jobs and results. {description}".strip()
+        self.setAccessibleName(description)
         if job is None:
             self.spinner.setVisible(False)
             self.bar.setVisible(False)
             self.percent.setVisible(False)
             self.cancel_button.setVisible(False)
-            self.label.setVisible(not result)
-            self.label.setText(self._message)
+            self.label.setVisible(not show_result or self._collapsed and self._has_menu())
+            self.label.setText("…" if self._collapsed and self._has_menu() else self._message)
             self.label.setWordWrap(True)
-            self.setToolTip(self._message)
+            self.setToolTip(description)
             return
         self.label.setWordWrap(False)
         self.spinner.setVisible(True)
         self.bar.setVisible(True)
         self.label.setVisible(not self._collapsed)
         self.label.setText(job.name)
+        self.context.setText(job.context)
         known = job.total > 0
         self.percent.setVisible(known and not self._collapsed)
-        self.percent.setText(f"{min(job.done, job.total) * 100 // job.total}%" if known else "")
+        self.percent.setText(job.percentage())
         self.bar.setRange(0, job.total if known else 0)
         self.bar.setValue(min(job.done, job.total) if known else 0)
         self.cancel_button.setVisible(job.cancel is not None and not self._collapsed)
         self.cancel_button.setEnabled(job.cancel_enabled)
         self.cancel_button.setToolTip(job.cancel_tip)
         self.cancel_button.setAccessibleName(job.cancel_tip)
-        self.setToolTip(job.detail)
+        self.setToolTip(description)
 
     def _cancel(self) -> None:
         job = self._current()
@@ -283,22 +344,60 @@ class Activity(QFrame):
 
     def _tint(self) -> None:
         self.cancel_button.setIcon(icon("x", theme.tokens().text_secondary, 16))
+        self.jobs_button.setIcon(icon("ellipsis", theme.tokens().text_secondary, 16))
         self.result_button.setIcon(icon("circle-check", theme.tokens().accent, 16))
 
-    def _open_result(self) -> None:
-        if self._result_action is not None:
-            action = self._result_action
-            self.clear_result()
-            action()
+    def _open_result(self, key: str) -> None:
+        result = self._results.get(key)
+        if result is not None:
+            self.clear_result(key)
+            result.action()
+
+    def _open_latest_result(self) -> None:
+        if self._results:
+            self._open_result(next(reversed(self._results)))
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
         if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange):
             self._tint()
 
-    def _open_summary(self) -> None:
+    def _select_job(self, key: str) -> None:
+        if key not in self._jobs:
+            return
+        self._selected_job = key
+        self._refresh()
         job = self._current()
         if job is not None and job.summary:
+            job.summary()
+
+    def _open_jobs(self, anchor: QWidget) -> None:
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.setToolTipsVisible(True)
+        for key, job in reversed(self._jobs.items()):
+            label = " · ".join(part for part in (job.name, job.context, job.percentage()) if part)
+            action = menu.addAction(label)
+            action.setToolTip(job.detail)
+            action.triggered.connect(lambda _checked=False, key=key: self._select_job(key))
+            if self._collapsed and job.cancel is not None:
+                cancel = menu.addAction(job.cancel_tip)
+                cancel.setEnabled(job.cancel_enabled)
+                cancel.triggered.connect(job.cancel)
+        if self._jobs and self._results:
+            menu.addSeparator()
+        for key, result in reversed(self._results.items()):
+            action = menu.addAction(result.label)
+            action.setToolTip(result.detail)
+            action.triggered.connect(lambda _checked=False, key=key: self._open_result(key))
+        menu.ensurePolished()
+        menu.popup(anchor.mapToGlobal(QPoint(0, -menu.sizeHint().height())))
+
+    def _open_summary(self) -> None:
+        job = self._current()
+        if self._has_menu() or (self._collapsed and job is not None and job.cancel):
+            self._open_jobs(self)
+        elif job is not None and job.summary:
             job.summary()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
