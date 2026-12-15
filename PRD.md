@@ -318,7 +318,7 @@ Make a clean copy of an extracted Google Takeout folder: one file per unique pho
 
 - The grid context menu and selection bar offer **Move to trash** for selected items. Confirmation shows the destination and explains which files move. In the Duplicates view it moves only selected copies. In other photo views it moves every indexed copy of the selected photo.
 - Imagory keeps the media in `<library>/trash/` with a `.trash-` prefix. Filename clashes get a numbered suffix. The user can permanently delete files from that folder manually.
-- **Trash** in the sidebar shows the files in a square thumbnail grid and provides **Open trash folder** for managing them in the system file manager.
+- **Trash** in the sidebar shows the files in a square thumbnail grid, newest moves first based on the timestamps of their saved origin records. Files without a record appear last in filename order. **Open trash folder** opens the folder in the system file manager.
 - **Restore to source** returns selected files with saved locations to their original relative paths, using the current source root if the source has been relocated. Imagory leaves an occupied destination alone and keeps the file in Trash so the user can retry. Registered sources are rescanned after a restore. Older trash entries without saved locations can be moved manually.
 - The library forgets moved copies. A photo with no remaining indexed copies disappears from the grid, its albums and People. Source sidecars stay in place. Rescans skip `.trash-` files.
 - Moves run in the background, separately from scans, cleanup and face runs. Across drives the copy is completed before the source file is removed. Failed copies stay indexed so the user can retry.

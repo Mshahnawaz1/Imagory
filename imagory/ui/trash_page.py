@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 from imagory import paths
 from imagory.media import VIDEO_EXTENSIONS
 from imagory.thumbs import THUMB_SIZE
-from imagory.trash import preview_content_hash, restorable_names
+from imagory.trash import preview_content_hash, trash_record_times
 from imagory.ui.grid_layout import DayKey
 from imagory.ui.images import load_qimage
 from imagory.ui.info_panel import open_folder
@@ -39,8 +39,11 @@ class _TrashThumbnails(PosterThumbnails):
             parent=parent,
         )
 
+    def is_video(self, item: object) -> bool:
+        return isinstance(item, str) and Path(item).suffix.lower() in VIDEO_EXTENSIONS
+
     def thumbnail(self, index: int, item: object) -> QPixmap | None:
-        if isinstance(item, str) and Path(item).suffix.lower() in VIDEO_EXTENSIONS:
+        if self.is_video(item):
             return self.video_thumbnail(index, item)
         return super().thumbnail(index, item)
 
@@ -58,7 +61,7 @@ class _TrashThumbnails(PosterThumbnails):
             or not path.is_file()
         ):
             return QImage()
-        if path.suffix.lower() in VIDEO_EXTENSIONS:
+        if self.is_video(name):
             return self.load_video(path, self.thumbs_root, preview_content_hash(path))
         return self._load_image(path)
 
@@ -127,10 +130,7 @@ class TrashPage(QWidget):
             if self.folder.is_symlink() or self.folder.is_junction():
                 raise OSError("The trash folder is a link")
             with os.scandir(self.folder) as entries:
-                names = sorted(
-                    (entry.name for entry in entries if entry.is_file(follow_symlinks=False)),
-                    key=lambda name: (name.casefold(), name),
-                )
+                names = [entry.name for entry in entries if entry.is_file(follow_symlinks=False)]
             available = True
         except FileNotFoundError:
             pass  # Imagory creates the folder on first use.
@@ -143,7 +143,16 @@ class TrashPage(QWidget):
             self._watcher.addPath(str(self.folder))
         elif watched and not available:
             self._watcher.removePath(str(self.folder))
-        self._restorable = restorable_names(self.folder) if available else set()
+        record_times = trash_record_times(self.folder) if available else {}
+        self._restorable = set(record_times)
+        names.sort(
+            key=lambda name: (
+                name not in record_times,
+                -record_times.get(name, 0),
+                name.casefold(),
+                name,
+            )
+        )
         if names != self._source.names:
             selected = set(self._selected_names())
             old_current = self.files.current_index()

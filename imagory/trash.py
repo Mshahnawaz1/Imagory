@@ -48,16 +48,23 @@ def _origins_dir(folder: Path) -> Path:
     return directory
 
 
-def restorable_names(folder: Path) -> set[str]:
-    """Names with recorded origins, for enabling the Restore button."""
+def trash_record_times(folder: Path) -> dict[str, int]:
+    """Names and timestamps of origin records written when files move to Trash."""
+    times: dict[str, int] = {}
     try:
         with os.scandir(_origins_dir(folder)) as entries:
-            return {entry.name for entry in entries if entry.is_file(follow_symlinks=False)}
+            for entry in entries:
+                try:
+                    info = entry.stat(follow_symlinks=False)
+                except FileNotFoundError:
+                    continue  # A restore may have removed the record.
+                if stat.S_ISREG(info.st_mode):
+                    times[entry.name] = info.st_mtime_ns
     except FileNotFoundError:
-        return set()
+        pass
     except OSError as exc:
         log.warning("Could not list trash records in %s: %s", folder, exc)
-        return set()
+    return times
 
 
 def preview_content_hash(path: Path) -> str | None:

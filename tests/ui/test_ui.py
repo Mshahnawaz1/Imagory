@@ -19,6 +19,7 @@ from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.main_window import source_actions  # noqa: E402
 from imagory.ui.main_window import window as main_window  # noqa: E402
 from imagory.ui.sources_page import TYPE_NAMES, scanned_text  # noqa: E402
+from imagory.ui.trash_page import TrashPage  # noqa: E402
 from tests.destructive import answer_destructive  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
 from tests.video import make_video  # noqa: E402
@@ -107,6 +108,28 @@ def test_trash_selected_photo(qtbot, photos, no_dialogs, monkeypatch):
     assert not page.restore_button.isEnabled()
     window.close()
     conn.close()
+
+
+def test_trash_sorts_by_move_time(qtbot, tmp_path):
+    folder = tmp_path / "trash"
+    folder.mkdir()
+    origins = tmp_path / ".trash-origins"
+    origins.mkdir()
+    older, newer, unrecorded = ".trash-b.jpg", ".trash-z.jpg", ".trash-a.jpg"
+    for name, modified in [(older, 300), (newer, 100), (unrecorded, 400)]:
+        file = folder / name
+        file.touch()
+        os.utime(file, (modified, modified))
+    for name, moved in [(older, 500), (newer, 600)]:
+        record = origins / name
+        record.touch()
+        os.utime(record, (moved, moved))
+
+    page = TrashPage(folder)
+    qtbot.addWidget(page)
+    page.refresh()
+
+    assert [page.item(i) for i in range(page.files.count())] == [newer, older, unrecorded]
 
 
 def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypatch):
