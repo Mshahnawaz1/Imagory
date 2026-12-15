@@ -81,7 +81,7 @@ class _CropTile(QWidget):
 
     def paint_focus(self, painter: QPainter, outline: QRectF) -> None:
         if self.hasFocus():
-            painter.setPen(QPen(QColor(theme.tokens().focus), 1, Qt.PenStyle.DashLine))
+            painter.setPen(QPen(QColor(theme.tokens().focus), 2))
             painter.drawRoundedRect(outline.adjusted(4, 4, -4, -4), RADIUS, RADIUS)
 
 
@@ -101,7 +101,7 @@ class _StripCrop(_CropTile):
             painter.setPen(QPen(QColor(theme.tokens().accent), 3))
             painter.drawRoundedRect(outline.adjusted(1, 1, -1, -1), RADIUS, RADIUS)
         elif self.auto:
-            pen = QPen(self.palette().placeholderText().color(), 1.5, Qt.PenStyle.DashLine)
+            pen = QPen(self.palette().placeholderText().color(), 1.5)
             painter.setPen(pen)
             painter.drawRoundedRect(outline, RADIUS, RADIUS)
         self.paint_focus(painter, outline)

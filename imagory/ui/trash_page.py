@@ -6,9 +6,9 @@ import logging
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QFileSystemWatcher, Signal
-from PySide6.QtGui import QHideEvent, QImage, QPixmap
-from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QEvent, QFileSystemWatcher, Qt, Signal
+from PySide6.QtGui import QAction, QHideEvent, QImage, QKeySequence, QPixmap
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from imagory import paths
 from imagory.media import VIDEO_EXTENSIONS
@@ -110,6 +110,12 @@ class TrashPage(QWidget):
         self.open_button.setEnabled(False)
         self.open_button.clicked.connect(self._open_folder)
         self.restore_button = QPushButton("Restore to source", self)
+        self.select_all_action, self.select_all_button = self._selection_control(
+            "Select all", QKeySequence.StandardKey.SelectAll, self.files.select_all
+        )
+        self.clear_selection_action, self.clear_selection_button = self._selection_control(
+            "Clear selection", Qt.Key.Key_Escape, self.files.clear_selection
+        )
         self._tint()
         self._restorable: set[str] = set()
         self._restore_allowed = True
@@ -120,9 +126,28 @@ class TrashPage(QWidget):
         self._read_failed = False
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 16, 0, 0)
+        layout.setContentsMargins(0, 8, 0, 0)
+        controls = QHBoxLayout()
+        controls.setContentsMargins(PADDING, 0, PADDING, 0)
+        controls.addWidget(self.select_all_button)
+        controls.addWidget(self.clear_selection_button)
+        controls.addStretch(1)
+        layout.addLayout(controls)
         layout.addWidget(self.files, 1)
         layout.addWidget(self.restore_hint)
+
+    def _selection_control(self, label, key, slot) -> tuple[QAction, QPushButton]:
+        action = QAction(label, self)
+        action.setShortcut(QKeySequence(key))
+        action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        action.triggered.connect(slot)
+        self.addAction(action)
+        button = QPushButton(label, self)
+        button.setProperty("variant", "secondary")
+        button.setToolTip(f"{label} ({action.shortcut().toString()})")
+        button.clicked.connect(action.trigger)
+        action.changed.connect(lambda: button.setEnabled(action.isEnabled()))
+        return action, button
 
     def _tint(self) -> None:
         t = theme.tokens()
@@ -221,6 +246,15 @@ class TrashPage(QWidget):
 
     def _update_restore_button(self) -> None:
         names = self._selected_names()
+        can_select_more = len(names) < self.files.count()
+        if self.select_all_button.hasFocus() and not can_select_more and names:
+            self.clear_selection_action.setEnabled(True)
+            self.clear_selection_button.setFocus()
+        elif self.clear_selection_button.hasFocus() and not names and can_select_more:
+            self.select_all_action.setEnabled(True)
+            self.select_all_button.setFocus()
+        self.select_all_action.setEnabled(can_select_more)
+        self.clear_selection_action.setEnabled(bool(names))
         known = sum(name in self._restorable for name in names)
         unknown = len(names) - known
         self.restore_totals.setText(

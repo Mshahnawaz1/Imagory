@@ -15,6 +15,8 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
 from imagory import db, paths, preferences
+from imagory.ui.icons import asset_path
+from imagory.ui.popups import PopupStyle
 
 log = logging.getLogger(__name__)
 
@@ -209,15 +211,21 @@ def stylesheet(t: Tokens) -> str:
     A focus ring is a 2 px ``focus`` border; the control's padding shrinks by 1 px so it does
     not change size. Sizes are logical pixels. No font family is set here.
     """
+    chevron = asset_path("choice-chevron.svg").as_posix()
     return f"""
 QMainWindow {{ background: {t.canvas}; }}
 QDialog {{ background: {t.surface_raised}; }}
-QMenu {{ background: {t.surface_raised}; border: 1px solid {t.border_subtle};
+QMenu, QListView#choice-popup, QListView#completion-popup, QCalendarWidget {{
+    background: {t.surface_raised}; color: {t.text}; border: 1px solid {t.border_control};
+    selection-background-color: {t.selected}; selection-color: {t.selected_text};
     border-radius: 8px; padding: 4px; }}
-QMenu::item {{ padding: 6px 22px; border-radius: 6px; color: {t.text}; }}
-QMenu::item:selected {{ background: {t.hover}; }}
-QMenu::item:disabled {{ color: {t.text_disabled}; background: transparent; }}
+QMenu::item {{ padding: 5px 24px; min-height: 20px; border-radius: 4px; color: {t.text}; }}
+QMenu::item:selected {{
+    background: {t.selected}; color: {t.selected_text}; }}
+QMenu::item:disabled {{
+    color: {t.text_disabled}; background: transparent; }}
 QMenu#destructive-menu::item:default:enabled {{ color: {t.error}; font-weight: 400; }}
+QMenu::indicator {{ width: 14px; height: 14px; }}
 QMenu::separator {{ height: 1px; background: {t.border_subtle}; margin: 4px 6px; }}
 QDialogButtonBox {{ button-layout: 3; }} /* every dialog: Cancel left of the primary button */
 
@@ -233,7 +241,15 @@ QToolButton#filter-source, QToolButton[variant="secondary"] {{
     color: {t.text}; padding: 4px 10px; }}
 QToolButton#filter-source:focus, QToolButton[variant="secondary"]:focus {{
     border: 2px solid {t.focus}; padding: 3px 9px; }}
-QToolButton::menu-indicator {{ image: none; }}
+QToolButton#header-icon::menu-indicator, QToolButton[icon-menu="true"]::menu-indicator {{
+    image: none; }}
+QToolButton[dropdown="true"], QToolButton#filter-source[dropdown="true"] {{
+    padding-right: 23px; }}
+QToolButton[dropdown="true"]:focus, QToolButton#filter-source[dropdown="true"]:focus {{
+    padding-right: 22px; }}
+QToolButton[dropdown="true"]::menu-indicator {{
+    subcontrol-origin: padding; subcontrol-position: center right; right: 7px; }}
+QPushButton::menu-indicator {{ subcontrol-origin: padding; subcontrol-position: center right; }}
 QToolButton#tile-menu {{ background: {t.photo_overlay}; border-radius: 14px; padding: 0; }}
 QToolButton#tile-menu:hover {{ background: {t.photo_canvas}; }}
 QToolButton#tile-menu:focus {{ border: 2px solid {t.photo_accent}; padding: 0; }}
@@ -258,7 +274,7 @@ QPushButton[variant="primary"]:pressed, QToolButton[variant="primary"]:pressed {
     background: {t.accent_pressed}; border-color: {t.accent_pressed}; }}
 QPushButton:default:focus, QPushButton#primary:focus, QPushButton[variant="primary"]:focus,
 QToolButton[variant="primary"]:focus {{
-    border: 2px dashed {t.on_accent}; }} /* a focus-coloured ring would vanish into the fill */
+    border: 2px solid {t.on_accent}; }}
 QPushButton:default:disabled, QPushButton#primary:disabled,
 QPushButton[variant="primary"]:disabled, QToolButton[variant="primary"]:disabled {{
     background: {t.surface_inset}; color: {t.text_disabled}; border-color: {t.surface_inset}; }}
@@ -316,11 +332,14 @@ QLineEdit[invalid="true"], QComboBox[invalid="true"], QDateEdit[invalid="true"] 
     border: 2px solid {t.error}; padding: 3px 7px; }}
 QLineEdit:disabled, QComboBox:disabled, QDateEdit:disabled, QSpinBox:disabled {{
     color: {t.text_disabled}; border-color: {t.border_subtle}; }}
-QComboBox::drop-down {{ border: 0; width: 20px; }}
-QComboBox QAbstractItemView {{ background: {t.surface_raised}; color: {t.text};
-    border: 1px solid {t.border_subtle}; border-radius: 8px;
-    selection-background-color: {t.hover}; selection-color: {t.text}; outline: 0; }}
-QComboBox QAbstractItemView::item {{ padding: 4px 8px; min-height: 24px; }}
+QComboBox, QDateEdit[calendarPopup="true"] {{ padding-right: 25px; }}
+QComboBox:focus, QDateEdit[calendarPopup="true"]:focus {{ padding-right: 24px; }}
+QComboBox:hover, QDateEdit[calendarPopup="true"]:hover {{ background: {t.hover}; }}
+QComboBox::drop-down, QDateEdit[calendarPopup="true"]::drop-down {{
+    subcontrol-origin: padding; subcontrol-position: center right; border: 0; width: 23px; }}
+QComboBox::down-arrow, QDateEdit[calendarPopup="true"]::down-arrow {{
+    image: url("{chevron}"); width: 14px; height: 14px; }}
+QListView#choice-popup, QListView#completion-popup {{ outline: 0; }}
 QLabel#error, QLabel[tone="error"] {{ color: {t.error}; }}
 QLabel[tone="warning"] {{ color: {t.warning}; }}
 QLabel[step] {{ border-radius: 6px; padding: 3px 8px; }}
@@ -329,7 +348,7 @@ QLabel[step="current"] {{ background: {t.selected}; color: {t.selected_text};
     font-weight: 600; }}
 QLabel[step="todo"] {{ color: {t.text_muted}; }}
 
-QCheckBox, QRadioButton {{ spacing: 8px; }}
+QCheckBox, QRadioButton {{ spacing: 8px; outline: 0; }}
 QCheckBox:disabled, QRadioButton:disabled {{ color: {t.text_disabled}; }}
 QCheckBox::indicator, QRadioButton::indicator {{ width: 16px; height: 16px;
     border: 1px solid {t.border_control}; background: {t.surface_inset}; }}
@@ -388,6 +407,12 @@ QLabel#card-heading, QLabel#dialog-title,
 QMessageBox[confirm="true"] QLabel#qt_msgbox_label {{ font-size: 16px; font-weight: 600; }}
 QMessageBox[confirm="true"] QLabel#qt_msgbox_informativelabel {{ min-width: 320px; }}
 QLabel#card-subheading {{ font-weight: 600; }}
+QFrame[result="true"] {{ background: {t.surface}; border: 1px solid {t.border_subtle};
+    border-radius: 8px; }}
+QScrollArea#result-scroll, QScrollArea#result-scroll > QWidget,
+QWidget#result-scroll-body {{ background: transparent; }}
+QLabel#result-heading {{ font-size: 17px; font-weight: 600; }}
+QLabel#result-heading[tone="success"] {{ color: {t.success}; }}
 QFrame#activity {{ border: 2px solid transparent; border-radius: 6px; }}
 QFrame#activity:focus {{ border-color: {t.focus}; }}
 QFrame#activity:hover {{ background: {t.hover}; }}
@@ -419,7 +444,7 @@ def apply_theme(app: QApplication, mode: str | None = None) -> None:
     applied last is kept."""
     mode = current_mode(app) if mode is None else normalize_mode(mode)
     app.setProperty(_MODE_PROPERTY, mode)
-    app.setStyle("Fusion")
+    app.setStyle(PopupStyle())
     global _active
     _active = DARK if is_dark(app, mode) else LIGHT
     app.setPalette(make_palette(_active))

@@ -839,7 +839,7 @@ class PhotoGrid(QAbstractScrollArea):
                     painter.setBrush(ring_fill)
                     painter.drawEllipse(check.adjusted(1, 1, -1, -1))
             if index == focused:
-                painter.setPen(QPen(QColor(t.text), 2, Qt.PenStyle.DashLine))
+                painter.setPen(QPen(QColor(t.focus), 2))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawRoundedRect(rect.adjusted(-2, -2, 2, 2), 6, 6)
 

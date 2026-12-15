@@ -148,7 +148,8 @@ source and into `trash` in your Imagory data folder. For example, `IMG_1234.jpg`
 `.trash-IMG_1234.jpg`. The files disappear from the library, including Albums and People views.
 Choose **Trash** in the sidebar to see thumbnails for photos and supported videos. Recently
 trashed files appear first, followed by files without a recorded trash date. Video tiles show
-the same play badge as in **Photos**. Select files to see how many can be restored, then click
+the same play badge as in **Photos**. Use **Select all** (Ctrl+A) or **Clear selection** (Esc)
+to manage the selection. Select files to see how many can be restored, then click
 **Restore to source** to return them to their original folders. Imagory rescans registered
 sources after restoring files. If a destination is occupied, move that file aside to free up
 the original path, then retry the restore. For files without a saved source location,

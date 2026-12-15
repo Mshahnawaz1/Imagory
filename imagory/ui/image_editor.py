@@ -42,7 +42,6 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
-    QComboBox,
     QFileDialog,
     QFrame,
     QGridLayout,
@@ -80,6 +79,7 @@ from imagory.ui.fonts import role_font
 from imagory.ui.icons import button_icon, icon
 from imagory.ui.images import pil_to_qimage
 from imagory.ui.info_panel import show_in_explorer
+from imagory.ui.popups import ChoiceBox
 from imagory.ui.theme import tokens
 
 if TYPE_CHECKING:
@@ -528,13 +528,13 @@ class ImageEditor(QWidget):
 
     def _add_markup_controls(self) -> None:
         page = self._tool_tab("Markup", "pencil")
-        self.markup_kind = QComboBox()
+        self.markup_kind = ChoiceBox()
         self.markup_kind.setAccessibleName("Markup tool")
         self.markup_kind.addItems(("Arrow", "Text", "Solid block", "Pixelate"))
-        self.markup_direction = QComboBox()
+        self.markup_direction = ChoiceBox()
         self.markup_direction.setAccessibleName("Arrow direction")
         self.markup_direction.addItems(ARROW_DIRECTIONS)
-        self.markup_color = QComboBox()
+        self.markup_color = ChoiceBox()
         self.markup_color.setAccessibleName("Markup color")
         for name, rgb in (
             ("Black", (0, 0, 0)),
@@ -565,7 +565,7 @@ class ImageEditor(QWidget):
         self.output_dimensions = QLabel()
         self.output_dimensions.setWordWrap(True)
         page.addWidget(self.output_dimensions)
-        self.format = QComboBox()
+        self.format = ChoiceBox()
         self.format.setAccessibleName("Copy format")
         self.format.addItems(FORMATS)
         self.format.setCurrentText(

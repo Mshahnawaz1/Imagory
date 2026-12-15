@@ -16,7 +16,6 @@ from PySide6.QtCore import Qt, QThread, QUrl
 from PySide6.QtGui import QDesktopServices, QShowEvent
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -31,6 +30,7 @@ from imagory.faces import client, extension
 from imagory.ui.cleanup_wizard import format_bytes
 from imagory.ui.dialogs import StateButton, confirm_destructive
 from imagory.ui.faces_thread import delete_all_face_data, read_source_counts
+from imagory.ui.popups import ChoiceBox
 
 if TYPE_CHECKING:
     from imagory.ui.main_window.faces import FacesController
@@ -159,7 +159,7 @@ class FacesSection(QWidget):
         )
 
         self.source_label = QLabel("Source:", self)
-        self.source_box = QComboBox(self)
+        self.source_box = ChoiceBox(self)
         self.source_box.setAccessibleName("Source for the face run")
         self.source_box.setToolTip(SOURCE_TIP)
         self.source_box.currentIndexChanged.connect(self._select_source)

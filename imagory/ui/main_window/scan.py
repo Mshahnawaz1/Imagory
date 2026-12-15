@@ -7,11 +7,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QMessageBox
-
 from imagory import db
 from imagory.media import VIDEO_EXTENSIONS
 from imagory.scanner import Progress, ScanSummary
+from imagory.ui.dialogs import ResultSection, open_result_dialog
 from imagory.ui.scan_thread import ScanThread, SourceScanResult
 
 if TYPE_CHECKING:
@@ -24,28 +23,35 @@ def _extension_counts(label: str, counts: dict[str, int]) -> str:
     return f"{label}: {total:,} ({detail})" if detail else f"{label}: {total:,}"
 
 
-def summary_text(summary: ScanSummary) -> str:
+def _summary_fields(summary: ScanSummary) -> tuple[str, tuple[tuple[str, str], ...], str]:
     c = summary.counts
     photos, videos = {}, {}
     for ext, count in c.found_by_ext.items():
         (videos if ext in VIDEO_EXTENSIONS else photos)[ext] = count
     found_detail = f"{_extension_counts('Photos', photos)} · {_extension_counts('Videos', videos)}"
-    lines = [
-        f"Found: {c.found:,} · {found_detail}",
-        f"Added: {c.added:,}",
-        f"Updated: {c.updated:,}",
-        f"Moved: {c.moved:,}",
-        f"Unchanged: {c.unchanged:,}",
-        f"Missing: {c.missing:,}",
-        f"Errors (unreadable files): {c.errors:,}",
-    ]
-    lines.append(_extension_counts("Skipped (not supported)", c.skipped_by_ext or {}))
-    return "\n".join(lines)
+    counts = tuple(
+        (label, f"{count:,}")
+        for label, count in (
+            ("Added", c.added),
+            ("Updated", c.updated),
+            ("Moved", c.moved),
+            ("Unchanged", c.unchanged),
+            ("Missing", c.missing),
+            ("Errors (unreadable files)", c.errors),
+        )
+    )
+    skipped = _extension_counts("Skipped (not supported)", c.skipped_by_ext or {})
+    return f"Found: {c.found:,} · {found_detail}", counts, skipped
 
 
-def results_text(results: list[SourceScanResult]) -> str:
-    """The scan summary of each source, headed by its label when there are several."""
-    parts = []
+def summary_text(summary: ScanSummary) -> str:
+    found, counts, skipped = _summary_fields(summary)
+    return "\n".join((found, *(f"{label}: {count}" for label, count in counts), skipped))
+
+
+def result_sections(results: list[SourceScanResult]) -> list[ResultSection]:
+    """Keep each source's counts and recovery instructions together."""
+    sections = []
     for result in results:
         if result.summary is None:
             body = f"Not scanned: {result.error}"
@@ -54,6 +60,21 @@ def results_text(results: list[SourceScanResult]) -> str:
                     "\nIf the drive letter changed or the folder moved, "
                     "use Relocate… on the Sources page."
                 )
+            sections.append(ResultSection(result.source.label, body))
+        else:
+            found, counts, skipped = _summary_fields(result.summary)
+            status = "\nScan cancelled." if result.summary.status == "cancelled" else ""
+            sections.append(
+                ResultSection(result.source.label, f"{found}\n{skipped}{status}", counts)
+            )
+    return sections
+
+
+def results_text(results: list[SourceScanResult]) -> str:
+    parts = []
+    for result in results:
+        if result.summary is None:
+            body = result_sections([result])[0].details
         else:
             body = summary_text(result.summary)
             if result.summary.status == "cancelled":
@@ -205,16 +226,25 @@ class ScanController:
         cancelled = self.thread is not None and self.thread.cancel_requested
         cancelled = cancelled or any(r.summary and r.summary.status == "cancelled" for r in results)
         title = "Scan cancelled" if cancelled else "Scan finished"
-        text = results_text(results) if results else "Nothing was scanned."
-        report = QMessageBox.information
+        sources = f"{len(results):,} {'source' if len(results) == 1 else 'sources'}"
+        notes = [f"Results for {sources}." if results else "Nothing was scanned."]
         if cancelled:
-            text += "\n\nRescan to pick up where it stopped."
+            notes.append("Rescan to pick up where it stopped.")
         if failed:
             title = f"{title} with problems"
-            text += "\n\nSee Settings > Open log folder for details."
-            report = QMessageBox.warning
+            notes.append("See Settings › Open log folder for details.")
+        sections = result_sections(results)
         self.window.activity.show_result(
-            "View scan results", title, lambda: report(self.window, title, text), job="scan"
+            "View scan results",
+            title,
+            lambda: open_result_dialog(
+                self.window,
+                title,
+                " ".join(notes),
+                sections,
+                tone="warning" if failed or cancelled else "success",
+            ),
+            job="scan",
         )
 
     def _on_thread_finished(self) -> None:

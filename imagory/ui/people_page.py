@@ -161,9 +161,8 @@ class CoverTile(QWidget):
             painter.setBrush(QColor(t.selected if selected else t.hover))
             painter.drawRoundedRect(frame, 8, 8)
         if selected or self.hasFocus():
-            style = Qt.PenStyle.DashLine if self.hasFocus() else Qt.PenStyle.SolidLine
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(t.focus), 2, style))
+            painter.setPen(QPen(QColor(t.focus), 3 if self.hasFocus() else 2))
             painter.drawRoundedRect(frame, 8, 8)
         if dim or not self.isEnabled():
             painter.setOpacity(0.5)

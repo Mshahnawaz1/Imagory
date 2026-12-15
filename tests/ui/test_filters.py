@@ -29,6 +29,10 @@ def test_a_folder_filters_without_checking_the_only_source(qtbot):
     bar._folder.setCurrentIndex(1)
 
     assert bar.filter().folder == (7, "Trips")
+    bar.set_filter(PhotoFilter(folder=(7, "Trips")))
+    assert bar._source_button.text() == "A"
+    bar.clear()
+    assert bar._source_button.text() == "All sources"
 
 
 def test_narrow_filter_row_keeps_clear_and_exposes_overflow_removal(qtbot):

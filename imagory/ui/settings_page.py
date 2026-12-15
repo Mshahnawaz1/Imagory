@@ -15,7 +15,6 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
-    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -32,6 +31,7 @@ from imagory import __version__, paths, preferences
 from imagory.ui import theme
 from imagory.ui.fonts import FONT_CHOICES
 from imagory.ui.icons import button_icon
+from imagory.ui.popups import ChoiceBox
 
 LICENCES_FILE = "THIRD_PARTY_LICENSES.txt"
 THEME_LABELS = {theme.SYSTEM: "System", theme.LIGHT_MODE: "Light", theme.DARK_MODE: "Dark"}
@@ -74,6 +74,13 @@ SHORTCUTS = (
             ("E", "Edit a still photo"),
             ("Space", "Play the video in the preview"),
             ("Esc, Backspace", "Back to the photos"),
+        ),
+    ),
+    (
+        "Trash",
+        (
+            ("Ctrl+A", "Select all trashed files"),
+            ("Esc", "Clear the selection"),
         ),
     ),
     (
@@ -177,7 +184,7 @@ class SettingsPage(QWidget):
 
         font_row = QHBoxLayout()
         font_row.addWidget(QLabel("Font"))
-        self.font_combo = QComboBox()
+        self.font_combo = ChoiceBox()
         self.font_combo.setAccessibleName("Font")
         self.font_combo.addItems(FONT_CHOICES)
         if prefs.font in FONT_CHOICES:
@@ -188,7 +195,7 @@ class SettingsPage(QWidget):
         body.addLayout(font_row)
 
         size_row = QHBoxLayout()
-        self.size_combo = QComboBox()
+        self.size_combo = ChoiceBox()
         self.size_combo.setAccessibleName("Interface size")
         size_label = QLabel("Interface size")
         size_label.setBuddy(self.size_combo)

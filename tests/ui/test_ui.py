@@ -16,7 +16,11 @@ from imagory import db, paths, thumbs  # noqa: E402
 from imagory.scanner import ScanSummary  # noqa: E402
 from imagory.ui import grid, info_panel  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
-from imagory.ui.main_window import source_actions  # noqa: E402
+from imagory.ui.dialogs import ResultPanel  # noqa: E402
+from imagory.ui.main_window import (
+    scan,  # noqa: E402
+    source_actions,  # noqa: E402
+)
 from imagory.ui.main_window import window as main_window  # noqa: E402
 from imagory.ui.sources_page import TYPE_NAMES, scanned_text  # noqa: E402
 from imagory.ui.trash_page import TrashPage  # noqa: E402
@@ -31,6 +35,22 @@ def no_dialogs(monkeypatch):
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: shown.append(a[1:]))
     monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: shown.append(a[1:]))
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+
+    def record(_parent, title, message, sections, **_kwargs):
+        text = "\n\n".join(
+            "\n".join(
+                (
+                    section.heading,
+                    section.details,
+                    *(f"{key}: {value}" for key, value in section.counts),
+                )
+            )
+            for section in sections
+        )
+        shown.append((title, f"{message}\n\n{text}"))
+
+    monkeypatch.setattr(scan, "open_result_dialog", record)
+    monkeypatch.setattr(main_window, "open_result_dialog", record)
     return shown
 
 
@@ -178,7 +198,7 @@ def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypat
     first, second = (page.files.visual_rect(i) for i in range(2))
     assert first.width() == first.height() == second.width() == second.height()
     assert first.top() == second.top() and first.right() < second.left()
-    assert page.files.viewport().height() >= page.height() - 20
+    assert page.files.viewport().height() >= page.height() - page.select_all_button.height() - 20
     page.files.click(0, Qt.KeyboardModifier.NoModifier)
     assert not page.restore_button.isEnabled()
     assert "no saved source location" in page.restore_hint.text()
@@ -384,6 +404,50 @@ def test_first_launch_scan_browse_and_reopen(qtbot, photos, no_dialogs):
     assert len(window.photos) == 3
     window.close()
     conn.close()
+
+
+def test_rescan_result_opens_themed_source_sections(qtbot, photos, tmp_path):
+    window, conn = open_window(qtbot)
+    source = window.source_actions.add_source(photos, "Camera <backup>")
+    wait_scan(qtbot, window)
+    photos.rename(tmp_path / "disconnected")
+    window.scan.rescan_sources([source])
+    wait_scan(qtbot, window)
+    open_scan_result(window)
+    dialog = QApplication.activeModalWidget()
+    assert dialog is not None and dialog.windowTitle() == "Scan finished with problems"
+    header, source_panel = dialog.findChildren(ResultPanel)
+    assert header.heading.property("tone") == "warning"
+    assert source_panel.heading.text() == "Camera <backup>"
+    assert "Relocate" in source_panel.details.text()
+    assert source_panel.details.textFormat() == Qt.TextFormat.PlainText
+    qtbot.keyClick(dialog, Qt.Key.Key_Escape)
+    assert QApplication.activeModalWidget() is None
+    window.close()
+    conn.close()
+
+
+def test_trash_select_and_clear_all_from_controls_and_keyboard(qtbot, tmp_path):
+    folder = tmp_path / "trash"
+    make_image(folder / ".trash-a.jpg")
+    make_image(folder / ".trash-b.jpg")
+    page = TrashPage(folder)
+    qtbot.addWidget(page)
+    page.show()
+    page.refresh()
+    assert page.select_all_button.isEnabled() and not page.clear_selection_button.isEnabled()
+    qtbot.mouseClick(page.select_all_button, Qt.MouseButton.LeftButton)
+    assert page.files.selected_indexes() == [0, 1]
+    assert not page.select_all_button.isEnabled() and page.clear_selection_button.isEnabled()
+    qtbot.mouseClick(page.clear_selection_button, Qt.MouseButton.LeftButton)
+    assert page.files.selected_count() == 0
+    page.activateWindow()
+    page.files.setFocus()
+    qtbot.waitUntil(page.files.hasFocus)
+    qtbot.keyClick(page.files, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    assert page.files.selected_count() == 2
+    qtbot.keyClick(page.files, Qt.Key.Key_Escape)
+    assert page.files.selected_count() == 0
 
 
 def test_rescan_and_missing_thumbnail_regenerates(qtbot, photos, no_dialogs):

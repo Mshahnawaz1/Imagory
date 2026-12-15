@@ -146,7 +146,7 @@ def test_cancel_button_and_error(wiz, qtbot):
 
 def test_preview_shows_all_fields(wiz):
     wiz.show_preview(counts())
-    text = wiz.preview_text.text()
+    text = " ".join((wiz.preview_text.text(), wiz.preview_skipped.text(), wiz.preview_space.text()))
     for expected in ("10", "2", "3", "4", "3.0 MB", "5", "6", "2.0 GB", "10.0 GB"):
         assert expected in text
     assert wiz.preview_start.isEnabled()
@@ -163,7 +163,8 @@ def test_preview_disables_copy_on_low_space(wiz):
 
 def test_preview_of_a_takeout_already_cleaned_offers_only_close(wiz):
     wiz.show_preview(counts(photos=0, other_files=0, json_files=0, already_cleaned=True))
-    assert "Duplicates skipped: 4" in wiz.preview_text.text()
+    assert "Duplicates skipped: 4" in wiz.preview_skipped.text()
+    assert wiz.preview_space.isHidden()
     assert wiz.preview_reason.text() == cw.ALREADY_CLEANED_MESSAGE
     assert wiz.preview_start.isHidden() and not wiz.preview_close.isHidden()
     assert not wiz.working
@@ -225,6 +226,8 @@ def test_done_safe_wording(wiz):
         "want; Imagory never does."
     )
     assert wiz.done_summary.textFormat() == cw.Qt.TextFormat.PlainText
+    assert wiz.done_result.heading.text() == "Copies verified"
+    assert wiz.add_button.objectName() == "primary"
 
 
 def test_done_failures_listed_plain(wiz):
@@ -233,6 +236,8 @@ def test_done_failures_listed_plain(wiz):
     details = wiz.done_details.text()
     assert "a/<b>x</b>.jpg" in details and "c.mov" in details
     assert wiz.done_details.textFormat() == cw.Qt.TextFormat.PlainText
+    assert wiz.done_result.heading.text() == "Verification incomplete"
+    assert wiz.open_report_button.objectName() == "primary"
 
 
 def test_done_buttons_emit_paths(wiz, qtbot):
@@ -296,4 +301,4 @@ def test_problems_are_toned_and_cleared(wiz, state):
     wiz.show_preview(counts())
     assert wiz.preview_reason.property("tone") == ""
     wiz.show_done(done(safe_to_delete=False))
-    assert wiz.done_summary.property("tone") == "warning"
+    assert wiz.done_result.heading.property("tone") == "warning"

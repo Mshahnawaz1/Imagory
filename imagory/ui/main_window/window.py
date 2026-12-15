@@ -29,7 +29,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QMainWindow,
     QMenu,
-    QMessageBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -39,7 +38,7 @@ from imagory import db, paths, preferences, thumbs
 from imagory.ui import empty_state, tab_order
 from imagory.ui.activity import Activity
 from imagory.ui.albums import AddToAlbumDialog
-from imagory.ui.dialogs import confirm_destructive
+from imagory.ui.dialogs import ResultSection, confirm_destructive, open_result_dialog
 from imagory.ui.filter_bar import FilterBar
 from imagory.ui.fonts import apply_font
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
@@ -1080,8 +1079,12 @@ class MainWindow(QMainWindow):
             self.activity.show_result(
                 "View restore results" if restoring else "View trash results",
                 summary,
-                lambda: QMessageBox.warning(
-                    self, f"{title} finished with problems", f"{summary}\n\n{detail}"
+                lambda: open_result_dialog(
+                    self,
+                    f"{title} finished with problems",
+                    summary,
+                    [ResultSection("Files that need attention", detail)],
+                    tone="warning",
                 ),
                 job="trash",
             )

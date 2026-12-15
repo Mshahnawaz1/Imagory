@@ -22,7 +22,7 @@ from imagory.ui.cleanup_wizard import (
     added_message,
     confirm_cancel_cleanup,
 )
-from imagory.ui.dialogs import confirm_destructive
+from imagory.ui.dialogs import confirm_destructive, open_result_dialog
 from imagory.ui.main_window.source_actions import emptied_albums_note
 
 if TYPE_CHECKING:
@@ -289,6 +289,7 @@ class CleanupController:
         self._input, self._output = input_root, output_root
         self._run_id = run_id
         wizard.show_done(result)
+        wizard.add_button.setEnabled(self.thread is None)
         self.window.activity.show_result(
             "View cleanup results",
             "Cleanup verified" if result.safe_to_delete else "Cleanup verification incomplete",
@@ -314,6 +315,9 @@ class CleanupController:
                 self._start_thread(job, input_root, output_root, wizard)
         self.window.update_actions()
         self.window.scan_state_changed.emit()
+        wizard = self.wizard
+        if wizard is not None and wizard.page == PAGE_DONE and self.thread is None:
+            wizard.add_button.setEnabled(True)
         auto_add, self._auto_add = self._auto_add, None
         if (
             auto_add is not None
@@ -393,11 +397,16 @@ class CleanupController:
 
     def _report_add(self, add: CleanedAdd, message: str, *, failed: bool = False) -> None:
         """Tell the user how an Add to library from the wizard (it has a run) ended: on the
-        wizard's done page, or in a message box if the wizard was closed meanwhile."""
+        wizard's done page, or in a result dialog if the wizard was closed meanwhile."""
         if add.run_id is None:
             return  # a plain Add source: the scan summary already said it
         if self.wizard is None:
-            QMessageBox.information(self.window, "Add to library", message)
+            open_result_dialog(
+                self.window,
+                "Takeout import incomplete" if failed else "Takeout added to library",
+                message,
+                tone="warning" if failed else "success",
+            )
         elif failed:
             self.wizard.show_add_failed(message)
         else:

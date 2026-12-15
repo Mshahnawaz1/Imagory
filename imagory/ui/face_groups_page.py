@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from imagory.db import FaceGroup
 from imagory.ui.people_page import AVATAR, CoverTile, TileFlow
 from imagory.ui.photo_grid import ThumbnailProvider
+from imagory.ui.popups import style_completion_popup
 
 GroupTile = tuple[FaceGroup, tuple[int, str] | None]  # the group and its suggestion (id, name)
 
@@ -65,6 +66,7 @@ class _GroupTile(CoverTile):
         self.name_box.setAccessibleName("Name this group")
         self.name_box.setClearButtonEnabled(True)
         completer = QCompleter(page.names_model, self.name_box)
+        style_completion_popup(completer.popup())
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         completer.setFilterMode(Qt.MatchFlag.MatchContains)
         self.name_box.setCompleter(completer)

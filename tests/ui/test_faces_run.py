@@ -214,6 +214,20 @@ def test_find_faces_from_the_dialog_runs_to_the_end(window, dialog, qtbot):
     assert len(crops) == FACES
 
 
+def test_face_recognition_source_picker_opens_and_dismisses(window, dialog, qtbot):
+    picker = dialog.source_box
+    dialog.activateWindow()
+    picker.setFocus()
+    qtbot.waitUntil(picker.hasFocus)
+    selected = picker.currentData()
+    picker.showPopup()
+    qtbot.waitUntil(picker.view().isVisible)
+    assert picker.view().objectName() == "choice-popup"
+    qtbot.keyClick(picker.view(), Qt.Key.Key_Escape)
+    qtbot.waitUntil(picker.hasFocus)
+    assert picker.currentData() == selected == source(window)
+
+
 def test_pause_then_find_faces_resumes(window, qtbot):
     window.faces.start(source(window))
     pause_when_done(window, 2)

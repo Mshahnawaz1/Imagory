@@ -24,7 +24,6 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QCompleter,
     QDateEdit,
     QGridLayout,
@@ -40,6 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from imagory.db import PhotoFilter
+from imagory.ui.popups import ChoiceBox, style_completion_popup
 
 SOURCE_LABEL = "All sources"
 ALL_FOLDERS = "All folders"
@@ -110,25 +110,26 @@ class FilterBar(QWidget):
         self._source_button = QToolButton()
         self._source_button.setText(SOURCE_LABEL)
         self._source_button.setObjectName("filter-source")
+        self._source_button.setProperty("dropdown", True)
         self._source_button.setToolTip("Only photos found in the checked sources")
         self._source_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._source_button.setMenu(self._source_menu)
 
-        self._folder = QComboBox()
+        self._folder = ChoiceBox()
         self._folder.setAccessibleName("Folder")
         self._folder.setToolTip("Only photos in this folder and its subfolders")
         self._folder.setMinimumContentsLength(8)
         self._folder.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            ChoiceBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
         self._folder.currentIndexChanged.connect(self._on_changed)
 
-        self._person = QComboBox()
+        self._person = ChoiceBox()
         self._person.setAccessibleName("Person")
         self._person.setToolTip("Only photos with this person; pick more to narrow it down")
         self._person.setMinimumContentsLength(8)
         self._person.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            ChoiceBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
         self._person.addItem(ANY_PERSON, None)
         self._person.setVisible(False)  # shown once there are people
@@ -147,6 +148,7 @@ class FilterBar(QWidget):
         self._show_only_button = QToolButton()
         self._show_only_button.setObjectName("filter-show-only")
         self._show_only_button.setProperty("variant", "secondary")
+        self._show_only_button.setProperty("dropdown", True)
         self._show_only_button.setAccessibleName("Show only")
         self._show_only_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._show_only_button.setMenu(self._show_only_menu)
@@ -171,6 +173,7 @@ class FilterBar(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self._chips: list[tuple[Chip, QPushButton]] = []
         self._more = QToolButton(self)
+        self._more.setProperty("dropdown", True)
         self._more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._more.setMenu(QMenu(self._more))
         self._more.menu().aboutToShow.connect(self._fill_more_menu)
@@ -254,6 +257,10 @@ class FilterBar(QWidget):
 
     def _focus_filter_form(self) -> None:
         if self._popover.isVisible():
+            if self._button is not None:
+                last_x = self._button.mapToGlobal(self._button.rect().topRight()).x() + 1
+                left = self._button.screen().availableGeometry().left()
+                self._popover.move(max(left, last_x - self._popover.width()), self._popover.y())
             self._source_button.setFocus(Qt.FocusReason.PopupFocusReason)
 
     def clear(self) -> None:
@@ -275,7 +282,6 @@ class FilterBar(QWidget):
             action.setData(source_id)
             action.setChecked(source_id in keep)
             action.toggled.connect(self._on_sources_changed)
-        self._update_source_text()
         self._reload_folders()
         self._emit_if_changed()
 
@@ -360,6 +366,7 @@ class FilterBar(QWidget):
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         completer.setFilterMode(Qt.MatchFlag.MatchContains)
         completer.setMaxVisibleItems(SUGGESTIONS_SHOWN)
+        style_completion_popup(completer.popup())
         completer.activated[QModelIndex].connect(
             lambda index: self.choose(*index.data(_CHOICE_ROLE))
         )
@@ -491,6 +498,7 @@ class FilterBar(QWidget):
             self._source_button.setText(f"{len(names)} sources")
 
     def _update_widgets(self) -> None:
+        self._update_source_text()
         choices = [action.text() for action in self._show_only_menu.actions() if action.isChecked()]
         self._show_only_button.setText(", ".join(choices) or "All items")
         self._rebuild_chips()
@@ -645,7 +653,6 @@ class FilterBar(QWidget):
         self._on_sources_changed()
 
     def _on_sources_changed(self, _checked: bool = False) -> None:
-        self._update_source_text()
         self._reload_folders()
         self._on_changed()
 

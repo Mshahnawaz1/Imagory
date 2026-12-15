@@ -10,11 +10,12 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from imagory import db, paths, sources  # noqa: E402
 from imagory.ui import cleanup_wizard as cw  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
+from imagory.ui.dialogs import ResultPanel  # noqa: E402
 from imagory.ui.main_window import cleanup as cleanup_controller  # noqa: E402
 from tests.fs_snapshot import assert_unchanged, snapshot  # noqa: E402
 
@@ -238,7 +239,7 @@ def test_default_output_is_inside_the_data_folder_and_can_be_added(
     assert_unchanged(takeout, before)
 
 
-def test_add_result_is_a_message_box_when_the_wizard_was_closed(window, takeout, qtbot, dialogs):
+def test_add_result_opens_a_summary_when_the_wizard_was_closed(window, takeout, qtbot):
     win = window
     win.cleanup.open_wizard()
     wiz = win.cleanup.wizard
@@ -252,8 +253,11 @@ def test_add_result_is_a_message_box_when_the_wizard_was_closed(window, takeout,
     wiz.close()
     qtbot.waitUntil(lambda: win.cleanup.wizard is None, timeout=WAIT)
     wait_scan(win, qtbot)
-    added = [text for title, text in dialogs[0]["information"] if title == "Add to library"]
-    assert len(added) == 1 and added[0].startswith("Added ")
+    dialog = QApplication.activeModalWidget()
+    assert dialog is not None and dialog.windowTitle() == "Takeout added to library"
+    panel = dialog.findChild(ResultPanel)
+    assert panel.details.text().startswith("Added ")
+    dialog.close()
 
 
 def test_wizard_keeps_a_browsed_output_when_the_input_changes(window, takeout, tmp_path):

@@ -245,6 +245,7 @@ class PageHeader(QWidget):
             else:
                 button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             if action.menu() is not None:
+                button.setProperty("icon-menu", not bool(action.text()))
                 button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
             self._actions_row.addWidget(button)
         self._tint()
