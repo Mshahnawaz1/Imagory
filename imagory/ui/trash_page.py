@@ -102,6 +102,9 @@ class TrashPage(QWidget):
         self.restore_hint.setObjectName("muted")
         self.restore_hint.setWordWrap(True)
         self.restore_hint.setContentsMargins(PADDING, 4, PADDING, 8)
+        self.restore_totals = QLabel(self)
+        self.restore_totals.setObjectName("muted")
+        self._restore_issue = ""
 
         self.open_button = QPushButton("Open trash folder", self)
         self.open_button.setEnabled(False)
@@ -201,6 +204,10 @@ class TrashPage(QWidget):
         self._restore_allowed = allowed
         self._update_restore_button()
 
+    def set_restore_issue(self, text: str) -> None:
+        self._restore_issue = text
+        self._update_restore_button()
+
     def pause_previews(self, paused: bool) -> bool:
         if paused:
             self.previews.cancel_pending()
@@ -215,14 +222,22 @@ class TrashPage(QWidget):
     def _update_restore_button(self) -> None:
         names = self._selected_names()
         known = sum(name in self._restorable for name in names)
+        unknown = len(names) - known
+        self.restore_totals.setText(
+            f"{len(names):,} selected, {known:,} with a saved location" if names else ""
+        )
         self.restore_button.setEnabled(self._restore_allowed and known > 0)
-        hint = ""
+        notes = []
         if names and not self._restore_allowed and known:
-            hint = "Restore is available when the current library task finishes."
-        elif names and not known:
-            hint = "The selected files have no saved source location. Use Open trash folder."
-        elif known < len(names):
-            hint = "Some selected files have no saved source location and will stay in Trash."
+            notes.append("Restore is available when the current library task finishes.")
+        if unknown:
+            files = "1 file has" if unknown == 1 else f"{unknown:,} files have"
+            notes.append(
+                f"{files} no saved source location and will stay in Trash. Use Open trash folder."
+            )
+        if self._restore_issue:
+            notes.append(self._restore_issue)
+        hint = "\n".join(notes)
         self.restore_hint.setText(hint)
         self.restore_hint.setVisible(bool(hint))
         self.restore_button.setToolTip(

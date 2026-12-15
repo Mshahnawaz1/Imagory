@@ -302,7 +302,10 @@ def restore_from_trash(
             result.errors.append("Could not read the source location from the library.")
             break
         except FileExistsError:
-            result.errors.append(f"{name} — A file already exists at the original location.")
+            result.errors.append(
+                f"{name} — A file already exists at the original location. "
+                "Free that path before retrying Restore to source."
+            )
         except (OSError, RuntimeError) as exc:
             log.warning("Could not restore %s: %s", name, exc)
             result.errors.append(f"{name} — {exc}")

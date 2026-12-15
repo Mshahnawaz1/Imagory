@@ -106,7 +106,18 @@ def test_trash_selected_photo(qtbot, photos, no_dialogs, monkeypatch):
     assert page.selected_for_restore() == [name]
     page.files.select_all()
     assert page.restore_button.isEnabled() and page.selected_for_restore() == [name]
+    assert page.restore_totals.text() == "2 selected, 1 with a saved location"
     assert "will stay in Trash" in page.restore_hint.text()
+    original.write_bytes(b"Existing destination")
+    page.restore_button.click()
+    qtbot.waitUntil(lambda: not window.busy, timeout=60_000)
+    assert original.read_bytes() == b"Existing destination"
+    assert (paths.trash_dir(root) / name).read_bytes() == content
+    assert "Restore to source again" in page.restore_hint.text()
+    assert window.activity.result_button.text() == "View restore results"
+    window.activity.result_button.click()
+    assert "A file already exists" in no_dialogs[-1][1]
+    original.unlink()
     page.restore_button.click()
     qtbot.waitUntil(lambda: not window.busy, timeout=60_000)
     assert original.read_bytes() == content and not (paths.trash_dir(root) / name).exists()

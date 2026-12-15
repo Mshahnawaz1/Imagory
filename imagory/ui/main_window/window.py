@@ -195,6 +195,7 @@ class MainWindow(QMainWindow):
         self.header = PageHeader(self)
         self.header.set_search_widget(self.filter_bar.search_box)
         self.header.add_page_widget(self.sources_page.header_buttons)
+        self.header.add_page_widget(self.trash_page.restore_totals)
         self.header.add_page_widget(self.trash_page.restore_button)
         self.header.add_page_widget(self.trash_page.open_button)
         self.trash_page.restore_button.clicked.connect(self.restore_trash_selection)
@@ -447,6 +448,7 @@ class MainWindow(QMainWindow):
         self.sources_page.header_buttons.setVisible(page == PAGE_SOURCES)
         self.trash_page.open_button.setVisible(page == PAGE_TRASH)
         self.trash_page.restore_button.setVisible(page == PAGE_TRASH)
+        self.trash_page.restore_totals.setVisible(page == PAGE_TRASH)
         search = self.people_page.search_box if page == PAGE_PEOPLE else self.filter_bar.search_box
         header.set_search_widget(search)
         if page != PAGE_PEOPLE:
@@ -932,6 +934,7 @@ class MainWindow(QMainWindow):
         names = self.trash_page.selected_for_restore()
         if self.busy or self.faces.running or not names:
             return
+        self.trash_page.set_restore_issue("")
         # Open image handles can prevent Windows from moving a file.
         if not self.trash_page.pause_previews(True):
             self.trash_page.pause_previews(False)
@@ -952,7 +955,7 @@ class MainWindow(QMainWindow):
     def _start_trash_task(self, thread: TrashThread, title: str, detail: str) -> None:
         thread.finished.connect(self._trash_finished)
         self.trash_thread = thread
-        self.activity.start("trash", title, detail)
+        self.activity.start("trash", title, detail, summary=self.show_trash)
         self.update_actions()
         self.scan_state_changed.emit()
         thread.start()
@@ -994,7 +997,19 @@ class MainWindow(QMainWindow):
                 detail += (
                     f"\n… and {len(result.errors) - 5:,} more. See Settings for the log folder."
                 )
-            QMessageBox.warning(self, f"{title} finished with problems", f"{summary}\n\n{detail}")
+            if restoring:
+                self.trash_page.set_restore_issue(
+                    "Some files could not be restored. Open restore results for the next step, "
+                    "then select the files and choose Restore to source again."
+                )
+            self.activity.show_result(
+                "View restore results" if restoring else "View trash results",
+                summary,
+                lambda: QMessageBox.warning(
+                    self, f"{title} finished with problems", f"{summary}\n\n{detail}"
+                ),
+                job="trash",
+            )
 
     def show_trash(self) -> None:
         self.pages.setCurrentIndex(PAGE_TRASH)
