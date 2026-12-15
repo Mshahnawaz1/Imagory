@@ -351,6 +351,17 @@ def test_viewer_fits_video_poster_and_opens_independent_playback(qtbot, conn, tm
     )
     assert not playback.controls.mute_button.icon().isNull()
     assert playback.controls.mute_button.accessibleName() == "Mute"
+    playback.resize(380, 240)
+    assert playback.controls.elapsed.isVisible()
+    assert not playback.controls.mute_button.isEnabled()  # this fixture has no audio track
+    playback.controls._toggle_mute()
+    assert playback.controls.mute_button.accessibleName() == "Unmute"
+    assert playback.controls.mute_button.toolTip() == "Unmute"
+    qtbot.keyClick(playback, Qt.Key.Key_Escape)
+    qtbot.waitUntil(lambda: viewer.play_button.hasFocus())
+    assert not playback.isVisible()
+    qtbot.keyClick(viewer.play_button, Qt.Key.Key_Space)
+    qtbot.waitUntil(playback.isVisible)
 
     qtbot.keyClick(viewer, Qt.Key.Key_Right)
     qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())

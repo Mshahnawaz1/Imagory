@@ -90,6 +90,8 @@ def test_about_shows_the_version_and_the_licences_file_exists(qtbot, tmp_path):
 def test_interface_size_is_saved_and_noted(qtbot, tmp_path):
     page = make_page(qtbot, tmp_path)
     assert page.size_combo.currentData() == preferences.DEFAULT_INTERFACE_SIZE
+    assert not page.size_note.isHidden()
+    assert "Restart Imagory" in page.size_combo.accessibleDescription()
     page.size_combo.setCurrentIndex(page.size_combo.findData(130))
     page.size_combo.activated.emit(page.size_combo.currentIndex())
     assert preferences.load().interface_size == 130

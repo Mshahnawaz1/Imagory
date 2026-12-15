@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import logging
 import os
 from collections.abc import Callable
@@ -51,6 +52,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSlider,
     QSpinBox,
     QTabWidget,
@@ -77,6 +79,7 @@ from imagory.ui.dialogs import confirm_destructive, set_tone
 from imagory.ui.fonts import role_font
 from imagory.ui.icons import button_icon, icon
 from imagory.ui.images import pil_to_qimage
+from imagory.ui.info_panel import show_in_explorer
 from imagory.ui.theme import tokens
 
 if TYPE_CHECKING:
@@ -221,7 +224,7 @@ class CropSelection:
 
 
 class _Result(QObject):
-    finished = Signal(object, str)
+    finished = Signal(object, object)
 
 
 class _EditCommand(QUndoCommand):
@@ -238,12 +241,21 @@ class _EditCommand(QUndoCommand):
 
 class ImageEditor(QWidget):
     close_requested = Signal()
+    sidebar_width = 306
 
     def __init__(
-        self, parent: QWidget, canvas: ImageCanvas, path: Path, pool: QThreadPool, limit: QSize
+        self,
+        parent: QWidget,
+        canvas: ImageCanvas,
+        path: Path,
+        pool: QThreadPool,
+        limit: QSize,
+        *,
+        source_roots: tuple[Path, ...] = (),
     ) -> None:
         super().__init__(parent)
         self.canvas, self.path, self.pool = canvas, path, pool
+        self._source_roots = source_roots
         self._active = True
         self.preview: EditPreview | None = None
         self._rendered: Image.Image | None = None
@@ -254,6 +266,7 @@ class ImageEditor(QWidget):
         self._saved_options: tuple[Size | None, int] = (None, 92)
         self._last_copy: tuple[Path, Path, str] | None = None
         self._pending_copy: tuple[Path, Path, str] | None = None
+        self._revealed_copy: Path | None = None
         self._ratio = "Free"
         self.cancellation: Event | None = None
         self.history = QUndoStack(self)
@@ -264,10 +277,12 @@ class ImageEditor(QWidget):
         self._tab_icons: list[str] = []
 
         self.setObjectName("editor-toolbar")
-        toolbar = QHBoxLayout(self)
-        toolbar.setContentsMargins(12, 8, 12, 8)
+        header = QVBoxLayout(self)
+        header.setContentsMargins(12, 8, 12, 8)
+        toolbar = QHBoxLayout()
+        header.addLayout(toolbar)
         self.close_button = self._button(
-            "Close editor", self.close_requested.emit, glyph="arrow-left"
+            "Close editor", self.close_requested.emit, glyph="arrow-left", icon_only=True
         )
         toolbar.addWidget(self.close_button)
         self.undo_button = self._button(
@@ -277,7 +292,7 @@ class ImageEditor(QWidget):
             "Redo", self.history.redo, glyph="editor-redo", icon_only=True
         )
         self.reset_button = self._button(
-            "Reset all", lambda: self._push((), "Reset all"), glyph="refresh-cw"
+            "Reset all", lambda: self._push((), "Reset all"), glyph="refresh-cw", icon_only=True
         )
         self.before_button = self._button(
             "Show original", self._render, glyph="editor-compare", icon_only=True
@@ -287,17 +302,12 @@ class ImageEditor(QWidget):
             control.setProperty("variant", "ghost")
             toolbar.addWidget(control)
         toolbar.addStretch()
-        self.format = QComboBox(self)
-        self.format.setAccessibleName("Copy format")
-        self.format.addItems(FORMATS)
-        self.format.setCurrentText(
-            next(
-                (name for name, suffixes in FORMATS.items() if path.suffix.lower() in suffixes),
-                "JPEG",
-            )
+        self.tools_button = self._button(
+            "Hide editing tools", self._toggle_tools, glyph="settings", icon_only=True
         )
-        self.format.currentTextChanged.connect(self._format_changed)
-        toolbar.addWidget(self.format)
+        self.tools_button.setCheckable(True)
+        self.tools_button.setChecked(True)
+        toolbar.addWidget(self.tools_button)
         self.save_button = QPushButton("Save")
         self.save_button.setAccessibleName("Save options")
         self.save_button.setProperty("variant", "primary")
@@ -314,12 +324,47 @@ class ImageEditor(QWidget):
         self.cancel_save_button = self._button("Cancel save", self.cancel_save)
         toolbar.addWidget(self.cancel_save_button)
 
+        work = QHBoxLayout()
+        header.addLayout(work)
+        self.current_dimensions = QLabel(self)
+        self.current_dimensions.setWordWrap(True)
+        work.addWidget(self.current_dimensions, 1)
+        self.apply_button = self._button("Apply crop", self.apply_crop)
+        self.cancel_crop_button = self._button("Cancel crop", self.end_crop)
+        self.apply_adjustment = self._button("Apply adjustments", self._apply_adjustment)
+        self.cancel_adjustment = self._button("Cancel adjustments", self._cancel_adjustment)
+        self.markup_apply = self._button("Apply markup", self._apply_markup)
+        self.markup_cancel = self._button("Cancel markup", self.end_crop)
+        for apply, cancel in (
+            (self.apply_button, self.cancel_crop_button),
+            (self.apply_adjustment, self.cancel_adjustment),
+            (self.markup_apply, self.markup_cancel),
+        ):
+            apply.setProperty("variant", "primary")
+            work.addWidget(apply)
+            work.addWidget(cancel)
+
+        self.result = QWidget(self)
+        result_row = QHBoxLayout(self.result)
+        result_row.setContentsMargins(0, 0, 0, 0)
+        self.status = QLabel(self.result)
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setWordWrap(True)
+        self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        result_row.addWidget(self.status, 1)
+        self.reveal_button = self._button(
+            "Show in folder", self._reveal_export, glyph="folder-open"
+        )
+        result_row.addWidget(self.reveal_button)
+        header.addWidget(self.result)
+
         self.tools = QScrollArea(parent)
         self.tools.setObjectName("editor-tools")
         self.tools.setAccessibleName("Photo editing tools")
         self.tools.setFrameShape(QFrame.Shape.NoFrame)
         self.tools.setWidgetResizable(True)
-        self.tools.setFixedWidth(306)
+        self.tools.setFixedWidth(self.sidebar_width)
         panel = QWidget()
         panel.setObjectName("editor-tool-panel")
         self.tools.setWidget(panel)
@@ -343,14 +388,6 @@ class ImageEditor(QWidget):
             self.ratio_buttons[label] = button
             ratios.addWidget(button, index // 3, index % 3)
         sections.addLayout(ratios)
-        crop_actions = QHBoxLayout()
-        self.apply_button = self._button("Apply crop", self.apply_crop)
-        self.apply_button.setProperty("variant", "primary")
-        self.cancel_crop_button = self._button("Cancel crop", self.end_crop)
-        crop_actions.addWidget(self.apply_button)
-        crop_actions.addWidget(self.cancel_crop_button)
-        sections.addLayout(crop_actions)
-
         sections.addSpacing(10)
         sections.addWidget(self._section_title("Orientation"))
         transform_grid = QGridLayout()
@@ -376,10 +413,6 @@ class ImageEditor(QWidget):
         self._add_adjust_controls()
         self._add_markup_controls()
         self._add_output_controls()
-        self.status = QLabel(panel)
-        self.status.setTextFormat(Qt.TextFormat.PlainText)
-        self.status.setWordWrap(True)
-        layout.addWidget(self.status)
 
         self._adjust_timer = QTimer(self)
         self._adjust_timer.setSingleShot(True)
@@ -404,6 +437,23 @@ class ImageEditor(QWidget):
         self._update_controls()
         size = min(2048, limit.width()), min(2048, limit.height())
         self._run(lambda: load_edit_preview(path, size), self._preview_ready)
+
+    def dock_tools(self, below: bool, height: int) -> None:
+        if below:
+            self.tools.setMinimumWidth(0)
+            self.tools.setMaximumWidth(16777215)
+            self.tools.setFixedHeight(max(120, height // 3))
+        else:
+            self.tools.setMinimumHeight(0)
+            self.tools.setMaximumHeight(16777215)
+            self.tools.setFixedWidth(self.sidebar_width)
+
+    def _toggle_tools(self) -> None:
+        visible = self.tools_button.isChecked()
+        label = "Hide editing tools" if visible else "Show editing tools"
+        self.tools.setVisible(visible)
+        self.tools_button.setAccessibleName(label)
+        self.tools_button.setToolTip(label)
 
     def _button(
         self, text: str, action: Callable, *, glyph: str | None = None, icon_only: bool = False
@@ -474,13 +524,6 @@ class ImageEditor(QWidget):
         self.grayscale = QCheckBox("Grayscale")
         self.grayscale.toggled.connect(self._adjust_changed)
         page.addWidget(self.grayscale)
-        actions = QHBoxLayout()
-        self.apply_adjustment = self._button("Apply", self._apply_adjustment)
-        self.apply_adjustment.setProperty("variant", "primary")
-        self.cancel_adjustment = self._button("Cancel", self._cancel_adjustment)
-        actions.addWidget(self.apply_adjustment)
-        actions.addWidget(self.cancel_adjustment)
-        page.addLayout(actions)
         page.addStretch()
 
     def _add_markup_controls(self) -> None:
@@ -515,17 +558,31 @@ class ImageEditor(QWidget):
             page.addWidget(widget)
         self.markup_select = self._button("Select area", self._start_markup)
         page.addWidget(self.markup_select)
-        actions = QHBoxLayout()
-        self.markup_apply = self._button("Apply", self._apply_markup)
-        self.markup_apply.setProperty("variant", "primary")
-        self.markup_cancel = self._button("Cancel", self.end_crop)
-        actions.addWidget(self.markup_apply)
-        actions.addWidget(self.markup_cancel)
-        page.addLayout(actions)
         page.addStretch()
 
     def _add_output_controls(self) -> None:
         page = self._tool_tab("Output", "folder-open")
+        self.output_dimensions = QLabel()
+        self.output_dimensions.setWordWrap(True)
+        page.addWidget(self.output_dimensions)
+        self.format = QComboBox()
+        self.format.setAccessibleName("Copy format")
+        self.format.addItems(FORMATS)
+        self.format.setCurrentText(
+            next(
+                (
+                    name
+                    for name, suffixes in FORMATS.items()
+                    if self.path.suffix.lower() in suffixes
+                ),
+                "JPEG",
+            )
+        )
+        self.format.currentTextChanged.connect(self._format_changed)
+        label = QLabel("Copy format")
+        label.setBuddy(self.format)
+        page.addWidget(label)
+        page.addWidget(self.format)
         self.resize_copy = QCheckBox("Resize copy")
         self.resize_copy.toggled.connect(self._update_controls)
         page.addWidget(self.resize_copy)
@@ -543,9 +600,13 @@ class ImageEditor(QWidget):
         self.keep_aspect = QCheckBox("Lock aspect ratio")
         self.keep_aspect.setChecked(True)
         page.addWidget(self.keep_aspect)
-        self.resize_width.valueChanged.connect(lambda: self._match_dimension(self.resize_width))
-        self.resize_height.valueChanged.connect(lambda: self._match_dimension(self.resize_height))
-        self.keep_aspect.toggled.connect(lambda: self._match_dimension(self.resize_width))
+        self.resize_width.valueChanged.connect(
+            lambda: self._output_dimension_changed(self.resize_width)
+        )
+        self.resize_height.valueChanged.connect(
+            lambda: self._output_dimension_changed(self.resize_height)
+        )
+        self.keep_aspect.toggled.connect(lambda: self._output_dimension_changed(self.resize_width))
         self.jpeg_quality = QSpinBox()
         self.jpeg_quality.setRange(1, 100)
         self.jpeg_quality.setValue(92)
@@ -566,30 +627,46 @@ class ImageEditor(QWidget):
             try:
                 output = run()
             except Exception as exc:
-                log.exception("Photo editing failed")
-                result.finished.emit(None, str(exc))
+                if not isinstance(exc, (OSError, ValueError)):
+                    log.exception("Photo editing failed")
+                result.finished.emit(None, exc)
             else:
-                result.finished.emit(output, "")
+                result.finished.emit(output, None)
 
         self.pool.start(QRunnable.create(work))
 
-    @Slot(object, str)
-    def _preview_ready(self, preview: EditPreview | None, error: str) -> None:
+    @Slot(object, object)
+    def _preview_ready(self, preview: EditPreview | None, error: Exception | None) -> None:
         if not self._active:
             return
         self.preview = preview
         if preview is None:
-            self._status(f"Could not open the editor. {error}", error=True)
+            self._status(f"Could not open the editor. {error or ''}".rstrip(), error=True)
         else:
             self._rendered, self.size = preview.image, preview.size
             self._reset_output_size()
             self._render()
+            self._status("")
         self._update_controls()
 
-    def _status(self, message: str, *, error: bool = False) -> None:
+    def _status(self, message: str, *, error: bool = False, saved_path: Path | None = None) -> None:
+        self._revealed_copy = saved_path
         self.status.setText(message)
-        self.status.setVisible(bool(message))
+        self.reveal_button.setVisible(saved_path is not None)
+        self.result.setVisible(bool(message))
         set_tone(self.status, "error" if error else "")
+
+    def _export_result(self, path: Path, *, already_saved: bool = False) -> None:
+        title = "Copy already saved" if already_saved else "Copy saved"
+        text = f"{title} · {path.name}"
+        if not any(path.resolve().is_relative_to(root.resolve()) for root in self._source_roots):
+            text += "\nTo see this copy in Photos, add its folder as a source."
+        self._status(text, saved_path=path)
+
+    def _reveal_export(self) -> None:
+        path = self._revealed_copy
+        if path is not None and not show_in_explorer(path):
+            self._status(f"Could not open the folder for {path.name}.", error=True, saved_path=path)
 
     def _update_controls(self) -> None:
         selecting = self.crop is not None
@@ -618,11 +695,12 @@ class ImageEditor(QWidget):
         for action in (self.save_action, self.save_copy_action, self.copy_image_action):
             action.setEnabled(editing)
         self.cancel_save_button.setVisible(saving)
+        self.save_button.setVisible(not saving)
         self.close_button.setEnabled(not saving)
         for widget in (*self._sliders.values(), self.grayscale):
             widget.setEnabled(self.preview is not None and not selecting and not saving)
-        self.apply_adjustment.setEnabled(adjusting and not saving)
-        self.cancel_adjustment.setEnabled(adjusting and not saving)
+        for widget in (self.apply_adjustment, self.cancel_adjustment):
+            widget.setVisible(adjusting and not saving)
         kind = self.markup_kind.currentText()
         self.markup_direction.setVisible(kind == "Arrow")
         self.markup_text.setVisible(kind == "Text")
@@ -648,6 +726,7 @@ class ImageEditor(QWidget):
         for widget in (self.resize_width, self.resize_height, self.keep_aspect):
             widget.setEnabled(editing and self.resize_copy.isChecked())
         self.jpeg_quality.setEnabled(editing and self.format.currentText() == "JPEG")
+        self._update_dimensions()
 
     def _format_changed(self) -> None:
         self._render(keep_view=True)
@@ -728,6 +807,23 @@ class ImageEditor(QWidget):
                 changed.setValue(max(1, int(other.maximum() / ratio)))
             other.setValue(max(1, round(changed.value() * ratio)))
 
+    def _output_dimension_changed(self, changed: QSpinBox) -> None:
+        self._match_dimension(changed)
+        self._update_dimensions()
+
+    def _update_dimensions(self) -> None:
+        if self.preview is None:
+            self.current_dimensions.hide()
+            self.output_dimensions.clear()
+            return
+        original = self.before_button.isChecked()
+        label = "Original" if original else "Current photo"
+        width, height = self.preview.size if original else self.size
+        self.current_dimensions.setText(f"{label} · {width:,} × {height:,} px")
+        self.current_dimensions.show()
+        width, height = self._output_settings()[0] or self.size
+        self.output_dimensions.setText(f"Output · {width:,} × {height:,} px")
+
     def _output_settings(self) -> tuple[Size | None, int]:
         size = self.resize_width.value(), self.resize_height.value()
         quality = self.jpeg_quality.value() if self.format.currentText() == "JPEG" else 92
@@ -748,7 +844,7 @@ class ImageEditor(QWidget):
         if self.format.currentText() == "JPEG" and result.has_transparency_data:
             result = on_white(result)
         self.canvas.set_image(pil_to_qimage(result), keep_view=keep_view)
-        self._status("")
+        self._update_dimensions()
 
     def displayed_width(self) -> int:
         if self.preview is not None and self.before_button.isChecked():
@@ -825,7 +921,7 @@ class ImageEditor(QWidget):
             and self._output_settings() == self._saved_options
             and last_path.is_file()
         ):
-            self._status("Copy already saved.")
+            self._export_result(last_path, already_saved=True)
             return
         if base.suffix.lower() not in FORMATS[format_]:
             base = base.with_suffix(FORMATS[format_][0])
@@ -860,6 +956,8 @@ class ImageEditor(QWidget):
             if not destination.suffix:
                 destination = destination.with_suffix(suffixes[0])
             self.export(destination, format_, base=base if destination == name else destination)
+        else:
+            self._status("Save cancelled.")
 
     def export(self, destination: Path, format_: str, *, base: Path | None = None) -> None:
         if self.preview is None or self.cancellation is not None:
@@ -892,17 +990,30 @@ class ImageEditor(QWidget):
             self.cancel_save_button.setEnabled(False)
             self._status("Cancelling…")
 
-    @Slot(object, str)
-    def _save_ready(self, saved: bool, error: str) -> None:
+    def _operation_error(self, error: Exception, destination: Path | None = None) -> str:
+        if isinstance(error, FileExistsError):
+            return "A file already has that name. Choose a different filename."
+        if isinstance(error, FileNotFoundError):
+            if not self.path.is_file():
+                return "The source photo is missing. Reconnect its folder and try again."
+            if destination is not None and not destination.parent.is_dir():
+                return "The destination folder is missing. Choose another folder."
+        if isinstance(error, OSError) and error.errno == errno.ENOSPC:
+            return "The destination is out of space. Free up space or choose another folder."
+        return str(error)
+
+    @Slot(object, object)
+    def _save_ready(self, saved: bool, error: Exception | None) -> None:
         self.cancellation = None
         pending, self._pending_copy = self._pending_copy, None
         if error:
-            self._status(f"Could not save a copy. {error}", error=True)
-        elif saved:
+            detail = self._operation_error(error, pending[0] if pending else None)
+            self._status(f"Could not save a copy. {detail}", error=True)
+        elif saved and pending is not None:
             self._last_copy = pending
             self.history.setClean()
             self._saved_options = self._output_settings()
-            self._status("Copy saved.")
+            self._export_result(pending[0])
         else:
             self._status("Save cancelled.")
         self._update_controls()
@@ -924,13 +1035,14 @@ class ImageEditor(QWidget):
 
         self._run(render, self._copy_ready)
 
-    @Slot(object, str)
-    def _copy_ready(self, image: QImage | None, error: str) -> None:
+    @Slot(object, object)
+    def _copy_ready(self, image: QImage | None, error: Exception | None) -> None:
         cancel, self.cancellation = self.cancellation, None
         if cancel is not None and cancel.is_set():
             self._status("Copy cancelled.")
         elif error or image is None or image.isNull():
-            self._status(f"Could not copy the image. {error}", error=True)
+            detail = self._operation_error(error) if error else ""
+            self._status(f"Could not copy the image. {detail}".rstrip(), error=True)
         else:
             QApplication.clipboard().setImage(image)
             self._status("Image copied to clipboard.")

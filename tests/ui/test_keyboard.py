@@ -213,6 +213,16 @@ def test_tabbing_into_the_grid_shows_where_the_focus_is(active, qtbot):
 # --- the viewer's buttons -------------------------------------------------------------------
 
 
+def test_escaping_the_viewer_returns_keyboard_focus_to_the_photo_tile(active, qtbot):
+    window = active
+    window.grid.set_current_index(1)
+    press(qtbot, Key.Key_Return)
+    qtbot.waitUntil(window.viewer.isActiveWindow)
+    press(qtbot, Key.Key_Escape)
+    qtbot.waitUntil(lambda: QApplication.focusWidget() is window.grid)
+    assert window.grid.current_index() == 1
+
+
 def test_tab_reaches_the_viewer_buttons_and_the_keys_still_work(qtbot, conn, tmp_path):
     viewer = viewer_for(qtbot, conn, tmp_path)
     viewer._fade_out()

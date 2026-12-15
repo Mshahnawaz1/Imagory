@@ -21,10 +21,14 @@ pytestmark = pytest.mark.usefixtures("qapp")
 
 def test_the_overlay_fades_after_idle_and_returns_on_input(qtbot, conn, tmp_path):
     viewer, _ = make_viewer(qtbot, conn, tmp_path)
+    viewer.move(100, 100)
+    viewer.show()
     assert viewer.overlay_shown and not viewer.bar.isHidden()
+    assert viewer.edit_button.isVisible()
     viewer._fade_out()  # what the two-second timer does
     qtbot.waitUntil(lambda: viewer.bar.isHidden(), timeout=3000)
     assert not viewer.overlay_shown and viewer.previous_button.isHidden()
+    assert viewer.edit_button.isVisible() and viewer.edit_button.accessibleName() == "Edit photo"
     qtbot.keyClick(viewer, Qt.Key.Key_Plus)  # keyboard input wakes it
     assert viewer.overlay_shown and not viewer.bar.isHidden()
     qtbot.waitUntil(lambda: viewer.overlay_opacity == 1.0, timeout=3000)

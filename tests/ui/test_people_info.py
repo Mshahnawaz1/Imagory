@@ -86,3 +86,18 @@ def test_hover_tooltip_names_the_origins(qtbot, monkeypatch):
     assert "From Takeout \u00b7 Added by hand \u00b7 From faces" in info_panel.format_origins(both)
     panel.details.linkHovered.emit("origins:From Takeout \u00b7 Added by hand")
     assert shown == ["From Takeout \u00b7 Added by hand"]
+
+
+def test_panel_prioritizes_photo_facts_and_expands_long_metadata(qtbot):
+    panel = info_panel.InfoPanel()
+    qtbot.addWidget(panel)
+    panel.set_info(info(description="A long caption"))
+    summary = panel.details.text()
+    assert summary.index("Date") < summary.index("Dimensions") < summary.index("Location")
+    assert "A long caption" not in summary
+    panel.more_button.click()
+    assert "A long caption" in panel.details.text()
+    assert "/x/a.jpg" in panel.details.text()
+    assert panel.more_button.text() == "Fewer details"
+    panel.more_button.click()
+    assert panel.details.text() == summary

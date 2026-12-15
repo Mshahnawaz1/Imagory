@@ -148,12 +148,14 @@ def test_crop_maps_drag_from_zoomed_canvas_to_image():
 
 
 def test_viewer_edit_workflow(qtbot, tmp_path, monkeypatch):
-    source = tmp_path / "phone.png"
+    source_root = tmp_path / "source"
+    source_root.mkdir()
+    source = source_root / "phone.png"
     make_source(source)
     frames = [Image.new("RGB", (20, 20), colour) for colour in ("red", "blue")]
-    frames[0].save(tmp_path / "motion.gif", save_all=True, append_images=frames[1:])
+    frames[0].save(source_root / "motion.gif", save_all=True, append_images=frames[1:])
     conn = db.open_database(tmp_path / "test.db")
-    folder = db.create_source(conn, str(tmp_path), "Phone")
+    folder = db.create_source(conn, str(source_root), "Phone")
     db.insert_file(conn, folder.id, record("phone.png", format="PNG"), NOW)
     db.insert_file(conn, folder.id, record("motion.gif", "h2", format="GIF"), NOW)
     photos = db.grid_photos(conn)
@@ -163,7 +165,7 @@ def test_viewer_edit_workflow(qtbot, tmp_path, monkeypatch):
     viewer.show()
     viewer.show_photo(photos, {folder.id: folder}, row)
     qtbot.waitUntil(viewer.edit_button.isVisible)
-    viewer.edit_button.click()
+    qtbot.keyClick(viewer, Qt.Key.Key_E)
     editor = viewer._editor
     assert editor is not None
     qtbot.waitUntil(editor.ratio_buttons["Free"].isEnabled)
@@ -218,7 +220,8 @@ def test_viewer_edit_workflow(qtbot, tmp_path, monkeypatch):
     assert viewer.row == row and viewer._editor is editor
     assert not viewer.close()
 
-    destination = tmp_path / "phone-edited.png"
+    destination = tmp_path / "exports" / "phone-edited.png"
+    destination.parent.mkdir()
     monkeypatch.setattr(
         QFileDialog, "getSaveFileName", lambda *_args, **_kwargs: (str(destination), "PNG")
     )
@@ -228,22 +231,31 @@ def test_viewer_edit_workflow(qtbot, tmp_path, monkeypatch):
         "Copy image",
     ]
     editor.save_copy_action.trigger()
-    qtbot.waitUntil(lambda: editor.status.text() == "Copy saved.")
+    qtbot.waitUntil(lambda: editor.status.text().startswith("Copy saved · phone-edited.png"))
+    assert "add its folder as a source" in editor.status.text()
+    assert editor.reveal_button.isVisible() and editor.reveal_button.text() == "Show in folder"
+    revealed = []
+    monkeypatch.setattr(
+        image_editor, "show_in_explorer", lambda path: revealed.append(path) or True
+    )
+    editor.reveal_button.click()
+    assert revealed == [destination]
     with Image.open(destination) as image:
         assert image.size == (72, 72)
     original = source.read_bytes()
     first_version = destination.read_bytes()
     editor.save_action.trigger()
-    assert editor.status.text() == "Copy already saved."
+    assert editor.status.text().startswith("Copy already saved · phone-edited.png")
     editor.transforms[0].click()
     editor.copy_image_action.trigger()
     qtbot.waitUntil(lambda: editor.status.text() == "Image copied to clipboard.")
+    assert editor.reveal_button.isHidden()
     clipboard = QApplication.clipboard().image()
     assert (clipboard.width(), clipboard.height()) == (72, 72) and clipboard.hasAlphaChannel()
     assert not editor.history.isClean()
     editor.save_action.trigger()
-    qtbot.waitUntil(lambda: editor.status.text() == "Copy saved.")
-    assert (tmp_path / "phone-edited (2).png").is_file()
+    qtbot.waitUntil(lambda: "Copy saved · phone-edited (2).png" in editor.status.text())
+    assert (destination.parent / "phone-edited (2).png").is_file()
     assert destination.read_bytes() == first_version and source.read_bytes() == original
     viewer._go(1 - row)
     qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())
@@ -295,6 +307,13 @@ def test_adjust_markup_resize_and_confirm_unfinished_edits(qtbot, tmp_path):
     editor.grayscale.setChecked(True)
     qtbot.waitUntil(lambda: viewer.canvas.alignment_grid)
     assert not editor.save_button.isEnabled()
+    viewer.resize(630, 520)
+    qtbot.waitUntil(lambda: editor.tools.geometry().top() >= viewer.stage.geometry().bottom())
+    assert editor.apply_adjustment.isVisible() and editor.cancel_adjustment.isVisible()
+    editor.tools_button.click()
+    assert editor.tools.isHidden() and editor.apply_adjustment.isVisible()
+    editor.tools_button.click()
+    assert editor._sliders["Straighten"].value() == 75
     editor.apply_adjustment.click()
     assert not viewer.canvas.alignment_grid and editor.history.count() == 1
     editor.tabs.setCurrentIndex(2)
@@ -311,11 +330,13 @@ def test_adjust_markup_resize_and_confirm_unfinished_edits(qtbot, tmp_path):
     editor.resize_copy.setChecked(True)
     editor.resize_width.setValue(40)
     assert editor.resize_height.value() == 60
+    assert "80 × 120 px" in editor.current_dimensions.text()
+    assert "40 × 60 px" in editor.output_dimensions.text()
     editor.format.setCurrentText("JPEG")
     editor.jpeg_quality.setValue(70)
     copy = tmp_path / "output.jpg"
     editor.export(copy, "JPEG")
-    qtbot.waitUntil(lambda: editor.status.text() == "Copy saved.")
+    qtbot.waitUntil(lambda: "Copy saved · output.jpg" in editor.status.text())
     with Image.open(copy) as image:
         assert image.size == (40, 60)
     editor.tabs.setCurrentIndex(1)

@@ -57,13 +57,16 @@ class VideoPlayer(QWidget):
         self.play_button.clicked.connect(self.toggle_playing)
         self.position = QSlider(Qt.Orientation.Horizontal, self)
         self.position.setAccessibleName("Playback position")
+        self.position.setMinimumWidth(60)
         self.position.setSingleStep(1000)
         self.position.setPageStep(5000)
         self.position.setRange(0, 0)
         self.position.setTracking(False)
         self.position.actionTriggered.connect(self._seek)
         self.seek_notice = QLabel("Seeking unavailable", self)
+        self.seek_notice.setWordWrap(True)
         self.elapsed = QLabel(self)
+        self.elapsed.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.mute_button = QPushButton(self)
         self.mute_button.setObjectName("videoMute")
         self.mute_button.setProperty("overlay", "button")
@@ -72,6 +75,7 @@ class VideoPlayer(QWidget):
             button.setFixedWidth(42)
             button.setIconSize(QSize(20, 20))
         self._tint_controls()
+        self._tint_labels()
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 8, 12, 8)
         layout.setSpacing(12)
@@ -148,6 +152,7 @@ class VideoPlayer(QWidget):
         self.position.setEnabled(can_seek)
         self.position.setVisible(not playable or can_seek)
         self.seek_notice.setVisible(playable and not can_seek)
+        self.seek_notice.setText("Duration unavailable" if duration <= 0 else "Seeking unavailable")
         self.seek_notice.setToolTip(
             "This video has no known duration." if duration <= 0 else "This stream cannot seek."
         )
@@ -194,12 +199,19 @@ class VideoPlayer(QWidget):
             button.setToolTip(label)
             button.setIcon(button_icon(glyph, t.text, t.text_disabled, 20))
 
+    def _tint_labels(self) -> None:
+        for label in (self.seek_notice, self.elapsed):
+            label.setStyleSheet(
+                f"color: {theme.tokens().photo_overlay_text}; background: transparent;"
+            )
+
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
         if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange) and hasattr(
             self, "mute_button"
         ):
             self._tint_controls()
+            self._tint_labels()
 
     def _on_error(self, player: QMediaPlayer, message: str) -> None:
         if player is self._player:
@@ -209,9 +221,12 @@ class VideoPlayer(QWidget):
 
 
 class VideoPlaybackWindow(QWidget):
+    closed = Signal(object)
+
     def __init__(self, parent: QWidget | None) -> None:
         super().__init__(parent, Qt.WindowType.Window)
         self.resize(960, 640)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.stage = QStackedWidget(self)
         self.surface = VideoSurface(self.stage)
         self.error = QLabel(self.stage)
@@ -241,6 +256,7 @@ class VideoPlaybackWindow(QWidget):
             self.setWindowTitle(f"{path.name} – Imagory Video Player")
             self.stage.setCurrentWidget(self.surface)
             self.controls.open(path, self.surface)
+            self.setFocus()
 
     def _show_error(self, error: str) -> None:
         self.error.setText(f"Cannot play this video.\n{error}")
@@ -253,10 +269,13 @@ class VideoPlaybackWindow(QWidget):
             super().keyPressEvent(event)
 
     def closeEvent(self, event) -> None:
+        path, self.path = self.path, None
+        return_focus = event.spontaneous() or self.isActiveWindow()
         self.controls.clear()
         self.surface.clear()
-        self.path = None
         super().closeEvent(event)
+        if return_focus and path is not None:
+            self.closed.emit(path)
 
 
 def _timestamp(milliseconds: int) -> str:

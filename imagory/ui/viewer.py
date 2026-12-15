@@ -62,7 +62,7 @@ from imagory.db import GridPhoto, PhotoFace, Source
 from imagory.media import VIDEO_FORMAT
 from imagory.ui import theme
 from imagory.ui.grid import display_name, format_date
-from imagory.ui.icons import icon
+from imagory.ui.icons import button_icon
 from imagory.ui.images import load_qimage, load_viewer_image
 from imagory.ui.info_panel import InfoPanel, full_path, show_in_explorer
 from imagory.ui.video_posters import VideoPoster, VideoPosters
@@ -510,14 +510,12 @@ class PhotoViewer(QWidget):
         self.canvas = ImageCanvas(self.stage)
         self.bar = _OverlayBar(self.stage)
         self.back_button = self._button("arrow-left", "Back", "Back to the grid (Esc)")
-        self.back_button.setText("Back")
         self.back_button.clicked.connect(self.close)
         self.status = QLabel(self.bar)
         self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         # A long file name is cut off rather than making the window wider.
         self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.faces_button = self._button("scan-face", "Faces", "Show or hide face boxes (F)")
-        self.faces_button.setText("Faces")
         self.faces_button.setCheckable(True)
         self.faces_button.toggled.connect(self.set_faces_visible)
         self.faces_button.hide()  # only while the photo has faces
@@ -534,7 +532,9 @@ class PhotoViewer(QWidget):
         self.play_button.setText("Play")
         self.play_button.clicked.connect(self._play_video)
         self.play_button.hide()
-        self.edit_button = self._button("pencil", "Edit photo", "Edit photo")
+        self.edit_button = self._button("pencil", "Edit photo", "Edit photo (E)")
+        self.edit_button.setParent(self.stage)
+        self.edit_button.setProperty("overlay", "primary")
         self.edit_button.setText("Edit")
         self.edit_button.clicked.connect(self._start_editor)
         self.edit_button.hide()
@@ -566,7 +566,6 @@ class PhotoViewer(QWidget):
         bar.addWidget(self.zoom_label)
         bar.addWidget(self.zoom_in_button)
         bar.addWidget(self.play_button)
-        bar.addWidget(self.edit_button)
         bar.addWidget(self.info_button)
         bar.addWidget(self.more_button)
         self._layout = QVBoxLayout(self)
@@ -627,7 +626,7 @@ class PhotoViewer(QWidget):
             effect = QGraphicsOpacityEffect(widget)
             widget.setGraphicsEffect(effect)
             self._effects.append(effect)
-        for widget in (self.stage, self.canvas, self.bar):
+        for widget in (self.stage, self.canvas, self.bar, *self.stage.findChildren(QPushButton)):
             widget.setMouseTracking(True)
             widget.installEventFilter(self)
         self._shown = True  # the overlay is on screen (it stays until its fade-out ends)
@@ -702,17 +701,33 @@ class PhotoViewer(QWidget):
 
     def _layout_overlay(self) -> None:
         width, height = self.stage.width(), self.stage.height()
-        top = BAR_HEIGHT if self._is_video else 0
-        bottom = BAR_HEIGHT if self._editor is not None else 0
+        bar_height = max(BAR_HEIGHT, self.bar.sizeHint().height() + 8)
+        top = bar_height if self._is_video else 0
+        bottom = bar_height if self._editor is not None else 0
         self.canvas.setGeometry(0, top, width, max(0, height - top - bottom))
-        self.bar.setGeometry(0, max(0, height - bottom) if bottom else 0, width, BAR_HEIGHT)
+        edit_width = 0
+        if not self.edit_button.isHidden():
+            size = self.edit_button.sizeHint()
+            edit_width = size.width() + 12
+            self.edit_button.setGeometry(
+                width - size.width() - 6,
+                (bar_height - size.height()) // 2,
+                size.width(),
+                size.height(),
+            )
+        self.bar.setGeometry(
+            0, max(0, height - bottom) if bottom else 0, max(0, width - edit_width), bar_height
+        )
         middle = (height + top - ARROW_SIZE) // 2
         self.previous_button.move(16, middle)
         self.next_button.move(width - ARROW_SIZE - 16, middle)
         for widget in self._overlay_widgets():
             widget.raise_()
+        self.edit_button.raise_()
 
     def eventFilter(self, obj, event) -> bool:
+        if event.type() == QEvent.Type.FocusIn and isinstance(obj, QPushButton):
+            self.wake_overlay()
         if event.type() in (
             QEvent.Type.MouseMove,
             QEvent.Type.MouseButtonPress,
@@ -736,6 +751,12 @@ class PhotoViewer(QWidget):
             f"QPushButton[overlay]:focus {{ border: 2px solid {t.photo_accent};"
             f" padding: 0 6px; }}"
             f"QPushButton[overlay]:disabled {{ color: {_rgba(ink, 0.4)}; }}"
+            f'QPushButton[overlay="primary"] {{ background: {t.photo_overlay};'
+            f" border: 1px solid {_rgba(ink, 0.4)}; padding: 0 10px; }}"
+            f'QPushButton[overlay="primary"]:hover {{'
+            f" background: {_rgba(t.photo_overlay, 0.85)}; }}"
+            f'QPushButton[overlay="primary"]:focus {{ border: 2px solid {t.photo_accent};'
+            f" padding: 0 9px; }}"
             f'QPushButton[overlay="arrow"] {{ background: {_rgba(t.photo_overlay, 0.82)};'
             f" border-radius: {ARROW_SIZE // 2}px; padding: 0; }}"
             f'QPushButton[overlay="arrow"]:hover {{ background: {t.photo_overlay}; }}'
@@ -748,9 +769,10 @@ class PhotoViewer(QWidget):
                 continue
             size = 22 if button.property("overlay") == "arrow" else 18
             colour = t.photo_accent if button.isChecked() else ink
-            button.setIcon(icon(name, colour, size))
+            button.setIcon(button_icon(name, colour, t.text_disabled, size))
         if self._editor is not None:
             self._editor.restyle_icons()
+        self._layout_overlay()
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
@@ -917,15 +939,25 @@ class PhotoViewer(QWidget):
         self.canvas.set_image(QImage())
         self.edit_button.hide()
         self.faces_button.hide()
-        self._editor = ImageEditor(self, self.canvas, self._path, self._pool, self._preview_size())
+        source_roots = tuple(Path(source.root_path) for source in self._sources.values())
+        self._editor = ImageEditor(
+            self,
+            self.canvas,
+            self._path,
+            self._pool,
+            self._preview_size(),
+            source_roots=source_roots,
+        )
         self._editor.close_requested.connect(self._close_editor)
         self._layout.insertWidget(0, self._editor)
         self._body.addWidget(self._editor.tools)
+        self._layout_editor_tools()
         self.info_panel.hide()
         for button in (self.back_button, self.info_button, self.more_button):
             button.hide()
         self._layout_overlay()
         self.wake_overlay()
+        self._editor.close_button.setFocus()
 
     def _leave_editor(self) -> bool:
         editor = self._editor
@@ -938,6 +970,7 @@ class PhotoViewer(QWidget):
         self._pool.clear()
         self._layout.removeWidget(editor)
         self._body.removeWidget(editor.tools)
+        self._body.setDirection(QHBoxLayout.Direction.LeftToRight)
         editor.finish()
         for button in (self.back_button, self.info_button, self.more_button):
             button.show()
@@ -946,7 +979,23 @@ class PhotoViewer(QWidget):
         return True
 
     def _close_editor(self) -> None:
-        self._go(self._row)
+        if self._leave_editor():
+            self.setFocus()
+            self._go(self._row)
+
+    def _layout_editor_tools(self) -> None:
+        if self._editor is not None:
+            dock_below = self.width() < self._editor.sidebar_width + 440
+            self._body.setDirection(
+                QHBoxLayout.Direction.TopToBottom
+                if dock_below
+                else QHBoxLayout.Direction.LeftToRight
+            )
+            self._editor.dock_tools(dock_below, self.height())
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._layout_editor_tools()
 
     def _show_video_poster(self, path: Path, content_hash: str | None) -> None:
         self.canvas.set_image(QImage(), "Press Play to view this video.")
@@ -981,7 +1030,14 @@ class PhotoViewer(QWidget):
                 )
                 return
             self._playback = VideoPlaybackWindow(self.parentWidget())
+            self._playback.closed.connect(self._return_from_playback)
         self._playback.play(path)
+
+    def _return_from_playback(self, path: Path) -> None:
+        if self.isVisible() and not self.isMinimized():
+            self.activateWindow()
+            target = self.play_button if path == self._path and self._is_video else self
+            target.setFocus()
 
     @property
     def playback_path(self) -> Path | None:
@@ -1043,6 +1099,7 @@ class PhotoViewer(QWidget):
         else:
             self.canvas.set_image(image)
             self.edit_button.setVisible(not animated)
+            self._layout_overlay()
             if animated and self._path is not None and self._photos[self._row].format == "WEBP":
                 self._full_loaded = True  # the movie supplies full-resolution frames
                 self._start_movie(self._path)
@@ -1062,6 +1119,8 @@ class PhotoViewer(QWidget):
                 self._go(self._row - 1)
         elif key == Qt.Key.Key_Space and self._is_video:
             self._play_video()
+        elif key == Qt.Key.Key_E and event.modifiers() == Qt.KeyboardModifier.NoModifier:
+            self._start_editor()
         elif self._is_video and key in (
             Qt.Key.Key_Plus,
             Qt.Key.Key_Equal,

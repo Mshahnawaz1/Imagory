@@ -10,7 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QDesktopServices  # noqa: E402
-from PySide6.QtWidgets import QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from imagory import db, paths, thumbs  # noqa: E402
 from imagory.scanner import ScanSummary  # noqa: E402
@@ -186,6 +186,32 @@ def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypat
 
     window.sidebar.rows["photos"].click()
     assert window.pages.currentIndex() == mw.PAGE_EMPTY and not page.open_button.isVisible()
+    window.close()
+    conn.close()
+
+
+def test_keyboard_playback_returns_to_the_video_tile(qtbot, tmp_path):
+    original = make_video(tmp_path / "camera" / "clip.avi")
+    before = original.read_bytes(), original.stat().st_mtime_ns
+    window, conn = open_window(qtbot)
+    window.source_actions.add_source(original.parent)
+    wait_scan(qtbot, window)
+    window.activateWindow()
+    window.grid.setFocus()
+    qtbot.waitUntil(window.grid.hasFocus)
+    window.grid.set_current_index(0)
+    qtbot.keyClick(window.grid, Qt.Key.Key_Return)
+    qtbot.waitUntil(window.viewer.isActiveWindow)
+    qtbot.keyClick(QApplication.focusWidget(), Qt.Key.Key_Space)
+    playback = window.viewer._playback
+    assert playback is not None
+    qtbot.waitUntil(playback.isActiveWindow)
+    qtbot.keyClick(QApplication.focusWidget(), Qt.Key.Key_Escape)
+    qtbot.waitUntil(window.viewer.play_button.hasFocus)
+    qtbot.keyClick(window.viewer.play_button, Qt.Key.Key_Escape)
+    qtbot.waitUntil(window.grid.hasFocus)
+    assert window.grid.current_index() == 0
+    assert before == (original.read_bytes(), original.stat().st_mtime_ns)
     window.close()
     conn.close()
 

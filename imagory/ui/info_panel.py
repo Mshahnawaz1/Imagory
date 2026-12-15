@@ -198,7 +198,11 @@ def show_in_explorer(path: Path) -> bool:
 
 
 def describe(
-    info: PhotoInfo | None, text_colour: str | None = None, label_colour: str | None = None
+    info: PhotoInfo | None,
+    text_colour: str | None = None,
+    label_colour: str | None = None,
+    *,
+    expanded: bool = True,
 ) -> str:
     """The panel text as HTML: a small muted label above each value. A plain function so it
     can be tested without a window."""
@@ -217,26 +221,33 @@ def describe(
         date = f"{format_date(info.taken_at_local)} (from {origin})"
     else:
         date = "Unknown date"
-    parts = [row("Date", date), row("Location", format_coordinates(info.latitude, info.longitude))]
+    dims = f"{info.width} × {info.height}" if info.width and info.height else "Unknown"
+    if info.format:
+        dims += f" ({info.format})"
+    parts = [
+        row("Date", date),
+        row("Dimensions", dims),
+        row("Location", format_coordinates(info.latitude, info.longitude)),
+    ]
     if info.people:
         parts.append(f"<p>{label('People')}<br>{format_people(info.people, text_colour)}</p>")
+    primary = info.primary
+    if primary:
+        parts.append(row("File", full_path(primary).name))
+        parts.append(row("Source", primary.source_label))
+        if primary.status == "missing":
+            parts.append(row("Status", "This file is missing from its source"))
+    if not expanded:
+        return "".join(parts)
     if info.description:
         parts.append(row("Caption", info.description))
     if info.favorite:
         parts.append(row("Favourite", "Yes"))
     if info.uploaded_at_utc:
         parts.append(row("Added to Google Photos", format_utc(info.uploaded_at_utc)))
-    primary = info.primary
     if primary:
-        parts.append(row("Source", primary.source_label))
         parts.append(row("Path", str(full_path(primary))))
         parts.append(row("Size", format_size(primary.size)))
-        if primary.status == "missing":
-            parts.append(row("Status", "This file is missing from its source"))
-    dims = f"{info.width} × {info.height}" if info.width and info.height else "Unknown"
-    if info.format:
-        dims += f" ({info.format})"
-    parts.append(row("Dimensions", dims))
     parts.extend(row(name, value) for name, value in format_camera_rows(info.camera))
     if info.others:
         lines = "".join(
@@ -276,6 +287,11 @@ class InfoPanel(QWidget):
             | Qt.TextInteractionFlag.LinksAccessibleByMouse
         )
         self.details.linkHovered.connect(self._show_origins)
+        self.more_button = QPushButton("More details", self)
+        self.more_button.setProperty("variant", "secondary")
+        self.more_button.setCheckable(True)
+        self.more_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.more_button.toggled.connect(self._toggle_details)
         self.reveal_button = QPushButton("Show in folder", self)
         self.reveal_button.setProperty("variant", "secondary")
         self.reveal_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click keeps the focus
@@ -292,6 +308,7 @@ class InfoPanel(QWidget):
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(8)
         layout.addWidget(scroll, 1)
+        layout.addWidget(self.more_button)
         layout.addWidget(self.reveal_button)
         self._restyle()
         self.set_info(None)
@@ -300,8 +317,28 @@ class InfoPanel(QWidget):
         self._info = info
         self._primary = info.primary if info else None
         self.reveal_button.setEnabled(self._primary is not None)
+        self.more_button.setVisible(
+            info is not None
+            and bool(
+                info.primary
+                or info.description
+                or info.favorite
+                or info.uploaded_at_utc
+                or info.others
+                or format_camera_rows(info.camera)
+            )
+        )
+        self._render_details()
+
+    def _toggle_details(self, expanded: bool) -> None:
+        self.more_button.setText("Fewer details" if expanded else "More details")
+        self._render_details()
+
+    def _render_details(self) -> None:
         text, label = self._colours()
-        self.details.setText(describe(info, text, label))
+        self.details.setText(
+            describe(self._info, text, label, expanded=self.more_button.isChecked())
+        )
 
     def _colours(self) -> tuple[str, str]:
         """The value colour and the muted label colour, as ``#RRGGBB``."""
@@ -324,13 +361,15 @@ class InfoPanel(QWidget):
         self.details.setStyleSheet(f"color: {text}; font-size: 14px;")
         if self._on_photo:  # the normal button colours are for the normal surface
             t = theme.tokens()
-            self.reveal_button.setStyleSheet(
+            styles = (
                 f"QPushButton {{ background: transparent; color: {t.photo_overlay_text};"
                 f" border: 1px solid {text}; border-radius: 6px; padding: 6px 12px; }}"
                 f"QPushButton:hover {{ background: {t.photo_canvas}; }}"
                 f"QPushButton:focus {{ border: 2px solid {t.photo_accent}; padding: 5px 11px; }}"
                 f"QPushButton:disabled {{ color: {muted}; border-color: {muted}; }}"
             )
+            self.reveal_button.setStyleSheet(styles)
+            self.more_button.setStyleSheet(styles)
 
     def paintEvent(self, event) -> None:
         t = theme.tokens()

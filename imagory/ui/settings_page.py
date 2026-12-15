@@ -55,7 +55,7 @@ SHORTCUTS = (
         "Photo grid",
         (
             ("Arrows, Home, End", "Move between photos; with Shift, select"),
-            ("Enter", "Open the photo"),
+            ("Enter", "Open the photo or video preview"),
             ("Ctrl+Space", "Select or unselect the photo"),
             ("Ctrl+A", "Select all"),
             ("Esc", "Clear the selection"),
@@ -71,7 +71,16 @@ SHORTCUTS = (
             ("Plus, Minus, 0", "Zoom in, zoom out, fit"),
             ("I", "Show or hide the photo details"),
             ("F", "Show or hide face boxes"),
+            ("E", "Edit a still photo"),
+            ("Space", "Play the video in the preview"),
             ("Esc, Backspace", "Back to the photos"),
+        ),
+    ),
+    (
+        "Video player",
+        (
+            ("Space", "Play or pause when the player has focus"),
+            ("Esc", "Close playback"),
         ),
     ),
 )
@@ -179,20 +188,23 @@ class SettingsPage(QWidget):
         body.addLayout(font_row)
 
         size_row = QHBoxLayout()
-        size_row.addWidget(QLabel("Interface size"))
         self.size_combo = QComboBox()
         self.size_combo.setAccessibleName("Interface size")
+        size_label = QLabel("Interface size")
+        size_label.setBuddy(self.size_combo)
+        size_row.addWidget(size_label)
         for percent in preferences.INTERFACE_SIZES:
             self.size_combo.addItem(f"{percent} %", percent)
         self.size_combo.setCurrentIndex(max(0, self.size_combo.findData(prefs.interface_size)))
         self.size_combo.activated.connect(self._size_chosen)
         size_row.addWidget(self.size_combo)
-        self.size_note = QLabel("Takes effect the next time Imagory starts.")
+        self.size_note = QLabel("Restart Imagory to apply a new interface size.")
         self.size_note.setObjectName("muted")
-        self.size_note.hide()
-        size_row.addWidget(self.size_note)
+        self.size_note.setWordWrap(True)
+        self.size_combo.setAccessibleDescription(self.size_note.text())
         size_row.addStretch(1)
         body.addLayout(size_row)
+        body.addWidget(self.size_note)
         return card
 
     def _faces_card(self) -> QFrame:
@@ -276,7 +288,6 @@ class SettingsPage(QWidget):
     def _size_chosen(self, _index: int) -> None:
         percent = self.size_combo.currentData()
         preferences.save(replace(preferences.load(), interface_size=percent))
-        self.size_note.show()
 
     def _font_chosen(self, _index: int) -> None:
         family = self.font_combo.currentText()
