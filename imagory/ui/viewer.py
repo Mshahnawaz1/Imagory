@@ -6,7 +6,7 @@ fade after two seconds without input.
 Zoom with the wheel, double-click or +/-; drag to pan; 0 returns to fit; I toggles the
 info panel; F or the Faces button toggles face boxes (click a box for its menu). EXIF
 orientation is applied.
-The viewer only ever reads photo files and never reads face data itself.
+The viewer reads source photos and loads its copy editor on demand.
 
 Back (button, Esc, Backspace, or the mouse back button) closes the preview window.
 """
@@ -38,7 +38,6 @@ from PySide6.QtGui import (
     QCloseEvent,
     QColor,
     QImage,
-    QImageReader,
     QKeyEvent,
     QMouseEvent,
     QMovie,
@@ -54,6 +53,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QPushButton,
     QSizePolicy,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -63,11 +63,12 @@ from imagory.media import VIDEO_FORMAT
 from imagory.ui import theme
 from imagory.ui.grid import display_name, format_date
 from imagory.ui.icons import icon
-from imagory.ui.images import load_qimage
+from imagory.ui.images import load_qimage, load_viewer_image
 from imagory.ui.info_panel import InfoPanel, full_path, show_in_explorer
 from imagory.ui.video_posters import VideoPoster, VideoPosters
 
 if TYPE_CHECKING:
+    from imagory.ui.image_editor import CropSelection, ImageEditor
     from imagory.ui.video_player import VideoPlaybackWindow
 
 log = logging.getLogger(__name__)
@@ -86,12 +87,11 @@ class _LoadTask(QRunnable):
         path: Path,
         max_size: tuple[int, int] | None,
         *,
-        webp: bool = False,
         poster: tuple[Path, str | None] | None = None,
     ) -> None:
         super().__init__()
         self.signals, self.token, self.path, self.max_size = signals, token, path, max_size
-        self.webp, self.poster = webp, poster
+        self.poster = poster
 
     def run(self) -> None:
         try:
@@ -102,12 +102,14 @@ class _LoadTask(QRunnable):
                 if not path.is_file():
                     self.signals.poster_missing.emit(self.token, poster)
                     return
-            image = load_qimage(path, self.max_size)
+            if self.max_size is None:
+                image, animated = load_qimage(path), False
+            else:
+                image, animated = load_viewer_image(path, self.max_size)
         except Exception as exc:
             log.warning("Viewer could not open %s: %s", self.path, exc)
             self.signals.loaded.emit(self.token, QImage(), str(exc), self.max_size is None, False)
         else:
-            animated = self.webp and QImageReader(str(self.path), b"webp").imageCount() > 1
             self.signals.loaded.emit(self.token, image, "", self.max_size is None, animated)
 
 
@@ -154,6 +156,7 @@ class ImageCanvas(QWidget):
     zoomed_in = Signal()  # the view went past fit: a full-resolution image is useful now
     faceClicked = Signal(int, QPoint)  # face id, global position of the click
     viewChanged = Signal()  # the zoom or the image changed, so the zoom label is stale
+    crop_changed = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -167,7 +170,9 @@ class ImageCanvas(QWidget):
         self._press_at: QPointF | None = None
         self._faces: list[PhotoFace] = []
         self._faces_visible = False
+        self._crop: CropSelection | None = None
         self.fit_poster = False
+        self.fit_preview = False
         self.message = ""
 
     @property
@@ -190,9 +195,27 @@ class ImageCanvas(QWidget):
         self._faces_visible = visible
         self.update()
 
-    def scale_percent(self) -> int:
+    def set_crop(self, crop: CropSelection | None) -> None:
+        self._crop = crop
+        self.update()
+
+    def display_rect(self) -> QRectF:
+        """The displayed image bounds in widget coordinates."""
+        return QRectF(
+            *image_rect(
+                (self._image.width(), self._image.height()),
+                (self.width(), self.height()),
+                self._fit_scale() * self._zoom,
+                (self._offset.x(), self._offset.y()),
+            )
+        )
+
+    def scale_percent(self, source_width: int = 0) -> int:
         """The size shown, as a percentage of the image's own pixels (100 = one to one)."""
-        return round(self._fit_scale() * self._zoom * self.devicePixelRatioF() * 100)
+        preview_scale = self._image.width() / source_width if source_width else 1.0
+        return round(
+            self._fit_scale() * self._zoom * self.devicePixelRatioF() * preview_scale * 100
+        )
 
     def face_rects(self) -> list[tuple[PhotoFace, QRectF]]:
         """The faces drawn, each with its box in widget points (none while boxes are off)."""
@@ -229,7 +252,7 @@ class ImageCanvas(QWidget):
             return 1.0
         dpr = self.devicePixelRatioF()
         fit = min(self.width() / self._image.width(), self.height() / self._image.height())
-        return fit if self.fit_poster else min(fit, 1 / dpr)
+        return fit if self.fit_poster or self.fit_preview else min(fit, 1 / dpr)
 
     def _clamp(self) -> None:
         scale = self._fit_scale() * self._zoom
@@ -287,8 +310,14 @@ class ImageCanvas(QWidget):
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
+            if self._crop is not None and self._crop.press(event.position(), self.display_rect()):
+                event.accept()
+                return
             self._press_at = event.position()
-        if event.button() == Qt.MouseButton.LeftButton and self._zoom > 1.0:
+        pan_button = event.button() == Qt.MouseButton.LeftButton or (
+            self._crop is not None and event.button() == Qt.MouseButton.MiddleButton
+        )
+        if pan_button and self._zoom > 1.0:
             self._drag_from = event.position()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             event.accept()
@@ -296,7 +325,11 @@ class ImageCanvas(QWidget):
             super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
-        if self._drag_from is not None:
+        if self._crop is not None and self._crop.move(event.position(), self.display_rect()):
+            self.update()
+            self.crop_changed.emit()
+            event.accept()
+        elif self._drag_from is not None:
             self.pan_by(event.position() - self._drag_from)
             self._drag_from = event.position()
             event.accept()
@@ -305,12 +338,20 @@ class ImageCanvas(QWidget):
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
+            if self._crop is not None and self._crop.release(event.position(), self.display_rect()):
+                self.update()
+                self.crop_changed.emit()
+                event.accept()
+                return
             press, self._press_at = self._press_at, None
             if press is not None and (event.position() - press).manhattanLength() <= CLICK_SLOP:
                 face_id = self.face_at(event.position())
                 if face_id is not None:
                     self.faceClicked.emit(face_id, event.globalPosition().toPoint())
-        if self._drag_from is not None and event.button() == Qt.MouseButton.LeftButton:
+        if self._drag_from is not None and event.button() in (
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.MiddleButton,
+        ):
             self._drag_from = None
             self.unsetCursor()
             event.accept()
@@ -349,13 +390,20 @@ class ImageCanvas(QWidget):
         else:
             self._paint_fitted(painter)
         self._paint_faces(painter)
+        if self._crop is not None:
+            self._crop.paint(painter, self.display_rect())
 
     def _paint_fitted(self, painter: QPainter) -> None:
         dpr = self.devicePixelRatioF()
         if self._scaled is None:
             target = QSize(round(self.width() * dpr), round(self.height() * dpr))
             size = self._image.size()
-            if self.fit_poster or size.width() > target.width() or size.height() > target.height():
+            if (
+                self.fit_poster
+                or self.fit_preview
+                or size.width() > target.width()
+                or size.height() > target.height()
+            ):
                 size = size.scaled(target, Qt.AspectRatioMode.KeepAspectRatio)
             scaled = self._image.scaled(
                 size,
@@ -474,6 +522,10 @@ class PhotoViewer(QWidget):
         self.play_button.setText("Play")
         self.play_button.clicked.connect(self._play_video)
         self.play_button.hide()
+        self.edit_button = self._button("pencil", "Edit photo", "Edit photo")
+        self.edit_button.setText("Edit")
+        self.edit_button.clicked.connect(self._start_editor)
+        self.edit_button.hide()
         self.info_button = self._button("info", "Details", "Show or hide the details (I)")
         self.info_button.setCheckable(True)
         self.info_button.toggled.connect(self.set_info_visible)
@@ -502,13 +554,19 @@ class PhotoViewer(QWidget):
         bar.addWidget(self.zoom_label)
         bar.addWidget(self.zoom_in_button)
         bar.addWidget(self.play_button)
+        bar.addWidget(self.edit_button)
         bar.addWidget(self.info_button)
         bar.addWidget(self.more_button)
-        body = QHBoxLayout(self)
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(0)
+        self._editor: ImageEditor | None = None
+        body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
         body.addWidget(self.stage, 1)
         body.addWidget(self.info_panel)
+        self._layout.addLayout(body, 1)
         self._conn: sqlite3.Connection | None = None
         self._full_loaded = False
         self._path: Path | None = None
@@ -586,7 +644,7 @@ class PhotoViewer(QWidget):
 
     def wake_overlay(self) -> None:
         """Bring the overlay back and restart the two-second wait. Any input calls this."""
-        if self._is_video:
+        if self._is_video or self._editor is not None:
             self._idle.stop()
             self._fade.stop()
             self.overlay_opacity = 1.0
@@ -632,7 +690,7 @@ class PhotoViewer(QWidget):
 
     def _layout_overlay(self) -> None:
         width, height = self.stage.width(), self.stage.height()
-        top = BAR_HEIGHT if self._is_video else 0
+        top = BAR_HEIGHT if self._is_video or self._editor is not None else 0
         self.canvas.setGeometry(0, top, width, max(0, height - top))
         self.bar.setGeometry(0, 0, width, BAR_HEIGHT)
         middle = (height + top - ARROW_SIZE) // 2
@@ -687,7 +745,8 @@ class PhotoViewer(QWidget):
             self._restyle()
 
     def _update_zoom_label(self) -> None:
-        self.zoom_label.setText(f"{self.canvas.scale_percent()}%")
+        width = self._editor.displayed_width() if self._editor is not None else 0
+        self.zoom_label.setText(f"{self.canvas.scale_percent(width)}%")
 
     def _step(self, step: int) -> None:
         if 0 <= self._row + step < len(self._photos):
@@ -753,14 +812,17 @@ class PhotoViewer(QWidget):
         if self._is_video:
             faces = []
         self.canvas.set_faces(faces)
-        self.faces_button.setVisible(bool(faces))
+        self.faces_button.setVisible(bool(faces) and self._editor is None)
 
     def set_faces_visible(self, visible: bool) -> None:
-        self.canvas.set_faces_visible(visible)
+        self.canvas.set_faces_visible(visible and self._editor is None)
         if self.faces_button.isChecked() != visible:
             self.faces_button.setChecked(visible)
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        if not self._leave_editor():
+            event.ignore()
+            return
         super().closeEvent(event)
         self._token += 1
         self._pool.clear()
@@ -768,18 +830,22 @@ class PhotoViewer(QWidget):
         self._idle.stop()
         self.closed.emit(self._row)
 
-    def show_photo(self, photos: list[GridPhoto], sources: dict[int, Source], row: int) -> None:
+    def show_photo(self, photos: list[GridPhoto], sources: dict[int, Source], row: int) -> bool:
+        if not self._leave_editor():
+            return False
         self._photos = photos
         self._sources = sources
         self.set_faces_visible(False)  # boxes start off each time the viewer opens
         self._go(row)
         self.wake_overlay()
         self.setFocus()
+        return True
 
     def _go(self, row: int) -> None:
-        if not self._photos:
+        if not self._photos or not self._leave_editor():
             return
         self._stop_motion()
+        self.edit_button.hide()
         self._row = max(0, min(row, len(self._photos) - 1))
         self._update_overlay_visibility()
         photo = self._photos[self._row]
@@ -807,9 +873,7 @@ class PhotoViewer(QWidget):
         if self._is_video:
             self._show_video_poster(path, photo.content_hash)
             return
-        screen = (
-            self.screen().size() * self.devicePixelRatioF() if self.screen() else QSize(4096, 4096)
-        )
+        screen = self._preview_size()
         self.canvas.set_image(QImage(), "Loading…")
         self._pool.start(
             _LoadTask(
@@ -817,9 +881,47 @@ class PhotoViewer(QWidget):
                 self._token,
                 path,
                 (screen.width(), screen.height()),
-                webp=photo.format == "WEBP",
             )
         )
+
+    def _preview_size(self) -> QSize:
+        screen = self.screen()
+        return screen.size() * self.devicePixelRatioF() if screen else QSize(2048, 2048)
+
+    def _start_editor(self) -> None:
+        if self._path is None or self.edit_button.isHidden() or self._editor is not None:
+            return
+        from imagory.ui.image_editor import ImageEditor
+
+        self._token += 1
+        self._pool.clear()
+        self.canvas.set_faces_visible(False)
+        self.canvas.fit_preview = True
+        self.canvas.set_image(QImage())
+        self.edit_button.hide()
+        self.faces_button.hide()
+        self._editor = ImageEditor(self, self.canvas, self._path, self._pool, self._preview_size())
+        self._editor.close_requested.connect(self._close_editor)
+        self._layout.insertWidget(0, self._editor)
+        self._layout_overlay()
+        self.wake_overlay()
+
+    def _leave_editor(self) -> bool:
+        editor = self._editor
+        if editor is None:
+            return True
+        if not editor.can_leave():
+            return False
+        self._editor = None
+        self.canvas.fit_preview = False
+        self._pool.clear()
+        self._layout.removeWidget(editor)
+        editor.finish()
+        self.canvas.set_faces_visible(self.faces_button.isChecked())
+        return True
+
+    def _close_editor(self) -> None:
+        self._go(self._row)
 
     def _show_video_poster(self, path: Path, content_hash: str | None) -> None:
         self.canvas.set_image(QImage(), "Press Play to view this video.")
@@ -886,7 +988,7 @@ class PhotoViewer(QWidget):
     def _load_full_resolution(self) -> None:
         """Zoomed past fit: decode the whole image so zooming shows real detail."""
         path = self._path
-        if self._is_video or self._full_loaded or path is None:
+        if self._is_video or self._full_loaded or path is None or self._editor is not None:
             return
         self._full_loaded = True
         self._pool.start(_LoadTask(self._signals, self._token, path, None))
@@ -915,14 +1017,20 @@ class PhotoViewer(QWidget):
             self.canvas.set_image(QImage(), f"Cannot open this photo.\n{error}")
         else:
             self.canvas.set_image(image)
-            if animated and self._path is not None:
+            self.edit_button.setVisible(not animated)
+            if animated and self._path is not None and self._photos[self._row].format == "WEBP":
                 self._full_loaded = True  # the movie supplies full-resolution frames
                 self._start_movie(self._path)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         self.wake_overlay()
         key = event.key()
-        if key in (Qt.Key.Key_Escape, Qt.Key.Key_Backspace, Qt.Key.Key_Back):
+        if key == Qt.Key.Key_Escape and self._editor is not None:
+            if self._editor.crop is not None:
+                self._editor.end_crop()
+            else:
+                self._close_editor()
+        elif key in (Qt.Key.Key_Escape, Qt.Key.Key_Backspace, Qt.Key.Key_Back):
             self.close()
         elif key == Qt.Key.Key_Right:
             if self._row < len(self._photos) - 1:

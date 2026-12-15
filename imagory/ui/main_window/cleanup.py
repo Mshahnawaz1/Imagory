@@ -486,7 +486,8 @@ class CleanupController:
 
     def _swap(self, old_id: int, add: CleanedAdd, output_db: Path) -> None:
         assert not self.window.busy and add.run_id is not None
-        self.window.release_grid()
+        if not self.window.release_grid():
+            return
         try:
             sources.swap_source(
                 self.window.conn,

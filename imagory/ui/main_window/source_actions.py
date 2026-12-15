@@ -219,7 +219,8 @@ class SourceActions:
     def remove_source(self, source_id: int) -> None:
         """Delete the source's rows and thumbnails. Only after the user confirms."""
         assert not self.window.busy
-        self.window.release_grid()
+        if not self.window.release_grid():
+            return
         sources.remove_source(self.window.conn, self.window.thumbs_root, source_id)
         self.window.sync_current_album()  # it may have been deleted with the source
         self.window.sources_updated()

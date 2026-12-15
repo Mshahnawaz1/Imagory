@@ -838,13 +838,15 @@ class MainWindow(QMainWindow):
     def open_viewer(self, index: int) -> None:
         if self.trashing or not 0 <= index < len(self.photos):
             return  # not loaded yet
+        previous_filter = self._viewer_filter
         self._viewer_filter = self.current_filter()
         if self.viewer.isMinimized():
             self.viewer.setWindowState(self.viewer.windowState() & ~Qt.WindowState.WindowMinimized)
         self.viewer.show()
         self.viewer.raise_()
         self.viewer.activateWindow()
-        self.viewer.show_photo(self.photos, self.sources_by_id, index)
+        if not self.viewer.show_photo(self.photos, self.sources_by_id, index):
+            self._viewer_filter = previous_filter
 
     def _on_viewer_closed(self, _row: int) -> None:
         view, self._viewer_filter = self._viewer_filter, None
@@ -897,8 +899,11 @@ class MainWindow(QMainWindow):
             self.grid.viewport().update()
             self.show_message("The video preview is still closing. Retry Move to trash shortly.")
             return
+        if not self.viewer.close():
+            self.thumbnails.posters.set_paused(False)
+            self.grid.viewport().update()
+            return
         self._close_playback_for_trash(set(ids), copy_ids)
-        self.viewer.close()
         thread = TrashThread(self.library_root, ids, self, copy_ids=copy_ids or None)
         self._start_trash_task(thread, "Moving to trash", f"Moving {items} to trash…")
 
@@ -1012,15 +1017,17 @@ class MainWindow(QMainWindow):
         self.pages.setCurrentIndex(PAGE_SOURCES)
         self._update_bars()
 
-    def release_grid(self) -> None:
+    def release_grid(self) -> bool:
         """Let go of the photos on screen before a source's rows and thumbnails are removed."""
-        self.viewer.close()  # the photo showing may belong to this source
+        if not self.viewer.close():  # the photo showing may belong to this source
+            return False
         self.viewer.close_playback()
         self.grid_source.clear()
         self.grid.set_data_source(self.grid_source)  # also drops queued thumbnail loads
         self.thumbnails.posters.stop()
         self.thumbnails.wait()  # no thumbnail is written into the folder being removed
         self.people_thumbnails.wait()
+        return True
 
     # --- state --------------------------------------------------------------------------
 
@@ -1071,7 +1078,10 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self.closing = True
-        self.viewer.close()
+        if not self.viewer.close():
+            self.closing = False
+            event.ignore()
+            return
         self.viewer.close_playback()
         self.thumbnails.posters.stop()
         self.trash_page.pause_previews(True)

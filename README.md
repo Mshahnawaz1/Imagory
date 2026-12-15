@@ -29,7 +29,7 @@ with dates, places, albums, and people, all without an internet connection.
 >
 > - **No network connections:** no telemetry, no accounts, no update checks.
 > - **Read-only by default:** scans and browsing read your originals. **Move to trash** moves
->   selected items only after you confirm.
+>   selected items only after you confirm. **Save a copy** puts edits in a new file.
 > - **Local data only:** the database, thumbnails, and logs stay on your computer, in the one
 >   folder you choose the first time you start Imagory.
 > - **Face recognition is optional and local:** the extension runs on your computer, and no
@@ -167,6 +167,18 @@ Imagory displays JPEG, PNG, GIF (first frame), HEIC/HEIF, and WebP. Animated Web
 the preview. Video files such as MP4, MOV, and HEVC appear beside photos with a play badge.
 Video playback and seeking depend on the file's codec and the media backend. To pick up
 videos and WebP in a folder you've already added, **Rescan** the source.
+
+### Edit a photo
+
+Open a still photo and choose **Edit**. Crop with a free rectangle or an aspect ratio, rotate
+90° left or right, or flip horizontally or vertically. Use **Undo**, **Redo**, or **Reset all**
+to revisit your edits, and **Show original** to compare with the source photo. While cropping a
+zoomed photo, use the middle mouse button to pan.
+
+Choose JPEG, PNG, or WebP, then select **Save a copy** and pick a destination. PNG and WebP
+preserve transparent areas. JPEG fills them with white. Imagory keeps your original and any
+Takeout sidecar intact. To see the saved copy in your library, save it in a registered folder
+and rescan that source.
 
 ## Install
 

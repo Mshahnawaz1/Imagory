@@ -19,7 +19,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 
 **Principles**
 
-1. **Read-only by default.** Scans, browsing and Takeout cleanup read source files. A confirmed **Move to trash** action can move and rename selected files, and **Restore to source** can return them (section 8.11). Imagory never edits media contents or writes app data into source photo folders. Takeout cleanup outputs (section 8.10) hold Imagory's copies and a `.imagory/` folder with app data.
+1. **Read-only by default.** Scans, browsing and Takeout cleanup read source files. A confirmed **Move to trash** action can move and rename selected files, and **Restore to source** can return them (section 8.11). **Save a copy** writes an edited image to a new filename at a location the user chooses (section 8.12). Originals and Takeout sidecars are preserved. Imagory keeps its own data outside source photo folders. Takeout cleanup outputs (section 8.10) hold Imagory's copies and a `.imagory/` folder with app data.
 2. **Fully offline.** No telemetry, accounts, update checks, or network calls in V0 and V1.
 3. **Disposable cache, durable library.** Thumbnails can be deleted and regenerated at any time. The database is the source of truth for Imagory's own data (sources, albums, dates).
 4. **Hide, never destroy.** Duplicates are hidden from view, not deleted. The database is never purged automatically; removal of database rows only happens through an explicit, confirmed user action.
@@ -30,7 +30,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 - Face detection and recognition (planned for V2). Reading the person names that Google already stored in Takeout sidecars is not face recognition and is in scope (section 8.9).
 - RAW preview and video editing. Takeout cleanup copies RAW files and videos as-is. Supported video files can be previewed in the gallery (section 8.6).
 - Cloud sync, mobile apps, multi-user, accounts.
-- Photo editing.
+- In-place editing of originals and edits to animated images.
 - Near-duplicate (visually similar) detection.
 - Map view.
 - Portable mode (data stored next to the .exe).
@@ -323,6 +323,13 @@ Make a clean copy of an extracted Google Takeout folder: one file per unique pho
 - The library forgets moved copies. A photo with no remaining indexed copies disappears from the grid, its albums and People. Source sidecars stay in place. Rescans skip `.trash-` files.
 - Moves run in the background, separately from scans, cleanup and face runs. Across drives the copy is completed before the source file is removed. Failed copies stay indexed so the user can retry.
 
+### 8.12 Lightweight photo editing
+
+- **Edit** in the viewer opens one still photo at a time, including readable HEIC/HEIF. The editor reuses the canvas for zoom and pan. Crop offers a free rectangle and Original, 1:1, 4:3, 3:2, 4:5, and 16:9 ratios. Rotate left or right in 90° steps and flip horizontally or vertically.
+- **Undo**, **Redo**, and **Reset all** work within the current editing session. **Show original** toggles the comparison. Leaving a session with unsaved edits prompts to discard them.
+- **Save a copy** renders at full resolution from the EXIF-oriented source and creates a new JPEG, PNG, or WebP at a user-selected location. PNG and WebP keep transparency. JPEG uses a white background. Preserve supported camera, capture date, location, and compatible RGB profile metadata. The exported pixels carry the final orientation. Existing files and Takeout sidecars stay intact. Copies in a registered folder appear through a normal rescan.
+- Decode the bounded editing preview on demand and run export in a background worker. Reuse the bundled Pillow codecs and Qt undo support. Keep edit history in memory as operations and coordinates. Gallery, scan, and catalogue code need no editor initialization or schema changes.
+
 ## 9. Data model (SQLite)
 
 The exact columns are finalized during implementation. The structure below is agreed.
@@ -460,7 +467,8 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Topic | Decision |
 | --- | --- |
 | Audience | Non-technical users, open source; personal use for now |
-| File handling | Read-only by default. Move to trash moves selected files to the data folder. Restore to source uses saved per-file origins and leaves occupied destinations alone. No app data in source photo folders. |
+| File handling | Read-only by default. Move to trash moves selected files to the data folder. Restore to source uses saved per-file origins and leaves occupied destinations alone. Save a copy exports to a new file at a user-selected path. Imagory keeps app data outside source photo folders. |
+| Lightweight photo editing | Start with geometry edits for still photos in the viewer. Undo history lives in the editing session. Save a copy exports via the bundled Pillow codecs. Originals and Takeout sidecars remain intact. See §8.12. |
 | V0 | Directory scan, preview, SQLite storage, using the V1 core schema |
 | V0 behaviour | Reopen from database, manual incremental rescan; changing the folder replaces the source after confirmation; newest first by EXIF date, falling back to modified time |
 | People from Takeout | Names in Takeout sidecars are stored per photo (union across files, never removed by a rescan; no backfill for photos scanned earlier), shown in the info panel, searchable, filterable, and listed in a People sidebar section. Caption, favourite, and upload time are read too. Not face recognition. Extends V1 scope (section 8.9) |
