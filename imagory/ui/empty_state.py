@@ -13,7 +13,9 @@ from imagory.ui import theme
 from imagory.ui.dialogs import title_label
 from imagory.ui.icons import app_icon, icon
 
-LIBRARY_TEXT = "Add a folder or a Google Takeout export."
+LIBRARY_TEXT = (
+    "Add a source to browse a folder where it is. Clean up Takeout to make an organized copy."
+)
 PRIVACY_LINE = (
     "Scanning and browsing leave your originals in place, and nothing leaves this computer."
 )
@@ -47,7 +49,8 @@ class EmptyState(QWidget):
         self.text = QLabel(text)
         self.button = QPushButton(button)
         self.button.setProperty("variant", "primary")
-        self.button.clicked.connect(lambda: on_click())
+        self._on_click = on_click
+        self.button.clicked.connect(lambda: self._on_click())
         self.footnote = QLabel(footnote)
         self.footnote.setObjectName("muted")
 
@@ -61,6 +64,8 @@ class EmptyState(QWidget):
             layout.addWidget(label)
         layout.addSpacing(8)
         layout.addWidget(self.button, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._action_row = QVBoxLayout()
+        layout.addLayout(self._action_row)
         layout.addSpacing(16)
         self.footnote.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.footnote.setWordWrap(True)
@@ -69,6 +74,31 @@ class EmptyState(QWidget):
         self.text.setVisible(bool(text))
         self.footnote.setVisible(bool(footnote))
         self._draw_picture()
+
+    def add_secondary_action(self, label: str, on_click: Callable[[], object]) -> QPushButton:
+        button = QPushButton(label)
+        button.setProperty("variant", "secondary")
+        button.clicked.connect(lambda: on_click())
+        self._action_row.addWidget(button, 0, Qt.AlignmentFlag.AlignHCenter)
+        return button
+
+    def set_message(
+        self,
+        title: str,
+        text: str,
+        button: str,
+        on_click: Callable[[], object],
+        *,
+        picture: str,
+    ) -> None:
+        self.title.setText(title)
+        self.text.setText(text)
+        self.text.setVisible(bool(text))
+        self.button.setText(button)
+        self._on_click = on_click
+        if self._picture_name != picture:
+            self._picture_name = picture
+            self._draw_picture()
 
     def cover(self, host: QWidget) -> None:
         """Lie over the whole of ``host`` and follow its size; starts hidden."""

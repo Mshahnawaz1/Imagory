@@ -11,7 +11,9 @@ run by the controllers in this package (:mod:`.source_actions`, :mod:`.scan`, :m
 
 from __future__ import annotations
 
+import os
 import sqlite3
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 
@@ -50,7 +52,7 @@ from imagory.ui.main_window.people import PeopleController
 from imagory.ui.main_window.scan import ScanController
 from imagory.ui.main_window.source_actions import SourceActions
 from imagory.ui.page_header import PageHeader
-from imagory.ui.people_page import PeoplePage
+from imagory.ui.people_page import HIDDEN_TAB, PEOPLE_TAB, PeoplePage
 from imagory.ui.selection_actions import more_action
 from imagory.ui.settings_page import SettingsPage
 from imagory.ui.sidebar import Sidebar
@@ -252,6 +254,12 @@ class MainWindow(QMainWindow):
         self.sidebar_action = self._window_action("Collapse sidebar", "Ctrl+B", self.toggle_sidebar)
         self.cleanup_action = QAction("Clean up Takeout…", self)
         self.cleanup_action.triggered.connect(self.cleanup.open_wizard)
+        cleanup_button = self.empty.add_secondary_action(
+            "Clean up Takeout", self.cleanup_action.trigger
+        )
+        self.cleanup_action.changed.connect(
+            lambda: cleanup_button.setEnabled(self.cleanup_action.isEnabled())
+        )
         self.add_to_album_action = QAction("Add to album…", self)
         self.add_to_album_action.setToolTip("Add the selected photos to an album")
         self.add_to_album_action.setProperty("icon_name", "plus")
@@ -263,7 +271,6 @@ class MainWindow(QMainWindow):
         self.remove_from_album_action.triggered.connect(self.remove_selection_from_album)
         self.trash_action = QAction("Move to trash…", self)
         self.trash_action.triggered.connect(self.trash_selection)
-        self.people.add_action.setProperty("icon_name", "user-plus")
         self.selection_more = more_action(self)
         # The search box keeps its own Ctrl+A.
         self.select_all_action = QAction("Select all", self)
@@ -272,13 +279,9 @@ class MainWindow(QMainWindow):
         self.select_all_action.triggered.connect(self.select_all_photos)
         self.grid.addAction(self.select_all_action)
         self.header.set_select_all_action(self.select_all_action)
+        self.grid_page.info_action.setProperty("icon_only", True)
         self.header.set_selection_actions(
-            [
-                self.add_to_album_action,
-                self.people.add_action,
-                self.grid_page.info_action,
-                self.selection_more,
-            ]
+            [self.add_to_album_action, self.grid_page.info_action, self.selection_more]
         )
 
         self.photos_menu = QMenu(self)
@@ -351,9 +354,43 @@ class MainWindow(QMainWindow):
     def _on_breadcrumb(self) -> None:
         """‹ People from a person or the Unnamed groups, ‹ Albums from an album."""
         if self.album is not None and self.pages.currentIndex() == PAGE_GRID:
+            album_id = self.album.id
             self.show_albums_page()
+            tile = next((t for t in self.albums.page.tiles() if t.album.id == album_id), None)
+            if tile is not None:
+                self.albums.page.ensureWidgetVisible(tile)
+                tile.setFocus(Qt.FocusReason.BacktabFocusReason)
         else:
+            person = self.people.shown_person()
             self.show_people_page()
+            if self.pages.currentIndex() == PAGE_PEOPLE and person is not None:
+                self.people_page.show_tab(HIDDEN_TAB if person.hidden else PEOPLE_TAB)
+                tile = next(
+                    (
+                        t
+                        for t in self.people_page.tiles()
+                        if t.person.id == person.id and t.isVisible()
+                    ),
+                    None,
+                )
+                if tile is not None:
+                    self.people_page.reveal_tile(tile)
+                (tile or self.people_page.tabs).setFocus(Qt.FocusReason.BacktabFocusReason)
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Escape and self.header.in_selection_mode():
+            self.header.selectionCleared.emit()
+            event.accept()
+            return
+        if (
+            event.key() == Qt.Key.Key_Escape
+            and self.pages.currentIndex() == PAGE_GRID
+            and self.header.breadcrumb.isVisible()
+        ):
+            self._on_breadcrumb()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def focusNextPrevChild(self, forward: bool) -> bool:
         """Tab follows the sidebar, header, page and minimized cleanup bar."""
@@ -410,9 +447,12 @@ class MainWindow(QMainWindow):
             self.update_actions()
             return
         view = self.current_filter()
-        if (not keep_position or not view.is_empty) and db.grid_exceeds(
-            self.conn, BACKGROUND_FILTER_SIZE
-        ):
+        use_background = False
+        if not keep_position or not view.is_empty:
+            # Retry through the first-page loader if the size check fails.
+            with suppress(sqlite3.Error):
+                use_background = db.grid_exceeds(self.conn, BACKGROUND_FILTER_SIZE)
+        if use_background:
             scopes = {db.PhotoFilter(), self._count_scope(view)} - {view}
             self.grid_source.load_in_background(scopes)
             self._pending_grid_scroll = scroll_y
@@ -478,10 +518,12 @@ class MainWindow(QMainWindow):
                 header.set_title("All photos")
             more = self.selection_more.menu()
             more.clear()
+            more.addAction(self.people.add_action)
             if self.album is not None:
                 more.addAction(self.remove_from_album_action)
             if person is not None:
                 more.addAction(self.people.remove_action)
+            more.addSeparator()
             more.addAction(self.trash_action)
         self.albums.update_header(
             header,
@@ -566,36 +608,66 @@ class MainWindow(QMainWindow):
         self.grid.items_inserted(positions)
         if positions:
             self._rebind_viewer(positions)
+            if self.no_results.isVisible():
+                self.update_empty_text()
 
     def update_empty_text(self) -> None:
-        """What the grid says while it has no photos. Filters that match nothing also get
-        the Clear filters button."""
+        """Give empty and failed grid views a next action for their current state."""
         filters = self.filter_bar.filter()
         filtered = not filters.is_empty
-        no_results = (
-            "No videos match these filters" if filters.videos_only else empty_state.NO_RESULTS
-        )
+        if self.grid.count() and not self.grid_source.load_failed:
+            self.no_results.hide()
+            self.filter_bar.show_clear_button(True)
+            return
+        show_clear_in_filter_bar = True
+        detail = ""
         if self.grid_source.loading:
             text = "Loading results…"
+            action = None
         elif self.grid_source.load_failed:
-            text = "Could not load the results. Try changing or clearing the filters."
+            text = "Could not load the photos"
+            detail = "Try loading this view again."
+            action = ("Retry", self.reload_grid, "refresh-cw")
         elif self.scanning:
             text = "Looking for photos…"
+            action = ("View scan in Sources", self.show_sources, "folder-open")
+        elif self._source_folders_unavailable(filters):
+            text = "Source folders are unavailable"
+            detail = "Reconnect the drive or relocate the folder in Sources."
+            action = ("Manage sources", self.show_sources, "folder-open")
         elif filtered:
-            text = no_results
+            text = (
+                "No videos match these filters" if filters.videos_only else empty_state.NO_RESULTS
+            )
+            action = ("Clear filters", self._clear_grid_filters, "filter")
+            show_clear_in_filter_bar = False
         elif self.album is not None:
             text = "This album has no photos to show. Select photos and use Add to album."
+            action = None
         else:
-            text = "No photos to show. Add photos to your folders, then use Rescan all."
+            text = "No photos or videos in these sources"
+            detail = "Add files to a source folder, then rescan it."
+            action = ("Manage sources", self.show_sources, "folder-open")
         self.grid.set_empty_text(text)
-        self.no_results.title.setText(no_results)
-        self.no_results.setVisible(
-            filtered
-            and self.grid_source.complete
-            and not self.grid_source.load_failed
-            and not self.scanning
-            and not self.grid.count()
-        )
+        if action is not None:
+            label, callback, picture = action
+            self.no_results.set_message(text, detail, label, callback, picture=picture)
+        self.no_results.setVisible(action is not None)
+        self.filter_bar.show_clear_button(show_clear_in_filter_bar)
+
+    def _source_folders_unavailable(self, filters: db.PhotoFilter) -> bool:
+        if self.album is not None or filters.person_ids or filters.missing:
+            return False
+        sources = [
+            source
+            for source in self.sources
+            if not filters.source_ids or source.id in filters.source_ids
+        ]
+        return bool(sources) and not any(os.path.isdir(source.root_path) for source in sources)
+
+    def _clear_grid_filters(self) -> None:
+        self.filter_bar.clear()
+        self.filter_bar.search_box.setFocus()
 
     def show_photo_count(self) -> None:
         """The header's count (or "n selected" while photos are selected) and the sidebar's
@@ -603,7 +675,7 @@ class MainWindow(QMainWindow):
         page = self.pages.currentIndex()
         in_grid = bool(self.sources) and page == PAGE_GRID
         selected = self.grid.selected_count() if in_grid else 0
-        self.header.set_selection(selected)
+        self.header.set_selection(selected, copies=in_grid and self.current_filter().has_duplicates)
         if self.scanning:
             return
         if not self.sources:
@@ -710,6 +782,7 @@ class MainWindow(QMainWindow):
         f = replace(self.filter_bar.filter(), person_ids=frozenset({person_id}))
         self.filter_bar.set_filter(f)
         self._update_bars()
+        self.grid.setFocus()
 
     def _show_person_menu(self, person_id: int, pos) -> None:
         menu = self.people.person_menu(person_id)
@@ -722,6 +795,8 @@ class MainWindow(QMainWindow):
         if self.pages.currentIndex() in OTHER_PAGES:
             self.pages.setCurrentIndex(PAGE_GRID)
         self._apply_view()
+        if album is not None:
+            self.grid.setFocus()
 
     def show_albums_page(self) -> None:
         """Every album as a tile. It leaves the album shown; edits are locked during scans."""

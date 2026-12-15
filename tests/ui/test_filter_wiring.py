@@ -1,6 +1,7 @@
 """The filter bar in the main window: filtered grid, counts, and scan rows (PRD §8.7)."""
 
 import os
+import sqlite3
 from dataclasses import replace
 from threading import Event
 
@@ -83,6 +84,7 @@ def test_filter_bar_drives_grid_counts_and_status(qtbot, photos_dir):
     assert window.photos == []
     assert "No photos match" in window.grid._empty_text
     assert window.no_results.isVisible()
+    assert window.filter_bar._clear.isHidden()  # the empty state offers the same action
     window.no_results.button.click()  # Clear filters
     wait_loaded(qtbot, window)
     assert window.filter_bar.filter().is_empty and len(window.photos) == 10
@@ -106,6 +108,30 @@ def test_removing_a_filtered_source_resets_the_filter(qtbot, photos_dir):
     window.source_actions.remove_source(source.id)
     assert window.photos == []
     assert window.current_filter().is_empty
+    window.close()
+    conn.close()
+
+
+def test_failed_query_offers_retry_with_the_same_filters(qtbot, photos_dir, monkeypatch):
+    window, conn = open_window(qtbot)
+    window.source_actions.add_source(photos_dir)
+    qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
+    window.filter_bar.set_filter(db.PhotoFilter(text="beach"))
+    before = window.current_filter()
+    query = window.grid_source.rows_query
+
+    def fail(*_args):
+        raise sqlite3.OperationalError("Temporary test error")
+
+    monkeypatch.setattr(window.grid_source, "rows_query", fail)
+    window.reload_grid()
+    assert window.no_results.isVisible()
+    assert window.no_results.title.text() == "Could not load the photos"
+    assert window.no_results.button.text() == "Retry"
+    monkeypatch.setattr(window.grid_source, "rows_query", query)
+    window.no_results.button.click()
+    assert window.current_filter() == before
+    assert len(window.photos) == 6 and not window.no_results.isVisible()
     window.close()
     conn.close()
 

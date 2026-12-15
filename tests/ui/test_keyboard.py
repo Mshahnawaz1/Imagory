@@ -280,6 +280,27 @@ def test_changing_filters_never_opens_a_stray_window(active, qtbot):
     assert window.isActiveWindow()
 
 
+def test_filter_popup_focus_returns_to_its_button(active, qtbot):
+    button = active.header.filter_button
+    button.setFocus()
+    button.menu().popup(button.mapToGlobal(button.rect().bottomLeft()))
+    qtbot.waitUntil(active.filter_bar._source_button.hasFocus)
+    press(qtbot, Key.Key_Escape)
+    qtbot.waitUntil(button.hasFocus)
+    assert not button.menu().isVisible()
+
+
+def test_removing_the_last_filter_chip_returns_to_filter(active, qtbot):
+    bar = active.filter_bar
+    bar.duplicates_action.setChecked(True)
+    chip = bar._chips[0][1]
+    chip.setFocus()
+    assert chip.accessibleName() == "Remove filter: Duplicates"
+    press(qtbot, Key.Key_Space)
+    assert not bar.duplicates_action.isChecked()
+    assert active.header.filter_button.hasFocus()
+
+
 # --- names, tooltips and the focus ring -----------------------------------------------------
 
 

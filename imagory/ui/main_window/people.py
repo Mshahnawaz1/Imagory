@@ -134,17 +134,8 @@ class PeopleController:
     # --- menus --------------------------------------------------------------------------
 
     def fill_menu(self, menu: QMenu) -> None:
-        """The People menu: photo actions, then the shown person's actions."""
+        """The People page menu contains actions that apply to the people collection."""
         menu.clear()
-        menu.addAction(self.show_all_action)
-        menu.addSeparator()
-        menu.addAction(self.add_action)
-        menu.addAction(self.remove_action)
-        person = self.shown_person()
-        if person is not None:
-            menu.addSeparator()
-            self._add_person_actions(menu, person)
-        menu.addSeparator()
         menu.addAction(self.reset_all_action)
 
     def person_menu(self, person_id: int) -> QMenu:

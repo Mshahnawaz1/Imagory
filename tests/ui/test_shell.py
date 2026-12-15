@@ -161,13 +161,12 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     assert header.more_button.menu() is window.people_menu
     window.fill_people_menu()
     people = window.people
-    for action in (
-        people.show_all_action,
-        people.add_action,
-        people.remove_action,
-        people.reset_all_action,
-    ):
-        assert action in window.people_menu.actions()
+    assert window.people_menu.actions() == [people.reset_all_action]
+    sidebar.rows["photos"].click()
+    window.grid.toggle(0)
+    assert people.add_action in window.selection_more.menu().actions()
+    assert people.remove_action not in window.selection_more.menu().actions()
+    window.grid.clear_selection()
 
     # View › Theme, Help › Face recognition, Open log folder, About: Settings (Ctrl+,).
     assert shortcut(window.settings_action) == "Ctrl+,"
@@ -208,6 +207,7 @@ def test_selection_turns_the_header_into_the_action_bar(window):
     window.grid.toggle(0)
     window.grid.click(1, Qt.KeyboardModifier.ShiftModifier)
     assert header.in_selection_mode() and header.selected_label.text() == "2 selected"
+    assert header.selection_scope.text() == "All photos, 3 photos"
     header.clear_button.click()
     assert window.grid.selected_count() == 0 and not header.in_selection_mode()
 

@@ -12,6 +12,6 @@ def more_action(parent: QWidget) -> QAction:
     Pass it to ``PageHeader.set_selection_actions`` with the others."""
     action = QAction(parent)
     action.setProperty("icon_name", "ellipsis")
-    action.setToolTip("More")
+    action.setToolTip("More selection actions")
     action.setMenu(QMenu(parent))
     return action

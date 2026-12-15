@@ -10,21 +10,23 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QAction, QFont
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtGui import QAction, QFont, QPalette
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMenu,
     QSizePolicy,
     QStackedWidget,
+    QStylePainter,
     QToolButton,
+    QVBoxLayout,
     QWidget,
 )
 
 from imagory.ui import theme
 from imagory.ui.fonts import role_font
-from imagory.ui.icons import icon
+from imagory.ui.icons import button_icon
 
 HEIGHT = 56
 
@@ -68,7 +70,7 @@ class PageHeader(QWidget):
         self._lead = QHBoxLayout()  # a picture before the title
         self.title_button = QToolButton(normal)  # one action after the count
         self.title_button.setFixedSize(32, 32)
-        self.title = QLabel(normal)
+        self.title = _ElidedLabel(normal)
         self.title.setObjectName("page-title")
         self.title.setFont(role_font(20, QFont.Weight.DemiBold))
         self.count = QLabel(normal)
@@ -85,7 +87,7 @@ class PageHeader(QWidget):
         self.filter_button.setFixedWidth(84)
         self.info_button = _icon_button(normal, "info", "Info (I)")
         self.info_button.setCheckable(True)
-        self.more_button = _icon_button(normal, "ellipsis", "More")
+        self.more_button = _icon_button(normal, "ellipsis", "More page actions")
         self.more_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         for button in (self.filter_button, self.info_button, self.more_button):
             button.setVisible(False)  # each page shows the ones it uses
@@ -112,22 +114,27 @@ class PageHeader(QWidget):
         self.selection_select_all_button.setProperty("variant", "primary")
         self.selection_select_all_button.setFixedHeight(32)
         self.selection_select_all_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        self.clear_button = _icon_button(
-            selection, "x", "Clear selection (Esc)", text="Clear selection"
-        )
+        self.clear_button = _icon_button(selection, "x", "Clear selection (Esc)")
         self.clear_button.clicked.connect(self.selectionCleared)
         self.selected_label = QLabel(selection)
         self.selected_label.setFont(role_font(16, QFont.Weight.DemiBold))
+        self.selection_scope = _ElidedLabel(selection)
+        self.selection_scope.setObjectName("muted")
+        self.selection_scope.setFont(role_font(12))
         self._actions_row = QHBoxLayout()
         self._actions_row.setSpacing(4)
-        row = QHBoxLayout(selection)
-        row.setContentsMargins(16, 0, 16, 0)
+        column = QVBoxLayout(selection)
+        column.setContentsMargins(24, 2, 16, 2)
+        column.setSpacing(0)
+        column.addWidget(self.selection_scope)
+        row = QHBoxLayout()
         row.setSpacing(8)
         row.addWidget(self.selection_select_all_button)
         row.addWidget(self.clear_button)
         row.addWidget(self.selected_label)
         row.addStretch(1)
         row.addLayout(self._actions_row)
+        column.addLayout(row)
         self._stack.addWidget(selection)
 
         self.set_title("")
@@ -141,8 +148,10 @@ class PageHeader(QWidget):
         self.title.setText(title)
         self.set_count(count)
         self.breadcrumb.setText(f"‹ {breadcrumb}" if breadcrumb else "")
+        self.breadcrumb.setAccessibleName(f"Back to {breadcrumb}" if breadcrumb else "")
         self.breadcrumb.setVisible(bool(breadcrumb))
         self._slash.setVisible(bool(breadcrumb))
+        self._update_selection_scope()
 
     def set_title_extras(
         self, picture: QWidget | None = None, action: QAction | None = None
@@ -163,6 +172,15 @@ class PageHeader(QWidget):
 
     def set_count(self, text: str) -> None:
         self.count.setText(text)
+        self._update_selection_scope()
+
+    def _update_selection_scope(self) -> None:
+        breadcrumb = self.breadcrumb.text().removeprefix("‹ ")
+        name = self.title.text()
+        scope = f"{breadcrumb} / {name}" if breadcrumb else name
+        if self.count.text():
+            scope = f"{scope}, {self.count.text()}"
+        self.selection_scope.setText(scope)
 
     def set_search_widget(self, widget: QWidget) -> None:
         """Show ``widget`` in the search slot; the others put there before stay in it, hidden.
@@ -191,10 +209,18 @@ class PageHeader(QWidget):
         self.more_button.setMenu(menu)
         self.more_button.setVisible(menu is not None)
 
-    def set_selection(self, count: int) -> None:
+    def set_selection(self, count: int, *, copies: bool = False) -> None:
         """Become the action bar while ``count`` photos are selected, else the header."""
-        self.selected_label.setText(f"{count:,} selected")
+        unit = (" copy" if count == 1 else " copies") if copies else ""
+        self.selected_label.setText(f"{count:,}{unit} selected")
+        entering = bool(count) and not self.in_selection_mode()
+        focus = self.focusWidget()
+        had_header_focus = (
+            entering and focus is not None and self._stack.widget(0).isAncestorOf(focus)
+        )
         self._stack.setCurrentIndex(1 if count else 0)
+        if had_header_focus:
+            self.clear_button.setFocus()
 
     def in_selection_mode(self) -> bool:
         return self._stack.currentIndex() == 1
@@ -213,9 +239,11 @@ class PageHeader(QWidget):
         for action in actions:
             button = QToolButton(self)
             button.setDefaultAction(action)
-            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-            if not action.text():  # icon only
+            if action.property("icon_only") or not action.text():
+                button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
                 button.setAccessibleName(action.toolTip())
+            else:
+                button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             if action.menu() is not None:
                 button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
             self._actions_row.addWidget(button)
@@ -228,15 +256,63 @@ class PageHeader(QWidget):
     # --- internals -----------------------------------------------------------------------
 
     def _tint(self) -> None:
-        colour = theme.tokens().text_secondary
+        tokens = theme.tokens()
         for button in self.findChildren(QToolButton, "header-icon"):
-            button.setIcon(icon(button.property("icon_name"), colour, 16))
+            button.setIcon(
+                button_icon(
+                    button.property("icon_name"), tokens.text_secondary, tokens.text_disabled
+                )
+            )
         for button in self.findChildren(QToolButton):
             action = button.defaultAction()
             if action is not None and action.property("icon_name"):
-                action.setIcon(icon(action.property("icon_name"), colour, 16))
+                action.setIcon(
+                    button_icon(
+                        action.property("icon_name"), tokens.text_secondary, tokens.text_disabled
+                    )
+                )
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
         if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange):
             self._tint()
+
+
+class _ElidedLabel(QLabel):
+    """Allow a long name to shrink without making the header wider than the window."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+
+    def setText(self, text: str) -> None:
+        super().setText(text)
+        self.setAccessibleName(text)
+        self._set_full_text_tooltip()
+
+    def minimumSizeHint(self) -> QSize:
+        hint = super().minimumSizeHint()
+        hint.setWidth(0)
+        return hint
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._set_full_text_tooltip()
+
+    def _set_full_text_tooltip(self) -> None:
+        self.setToolTip(self.text() if self.sizeHint().width() > self.width() else "")
+
+    def paintEvent(self, event) -> None:
+        if self.sizeHint().width() <= self.width():
+            super().paintEvent(event)
+            return
+        rect = self.contentsRect()
+        text = self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, rect.width())
+        QStylePainter(self).drawItemText(
+            rect,
+            int(self.alignment()),
+            self.palette(),
+            self.isEnabled(),
+            text,
+            QPalette.ColorRole.WindowText,
+        )

@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -35,6 +36,7 @@ from imagory.ui.video_posters import VideoPoster, VideoPosters
 
 # Rows loaded synchronously: more than a 4K screen of thumbnails holds.
 FIRST_PAGE = 500
+log = logging.getLogger(__name__)
 
 RowsQuery = Callable[[sqlite3.Connection, int | None, int], list[GridPhoto]]
 CountsQuery = Callable[[sqlite3.Connection], list[tuple[str | None, int]]]
@@ -238,10 +240,15 @@ class PhotoDataSource(QObject):
         """(Re)read from the database: the first page now, the rest in the background."""
         self.clear()
         page = self.first_page if self.first_page is not None else FIRST_PAGE
-        with db.read_snapshot(self._conn):
-            first = self.rows_query(self._conn, page, 0)
-            complete = len(first) < page
-            counts = None if complete else self.counts_query(self._conn)
+        try:
+            with db.read_snapshot(self._conn):
+                first = self.rows_query(self._conn, page, 0)
+                complete = len(first) < page
+                counts = None if complete else self.counts_query(self._conn)
+        except sqlite3.Error:
+            log.exception("Could not load the first page of the photo grid")
+            self.load_failed = True
+            return
         self._replace(first)
         self._complete = complete
         self._counts = day_counts_of(first) if counts is None else dict(counts)
@@ -301,9 +308,9 @@ class PhotoDataSource(QObject):
     def _on_query_loaded(self, token: int, result: list[GridPhoto] | _LoadedView | None) -> None:
         if token != self._token:
             return
+        self.load_failed = result is None
         if self.loading:
             self.loading = False
-            self.load_failed = result is None
             if isinstance(result, _LoadedView):
                 self.photos = result.photos
                 self._ids = result.ids

@@ -23,6 +23,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QCompleter,
     QDateEdit,
@@ -32,6 +33,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMenu,
     QPushButton,
+    QSizePolicy,
     QToolButton,
     QWidget,
     QWidgetAction,
@@ -53,6 +55,7 @@ _CHOICE_ROLE = Qt.ItemDataRole.UserRole + 1
 
 SourceOptions = Iterable[tuple[int, str]]  # (source id, label)
 PersonOptions = Iterable[tuple[int, str, int, bool]]  # (person id, name, photo count, hidden)
+Chip = tuple[str | int, str, Callable[[], None]]  # stable key, label, removal action
 
 
 class FilterBar(QWidget):
@@ -148,7 +151,7 @@ class FilterBar(QWidget):
         self._show_only_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._show_only_button.setMenu(self._show_only_menu)
 
-        self._clear = QPushButton("Clear")
+        self._clear = QPushButton("Clear filters")
         self._clear.setFlat(True)
         self._clear.clicked.connect(self.clear)
 
@@ -158,12 +161,22 @@ class FilterBar(QWidget):
         action = QWidgetAction(self._popover)
         action.setDefaultWidget(self._build_form())
         self._popover.addAction(action)
+        self._popover.aboutToShow.connect(lambda: QTimer.singleShot(0, self._focus_filter_form))
 
         self._chip_row = QHBoxLayout(self)
         self._chip_row.setContentsMargins(24, 8, 16, 8)
         self._chip_row.setSpacing(6)
         self.setObjectName("filter-bar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self._chips: list[tuple[Chip, QPushButton]] = []
+        self._more = QToolButton(self)
+        self._more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._more.setMenu(QMenu(self._more))
+        self._more.menu().aboutToShow.connect(self._fill_more_menu)
+        self._chip_row.addWidget(self._more)
+        self._chip_row.addStretch(1)
+        self._chip_row.addWidget(self._clear)
 
         self.refresh_options()
         self._update_widgets()
@@ -214,7 +227,6 @@ class FilterBar(QWidget):
             self.videos_action.setChecked(f.videos_only)
         self._pending_folder = f.folder[1] if f.folder else None
         self._reload_folders()
-        self._update_widgets()
         self._emit_if_changed()
 
     @property
@@ -228,6 +240,7 @@ class FilterBar(QWidget):
         self._button = button
         button.setMenu(self._popover)
         button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         button.setFixedWidth(104)
         self._update_widgets()
 
@@ -237,10 +250,19 @@ class FilterBar(QWidget):
         self._text.setVisible(shown)
         if self._button is not None:
             self._button.setVisible(shown)
-        self._rebuild_chips()
+        self._layout_chips()
+
+    def _focus_filter_form(self) -> None:
+        if self._popover.isVisible():
+            self._source_button.setFocus(Qt.FocusReason.PopupFocusReason)
 
     def clear(self) -> None:
         self.set_filter(PhotoFilter())
+
+    def show_clear_button(self, visible: bool) -> None:
+        if self._clear.isHidden() == visible:
+            self._clear.setVisible(visible)
+            self._layout_chips()
 
     def set_sources(self, sources: SourceOptions) -> None:
         """Replace the source choices, keeping the checked ones that still exist."""
@@ -471,64 +493,144 @@ class FilterBar(QWidget):
     def _update_widgets(self) -> None:
         choices = [action.text() for action in self._show_only_menu.actions() if action.isChecked()]
         self._show_only_button.setText(", ".join(choices) or "All items")
-        self._clear.setEnabled(self._text.text() != "" or not self.filter().is_empty)
         self._rebuild_chips()
 
     def _rebuild_chips(self) -> None:
-        """One removable chip per active filter, so the active state is visible at a glance."""
-        while self._chip_row.count():
-            widget = self._chip_row.takeAt(0).widget()
-            if widget is not None and widget is not self._clear:
-                # Hidden first: a chip added just now still has a show queued by the layout,
-                # which would open the orphan as a window of its own.
-                widget.hide()
-                widget.setParent(None)
-                widget.deleteLater()
+        """Keep unchanged chip widgets, including any chip with keyboard focus."""
         chips = self._active_chips()
-        for text, remove in chips:
-            chip = QPushButton(f"{text}  ✕")
-            chip.setObjectName("chip")
-            chip.setToolTip("Remove this filter")
-            chip.setAccessibleName(f"Remove filter: {text}")
-            chip.setCursor(Qt.CursorShape.PointingHandCursor)
-            chip.clicked.connect(remove)
-            self._chip_row.addWidget(chip)
-        self._chip_row.addStretch(1)
-        self._chip_row.addWidget(self._clear)
-        self.setVisible(self._shown and bool(chips))
+        focus = QApplication.focusWidget()
+        focused_index = next(
+            (i for i, (_, button) in enumerate(self._chips) if button is focus), -1
+        )
+        self._clear.setEnabled(bool(chips) or bool(self._text.text()))
+        previous = {spec[0]: button for spec, button in self._chips}
+        self._chips = []
+        for i, spec in enumerate(chips):
+            key, text, remove = spec
+            button = previous.pop(key, None)
+            if button is None:
+                button = QPushButton(self)
+                button.setObjectName("chip")
+                button.setCursor(Qt.CursorShape.PointingHandCursor)
+                button.clicked.connect(lambda _checked=False, remove=remove: remove())
+            compact = button.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, 190)
+            button.setText(f"{compact}  ✕")
+            button.setToolTip(f"Remove filter: {text}")
+            button.setAccessibleName(f"Remove filter: {text}")
+            if self._chip_row.indexOf(button) != i:
+                self._chip_row.removeWidget(button)
+                self._chip_row.insertWidget(i, button)
+            self._chips.append((spec, button))
+        for button in previous.values():
+            self._chip_row.removeWidget(button)
+            button.hide()
+            button.setParent(None)
+            button.deleteLater()
         if self._button is not None:
             self._button.setText(f"Filter ({len(chips)})" if chips else "Filter")
             self._button.setAccessibleName(self._button.text())  # with the count
+        self._layout_chips(focus, focused_index)
 
-    def _active_chips(self) -> list[tuple[str, Callable[[], None]]]:
-        chips: list[tuple[str, Callable[[], None]]] = []
+    def _layout_chips(self, focus=None, focused_index: int = -1) -> None:
+        """Use one row. Place the chips that don't fit in a keyboard-accessible menu."""
+        if focus is None:
+            focus = QApplication.focusWidget()
+            focused_index = next(
+                (i for i, (_, button) in enumerate(self._chips) if button is focus), -1
+            )
+        margins = self._chip_row.contentsMargins()
+        spacing = self._chip_row.spacing()
+        widths = [button.sizeHint().width() + spacing for _, button in self._chips]
+        available = self.width() - margins.left() - margins.right()
+        if not self._clear.isHidden():
+            available -= self._clear.sizeHint().width()
+        visible = len(widths)
+        if sum(widths) > available:
+            self._more.setText(f"{visible} more filters")
+            available -= self._more.sizeHint().width() + spacing
+            visible = 0
+            for width in widths:
+                if width > available:
+                    break
+                visible += 1
+                available -= width
+        for i, (_, button) in enumerate(self._chips):
+            button.setVisible(i < visible)
+        hidden = len(widths) - visible
+        self._more.setText(f"{hidden} more {'filter' if hidden == 1 else 'filters'}")
+        self._more.setToolTip("Show and remove more active filters")
+        self._more.setVisible(bool(hidden))
+        self.setVisible(self._shown and bool(widths))
+
+        if focus is None or (focused_index == -1 and not self.isAncestorOf(focus)):
+            return
+        if self.isVisible() and focus.isVisible() and focus.isEnabled():
+            return
+        if self.isVisible():
+            if hidden and (focus is self._more or focused_index >= visible):
+                self._more.setFocus()
+            elif visible:
+                index = min(max(0, focused_index), visible - 1)
+                self._chips[index][1].setFocus()
+        elif self._button is not None and self._button.isVisible():
+            self._button.setFocus()
+
+    def _fill_more_menu(self) -> None:
+        menu = self._more.menu()
+        menu.clear()
+        for (_, label, remove), button in self._chips:
+            if button.isHidden():
+                menu.addAction(f"Remove {label}", lambda _checked=False, remove=remove: remove())
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._layout_chips()
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange) and hasattr(
+            self, "_chips"
+        ):
+            self._rebuild_chips()
+
+    def _active_chips(self) -> list[Chip]:
+        chips: list[Chip] = []
         text = self._text.text().strip()
         if text:
-            chips.append((f"“{text}”", self._text.clear))
+            chips.append(("text", f"“{text}”", self._clear_text))
         start, end = self._date_value(self._date_from), self._date_value(self._date_to)
         if start or end:
-            chips.append((f"{start or 'Any'} – {end or 'Any'}", self._clear_dates))
+            chips.append(("date", f"{start or 'Any'} – {end or 'Any'}", self._clear_dates))
         checked = [a.text() for a in self._source_menu.actions() if a.isChecked()]
         if checked:
-            chips.append((", ".join(checked), self._uncheck_sources))
+            chips.append(("sources", ", ".join(checked), self._uncheck_sources))
         if self._folder_data():
-            chips.append((self._folder_data(), lambda: self._folder.setCurrentIndex(0)))
+            chips.append(("folder", self._folder_data(), lambda: self._folder.setCurrentIndex(0)))
         for person_id in self._chosen:
             chips.append(
                 (
+                    person_id,
                     self.person_name(person_id) or "Person",
-                    lambda _checked=False, i=person_id: self._remove_person(i),
+                    lambda i=person_id: self._remove_person(i),
                 )
             )
         if self.duplicates_action.isChecked():
             chips.append(
-                (self.duplicates_action.text(), lambda: self.duplicates_action.setChecked(False))
+                (
+                    "duplicates",
+                    self.duplicates_action.text(),
+                    lambda: self.duplicates_action.setChecked(False),
+                )
             )
         if self.missing_action.isChecked():
-            chips.append(("Missing", lambda: self.missing_action.setChecked(False)))
+            chips.append(("missing", "Missing", lambda: self.missing_action.setChecked(False)))
         if self.videos_action.isChecked():
-            chips.append(("Videos", lambda: self.videos_action.setChecked(False)))
+            chips.append(("videos", "Videos", lambda: self.videos_action.setChecked(False)))
         return chips
+
+    def _clear_text(self) -> None:
+        self._text.clear()
+        self._on_changed()
 
     def _clear_dates(self) -> None:
         with QSignalBlocker(self._date_from), QSignalBlocker(self._date_to):
@@ -549,7 +651,6 @@ class FilterBar(QWidget):
 
     def _on_changed(self, *_args) -> None:
         self._debounce.stop()  # a pending text change is included in this emit
-        self._update_widgets()
         self._emit_if_changed()
 
     def _emit_if_changed(self) -> None:

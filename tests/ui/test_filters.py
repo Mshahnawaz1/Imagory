@@ -31,6 +31,25 @@ def test_a_folder_filters_without_checking_the_only_source(qtbot):
     assert bar.filter().folder == (7, "Trips")
 
 
+def test_narrow_filter_row_keeps_clear_and_exposes_overflow_removal(qtbot):
+    from imagory.ui.filter_bar import FilterBar
+
+    names = [(i, f"Person with long name {i}", 1, False) for i in range(1, 6)]
+    bar = FilterBar(people=lambda: names)
+    qtbot.addWidget(bar)
+    bar.resize(420, 100)
+    bar.set_filter(PhotoFilter(person_ids=frozenset(range(1, 6))))
+    bar.show()
+    assert bar._more.isVisible() and bar._clear.isVisible()
+    bar._fill_more_menu()
+    action = bar._more.menu().actions()[-1]
+    assert action.text() == "Remove Person with long name 5"
+    action.trigger()
+    assert bar.filter().person_ids == frozenset(range(1, 5))
+    bar._clear.click()
+    assert bar.filter().is_empty
+
+
 def add_source(conn, label="S") -> int:
     return conn.execute(
         "INSERT INTO sources (label, root_path, added_at) VALUES (?, ?, '2020-01-01T00:00:00Z')",
