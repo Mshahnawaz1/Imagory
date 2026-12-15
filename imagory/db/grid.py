@@ -30,6 +30,16 @@ class GridPhoto(NamedTuple):
         return self.photo_id if self.file_id is None else -self.file_id
 
 
+class MediaCounts(NamedTuple):
+    total: int
+    videos: int
+
+
+def grid_exceeds(conn: sqlite3.Connection, size: int) -> bool:
+    """Use the catalog size to decide whether filtering should run off the UI thread."""
+    return conn.execute("SELECT 1 FROM photos LIMIT 1 OFFSET ?", (size,)).fetchone() is not None
+
+
 def grid_photos(
     conn: sqlite3.Connection, limit: int | None = None, offset: int = 0
 ) -> list[GridPhoto]:
@@ -296,6 +306,20 @@ def filtered_day_counts(conn: sqlite3.Connection, f: PhotoFilter) -> list[tuple[
 def filtered_month_counts(conn: sqlite3.Connection, f: PhotoFilter) -> list[tuple[str | None, int]]:
     """``("YYYY-MM", n)`` newest first, then ``(None, n)`` for unknown dates if any."""
     return _months_of(filtered_day_counts(conn, f))
+
+
+def grid_media_counts(conn: sqlite3.Connection, f: PhotoFilter) -> MediaCounts:
+    """Count the rows of a view by media type, without grouping them by date."""
+    if f.is_empty:
+        sql = "FROM photos p JOIN files f ON f.id = p.primary_file_id WHERE f.status = 'ok'"
+        params = []
+    else:
+        sql, params = _filter_sql(f)
+    total, videos = conn.execute(
+        f"SELECT COUNT(*), COUNT(CASE WHEN p.format = ? THEN 1 END) {sql}",
+        [VIDEO_FORMAT, *params],
+    ).fetchone()
+    return MediaCounts(total, videos)
 
 
 def folder_paths(conn: sqlite3.Connection, source_id: int) -> list[str]:

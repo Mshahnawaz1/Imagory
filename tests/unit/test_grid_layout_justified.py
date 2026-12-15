@@ -196,6 +196,31 @@ def test_reflow_matches_a_fresh_layout():
     assert layout.height == fresh.height and all_cells(layout) == all_cells(fresh)
 
 
+def test_scan_insertions_reuse_unchanged_days_and_match_a_fresh_layout(monkeypatch):
+    days = [((2025, 5, 2), 8), ((2025, 5, 1), 7), ((2025, 4, 30), 3), (None, 6)]
+    aspects = [4 / 3, 3 / 4, 1] * 8
+    layout = make(days, aspects, 525)
+    updated_days = [((2025, 6, 1), 1), (days[0][0], 9), *days[1:]]
+    updated_aspects = [2.5, *aspects[:6], 0.75, *aspects[6:]]
+    fresh = make(updated_days, updated_aspects, 525)
+    rebuilt = []
+    prefix = layout._day_prefix
+
+    def record(values):
+        rebuilt.append(len(values))
+        return prefix(values)
+
+    monkeypatch.setattr(layout, "_day_prefix", record)
+    assert layout.insert_days(updated_days, updated_aspects)
+    assert rebuilt == [1, 9]
+    assert layout.height == fresh.height and all_cells(layout) == all_cells(fresh)
+    assert list(layout.visible_headers(0, layout.height)) == list(
+        fresh.visible_headers(0, fresh.height)
+    )
+    layout.reflow(625)
+    assert all_cells(layout) == all_cells(make(updated_days, updated_aspects, 625))
+
+
 def test_estimated_height_is_close_to_the_exact_one():
     days, _ = random_library(3000)
     uniform = [1.5] * 3000

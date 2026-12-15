@@ -499,7 +499,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Stored dimensions | Width and height as displayed, after EXIF orientation is applied |
 | Worker processes | Started with the `spawn` method on every platform, matching Windows |
 | Grid painting | Custom item delegate paints prepared pixmaps directly; thumbnails decode in C++ (`QImageReader`) on two loader threads to limit GIL contention with the UI |
-| Grid loading | The first 500 rows are queried directly (index-ordered, so the LIMIT stops early) and the rest load on a background read-only thread, to meet the 1-second first screen at 100,000 photos |
+| Grid loading | The plain grid reads its first 500 rows directly and loads the rest in the background. Filters in large libraries read rows and totals on a read-only background connection. A new filter cancels the previous query |
 | Grid during a scan | The scan coordinator reports the grid rows of each committed batch to the UI (a signal, no UI database access); the grid inserts them in sorted order. A 200-photo batch costs about 45 ms of UI time on a 100,000-photo grid |
 | Leaving the viewer | A visible Back button, because Esc alone was not discoverable (found testing the Windows .exe) |
 | Viewer window | One reusable, non-modal window owned by the library. Opening another photo reuses it. Back, Esc, and the window close button dismiss it. |

@@ -2,6 +2,7 @@
 
 import os
 from dataclasses import replace
+from threading import Event
 
 import pytest
 
@@ -226,5 +227,64 @@ def test_videos_filter_updates_grid_count_and_chip(qtbot, tmp_path):
     assert not videos.isChecked()
     assert dropdown.text() == "All items"
     assert len(window.photos) == 3
+    assert window.header.count.text() == "3 items"
     window.close()
     conn.close()
+
+
+def test_unfiltered_video_library_counts_videos(qtbot, tmp_path):
+    window, conn = open_window(qtbot)
+    source = db.create_source(conn, str(tmp_path), "Video library")
+    record = db.FileRecord("clip.avi", 1, 0, 4, 3, VIDEO_FORMAT, None, None)
+    db.insert_file(conn, source.id, record, db.utc_now())
+    window.sources_updated()
+    window.reload_grid()
+    assert window.header.title.text() == "All photos"
+    assert window.header.count.text() == "1 video"
+    window.close()
+    conn.close()
+
+
+def test_background_filter_ignores_superseded_results(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setattr("imagory.ui.main_window.window.BACKGROUND_FILTER_SIZE", 0)
+    root = paths.ensure_library_dir()
+    conn = db.open_database(paths.db_path(root))
+    source = db.create_source(conn, str(tmp_path), "Media")
+    for name in ("garden.jpg", "park.jpg"):
+        record = db.FileRecord(name, 1, 0, 4, 3, "JPEG", None, None)
+        db.insert_file(conn, source.id, record, db.utc_now())
+
+    started, release = Event(), Event()
+    filtered_rows = db.filtered_grid_photos
+
+    def slow_first_filter(conn, filt, limit, offset):
+        if filt.text == "garden":
+            rows = filtered_rows(conn, filt, limit, offset)
+            started.set()
+            assert release.wait(5)
+            return rows
+        return filtered_rows(conn, filt, limit, offset)
+
+    monkeypatch.setattr(db, "filtered_grid_photos", slow_first_filter)
+    window = mw.MainWindow(root, conn)
+    qtbot.addWidget(window)
+    window.show()
+    try:
+        window.filter_bar.set_filter(db.PhotoFilter(text="garden"))
+        qtbot.waitUntil(started.is_set)
+        assert window.grid_source.loading and window.photos == []
+        assert not window.no_results.isVisible()
+        window.filter_bar.set_filter(db.PhotoFilter(text="park"))
+        release.set()
+        wait_loaded(qtbot, window)
+        assert [p.relative_path for p in window.photos] == ["park.jpg"]
+        assert window.header.count.text() == "1 of 2 photos"
+
+        window.filter_bar.set_filter(db.PhotoFilter(text="nothing-matches"))
+        wait_loaded(qtbot, window)
+        assert window.no_results.isVisible()
+        assert window.header.count.text() == "0 of 2 photos"
+    finally:
+        release.set()
+        window.close()
+        conn.close()

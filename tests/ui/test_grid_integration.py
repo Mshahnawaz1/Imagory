@@ -200,7 +200,8 @@ def test_data_source_inserts_scan_rows_in_order_and_updates_counts(library_db, q
         assert not sorts_before(b, a)
 
 
-def test_data_source_scan_rows_before_the_rest_arrives(library_db, qtbot):
+@pytest.mark.parametrize("background", [False, True])
+def test_data_source_scan_rows_during_a_background_query(library_db, qtbot, background):
     conn, db_file = library_db
     fill(conn, 60)
     everything = db.grid_photos(conn)
@@ -209,13 +210,17 @@ def test_data_source_scan_rows_before_the_rest_arrives(library_db, qtbot):
     source = PhotoDataSource(
         conn, db_file, first_page=10, rows=lambda c, limit, offset: present[offset:][:limit]
     )
-    source.load()
-    assert source.count() == len(everything)  # the DB counts already include them
-    positions = source.insert(late)
-    assert positions == [2]  # the others belong past the loaded rows: held back
+    if background:
+        source.load_in_background(())
+        assert source.loading and source.count() == 0
+    else:
+        source.load()
+        assert source.count() == len(everything)  # the DB counts already include them
+    assert source.insert(late[2:]) == []
+    assert source.insert(late[:2]) == ([] if background else [2])
     with qtbot.waitSignal(source.completed, timeout=10_000) as blocker:
         pass
-    assert blocker.args == [[40, 59]]  # where the held-back photos went
+    assert blocker.args == [[2, 40, 59] if background else [40, 59]]
     assert source.photos == everything
     assert source.count() == len(everything)  # recounted from the rows
     source.wait()

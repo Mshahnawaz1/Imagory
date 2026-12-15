@@ -6,9 +6,8 @@ date in a final "Unknown date" section. Coordinates are content coordinates in p
 y = 0 is the top of the first header. Lookups for a scroll offset or a point use ``bisect``.
 
 ``JustifiedLayout`` lays out justified rows of photos at their own aspect ratios, grouped by
-day under month headers. It keeps one prefix sum per item in a flat ``array``, and finds
-each row's end by bisecting it, so a reflow costs one ``bisect`` per row rather than a step
-per photo.
+day under month headers. It keeps prefix sums in an ``array`` for each day and finds each
+row's end by bisecting that day's sums. A scan batch can reuse rows for days it did not change.
 """
 
 from __future__ import annotations
@@ -18,7 +17,9 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
-from itertools import accumulate, chain, cycle, islice
+from functools import lru_cache
+from itertools import accumulate, chain, cycle, islice, repeat
+from operator import add
 
 MonthKey = tuple[int, int] | None  # (year, month), or None for "Unknown date"
 
@@ -76,6 +77,7 @@ MIN_ASPECT, MAX_ASPECT = 0.5, 2.5  # so a panorama can't take a whole row
 _WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
+@lru_cache(maxsize=16_384)
 def day_key(taken_at_local: str | None) -> DayKey:
     """The day of an ISO 8601 local date such as ``2019-01-31T23:59:59``."""
     if not taken_at_local or len(taken_at_local) < 10:
@@ -141,27 +143,41 @@ class JustifiedLayout:
     ) -> None:
         if row_height <= 0 or gap < 0 or month_header_height < 0 or day_header_height < 0:
             raise ValueError("row_height must be positive, other sizes >= 0")
-        _check_day_order(days)
         self.row_height = row_height
         self.gap = gap
         self.month_header_height = month_header_height
         self.day_header_height = day_header_height
         self.square = square
+        self._estimated = False
+        self._set_days(days)
+        values = iter(aspects)
+        self._prefixes = [self._day_prefix(islice(values, count)) for _, count in days]
+        if any(
+            len(prefix) != count + 1
+            for prefix, (_, count) in zip(self._prefixes, days, strict=True)
+        ):
+            raise ValueError(f"too few aspects for {self.count} photos")
+        if next(values, ...) is not ...:
+            raise ValueError(f"too many aspects for {self.count} photos")
+        self.reflow(width)
+
+    def _day_prefix(self, aspects: Iterable[float | None]) -> array:
+        # prefix[i] is the width of this day's photos 0..i-1 at row_height including
+        # their gaps. Each day starts at zero so its rows remain valid after insertions
+        # elsewhere. The clamp is inline to avoid a function call per photo.
+        lo, hi = MIN_ASPECT, MAX_ASPECT
+        target, gap = self.row_height, self.gap
+        widths = (
+            (DEFAULT_ASPECT if a is None else lo if a < lo else hi if a > hi else a) * target + gap
+            for a in aspects
+        )
+        return array("d", accumulate(widths, initial=0.0))
+
+    def _set_days(self, days: Sequence[tuple[DayKey, int]]) -> None:
+        _check_day_order(days)
         self.day_keys: list[DayKey] = [key for key, _ in days]
         self._day_first = [0, *accumulate(count for _, count in days)]  # plus an end
         self.count = self._day_first[-1]
-        # _prefix[i]: the width of photos 0..i-1 at row_height, each followed by a gap. A
-        # flat array keeps 100,000 photos at 800 kB, and rows are found by bisecting it.
-        # The clamp is inline: a function call per photo doubles the build time.
-        lo, hi = MIN_ASPECT, MAX_ASPECT
-        widths = (
-            (DEFAULT_ASPECT if a is None else lo if a < lo else hi if a > hi else a) * row_height
-            + gap
-            for a in aspects
-        )
-        self._prefix = array("d", accumulate(widths, initial=0.0))
-        if len(self._prefix) != self.count + 1:
-            raise ValueError(f"{len(self._prefix) - 1} aspects for {self.count} photos")
         self.month_keys: list[MonthKey] = []
         self._month_first_day: list[int] = []  # plus an end
         self._month_of_day: list[int] = []
@@ -172,7 +188,6 @@ class JustifiedLayout:
                 self._month_first_day.append(d)
             self._month_of_day.append(len(self.month_keys) - 1)
         self._month_first_day.append(len(self.day_keys))
-        self.reflow(width)
 
     @classmethod
     def estimated(
@@ -193,33 +208,62 @@ class JustifiedLayout:
         """
         rest = sum(count for _, count in days) - len(first_aspects)
         repeated = islice(cycle(first_aspects or [None]), max(0, rest))
-        return cls(days, chain(first_aspects, repeated), width, row_height, **sizes)
+        layout = cls(days, chain(first_aspects, repeated), width, row_height, **sizes)
+        layout._estimated = True
+        return layout
+
+    def insert_days(
+        self, days: Sequence[tuple[DayKey, int]], aspects: Sequence[float | None]
+    ) -> bool:
+        """Refresh an exact layout after insertions, keeping rows for days whose count stayed
+        the same. Return False when the old or new layout is estimated."""
+        if self._estimated or len(aspects) != sum(count for _, count in days):
+            return False
+        old_days = {key: day for day, key in enumerate(self.day_keys)}
+        old_prefixes = self._prefixes
+        self._set_days(days)
+        prefixes = []
+        reuse = {}
+        for day, (key, count) in enumerate(days):
+            old_day = old_days.get(key)
+            if old_day is not None and len(old_prefixes[old_day]) == count + 1:
+                prefix = old_prefixes[old_day]
+                reuse[day] = old_day
+            else:
+                start = self._day_first[day]
+                prefix = self._day_prefix(aspects[start : start + count])
+            prefixes.append(prefix)
+        self._prefixes = prefixes
+        self._reflow(self.width, reuse)
+        return True
 
     def reflow(self, width: int) -> None:
         """Recompute rows and headers for a new viewport width: one ``bisect`` over the
         prefix sums per row, so O(rows log items) rather than a pass over every photo."""
+        self._reflow(width, {})
+
+    def _reflow(self, width: int, reuse: dict[int, int]) -> None:
         self.width = width
         self.left = gap = self.gap
-        target, prefix = self.row_height, self._prefix
+        target = self.row_height
         room = max(1, width - 2 * gap)  # the width a full row spans
         reach = room + gap  # a full row's prefix-sum span: its photos and their gaps
-        columns = max(1, round(reach / (target + gap)))
-        square_size = max(1, reach // columns - gap)
-
-        def fit(n: int, span: float) -> float:
-            """The height at which n photos spanning ``span`` of the prefix sums fill the
-            row. Local names, because this runs once or twice per row on every resize."""
-            return (reach - n * gap) * target / (span - n * gap)
+        square = self.square
+        if square:
+            columns = max(1, round(reach / (target + gap)))
+            square_size = max(1, reach // columns - gap)
+            square_step = square_size + gap
 
         row_first: list[int] = []
         row_top: list[int] = []
         row_h: list[float] = []
+        row_day: list[int] = []
         day_top: list[int] = []
         day_first_row: list[int] = []
         month_top: list[int] = []
         month_first_day = self._month_first_day
         y = 0
-        for d, key in enumerate(self.day_keys):
+        for d, (key, prefix) in enumerate(zip(self.day_keys, self._prefixes, strict=True)):
             if month_first_day[len(month_top)] == d:
                 month_top.append(y)
                 y += self.month_header_height
@@ -227,29 +271,58 @@ class JustifiedLayout:
             if key is not None:
                 y += self.day_header_height
             day_first_row.append(len(row_first))
-            start, end = self._day_first[d], self._day_first[d + 1]
-            while start < end:
-                if self.square:
-                    stop, h = min(end, start + columns), square_size
-                else:
-                    base = prefix[start]
-                    stop = bisect_left(prefix, base + reach, start + 1, end + 1)
-                    if stop > end:  # the day's last row, not full
-                        stop, h = end, float(target)
-                    else:
-                        n = stop - start
-                        h = fit(n, prefix[stop] - base)
-                        if n > 1:
-                            taller = fit(n - 1, prefix[stop - 1] - base)
-                            if taller - target < target - h:
-                                stop, h = stop - 1, taller
-                row_first.append(start)
+            first_item = self._day_first[d]
+            old_day = reuse.get(d)
+            if old_day is not None:
+                first, end = self._day_first_row[old_day : old_day + 2]
+                index_shift = first_item - self._row_first[first]
+                top_shift = y - self._row_top[first]
+                row_first.extend(map(add, self._row_first[first:end], repeat(index_shift)))
+                row_top.extend(map(add, self._row_top[first:end], repeat(top_shift)))
+                row_h.extend(self._row_h[first:end])
+                row_day.extend(repeat(d, end - first))
+                y = row_top[-1] + round(row_h[-1]) + gap
+                continue
+            end = len(prefix) - 1
+            if square:
+                rows = (end + columns - 1) // columns
+                row_first.extend(range(first_item, first_item + end, columns))
+                row_top.extend(range(y, y + rows * square_step, square_step))
+                row_h.extend(repeat(square_size, rows))
+                row_day.extend(repeat(d, rows))
+                y += rows * square_step
+                continue
+
+            start = 0
+            end_width = prefix[end]
+            base = 0.0
+            while (edge := base + reach) <= end_width:
+                stop = bisect_left(prefix, edge, start + 1)
+                gaps = (stop - start) * gap
+                h = (reach - gaps) * target / (prefix[stop] - base - gaps)
+                if stop > start + 1:
+                    # Try leaving the last photo for the next row.
+                    gaps -= gap
+                    taller = (reach - gaps) * target / (prefix[stop - 1] - base - gaps)
+                    if taller - target < target - h:
+                        stop, h = stop - 1, taller
+                row_first.append(first_item + start)
                 row_top.append(y)
                 row_h.append(h)
+                row_day.append(d)
                 y += round(h) + gap
                 start = stop
+                base = prefix[stop]
+            if start < end:  # the day ends with an incomplete, left-aligned row
+                row_first.append(first_item + start)
+                row_top.append(y)
+                row_h.append(target)
+                row_day.append(d)
+                y += target + gap
         row_first.append(self.count)
+        day_first_row.append(len(row_top))
         self._row_first, self._row_top, self._row_h = row_first, row_top, row_h
+        self._row_day = row_day
         self._day_top, self._day_first_row, self._month_top = day_top, day_first_row, month_top
         self.height = y
 
@@ -272,7 +345,7 @@ class JustifiedLayout:
         return self._row_top[row] + round(self._row_h[row])
 
     def _cell(self, row: int, index: int) -> Rect:
-        gap, prefix = self.gap, self._prefix
+        gap = self.gap
         start = self._row_first[row]
         h = self._row_h[row]
         if self.square:
@@ -280,6 +353,10 @@ class JustifiedLayout:
             return Rect(self.left + (index - start) * (side + gap), self._row_top[row], side, side)
         scale = h / self.row_height
         before = index - start  # photos to the left, each followed by a gap
+        day = self._row_day[row]
+        prefix = self._prefixes[day]
+        start -= self._day_first[day]
+        index -= self._day_first[day]
         x = self.left + (prefix[index] - prefix[start] - before * gap) * scale + before * gap
         w = (prefix[index + 1] - prefix[index] - gap) * scale
         x0 = round(x)

@@ -67,6 +67,18 @@ def files_for_trash(conn: sqlite3.Connection, photo_id: int) -> list[TrashFile]:
     ]
 
 
+def file_and_photo_ids_at_path(
+    conn: sqlite3.Connection, source_id: int, relative_path: str
+) -> tuple[int, int] | None:
+    """Find the file and photo ids for an indexed path in a source."""
+    row = conn.execute(
+        "SELECT id, photo_id FROM files WHERE source_id = ? AND relative_path = ? "
+        "AND photo_id IS NOT NULL",
+        (source_id, relative_path),
+    ).fetchone()
+    return (row[0], row[1]) if row is not None else None
+
+
 def forget_trashed_files(conn: sqlite3.Connection, photo_id: int, file_ids: list[int]) -> None:
     """Forget copies already moved or absent, within the caller's write transaction."""
     conn.executemany("DELETE FROM files WHERE id = ?", ((fid,) for fid in file_ids))

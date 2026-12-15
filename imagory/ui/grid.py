@@ -3,8 +3,8 @@
 ``PhotoGrid`` (``photo_grid.py``) knows nothing about the database. This module gives it:
 
 - ``PhotoDataSource``, a ``GridDataSource`` over grid rows. The first screen is queried
-  directly, the rest on a background read-only connection (``grid_query.py``), so the
-  first screen shows within a second at 100,000 photos (PRD §10). Photos a running scan
+  directly for a plain library, the rest on a background read-only connection
+  (``grid_query.py``). Large filtered views run entirely on that connection. Photos a scan
   commits are inserted in grid order. Rows and day counts come from injected callables,
   so a filtered or album view can reuse it.
 - ``PhotoThumbnails``, a thumbnail provider with a size-limited memory cache that loads
@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import sqlite3
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from functools import cmp_to_key
 from pathlib import Path
+from typing import overload
 
 from PySide6.QtCore import QObject, QSize, Signal
 from PySide6.QtGui import QImage, QImageReader, QPixmap
@@ -27,7 +29,8 @@ from imagory.db import GridPhoto, Source
 from imagory.media import VIDEO_FORMAT
 from imagory.ui.grid_layout import DayKey, day_key
 from imagory.ui.grid_query import GridQuery
-from imagory.ui.photo_grid import ICON_SIZE, PooledThumbnailProvider
+from imagory.ui.photo_grid import CACHE_ITEMS, ICON_SIZE
+from imagory.ui.poster_thumbnails import PosterThumbnails
 from imagory.ui.video_posters import VideoPoster, VideoPosters
 
 # Rows loaded synchronously: more than a 4K screen of thumbnails holds.
@@ -35,6 +38,15 @@ FIRST_PAGE = 500
 
 RowsQuery = Callable[[sqlite3.Connection, int | None, int], list[GridPhoto]]
 CountsQuery = Callable[[sqlite3.Connection], list[tuple[str | None, int]]]
+
+
+@dataclass
+class _LoadedView:
+    photos: list[GridPhoto]
+    ids: set[int]
+    day_counts: dict[str | None, int]
+    video_count: int
+    summary: dict[db.PhotoFilter, db.MediaCounts]
 
 
 def all_rows(conn: sqlite3.Connection, limit: int | None, offset: int) -> list[GridPhoto]:
@@ -144,6 +156,30 @@ def aspect(photo: GridPhoto) -> float | None:
     return photo.width / photo.height if photo.width and photo.height else None
 
 
+class _PhotoAspects(Sequence[float | None]):
+    """Compute aspect ratios only for the range of photos the layout needs."""
+
+    def __init__(self, photos: list[GridPhoto]) -> None:
+        self._photos = photos
+
+    def __len__(self) -> int:
+        return len(self._photos)
+
+    def __iter__(self) -> Iterator[float | None]:
+        return map(aspect, self._photos)
+
+    @overload
+    def __getitem__(self, key: int) -> float | None: ...
+
+    @overload
+    def __getitem__(self, key: slice) -> list[float | None]: ...
+
+    def __getitem__(self, key: int | slice) -> float | None | list[float | None]:
+        if isinstance(key, slice):
+            return [aspect(photo) for photo in self._photos[key]]
+        return aspect(self._photos[key])
+
+
 class PhotoDataSource(QObject):
     """Grid rows from the database, for ``PhotoGrid``.
 
@@ -188,28 +224,50 @@ class PhotoDataSource(QObject):
         self._pending: dict[int, GridPhoto] = {}  # scan rows past the loaded rows
         self._recount = False
         self._complete = True
+        self.loading = False  # waiting for even the first rows of a filtered view
+        self.load_failed = False
+        self.summary: dict[db.PhotoFilter, db.MediaCounts] = {}
+        self._video_count = 0
         self._token = 0
         self._query = GridQuery(db_file, self)
-        self._query.loaded.connect(self._on_rest)
+        self._query.loaded.connect(self._on_query_loaded)
 
     # Loading -----------------------------------------------------------------------
 
     def load(self) -> None:
         """(Re)read from the database: the first page now, the rest in the background."""
-        self._token += 1
+        self.clear()
         page = self.first_page if self.first_page is not None else FIRST_PAGE
-        with db.transaction(self._conn):  # one snapshot for the rows and the counts
+        with db.read_snapshot(self._conn):
             first = self.rows_query(self._conn, page, 0)
             complete = len(first) < page
             counts = None if complete else self.counts_query(self._conn)
         self._replace(first)
-        self._pending.clear()
-        self._recount = False
         self._complete = complete
         self._counts = day_counts_of(first) if counts is None else dict(counts)
         if not complete:
             offset, token, query = len(first), self._token, self.rows_query
             self._query.start(lambda conn: query(conn, None, offset), token)
+
+    def load_in_background(self, summary_views: Iterable[db.PhotoFilter]) -> None:
+        """Load the rows and filter totals together on the background connection."""
+        self.clear()
+        self._complete = False
+        self.loading = True
+        rows_query = self.rows_query
+        views = tuple(summary_views)
+
+        def fetch(conn: sqlite3.Connection) -> _LoadedView:
+            photos = rows_query(conn, None, 0)
+            return _LoadedView(
+                photos,
+                {p.grid_key for p in photos},
+                day_counts_of(photos),
+                sum(p.format == VIDEO_FORMAT for p in photos),
+                {view: db.grid_media_counts(conn, view) for view in views},
+            )
+
+        self._query.start(fetch, self._token)
 
     def clear(self) -> None:
         """Show nothing, e.g. while a source is removed."""
@@ -219,6 +277,10 @@ class PhotoDataSource(QObject):
         self._pending.clear()
         self._counts = {}
         self._complete = True
+        self._recount = False
+        self.loading = False
+        self.load_failed = False
+        self.summary = {}
 
     @property
     def complete(self) -> bool:
@@ -226,6 +288,7 @@ class PhotoDataSource(QObject):
 
     def wait(self) -> None:
         """Block until a background query has finished (shutdown)."""
+        self._query.cancel()
         self._query.wait()
 
     def _replace(self, photos: list[GridPhoto]) -> None:
@@ -233,6 +296,25 @@ class PhotoDataSource(QObject):
         self.photos = photos
         self._ids = {p.grid_key for p in photos}
         self._index = None
+        self._video_count = sum(p.format == VIDEO_FORMAT for p in photos)
+
+    def _on_query_loaded(self, token: int, result: list[GridPhoto] | _LoadedView | None) -> None:
+        if token != self._token:
+            return
+        if self.loading:
+            self.loading = False
+            self.load_failed = result is None
+            if isinstance(result, _LoadedView):
+                self.photos = result.photos
+                self._ids = result.ids
+                self._index = None
+                self._counts = result.day_counts
+                self._video_count = result.video_count
+                self.summary = result.summary
+            self._recount = bool(self._pending)
+            self._on_rest(token, [])
+        else:
+            self._on_rest(token, result if isinstance(result, list) else [])
 
     def _on_rest(self, token: int, rest: list) -> None:
         if token != self._token:
@@ -243,9 +325,12 @@ class PhotoDataSource(QObject):
         start = len(self.photos)
         self.photos.extend(rest)  # in place: the viewer may hold this list
         self._ids.update(p.grid_key for p in rest)
+        self._video_count += sum(p.format == VIDEO_FORMAT for p in rest)
         if self._index is not None:
             self._index.update((p.grid_key, start + i) for i, p in enumerate(rest))
-        pending = [p for p in self._pending.values() if p.grid_key not in self._ids]
+        pending = sorted(
+            (p for p in self._pending.values() if p.grid_key not in self._ids), key=_grid_order
+        )
         self._pending.clear()
         self._complete = True
         positions = self._insert_sorted(pending, count=False)
@@ -272,6 +357,9 @@ class PhotoDataSource(QObject):
         ]
         if not new:
             return []
+        if self.loading:
+            self._pending.update((p.grid_key, p) for p in new)
+            return []
         new.sort(key=_grid_order)
         if not self._complete:
             self._recount = True
@@ -294,6 +382,7 @@ class PhotoDataSource(QObject):
             row = insertion_index(self.photos, p, lo)
             self.photos.insert(row, p)  # in place: the viewer holds this list
             self._ids.add(p.grid_key)
+            self._video_count += p.format == VIDEO_FORMAT
             positions.append(row)
             lo = row + 1
             if count:
@@ -312,11 +401,16 @@ class PhotoDataSource(QObject):
             counts.append((None, self._counts[None]))
         return counts
 
-    def aspects(self) -> list[float | None]:
-        return [aspect(p) for p in self.photos]
+    def aspects(self) -> Sequence[float | None]:
+        return _PhotoAspects(self.photos)
 
     def count(self) -> int:
         return sum(self._counts.values())
+
+    def media_counts(self) -> db.MediaCounts | None:
+        if not self.complete:
+            return None
+        return db.MediaCounts(len(self.photos), self._video_count)
 
     def item(self, index: int) -> GridPhoto | None:
         return self.photos[index] if 0 <= index < len(self.photos) else None
@@ -368,7 +462,7 @@ def load_thumbnail(path: Path, height: int) -> QImage:
     return image.convertToFormat(QImage.Format.Format_RGB32)
 
 
-class PhotoThumbnails(PooledThumbnailProvider):
+class PhotoThumbnails(PosterThumbnails):
     """Thumbnails of ``GridPhoto`` items, cached in memory by grid key, decoded at
     ``icon_size`` (or the grid's row height) high.
 
@@ -389,20 +483,17 @@ class PhotoThumbnails(PooledThumbnailProvider):
     ) -> None:
         self.thumbs_root = thumbs_root
         self.pixel_size = round(icon_size * device_pixel_ratio)
-        extra = {} if cache_items is None else {"cache_items": cache_items}
         super().__init__(
             self._load_item,
             _grid_key,
+            lambda path: load_thumbnail(path, self.pixel_size),
             device_pixel_ratio=device_pixel_ratio,
+            cache_items=CACHE_ITEMS if cache_items is None else cache_items,
             cache_bytes=96 * 1024 * 1024,
+            posters=posters,
             parent=parent,
-            **extra,
         )
         self._sources = sources
-        self.posters = posters if posters is not None else VideoPosters(self)
-        self.posters.ready.connect(self._poster_ready)
-        self._visible_videos: dict[int, int] = {}
-        self._waiting_for_poster: dict[Path, set[int]] = {}
 
     def set_height(self, height: int) -> None:
         pixel_size = round(height * self.device_pixel_ratio)
@@ -417,9 +508,7 @@ class PhotoThumbnails(PooledThumbnailProvider):
         if source is None:
             return None  # its source is being removed
         if item.format == VIDEO_FORMAT:
-            self._visible_videos[item.grid_key] = index
-            if item.grid_key in self._failed:
-                return None
+            return self.video_thumbnail(index, (item, source))
         return super().thumbnail(index, (item, source))
 
     def is_video(self, item: object) -> bool:
@@ -429,51 +518,9 @@ class PhotoThumbnails(PooledThumbnailProvider):
         photo, source = item  # type: ignore[misc]
         if photo.format == VIDEO_FORMAT:
             original = Path(source.root_path).joinpath(*photo.relative_path.split("/"))
-            poster = VideoPoster.for_file(original, self.thumbs_root, photo.content_hash)
-            if poster.destination.is_file():
-                image = load_thumbnail(poster.destination, self.pixel_size)
-                if not image.isNull():
-                    return image
-            return poster
+            return self.load_video(original, self.thumbs_root, photo.content_hash)
         path = thumbnail_file(self.thumbs_root, source, photo)
         return load_thumbnail(path, self.pixel_size) if path else QImage()
-
-    def _on_loaded(
-        self, generation: int, index: int, key: int, result: QImage | VideoPoster
-    ) -> None:
-        if not isinstance(result, VideoPoster):
-            super()._on_loaded(generation, self._visible_videos.get(key, index), key, result)
-            return
-        if generation != self._generation:
-            return
-        if key not in self._visible_videos:
-            self._pending.discard(key)
-            return
-        self._waiting_for_poster.setdefault(result.destination, set()).add(key)
-        self.posters.request(result, self)
-
-    def _poster_ready(self, path: Path, success: bool) -> None:
-        for key in self._waiting_for_poster.pop(path, ()):
-            if (index := self._visible_videos.get(key)) is not None:
-                if success:
-                    self._queue_load(
-                        index, key, path, lambda path: load_thumbnail(path, self.pixel_size)
-                    )
-                else:
-                    super()._on_loaded(self._generation, index, key, QImage())
-
-    def _discard_video_requests(self) -> None:
-        self._visible_videos.clear()
-        self._waiting_for_poster.clear()
-        self.posters.discard(self)
-
-    def cancel_pending(self) -> None:
-        super().cancel_pending()
-        self._discard_video_requests()
-
-    def reset(self) -> None:
-        super().reset()
-        self._discard_video_requests()
 
 
 def _grid_key(item: object) -> int:

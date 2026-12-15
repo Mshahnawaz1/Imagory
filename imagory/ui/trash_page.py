@@ -4,28 +4,63 @@ from __future__ import annotations
 
 import logging
 import os
-from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import QFileSystemWatcher, Signal
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QHideEvent, QImage, QPixmap
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
+from imagory import paths
+from imagory.media import VIDEO_EXTENSIONS
 from imagory.thumbs import THUMB_SIZE
-from imagory.trash import restorable_names
+from imagory.trash import preview_content_hash, restorable_names
 from imagory.ui.grid_layout import DayKey
 from imagory.ui.images import load_qimage
 from imagory.ui.info_panel import open_folder
-from imagory.ui.photo_grid import PADDING, PhotoGrid, PooledThumbnailProvider
+from imagory.ui.photo_grid import PADDING, PhotoGrid
+from imagory.ui.poster_thumbnails import PosterThumbnails
+from imagory.ui.video_posters import VideoPoster
 
 log = logging.getLogger(__name__)
 
 
-def _load_preview(name: str, *, folder: Path, size: tuple[int, int]) -> QImage:
-    path = folder / name
-    if folder.is_symlink() or folder.is_junction() or path.is_symlink() or not path.is_file():
-        return QImage()
-    return load_qimage(path, size, shrink_to_fit=True)
+class _TrashThumbnails(PosterThumbnails):
+    def __init__(self, folder: Path, parent: QWidget) -> None:
+        self.folder = folder
+        self.thumbs_root = paths.thumbs_dir(folder.parent)
+        ratio = parent.devicePixelRatioF()
+        self.size = (round(THUMB_SIZE * ratio),) * 2
+        super().__init__(
+            self._load_preview,
+            key=lambda name: name,
+            load_poster=self._load_image,
+            device_pixel_ratio=ratio,
+            cache_items=256,
+            parent=parent,
+        )
+
+    def thumbnail(self, index: int, item: object) -> QPixmap | None:
+        if isinstance(item, str) and Path(item).suffix.lower() in VIDEO_EXTENSIONS:
+            return self.video_thumbnail(index, item)
+        return super().thumbnail(index, item)
+
+    def _load_image(self, path: Path) -> QImage:
+        return load_qimage(path, self.size, shrink_to_fit=True)
+
+    def _load_preview(self, name: object) -> QImage | VideoPoster:
+        if not isinstance(name, str):
+            return QImage()
+        path = self.folder / name
+        if (
+            self.folder.is_symlink()
+            or self.folder.is_junction()
+            or path.is_symlink()
+            or not path.is_file()
+        ):
+            return QImage()
+        if path.suffix.lower() in VIDEO_EXTENSIONS:
+            return self.load_video(path, self.thumbs_root, preview_content_hash(path))
+        return self._load_image(path)
 
 
 class _TrashFiles:
@@ -54,15 +89,7 @@ class TrashPage(QWidget):
         self._source = _TrashFiles()
         self.files = PhotoGrid(self, square=True, select_on_click=True)
         self.files.setAccessibleName("Trash files")
-        ratio = self.devicePixelRatioF()
-        size = (round(THUMB_SIZE * ratio),) * 2
-        self.previews = PooledThumbnailProvider(
-            partial(_load_preview, folder=folder, size=size),
-            key=lambda name: name,
-            device_pixel_ratio=ratio,
-            cache_items=256,
-            parent=self,
-        )
+        self.previews = _TrashThumbnails(folder, self)
         self.files.set_provider(self.previews)
         self.files.set_data_source(self._source)
         self.files.set_empty_text("Trash is empty")
@@ -150,10 +177,16 @@ class TrashPage(QWidget):
         self._restore_allowed = allowed
         self._update_restore_button()
 
-    def pause_previews(self, paused: bool) -> None:
+    def pause_previews(self, paused: bool) -> bool:
         if paused:
             self.previews.cancel_pending()
+        released = self.previews.posters.set_paused(paused)
         self.files.set_provider(None if paused else self.previews)
+        return released
+
+    def hideEvent(self, event: QHideEvent) -> None:
+        self.previews.cancel_pending()
+        super().hideEvent(event)
 
     def _update_restore_button(self) -> None:
         names = self._selected_names()

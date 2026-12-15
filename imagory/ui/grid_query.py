@@ -1,4 +1,4 @@
-"""Loads the rest of the grid in the background once the first screen is showing."""
+"""Read grid rows and counts without holding up the event loop."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import logging
 import sqlite3
 from collections.abc import Callable
 from pathlib import Path
+from threading import Event
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 
@@ -16,10 +17,10 @@ log = logging.getLogger(__name__)
 
 
 class _QuerySignals(QObject):
-    loaded = Signal(int, list)  # token, list[GridPhoto]
+    loaded = Signal(int, object)  # token, result (None on failure)
 
 
-Fetch = Callable[[sqlite3.Connection], list]
+Fetch = Callable[[sqlite3.Connection], object]
 
 
 class _QueryTask(QRunnable):
@@ -31,20 +32,25 @@ class _QueryTask(QRunnable):
         self.db_file = db_file
         self.fetch = fetch
         self.token = token
+        self.cancelled = Event()
 
     def run(self) -> None:
         try:
-            conn = db.connect(self.db_file)
-            try:
-                photos = self.fetch(conn)
-            finally:
-                conn.close()
+            uri = db.sqlite_file_uri(self.db_file.absolute(), "mode=ro")
+            with contextlib.closing(sqlite3.connect(uri, uri=True)) as conn:
+                conn.row_factory = sqlite3.Row
+                conn.set_progress_handler(self.cancelled.is_set, 1000)
+                with db.read_snapshot(conn):
+                    result = self.fetch(conn)
         except Exception:
+            if self.cancelled.is_set():
+                return
             log.exception("Could not load the photo grid")
-            photos = []
+            result = None
         # The query object may have been destroyed while this task ran (shutdown).
-        with contextlib.suppress(RuntimeError):
-            self.signals.loaded.emit(self.token, photos)
+        if not self.cancelled.is_set():
+            with contextlib.suppress(RuntimeError):
+                self.signals.loaded.emit(self.token, result)
 
 
 class GridQuery(QObject):
@@ -55,7 +61,7 @@ class GridQuery(QObject):
     see docs/archive/issues.md).
     """
 
-    loaded = Signal(int, list)  # token, list[GridPhoto]
+    loaded = Signal(int, object)  # token, result (None on failure)
 
     def __init__(self, db_file: Path, parent=None) -> None:
         super().__init__(parent)
@@ -64,17 +70,22 @@ class GridQuery(QObject):
         self._pool.setMaxThreadCount(1)
         self._signals = _QuerySignals()
         self._signals.loaded.connect(self.loaded)
+        self._cancelled: Event | None = None
 
     def start(self, fetch: Fetch, token: int) -> None:
         """Run ``fetch(conn)`` on the pool thread; ``loaded`` reports its rows with ``token``.
 
         ``fetch`` gets a fresh connection of its own and must only read.
         """
-        self._pool.clear()  # a queued query for an older reload is no longer needed
-        self._pool.start(_QueryTask(self._signals, self._db_file, fetch, token))
+        self.cancel()
+        task = _QueryTask(self._signals, self._db_file, fetch, token)
+        self._cancelled = task.cancelled
+        self._pool.start(task)
 
     def cancel(self) -> None:
-        """Drop a query that has not started yet."""
+        """Drop queued work and interrupt SQLite reads for a superseded view."""
+        if self._cancelled is not None:
+            self._cancelled.set()
         self._pool.clear()
 
     def wait(self) -> None:

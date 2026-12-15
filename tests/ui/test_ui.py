@@ -21,6 +21,7 @@ from imagory.ui.main_window import window as main_window  # noqa: E402
 from imagory.ui.sources_page import TYPE_NAMES, scanned_text  # noqa: E402
 from tests.destructive import answer_destructive  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
+from tests.video import make_video  # noqa: E402
 
 
 @pytest.fixture
@@ -121,17 +122,17 @@ def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypat
     assert not page.open_button.isEnabled() and not folder.exists()
 
     folder.mkdir()
-    clip = folder / ".trash-video.mp4"
-    clip.touch()
+    clip = make_video(folder / ".trash-video.avi")
     old_photo = make_image(folder / ".trash-Photo.jpg", (400, 180), orientation=6)
     (folder / "subfolder").mkdir()
     row.click()
     assert window.header.count.text() == "2 files"
     assert [page.item(i) for i in range(page.files.count())] == [
         ".trash-Photo.jpg",
-        ".trash-video.mp4",
+        ".trash-video.avi",
     ]
     qtbot.waitUntil(lambda: page.previews.cached(old_photo.name) is not None)
+    qtbot.waitUntil(lambda: page.previews.cached(clip.name) is not None, timeout=15_000)
     preview = page.previews.cached(old_photo.name)
     assert preview.height() > preview.width()
     first, second = (page.files.visual_rect(i) for i in range(2))
@@ -162,6 +163,43 @@ def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypat
 
     window.sidebar.rows["photos"].click()
     assert window.pages.currentIndex() == mw.PAGE_EMPTY and not page.open_button.isVisible()
+    window.close()
+    conn.close()
+
+
+def test_trashing_video_closes_playback_only_for_the_file_being_moved(
+    qtbot, tmp_path, no_dialogs, monkeypatch
+):
+    original = make_video(tmp_path / "camera" / "clip.avi")
+    backup = tmp_path / "backup" / "copy.avi"
+    backup.parent.mkdir()
+    copy2(original, backup)
+    window, conn = open_window(qtbot)
+    for folder in (original.parent, backup.parent):
+        window.source_actions.add_source(folder)
+        wait_scan(qtbot, window)
+
+    window.filter_bar.set_filter(db.PhotoFilter(has_duplicates=True))
+    qtbot.waitUntil(lambda: window.grid_source.complete)
+    positions = {row.relative_path: index for index, row in enumerate(window.photos)}
+    window.open_viewer(positions[original.name])
+    qtbot.keyClick(window.viewer, Qt.Key.Key_Space)
+    assert window.viewer.playback_path == original
+
+    answer_destructive(monkeypatch, main_window)
+    window.grid.select_indexes([positions[backup.name]])
+    window.trash_action.trigger()
+    qtbot.waitUntil(lambda: not window.trashing)
+    assert not backup.exists() and original.exists()
+    assert window.viewer.playback_path == original
+
+    window.filter_bar.clear()
+    qtbot.waitUntil(lambda: window.grid_source.complete)
+    window.grid.toggle(0)
+    window.trash_action.trigger()
+    assert window.viewer.playback_path is None
+    qtbot.waitUntil(lambda: not window.trashing)
+    assert not original.exists()
     window.close()
     conn.close()
 

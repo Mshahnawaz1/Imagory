@@ -856,6 +856,10 @@ class PhotoViewer(QWidget):
             self._playback = VideoPlaybackWindow(self.parentWidget())
         self._playback.play(path)
 
+    @property
+    def playback_path(self) -> Path | None:
+        return self._playback.path if self._playback is not None else None
+
     def close_playback(self) -> None:
         if self._playback is not None:
             self._playback.close()

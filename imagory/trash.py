@@ -6,17 +6,19 @@ import errno
 import json
 import logging
 import os
+import re
 import shutil
 import sqlite3
 import stat
 from collections.abc import Callable, Collection, Iterable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from itertools import count
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from imagory import db, paths
 from imagory.cleanup.hashing import hash_file
+from imagory.media import VIDEO_EXTENSIONS
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +38,7 @@ class TrashOrigin:
     relative_path: str
     size: int
     content_hash: str | None
+    preview_stamp: list[int] | None = None
 
 
 def _origins_dir(folder: Path) -> Path:
@@ -55,6 +58,29 @@ def restorable_names(folder: Path) -> set[str]:
     except OSError as exc:
         log.warning("Could not list trash records in %s: %s", folder, exc)
         return set()
+
+
+def preview_content_hash(path: Path) -> str | None:
+    """Reuse the indexed hash only while the trashed file still has its recorded identity."""
+    try:
+        origin = _read_origin(_origins_dir(path.parent) / path.name)
+        info = path.lstat()
+    except (OSError, ValueError, TypeError):
+        return None
+    digest = origin.content_hash
+    if (
+        origin.preview_stamp is not None
+        and stat.S_ISREG(info.st_mode)
+        and origin.preview_stamp == _preview_stamp(info)
+        and isinstance(digest, str)
+        and re.fullmatch(r"[0-9a-f]{32}", digest)
+    ):
+        return digest
+    return None
+
+
+def _preview_stamp(info: os.stat_result) -> list[int]:
+    return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
 
 
 def move_to_trash(
@@ -179,6 +205,7 @@ def _trash_file(file: db.TrashFile, folder: Path) -> bool:
                 raise
             _copy_file(source, target, original, os.replace)
         else:
+            _remember_preview_stamp(origin, target, original)
             return True
     except OSError:
         target.unlink(missing_ok=True)
@@ -196,13 +223,40 @@ def _trash_file(file: db.TrashFile, folder: Path) -> bool:
     return True
 
 
+def _remember_preview_stamp(origin: TrashOrigin, target: Path, original: os.stat_result) -> None:
+    if not origin.content_hash or target.suffix.lower() not in VIDEO_EXTENSIONS:
+        return
+    # A rename can change ctime. Record the final time after checking we moved the same file.
+    try:
+        info = target.lstat()
+        if (
+            info.st_ino
+            and os.path.samestat(original, info)
+            and (info.st_size, info.st_mtime_ns) == (original.st_size, original.st_mtime_ns)
+        ):
+            record = _origins_dir(target.parent) / target.name
+            _write_origin(record, replace(origin, preview_stamp=_preview_stamp(info)))
+    except OSError:
+        # The original restore record is already durable. This extra field only saves reads.
+        log.debug("Could not save the video preview identity for %s", target, exc_info=True)
+
+
+def _read_origin(record: Path) -> TrashOrigin:
+    if record.is_symlink():
+        raise ValueError("The trash record is a link.")
+    return TrashOrigin(**json.loads(record.read_text(encoding="utf-8")))
+
+
 def _write_origin(record: Path, origin: TrashOrigin) -> None:
     record.parent.mkdir(exist_ok=True)
+    data = asdict(origin)
+    if origin.preview_stamp is None:
+        del data["preview_stamp"]
     # A unique temporary name also avoids collisions with another valid trash filename.
     with NamedTemporaryFile(
         mode="w", encoding="utf-8", dir=record.parent, delete_on_close=False
     ) as pending:
-        json.dump(asdict(origin), pending)
+        json.dump(data, pending)
         pending.flush()
         os.fsync(pending.fileno())
         pending.close()
@@ -261,9 +315,7 @@ def _restore_one(
         raise OSError("Invalid trash filename.")
     record = origins / name
     try:
-        if record.is_symlink():
-            raise ValueError("The trash record is a link.")
-        origin = TrashOrigin(**json.loads(record.read_text(encoding="utf-8")))
+        origin = _read_origin(record)
         if (
             not isinstance(origin.root_path, str)
             or not isinstance(origin.relative_path, str)

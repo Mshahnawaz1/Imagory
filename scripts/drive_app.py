@@ -242,7 +242,7 @@ def people_page_scenario(window, takeout: Path) -> Iterator[int]:
     shot("03-person")
     window.header.breadcrumb.click()
     yield 300
-    check(window.pages.currentIndex() == 3, "‹ People goes back to the page")
+    check(window.pages.currentWidget() is page, "‹ People goes back to the page")
 
 
 def faces_scenario(window, takeout: Path) -> Iterator[int]:

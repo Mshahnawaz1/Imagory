@@ -73,7 +73,7 @@ from imagory.db.cleanup import (
     set_run_status,
     upsert_extra_files,
 )
-from imagory.db.connection import connect, transaction, utc_now
+from imagory.db.connection import connect, read_snapshot, transaction, utc_now
 from imagory.db.face_groups import (
     REFERENCE_FACES,
     FaceCrop,
@@ -125,6 +125,7 @@ from imagory.db.files import (
     TrashFile,
     apply_recomputed_dates,
     date_inputs,
+    file_and_photo_ids_at_path,
     files_for_trash,
     fill_photo_camera,
     fill_photo_location,
@@ -145,12 +146,15 @@ from imagory.db.files import (
 )
 from imagory.db.grid import (
     GridPhoto,
+    MediaCounts,
     PhotoFilter,
     day_counts,
     filtered_day_counts,
     filtered_grid_photos,
     filtered_month_counts,
     folder_paths,
+    grid_exceeds,
+    grid_media_counts,
     grid_photos,
     grid_photos_for_files,
     month_counts,
@@ -209,6 +213,7 @@ from imagory.db.sources import (
 
 __all__ = [
     "connect",
+    "read_snapshot",
     "transaction",
     "utc_now",
     "BASELINE_VERSION",
@@ -244,6 +249,7 @@ __all__ = [
     "touch_seen",
     "FileRecord",
     "TrashFile",
+    "file_and_photo_ids_at_path",
     "files_for_trash",
     "forget_trashed_files",
     "find_moved_file",
@@ -262,6 +268,9 @@ __all__ = [
     "finish_scan_run",
     "scan_runs",
     "GridPhoto",
+    "MediaCounts",
+    "grid_exceeds",
+    "grid_media_counts",
     "grid_photos",
     "day_counts",
     "month_counts",

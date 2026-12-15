@@ -6,7 +6,7 @@ import shutil
 
 import pytest
 
-from imagory import db, paths, trash
+from imagory import db, paths, thumbs, trash
 from imagory.scanner import Scanner
 from tests.imaging import make_image
 
@@ -100,12 +100,23 @@ def test_trash_uses_indexed_media_without_assuming_an_image_format(library, tmp_
     video = tmp_path / "clip.mp4"
     video.write_bytes(b"indexed media")
     info = video.stat()
+    digest = thumbs.hash_file(video)
     conn = db.open_database(paths.db_path(root))
     source = db.create_source(conn, str(tmp_path), "Media")
     db.insert_file(
         conn,
         source.id,
-        db.FileRecord(video.name, info.st_size, info.st_mtime_ns, 1, 1, "VIDEO", "", "unknown"),
+        db.FileRecord(
+            video.name,
+            info.st_size,
+            info.st_mtime_ns,
+            1,
+            1,
+            "VIDEO",
+            "",
+            "unknown",
+            content_hash=digest,
+        ),
         db.utc_now(),
     )
     [item] = db.grid_photos(conn)
@@ -114,7 +125,15 @@ def test_trash_uses_indexed_media_without_assuming_an_image_format(library, tmp_
 
     assert result.moved == 1 and not result.errors
     assert not video.exists() and not db.grid_photos(conn)
-    assert (paths.trash_dir(root) / ".trash-clip.mp4").read_bytes() == b"indexed media"
+    trashed = paths.trash_dir(root) / ".trash-clip.mp4"
+    assert trashed.read_bytes() == b"indexed media"
+    assert trash.preview_content_hash(trashed) == digest
+
+    replacement = tmp_path / "replacement.mp4"
+    replacement.write_bytes(b"changed media")  # same length as the indexed clip
+    os.utime(replacement, ns=(info.st_atime_ns, info.st_mtime_ns))
+    os.replace(replacement, trashed)
+    assert trash.preview_content_hash(trashed) is None
     conn.close()
 
 

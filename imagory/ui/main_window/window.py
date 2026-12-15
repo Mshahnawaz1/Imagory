@@ -68,6 +68,7 @@ PAGE_EMPTY, PAGE_GRID, PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS, PA
 # Pages that stay up while the grid reloads under them; opening photos leaves them for the grid.
 OTHER_PAGES = (PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS, PAGE_TRASH)
 NARROW_WIDTH = 1100  # below this window width the sidebar becomes the icon strip
+BACKGROUND_FILTER_SIZE = 2000  # small libraries can show the first filtered rows immediately
 
 
 class MainWindow(QMainWindow):
@@ -95,6 +96,7 @@ class MainWindow(QMainWindow):
         self.albums = AlbumsController(self)
         self.trash_thread: TrashThread | None = None
         self._anchor_id: int | None = None  # photo to keep in view across a grid reload
+        self._pending_grid_scroll: int | None = None
         self.closing = False
         self.album: db.Album | None = None  # the album being shown, if any
 
@@ -218,7 +220,7 @@ class MainWindow(QMainWindow):
         self.grid.set_top_widget(self.face_groups.strip)
         self.people.attach()
 
-        self._counts: dict[db.PhotoFilter, int] = {}  # photos per view, until the next reload
+        self._counts: dict[db.PhotoFilter, db.MediaCounts] = {}  # until the next reload
         self._narrow = False  # the window is narrower than NARROW_WIDTH
         self._build_actions()
         self.albums.attach(self.people_thumbnails, self.header, self.photos_menu.actions())
@@ -380,11 +382,13 @@ class MainWindow(QMainWindow):
     def reload_grid(self, keep_position: bool = True) -> None:
         """Show the library straight from the database. Never starts a scan.
 
-        The first screen is queried directly; the rest loads on a background thread.
+        The plain grid can show its first page while the rest loads. Large filtered
+        views load their first page and totals on a background thread.
         The photo at the top left of the grid stays in view.
         """
         self._anchor_id = self._current_anchor() if keep_position else None
         scroll_y = self.grid.scroll_y() if keep_position else 0
+        self._pending_grid_scroll = None
         self._counts.clear()
         if not self.sources:
             self.viewer.close()
@@ -400,7 +404,15 @@ class MainWindow(QMainWindow):
             self._update_bars()  # also the counts
             self.update_actions()
             return
-        self.grid_source.load()
+        view = self.current_filter()
+        if (not keep_position or not view.is_empty) and db.grid_exceeds(
+            self.conn, BACKGROUND_FILTER_SIZE
+        ):
+            scopes = {db.PhotoFilter(), self._count_scope(view)} - {view}
+            self.grid_source.load_in_background(scopes)
+            self._pending_grid_scroll = scroll_y
+        else:
+            self.grid_source.load()
         self.grid.set_data_source(self.grid_source)
         self._restore_viewer()
         if not self._restore_anchor():
@@ -483,11 +495,16 @@ class MainWindow(QMainWindow):
     def _on_rest_of_grid(self, positions: list[int]) -> None:
         if self.closing:
             return
+        self._counts.update(self.grid_source.summary)
         self._rebind_viewer(positions)
         self.grid.items_inserted(positions)  # the counts may have changed too
         self._restore_viewer()
-        self._restore_anchor()
+        restored = self._anchor_id is not None and self._restore_anchor()
+        if not restored and self._pending_grid_scroll is not None:
+            self.grid.verticalScrollBar().setValue(self._pending_grid_scroll)
+        self._pending_grid_scroll = None
         self._anchor_id = None  # the whole grid is loaded: a photo not found is gone
+        self.update_empty_text()
         self.show_photo_count()
         self._update_album_actions()
 
@@ -538,6 +555,8 @@ class MainWindow(QMainWindow):
         if self.closing:
             return
         positions = self.grid_source.insert(photos)
+        if self.grid_source.loading:
+            return
         self.grid.items_inserted(positions)
         if positions:
             self._rebind_viewer(positions)
@@ -550,7 +569,11 @@ class MainWindow(QMainWindow):
         no_results = (
             "No videos match these filters" if filters.videos_only else empty_state.NO_RESULTS
         )
-        if self.scanning:
+        if self.grid_source.loading:
+            text = "Loading results…"
+        elif self.grid_source.load_failed:
+            text = "Could not load the results. Try changing or clearing the filters."
+        elif self.scanning:
             text = "Looking for photos…"
         elif filtered:
             text = no_results
@@ -560,7 +583,13 @@ class MainWindow(QMainWindow):
             text = "No photos to show. Add photos to your folders, then use Rescan all."
         self.grid.set_empty_text(text)
         self.no_results.title.setText(no_results)
-        self.no_results.setVisible(filtered and not self.scanning and not self.grid.count())
+        self.no_results.setVisible(
+            filtered
+            and self.grid_source.complete
+            and not self.grid_source.load_failed
+            and not self.scanning
+            and not self.grid.count()
+        )
 
     def show_photo_count(self) -> None:
         """The header's count (or "n selected" while photos are selected) and the sidebar's
@@ -574,41 +603,45 @@ class MainWindow(QMainWindow):
         if not self.sources:
             self.sidebar.set_photo_count(None)
             return
-        self.sidebar.set_photo_count(self._count_of(db.PhotoFilter()))
+        if self.grid_source.loading or self.grid_source.load_failed:
+            if in_grid:
+                self.header.set_count("")
+            return
+        f = self.current_filter()
+        total = self.grid_source.count()
+        library_total = total if f.is_empty else self._count_of(db.PhotoFilter()).total
+        self.sidebar.set_photo_count(library_total)
         if page != PAGE_GRID:
             return
-        total = self.grid_source.count()
-        f = self.current_filter()
+        scope = self._count_scope(f)
+        counts = self.grid_source.media_counts() if f == scope else self._count_of(scope)
         if f.has_duplicates:
             singular, plural = "copy", "copies"
-        elif f.videos_only:
+        elif f.videos_only or (counts is not None and counts.total == counts.videos > 0):
             singular, plural = "video", "videos"
+        elif counts is None or counts.videos:
+            singular, plural = "item", "items"
         else:
             singular, plural = "photo", "photos"
         text = f"{total:,} {singular if total == 1 else plural}"
-        one_person = f.person_ids if len(f.person_ids) == 1 else frozenset()  # their page
-        scope = db.PhotoFilter(
+        if f != scope and counts is not None:  # filtered within the page: "6 of 10 photos"
+            text = f"{total:,} of {counts.total:,} {plural}"
+        self.header.set_count(text)
+
+    @staticmethod
+    def _count_scope(f: db.PhotoFilter) -> db.PhotoFilter:
+        """The view against which the header compares the filtered results."""
+        return db.PhotoFilter(
             album_id=f.album_id,
-            person_ids=one_person,
+            person_ids=f.person_ids if len(f.person_ids) == 1 else frozenset(),
             has_duplicates=f.has_duplicates,
             missing=f.has_duplicates and f.missing,
             videos_only=f.videos_only,
         )
-        if f != scope:  # filtered within the page: "6 of 10 photos"
-            text = f"{total:,} of {self._count_of(scope):,} {plural}"
-        self.header.set_count(text)
 
-    def _count_of(self, view: db.PhotoFilter) -> int:
-        """How many photos ``view`` shows, counted once per grid reload."""
-        if view == self.current_filter():
-            self._counts[view] = self.grid_source.count()
+    def _count_of(self, view: db.PhotoFilter) -> db.MediaCounts:
         if view not in self._counts:
-            rows = (
-                db.month_counts(self.conn)
-                if view.is_empty
-                else db.filtered_month_counts(self.conn, view)
-            )
-            self._counts[view] = sum(n for _, n in rows)
+            self._counts[view] = db.grid_media_counts(self.conn, view)
         return self._counts[view]
 
     # --- albums -------------------------------------------------------------------------
@@ -857,16 +890,46 @@ class MainWindow(QMainWindow):
             or self.faces.running
         ):
             return
+        self.thumbnails.cancel_pending()
+        self.people_thumbnails.cancel_pending()
+        if not self.thumbnails.posters.set_paused(True):
+            self.thumbnails.posters.set_paused(False)
+            self.grid.viewport().update()
+            self.show_message("The video preview is still closing. Retry Move to trash shortly.")
+            return
+        self._close_playback_for_trash(set(ids), copy_ids)
         self.viewer.close()
         thread = TrashThread(self.library_root, ids, self, copy_ids=copy_ids or None)
         self._start_trash_task(thread, "Moving to trash", f"Moving {items} to trash…")
+
+    def _close_playback_for_trash(self, photo_ids: set[int], copy_ids: set[int]) -> None:
+        path = self.viewer.playback_path
+        if path is None:
+            return
+        for source in self.sources:
+            root = Path(source.root_path)
+            if not path.is_relative_to(root):
+                continue
+            ids = db.file_and_photo_ids_at_path(
+                self.conn, source.id, path.relative_to(root).as_posix()
+            )
+            if ids is not None:
+                file_id, photo_id = ids
+                if (copy_ids and file_id in copy_ids) or (not copy_ids and photo_id in photo_ids):
+                    self.viewer.close_playback()
+                    return
 
     def restore_trash_selection(self) -> None:
         names = self.trash_page.selected_for_restore()
         if self.busy or self.faces.running or not names:
             return
         # Open image handles can prevent Windows from moving a file.
-        self.trash_page.pause_previews(True)
+        if not self.trash_page.pause_previews(True):
+            self.trash_page.pause_previews(False)
+            self.show_message(
+                "The video preview is still closing. Retry Restore to source shortly."
+            )
+            return
         thread = TrashThread(
             self.library_root,
             parent=self,
@@ -902,6 +965,8 @@ class MainWindow(QMainWindow):
         self.sync_current_album()
         self.refresh_sidebar()
         self.reload_grid()
+        if not restoring:
+            self.thumbnails.posters.set_paused(False)
         self.update_actions()
         self.scan_state_changed.emit()
         files = f"{result.moved:,} {'file' if result.moved == 1 else 'files'}"
@@ -1009,6 +1074,7 @@ class MainWindow(QMainWindow):
         self.viewer.close()
         self.viewer.close_playback()
         self.thumbnails.posters.stop()
+        self.trash_page.pause_previews(True)
         self.cleanup.stop()
         self.scan.stop()
         self.faces.stop()

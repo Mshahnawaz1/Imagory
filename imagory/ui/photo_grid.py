@@ -405,7 +405,7 @@ class PhotoGrid(QAbstractScrollArea):
             prev = s
         selected += old[prev:]
         current, anchor = remap(self._current), remap(self._anchor)
-        self._build_layout()
+        self._build_layout(reuse_days=bool(positions))
         n = self.count()
         self._selected = selected[:n] + bytearray(max(0, n - len(selected)))
         if self._selection_mode and 1 not in self._selected:
@@ -490,11 +490,12 @@ class PhotoGrid(QAbstractScrollArea):
             aspects = aspects[:total]
         return JustifiedLayout(days, aspects, width, height, **sizes)
 
-    def _build_layout(self) -> None:
+    def _build_layout(self, *, reuse_days: bool = False) -> None:
         source = self._source
         days = list(source.day_counts()) if source is not None else []
         aspects = source.aspects() if source is not None else []
-        self._layout = self._new_layout(days, aspects)
+        if not (reuse_days and self._layout.insert_days(days, aspects)):
+            self._layout = self._new_layout(days, aspects)
         self._reflow_anchor = None
         self._update_scrollbar()
 
@@ -615,7 +616,8 @@ class PhotoGrid(QAbstractScrollArea):
         if self._reflow_anchor is None and self._layout.width != self._layout_width():
             y = self._offset()
             self._reflow_anchor = self._layout.anchor(max(0, y)), min(0, y)
-        self._update_scrollbar()
+        if self._reflow_anchor is None:
+            self._update_scrollbar()
         super().resizeEvent(event)
         self.fit_top_widget()
 
