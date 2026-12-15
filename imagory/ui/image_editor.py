@@ -252,10 +252,14 @@ class ImageEditor(QWidget):
         limit: QSize,
         *,
         source_roots: tuple[Path, ...] = (),
+        library_copy_action: Callable[[Path], tuple[str, bool] | None] | None = None,
+        navigate_to_copy: Callable[[Path], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.canvas, self.path, self.pool = canvas, path, pool
         self._source_roots = source_roots
+        self._library_copy_action = library_copy_action
+        self._navigate_to_copy = navigate_to_copy
         self._active = True
         self.preview: EditPreview | None = None
         self._rendered: Image.Image | None = None
@@ -357,6 +361,8 @@ class ImageEditor(QWidget):
             "Show in folder", self._reveal_export, glyph="folder-open"
         )
         result_row.addWidget(self.reveal_button)
+        self.library_copy_button = self._button("Show in Photos", self._open_library_copy)
+        result_row.addWidget(self.library_copy_button)
         header.addWidget(self.result)
 
         self.tools = QScrollArea(parent)
@@ -653,6 +659,7 @@ class ImageEditor(QWidget):
         self._revealed_copy = saved_path
         self.status.setText(message)
         self.reveal_button.setVisible(saved_path is not None)
+        self.update_library_copy_action()
         self.result.setVisible(bool(message))
         set_tone(self.status, "error" if error else "")
 
@@ -667,6 +674,20 @@ class ImageEditor(QWidget):
         path = self._revealed_copy
         if path is not None and not show_in_explorer(path):
             self._status(f"Could not open the folder for {path.name}.", error=True, saved_path=path)
+
+    def update_library_copy_action(self) -> None:
+        path = self._revealed_copy
+        action = self._library_copy_action(path) if path and self._library_copy_action else None
+        self.library_copy_button.setVisible(action is not None)
+        if action is not None:
+            label, enabled = action
+            self.library_copy_button.setText(label)
+            self.library_copy_button.setAccessibleName(label)
+            self.library_copy_button.setEnabled(enabled)
+
+    def _open_library_copy(self) -> None:
+        if self._revealed_copy is not None and self._navigate_to_copy is not None:
+            self._navigate_to_copy(self._revealed_copy)
 
     def _update_controls(self) -> None:
         selecting = self.crop is not None

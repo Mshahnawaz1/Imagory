@@ -434,6 +434,13 @@ class PhotoDataSource(QObject):
         kind = "Video\n" if photo.format == VIDEO_FORMAT else ""
         return f"{kind}{location}\n{format_date(photo.taken_at_local)}"
 
+    def accessible_name(self, index: int) -> str:
+        photo = self.item(index)
+        if photo is None:
+            return ""
+        kind = "Video" if photo.format == VIDEO_FORMAT else "Photo"
+        return f"{kind}, {Path(photo.relative_path).name}"
+
     def index_of(self, grid_key: int) -> int | None:
         if self._index is None:
             self._index = {p.grid_key: i for i, p in enumerate(self.photos)}

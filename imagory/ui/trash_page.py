@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QFileSystemWatcher, Qt, Signal
@@ -102,9 +103,12 @@ class TrashPage(QWidget):
         self.restore_hint.setObjectName("muted")
         self.restore_hint.setWordWrap(True)
         self.restore_hint.setContentsMargins(PADDING, 4, PADDING, 8)
+        self.restore_results = QPushButton("View restore results", self)
+        self.restore_results.clicked.connect(self._open_restore_result)
+        self.restore_results.hide()
+        self._restore_result: Callable[[], object] | None = None
         self.restore_totals = QLabel(self)
         self.restore_totals.setObjectName("muted")
-        self._restore_issue = ""
 
         self.open_button = QPushButton("Open trash folder", self)
         self.open_button.setEnabled(False)
@@ -229,9 +233,17 @@ class TrashPage(QWidget):
         self._restore_allowed = allowed
         self._update_restore_button()
 
-    def set_restore_issue(self, text: str) -> None:
-        self._restore_issue = text
+    def set_restore_result(self, result: Callable[[], object] | None) -> None:
+        self._restore_result = result
         self._update_restore_button()
+        self.changed.emit()
+
+    def has_restore_result(self) -> bool:
+        return self._restore_result is not None
+
+    def _open_restore_result(self) -> None:
+        if self._restore_result is not None:
+            self._restore_result()
 
     def pause_previews(self, paused: bool) -> bool:
         if paused:
@@ -269,8 +281,8 @@ class TrashPage(QWidget):
             notes.append(
                 f"{files} no saved source location and will stay in Trash. Use Open trash folder."
             )
-        if self._restore_issue:
-            notes.append(self._restore_issue)
+        if self._restore_result is not None:
+            notes.append("Some files could not be restored. Check the results before trying again.")
         hint = "\n".join(notes)
         self.restore_hint.setText(hint)
         self.restore_hint.setVisible(bool(hint))

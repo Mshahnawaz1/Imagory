@@ -98,6 +98,7 @@ class MainWindow(QMainWindow):
         self.trash_thread: TrashThread | None = None
         self._anchor_id: int | None = None  # photo to keep in view across a grid reload
         self._pending_grid_scroll: int | None = None
+        self._focus_grid_anchor = False
         self.closing = False
         self.album: db.Album | None = None  # the album being shown, if any
 
@@ -118,6 +119,7 @@ class MainWindow(QMainWindow):
         self.grid_page = GridPage(self)
         self.grid_page.info_requested.connect(self._show_grid_info)
         self.grid = self.grid_page.grid
+        self.grid.setAccessibleName("Photos")
         self.grid.set_provider(self.thumbnails)
         self.grid.set_data_source(self.grid_source)
         self.grid.activated.connect(self.open_viewer)
@@ -128,7 +130,11 @@ class MainWindow(QMainWindow):
         self.no_results = empty_state.no_results(lambda: self.filter_bar.clear())
         self.no_results.cover(self.grid.viewport())
         self.viewer = PhotoViewer(
-            self, thumbs_root=self.thumbs_root, posters=self.thumbnails.posters
+            self,
+            thumbs_root=self.thumbs_root,
+            posters=self.thumbnails.posters,
+            library_copy_action=self._saved_copy_action,
+            navigate_to_copy=self._navigate_to_saved_copy,
         )
         self._viewer_filter: db.PhotoFilter | None = None
         self.viewer.set_connection(self.conn)
@@ -198,6 +204,7 @@ class MainWindow(QMainWindow):
         self.header.add_page_widget(self.sources_page.header_buttons)
         self.header.add_page_widget(self.trash_page.restore_totals)
         self.header.add_page_widget(self.trash_page.restore_button)
+        self.header.add_page_widget(self.trash_page.restore_results)
         self.header.add_page_widget(self.trash_page.open_button)
         self.trash_page.restore_button.clicked.connect(self.restore_trash_selection)
         self.trash_page.changed.connect(self._update_trash_count)
@@ -427,6 +434,7 @@ class MainWindow(QMainWindow):
         views load their first page and totals on a background thread.
         The photo at the top left of the grid stays in view.
         """
+        self._focus_grid_anchor = False
         self._anchor_id = self._current_anchor() if keep_position else None
         scroll_y = self.grid.scroll_y() if keep_position else 0
         self._pending_grid_scroll = None
@@ -487,6 +495,7 @@ class MainWindow(QMainWindow):
         self.sources_page.header_buttons.setVisible(page == PAGE_SOURCES)
         self.trash_page.open_button.setVisible(page == PAGE_TRASH)
         self.trash_page.restore_button.setVisible(page == PAGE_TRASH)
+        self._update_restore_result_visibility()
         self.trash_page.restore_totals.setVisible(page == PAGE_TRASH)
         search = self.people_page.search_box if page == PAGE_PEOPLE else self.filter_bar.search_box
         header.set_search_widget(search)
@@ -571,7 +580,12 @@ class MainWindow(QMainWindow):
         if index is None:
             return False  # not loaded yet (or gone)
         self._anchor_id = None
-        self.grid.scroll_to(index, at_top=True)
+        if self._focus_grid_anchor:
+            self._focus_grid_anchor = False
+            self.grid.set_current_index(index)
+            self.grid.setFocus()
+        else:
+            self.grid.scroll_to(index, at_top=True)
         return True
 
     def _restore_viewer(self) -> None:
@@ -928,6 +942,44 @@ class MainWindow(QMainWindow):
         if not self.viewer.show_photo(self.photos, self.sources_by_id, index):
             self._viewer_filter = previous_filter
 
+    def _saved_copy_location(self, path: Path) -> tuple[db.Source, int | None] | None:
+        path = path.resolve()
+        for source in self.sources:
+            root = Path(source.root_path).resolve()
+            if path.is_relative_to(root):
+                try:
+                    stat = path.stat()
+                except OSError:
+                    return None
+                ids = db.file_and_photo_ids_at_path(
+                    self.conn,
+                    source.id,
+                    path.relative_to(root).as_posix(),
+                    stamp=(stat.st_size, stat.st_mtime_ns),
+                )
+                return source, ids[1] if ids is not None else None
+        return None
+
+    def _saved_copy_action(self, path: Path) -> tuple[str, bool] | None:
+        location = self._saved_copy_location(path)
+        if location is None:
+            return None
+        _, photo_id = location
+        return ("Show in Photos" if photo_id is not None else "Rescan source", not self.busy)
+
+    def _navigate_to_saved_copy(self, path: Path) -> None:
+        if self.busy or (location := self._saved_copy_location(path)) is None:
+            return
+        source, photo_id = location
+        if photo_id is None:
+            self.scan.start([source], quiet=True)
+        elif self.viewer.close():
+            self._sidebar_all_photos()
+            self._anchor_id = photo_id
+            self._focus_grid_anchor = True
+            self._restore_anchor()
+            self.activateWindow()
+
     def _on_viewer_closed(self, _row: int) -> None:
         view, self._viewer_filter = self._viewer_filter, None
         if self.closing or view is None:
@@ -1008,7 +1060,7 @@ class MainWindow(QMainWindow):
         names = self.trash_page.selected_for_restore()
         if self.busy or self.faces.running or not names:
             return
-        self.trash_page.set_restore_issue("")
+        self.trash_page.set_restore_result(None)
         # Open image handles can prevent Windows from moving a file.
         if not self.trash_page.pause_previews(True):
             self.trash_page.pause_previews(False)
@@ -1066,26 +1118,22 @@ class MainWindow(QMainWindow):
             self.scan.start(restored_sources, quiet=True)
         self.show_message(summary)
         if result.errors:
-            detail = "\n".join(result.errors[:5])
-            if len(result.errors) > 5:
-                detail += (
-                    f"\n… and {len(result.errors) - 5:,} more. See Settings for the log folder."
-                )
-            if restoring:
-                self.trash_page.set_restore_issue(
-                    "Some files could not be restored. Open restore results for the next step, "
-                    "then select the files and choose Restore to source again."
-                )
-            self.activity.show_result(
-                "View restore results" if restoring else "View trash results",
-                summary,
-                lambda: open_result_dialog(
+
+            def open_trash_result() -> None:
+                open_result_dialog(
                     self,
                     f"{title} finished with problems",
                     summary,
-                    [ResultSection("Files that need attention", detail)],
+                    [ResultSection("Files that need attention", "\n".join(result.errors))],
                     tone="warning",
-                ),
+                )
+
+            if restoring:
+                self.trash_page.set_restore_result(open_trash_result)
+            self.activity.show_result(
+                "View restore results" if restoring else "View trash results",
+                summary,
+                open_trash_result,
                 job="trash",
             )
 
@@ -1095,8 +1143,14 @@ class MainWindow(QMainWindow):
         self._update_bars()
 
     def _update_trash_count(self) -> None:
+        self._update_restore_result_visibility()
         if self.pages.currentIndex() == PAGE_TRASH:
             self.header.set_count(self.trash_page.count_text())
+
+    def _update_restore_result_visibility(self) -> None:
+        self.trash_page.restore_results.setVisible(
+            self.pages.currentIndex() == PAGE_TRASH and self.trash_page.has_restore_result()
+        )
 
     # --- sources ------------------------------------------------------------------------
 
@@ -1153,6 +1207,7 @@ class MainWindow(QMainWindow):
 
     def update_actions(self) -> None:
         idle = not self.busy
+        self.viewer.update_library_copy_action()
         self.add_action.setEnabled(idle)
         self.cleanup_action.setEnabled(not (self.scanning or self.faces.running or self.trashing))
         self.rescan_action.setEnabled(bool(self.sources) and idle)

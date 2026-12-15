@@ -151,8 +151,9 @@ trashed files appear first, followed by files without a recorded trash date. Vid
 the same play badge as in **Photos**. Use **Select all** (Ctrl+A) or **Clear selection** (Esc)
 to manage the selection. Select files to see how many can be restored, then click
 **Restore to source** to return them to their original folders. Imagory rescans registered
-sources after restoring files. If a destination is occupied, move that file aside to free up
-the original path, then retry the restore. For files without a saved source location,
+sources after restoring files. If some files could not be restored, choose **View restore
+results** in Trash to see each error. If a destination is occupied, move that file aside to
+free up the original path, then retry the restore. For files without a saved source location,
 use **Open trash folder** to move them manually. Those files stay in Trash if selected alongside
 files with saved locations.
 
@@ -190,8 +191,9 @@ choose a different name or folder. **Copy image** puts the edited pixels on the 
 transparency preserved. PNG and WebP exports preserve transparent areas. JPEG fills them with
 white. Imagory keeps your original and any Takeout sidecar intact. Use **Output** to resize the
 copy in pixels, lock its aspect ratio, or set JPEG quality. After saving, choose **Show in folder**
-beside the filename to find the new copy. To see it in Photos, rescan its source or add the
-folder as a source if it is outside your library.
+beside the filename to find the new copy. For a copy in a registered folder, choose
+**Rescan source**, then **Show in Photos**. For a copy outside your library, add its folder
+as a source to see it in Photos.
 
 ## Install
 

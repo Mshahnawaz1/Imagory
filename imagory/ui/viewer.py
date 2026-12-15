@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -498,10 +499,18 @@ class PhotoViewer(QWidget):
     faceClicked = Signal(int, QPoint)  # face id, global position of the click
 
     def __init__(
-        self, parent=None, *, thumbs_root: Path | None = None, posters: VideoPosters | None = None
+        self,
+        parent=None,
+        *,
+        thumbs_root: Path | None = None,
+        posters: VideoPosters | None = None,
+        library_copy_action: Callable[[Path], tuple[str, bool] | None] | None = None,
+        navigate_to_copy: Callable[[Path], None] | None = None,
     ) -> None:
         super().__init__(parent, Qt.WindowType.Window)
         self._editor: ImageEditor | None = None
+        self._library_copy_action = library_copy_action
+        self._navigate_to_copy = navigate_to_copy
         self.setWindowTitle("Imagory Viewer")
         self.resize(1000, 700)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -947,6 +956,8 @@ class PhotoViewer(QWidget):
             self._pool,
             self._preview_size(),
             source_roots=source_roots,
+            library_copy_action=self._library_copy_action,
+            navigate_to_copy=self._navigate_to_copy,
         )
         self._editor.close_requested.connect(self._close_editor)
         self._layout.insertWidget(0, self._editor)
@@ -977,6 +988,10 @@ class PhotoViewer(QWidget):
         self.info_panel.setVisible(self.info_button.isChecked())
         self.canvas.set_faces_visible(self.faces_button.isChecked())
         return True
+
+    def update_library_copy_action(self) -> None:
+        if self._editor is not None:
+            self._editor.update_library_copy_action()
 
     def _close_editor(self) -> None:
         if self._leave_editor():

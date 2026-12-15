@@ -33,6 +33,7 @@ from PySide6.QtCore import (
     Signal,
 )
 from PySide6.QtGui import (
+    QAccessible,
     QColor,
     QFont,
     QHelpEvent,
@@ -52,6 +53,7 @@ from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QToolTip, QWidg
 
 from imagory.ui import theme
 from imagory.ui.fonts import role_font
+from imagory.ui.grid_accessibility import notify_grid_accessibility
 from imagory.ui.grid_layout import DayKey, Header, ItemAnchor, JustifiedLayout, month_label
 from imagory.ui.icons import icon
 
@@ -334,6 +336,7 @@ class PhotoGrid(QAbstractScrollArea):
         self.viewport().setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.viewport().setMouseTracking(True)
         self.verticalScrollBar().setSingleStep(self.row_height // 4)
+        self.selection_changed.connect(self._announce_selection)
 
     # Data ------------------------------------------------------------------------
 
@@ -356,6 +359,7 @@ class PhotoGrid(QAbstractScrollArea):
             self._provider.reset()
         self.verticalScrollBar().setValue(0)
         self.viewport().update()
+        notify_grid_accessibility(self, QAccessible.Event.ObjectReorder)
         self.selection_changed.emit()
 
     def reload(self) -> None:
@@ -372,6 +376,7 @@ class PhotoGrid(QAbstractScrollArea):
             self._provider.reset()
         self._scroll_to_anchor(anchor)
         self.viewport().update()
+        notify_grid_accessibility(self, QAccessible.Event.ObjectReorder)
         self.selection_changed.emit()
 
     def items_inserted(self, positions: Sequence[int]) -> None:
@@ -419,6 +424,7 @@ class PhotoGrid(QAbstractScrollArea):
                 self.verticalScrollBar().setValue(y + self._top)
         self._fades.clear()
         self.viewport().update()
+        notify_grid_accessibility(self, QAccessible.Event.ObjectReorder)
         if self._selected != old:
             self.selection_changed.emit()
 
@@ -880,7 +886,18 @@ class PhotoGrid(QAbstractScrollArea):
         self.scroll_to(index)
 
     def is_selected(self, index: int) -> bool:
-        return bool(self._selected[index])
+        return 0 <= index < len(self._selected) and bool(self._selected[index])
+
+    def accessible_tile_name(self, index: int) -> str:
+        source = self._source
+        if source is not None:
+            name = getattr(source, "accessible_name", source.tooltip)(index)
+            if name:
+                return name
+        return f"Item {index + 1:,}"
+
+    def _announce_selection(self) -> None:
+        notify_grid_accessibility(self, QAccessible.Event.SelectionWithin)
 
     def selected_count(self) -> int:
         return self._selected.count(1)
@@ -935,6 +952,8 @@ class PhotoGrid(QAbstractScrollArea):
             self._update_item(old)
             self._update_item(index)
             self.current_changed.emit(index)
+            if self.hasFocus():
+                notify_grid_accessibility(self, QAccessible.Event.Focus)
 
     def _select_range(self, a: int, b: int, keep: bool) -> None:
         lo, hi = min(a, b), max(a, b)
@@ -1148,6 +1167,7 @@ class PhotoGrid(QAbstractScrollArea):
             self._set_current(self.visible_range()[0])  # so the focus ring has a photo
         self._update_item(self._current)
         super().focusInEvent(event)
+        notify_grid_accessibility(self, QAccessible.Event.Focus)
 
     def focusOutEvent(self, event) -> None:
         self._update_item(self._current)

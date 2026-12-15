@@ -9,7 +9,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
-from PySide6.QtGui import QDesktopServices  # noqa: E402
+from PySide6.QtGui import QAccessible, QDesktopServices  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from imagory import db, paths, thumbs  # noqa: E402
@@ -133,9 +133,10 @@ def test_trash_selected_photo(qtbot, photos, no_dialogs, monkeypatch):
     qtbot.waitUntil(lambda: not window.busy, timeout=60_000)
     assert original.read_bytes() == b"Existing destination"
     assert (paths.trash_dir(root) / name).read_bytes() == content
-    assert "Restore to source again" in page.restore_hint.text()
+    assert "Check the results before trying again" in page.restore_hint.text()
     assert window.activity.result_button.text() == "View restore results"
-    window.activity.result_button.click()
+    assert page.restore_results.isVisible()
+    page.restore_results.click()
     assert "A file already exists" in no_dialogs[-1][1]
     original.unlink()
     page.restore_button.click()
@@ -143,8 +144,68 @@ def test_trash_selected_photo(qtbot, photos, no_dialogs, monkeypatch):
     assert original.read_bytes() == content and not (paths.trash_dir(root) / name).exists()
     assert page.files.count() == 1 and page.item(0) == legacy.name and len(window.photos) == 3
     assert not page.restore_button.isEnabled()
+    assert page.restore_results.isHidden()
     window.close()
     conn.close()
+
+
+def test_saved_copy_can_be_rescanned_and_focused_in_photos(qtbot, photos, no_dialogs):
+    output = photos / "edited.jpg"
+    make_image(output, (30, 20), taken="1990:01:01 00:00:00")
+    window, conn = open_window(qtbot)
+    window.source_actions.add_source(photos)
+    wait_scan(qtbot, window)
+    original_index = next(
+        i for i, photo in enumerate(window.photos) if photo.relative_path == "new.jpg"
+    )
+    window.open_viewer(original_index)
+    qtbot.waitUntil(window.viewer.edit_button.isVisible)
+    window.viewer.edit_button.click()
+    editor = window.viewer._editor
+    qtbot.waitUntil(editor.save_button.isEnabled)
+    editor.transforms[1].click()
+    output.unlink()  # The exported filename has an older database record until the rescan.
+    editor.export(output, "JPEG")
+    button = editor.library_copy_button
+    qtbot.waitUntil(button.isVisible)
+    assert button.text() == "Rescan source"
+    button.click()
+    assert window.scanning and not button.isEnabled()
+    wait_scan(qtbot, window)
+    assert button.text() == "Show in Photos" and button.isEnabled()
+    button.click()
+    assert not window.viewer.isVisible()
+    assert window.photos[window.grid.current_index()].relative_path == output.name
+    window.close()
+    conn.close()
+
+
+def test_trash_tiles_are_named_and_expose_focus_and_selection(qtbot, tmp_path):
+    (tmp_path / "first.jpg").touch()
+    (tmp_path / "second.mp4").touch()
+    page = TrashPage(tmp_path)
+    qtbot.addWidget(page)
+    page.resize(600, 400)
+    page.show()
+    page.refresh()
+    tiles = page.files
+    tiles.setFocus()
+    qtbot.waitUntil(tiles.hasFocus)
+    tiles.set_current_index(0)
+    tiles.select_indexes([1])
+    interface = QAccessible.queryAccessibleInterface(tiles)
+    assert interface.role() == QAccessible.Role.List
+    assert interface.childCount() == 2
+    first, second = interface.child(0), interface.child(1)
+    assert first.text(QAccessible.Text.Name) == "first.jpg"
+    assert second.text(QAccessible.Text.Name) == "second.mp4"
+    assert interface.focusChild() == first and first.state().focused
+    assert not first.state().selected and second.state().selected
+    center = first.rect().center()
+    assert interface.childAt(center.x(), center.y()) == first
+    tile_id = QAccessible.uniqueId(first)
+    page.deleteLater()
+    qtbot.waitUntil(lambda: QAccessible.accessibleInterface(tile_id) is None)
 
 
 def test_trash_sorts_by_move_time(qtbot, tmp_path):

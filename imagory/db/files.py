@@ -68,14 +68,22 @@ def files_for_trash(conn: sqlite3.Connection, photo_id: int) -> list[TrashFile]:
 
 
 def file_and_photo_ids_at_path(
-    conn: sqlite3.Connection, source_id: int, relative_path: str
+    conn: sqlite3.Connection,
+    source_id: int,
+    relative_path: str,
+    *,
+    stamp: tuple[int, int] | None = None,
 ) -> tuple[int, int] | None:
-    """Find the file and photo ids for an indexed path in a source."""
-    row = conn.execute(
+    """Find the ids at a source path, optionally matching its current size and mtime."""
+    query = (
         "SELECT id, photo_id FROM files WHERE source_id = ? AND relative_path = ? "
-        "AND photo_id IS NOT NULL",
-        (source_id, relative_path),
-    ).fetchone()
+        "AND photo_id IS NOT NULL"
+    )
+    args = (source_id, relative_path)
+    if stamp is not None:
+        query += " AND status = 'ok' AND size = ? AND modified_time = ?"
+        args += stamp
+    row = conn.execute(query, args).fetchone()
     return (row[0], row[1]) if row is not None else None
 
 
