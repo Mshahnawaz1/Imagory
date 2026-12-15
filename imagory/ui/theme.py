@@ -394,6 +394,13 @@ QFrame#activity:hover {{ background: {t.hover}; }}
 QProgressBar#activity-bar {{ border: 0; border-radius: 2px; background: {t.surface_inset}; }}
 QProgressBar#activity-bar::chunk {{ background: {t.accent}; border-radius: 2px; }}
 QWidget#page-header {{ background: {t.surface}; border-bottom: 1px solid {t.border_subtle}; }}
+QWidget#editor-toolbar {{ background: {t.surface}; border-bottom: 1px solid {t.border_subtle}; }}
+QScrollArea#editor-tools {{ border-left: 1px solid {t.border_subtle}; }}
+QWidget#editor-tool-panel {{ background: {t.surface_raised}; }}
+QPushButton[editor-ratio="true"] {{ padding-left: 4px; padding-right: 4px; }}
+QPushButton[editor-icon="true"] {{ padding-left: 6px; padding-right: 6px; }}
+QPushButton[editor-icon="true"]:checked {{ background: {t.selected}; border-color: {t.accent}; }}
+QTabWidget#editor-tabs QTabBar::tab {{ padding-left: 2px; padding-right: 2px; }}
 QToolButton#header-icon, QToolButton#activity-cancel {{ padding: 0; }}
 QToolButton#tile-menu {{ background: {t.photo_overlay}; padding: 0; }}
 QToolButton#tile-menu:hover {{ background: {t.photo_overlay}; border-color: {t.photo_accent}; }}

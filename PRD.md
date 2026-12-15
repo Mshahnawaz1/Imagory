@@ -325,9 +325,11 @@ Make a clean copy of an extracted Google Takeout folder: one file per unique pho
 
 ### 8.12 Lightweight photo editing
 
-- **Edit** in the viewer opens one still photo at a time, including readable HEIC/HEIF. The editor reuses the canvas for zoom and pan. Crop offers a free rectangle and Original, 1:1, 4:3, 3:2, 4:5, and 16:9 ratios. Rotate left or right in 90° steps and flip horizontally or vertically.
-- **Undo**, **Redo**, and **Reset all** work within the current editing session. **Show original** toggles the comparison. Leaving a session with unsaved edits prompts to discard them.
+- **Edit** in the viewer opens one still photo at a time, including readable HEIC/HEIF. The canvas fills the main area, with zoom controls below and a tools panel on the right. Crop offers a free rectangle and Original, 1:1, 4:3, 3:4, 3:2, 2:3, 4:5, 16:9, and 9:16 ratios. The panel also provides 90° rotation and horizontal and vertical flip.
+- **Adjust** provides fine-angle straightening with a grid and automatic edge trimming, brightness, contrast, saturation, and grayscale. **Markup** adds arrows, text, solid blocks, or pixelation within an adjustable rectangle. Apply an adjustment or markup to add it to the undo history.
+- **Undo**, **Redo**, and **Reset all** work within the current editing session. **Show original** toggles the comparison. Closing or navigating away prompts before discarding unfinished tool changes, unsaved edits, or changed output settings.
 - **Save a copy** renders at full resolution from the EXIF-oriented source and creates a new JPEG, PNG, or WebP at a user-selected location. PNG and WebP keep transparency. JPEG uses a white background. Preserve supported camera, capture date, location, and compatible RGB profile metadata. The exported pixels carry the final orientation. Existing files and Takeout sidecars stay intact. Copies in a registered folder appear through a normal rescan.
+- **Output** can resize the exported copy by pixel dimensions, with an optional aspect ratio lock, and set JPEG quality. Resize runs after the edit history has been rendered.
 - Decode the bounded editing preview on demand and run export in a background worker. Reuse the bundled Pillow codecs and Qt undo support. Keep edit history in memory as operations and coordinates. Gallery, scan, and catalogue code need no editor initialization or schema changes.
 
 ## 9. Data model (SQLite)

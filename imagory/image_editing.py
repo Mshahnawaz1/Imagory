@@ -2,23 +2,56 @@
 
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Event
 
-from PIL import ExifTags, Image, ImageOps
+from PIL import ExifTags, Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
 
+from imagory.paths import resource_path
 from imagory.thumbs import fit_within, register_heif
 
 FORMATS = {"JPEG": (".jpg", ".jpeg"), "PNG": (".png",), "WebP": (".webp",)}
 
 type Size = tuple[int, int]
 type Bounds = tuple[int, int, int, int]
-type Edit = Image.Transpose | Bounds
-type Edits = tuple[Edit, ...]
 type Stamp = tuple[int, int, int, int, int]
+
+ARROW_DIRECTIONS = {
+    "Right": (1, 0),
+    "Left": (-1, 0),
+    "Up": (0, -1),
+    "Down": (0, 1),
+    "Up right": (1, -1),
+    "Up left": (-1, -1),
+    "Down right": (1, 1),
+    "Down left": (-1, 1),
+}
+
+
+@dataclass(frozen=True)
+class Adjustments:
+    angle: float = 0
+    brightness: int = 100
+    contrast: int = 100
+    saturation: int = 100
+    grayscale: bool = False
+
+
+@dataclass(frozen=True)
+class Markup:
+    kind: str
+    bounds: Bounds
+    color: tuple[int, int, int]
+    text: str = ""
+    direction: str = "Right"
+
+
+type Edit = Image.Transpose | Bounds | Adjustments | Markup
+type Edits = tuple[Edit, ...]
 
 
 @dataclass(frozen=True)
@@ -60,6 +93,10 @@ def render_edits(image: Image.Image, size: Size, edits: Edits) -> tuple[Image.Im
             image = image.transpose(edit)
             if edit in (Image.Transpose.ROTATE_90, Image.Transpose.ROTATE_270):
                 size = size[::-1]
+        elif isinstance(edit, Adjustments):
+            image = _adjust(image, size, edit)
+        elif isinstance(edit, Markup):
+            image = _mark_up(image, size, edit)
         else:
             left, top, right, bottom = edit
             if size == image.size:
@@ -81,6 +118,108 @@ def render_edits(image: Image.Image, size: Size, edits: Edits) -> tuple[Image.Im
                 )
             size = right - left, bottom - top
     return image, size
+
+
+def _adjust(image: Image.Image, size: Size, adjustment: Adjustments) -> Image.Image:
+    if adjustment.angle:
+        # Rotate about the centre and scale just enough to fill the original frame.
+        width, height = image.size
+        radians = math.radians(adjustment.angle)
+        cosine, sine = math.cos(radians), math.sin(radians)
+        ratio = size[0] / size[1]
+        scale = cosine + abs(sine) * max(ratio, 1 / ratio)
+        a, e = cosine / scale, cosine / scale
+        b = -sine * (width / height) / ratio / scale
+        d = sine * (height / width) * ratio / scale
+        image = image.transform(
+            image.size,
+            Image.Transform.AFFINE,
+            (
+                a,
+                b,
+                (width - a * width - b * height) / 2,
+                d,
+                e,
+                (height - d * width - e * height) / 2,
+            ),
+            Image.Resampling.BICUBIC,
+        )
+    for enhancer, amount in (
+        (ImageEnhance.Brightness, adjustment.brightness),
+        (ImageEnhance.Contrast, adjustment.contrast),
+        (ImageEnhance.Color, 0 if adjustment.grayscale else adjustment.saturation),
+    ):
+        if amount != 100:
+            image = enhancer(image).enhance(amount / 100)
+    return image
+
+
+def _mark_up(image: Image.Image, size: Size, markup: Markup) -> Image.Image:
+    left, top, right, bottom = markup.bounds
+    x1 = min(image.width - 1, round(left * image.width / size[0]))
+    y1 = min(image.height - 1, round(top * image.height / size[1]))
+    x2 = max(x1 + 1, round(right * image.width / size[0]))
+    y2 = max(y1 + 1, round(bottom * image.height / size[1]))
+    box = (x1, y1, x2, y2)
+    width, height = x2 - x1, y2 - y1
+    # Work on the selected tile so small annotations don't copy full-size intermediates twice.
+    tile = image.crop(box)
+    draw = ImageDraw.Draw(tile)
+    color = markup.color
+    if markup.kind == "Solid block":
+        draw.rectangle((0, 0, width - 1, height - 1), fill=color)
+    elif markup.kind == "Pixelate":
+        reduced = tile.resize(
+            (max(1, min(12, width // 2)), max(1, min(12, height // 2))), Image.Resampling.BOX
+        )
+        tile = reduced.resize(tile.size, Image.Resampling.NEAREST)
+    elif markup.kind == "Text":
+        font_file = resource_path("assets/fonts/source-sans-3/SourceSans3-Semibold.ttf")
+        if not font_file.is_file():
+            font_file = (
+                Path(__file__).resolve().parents[1]
+                / "assets/fonts/source-sans-3/SourceSans3-Semibold.ttf"
+            )
+        sample_font = ImageFont.truetype(str(font_file), 100)
+        text_left, text_top, text_right, text_bottom = draw.textbbox(
+            (0, 0), markup.text, font=sample_font
+        )
+        font_size = (
+            min(width / max(1, text_right - text_left), height / max(1, text_bottom - text_top))
+            * 90
+        )
+        font = ImageFont.truetype(str(font_file), max(1, int(font_size)))
+        text_left, text_top, text_right, text_bottom = draw.textbbox((0, 0), markup.text, font=font)
+        draw.text(
+            ((width - text_right - text_left) / 2, (height - text_bottom - text_top) / 2),
+            markup.text,
+            font=font,
+            fill=color,
+        )
+    elif markup.kind == "Arrow":
+        dx, dy = ARROW_DIRECTIONS[markup.direction]
+        cx, cy = (width - 1) / 2, (height - 1) / 2
+        offset_x, offset_y = cx * dx * 0.82, cy * dy * 0.82
+        tail = cx - offset_x, cy - offset_y
+        tip = cx + offset_x, cy + offset_y
+        length = math.hypot(offset_x, offset_y)
+        if length:
+            ux, uy = offset_x / length, offset_y / length
+            head = min(length * 0.62, min(width, height) * 0.32)
+            base_x, base_y = tip[0] - ux * head, tip[1] - uy * head
+            spread = head * 0.55
+            draw.line((tail, (base_x, base_y)), fill=color, width=max(1, round(head / 3)))
+            draw.polygon(
+                (
+                    tip,
+                    (base_x - uy * spread, base_y + ux * spread),
+                    (base_x + uy * spread, base_y - ux * spread),
+                ),
+                fill=color,
+            )
+    result = image.copy()
+    result.paste(tile, box)
+    return result
 
 
 def on_white(image: Image.Image) -> Image.Image:
@@ -122,7 +261,15 @@ def _capture_exif(image: Image.Image) -> Image.Exif:
 
 
 def save_edited_copy(
-    source: Path, destination: Path, format_: str, stamp: Stamp, edits: Edits, cancelled: Event
+    source: Path,
+    destination: Path,
+    format_: str,
+    stamp: Stamp,
+    edits: Edits,
+    cancelled: Event,
+    *,
+    output_size: Size | None = None,
+    jpeg_quality: int = 92,
 ) -> bool:
     """Write a complete copy and publish it without replacing any existing path."""
     if cancelled.is_set():
@@ -150,10 +297,14 @@ def save_edited_copy(
         result, _ = render_edits(image, image.size, edits)
         if image is not result:
             image.close()
+    if output_size is not None and output_size != result.size:
+        if min(output_size) < 1 or math.prod(output_size) > 100_000_000:
+            raise ValueError("Choose output dimensions of up to 100 megapixels.")
+        result = result.resize(output_size, Image.Resampling.LANCZOS, reducing_gap=3.0)
     if format_ == "JPEG":
         if result.mode == "RGBA":
             result = on_white(result)
-        options["quality"] = 92
+        options["quality"] = jpeg_quality
     elif format_ == "WebP":
         options["lossless"] = True
     if cancelled.is_set():

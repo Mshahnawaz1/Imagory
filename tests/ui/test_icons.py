@@ -22,7 +22,7 @@ def test_svgs_are_well_formed(name):
     assert root.tag.endswith("svg")
 
 
-def test_every_bundled_lucide_icon_draws_in_the_given_colour():
+def test_every_bundled_icon_draws_in_the_given_colour():
     from PySide6.QtGui import QColor
     from PySide6.QtWidgets import QApplication
 
@@ -30,7 +30,7 @@ def test_every_bundled_lucide_icon_draws_in_the_given_colour():
 
     QApplication.instance() or QApplication([])
     names = sorted(p.stem for p in asset_path("icons").glob("*.svg"))
-    assert len(names) == 32
+    assert {"pencil", "editor-crop", "editor-undo", "editor-rotate-left"} <= set(names)
     for name in names:
         image = icon(name, "#ff0000", 24).pixmap(24, 24).toImage()
         pixels = [

@@ -170,15 +170,21 @@ videos and WebP in a folder you've already added, **Rescan** the source.
 
 ### Edit a photo
 
-Open a still photo and choose **Edit**. Crop with a free rectangle or an aspect ratio, rotate
+Open a still photo and choose **Edit**. Use the right-hand panel to pick a crop ratio, rotate
 90° left or right, or flip horizontally or vertically. Use **Undo**, **Redo**, or **Reset all**
-to revisit your edits, and **Show original** to compare with the source photo. While cropping a
-zoomed photo, use the middle mouse button to pan.
+in the top toolbar to revisit your edits, and **Show original** to compare with the source photo.
+While cropping a zoomed photo, use the middle mouse button to pan.
+
+Use **Adjust** to straighten the photo or change brightness, contrast, saturation, or grayscale.
+Use **Markup** to select an area and add an arrow, text, a solid block, or pixelation. Apply each
+set of changes to add it to the undo history. If you try to leave with unfinished changes,
+choose **Cancel** in the confirmation to keep editing.
 
 Choose JPEG, PNG, or WebP, then select **Save a copy** and pick a destination. PNG and WebP
 preserve transparent areas. JPEG fills them with white. Imagory keeps your original and any
-Takeout sidecar intact. To see the saved copy in your library, save it in a registered folder
-and rescan that source.
+Takeout sidecar intact. Use **Output** to resize the copy in pixels, lock its aspect ratio, or
+set JPEG quality. To see the saved copy in your library, save it in a registered folder and
+rescan that source.
 
 ## Install
 

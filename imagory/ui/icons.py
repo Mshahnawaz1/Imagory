@@ -1,4 +1,4 @@
-"""The application icon, and the bundled Lucide icons tinted to a theme colour."""
+"""The application icon and bundled UI icons tinted to a theme colour."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def app_icon() -> QIcon:
 
 
 def icon(name: str, colour: str, size: int = 16) -> QIcon:
-    """The Lucide icon ``assets/icons/<name>.svg`` drawn in ``colour`` (a theme token) at
+    """The bundled icon ``assets/icons/<name>.svg`` drawn in ``colour`` (a theme token) at
     ``size`` logical pixels, for the screen's pixel ratio. Cached, so asking again is cheap."""
     ratio = QGuiApplication.instance().devicePixelRatio()
     key = (name, colour, size, ratio)

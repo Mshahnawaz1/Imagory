@@ -5,12 +5,12 @@ Add an **Edit** mode to the existing photo viewer for still images. The first re
 ## 1. Open and close the editor
 
 - [x] Add an **Edit** action to the photo viewer for readable still images, including HEIC sources Imagory can already decode. Hide the action for videos and animated images, and keep standard browsing available for those files.
-- [x] Open the editor on demand for the current photo. Reuse the viewer canvas and its fit, zoom, and pan behavior. Keep edit controls visible during editing and suspend face overlays while editing.
+- [x] Open the editor on demand for the current photo. Reuse the viewer canvas and its fit, zoom, and pan behavior. Place crop and orientation controls in a right-hand panel, history and export in the top toolbar, and zoom below the canvas. Suspend face overlays while editing.
 - [x] Give each photo a fresh edit session. Prompt before discarding unsaved edits on exit, navigation, or window close. Let the user return to the editor from that prompt.
 
 ## 2. Crop, rotate, and flip
 
-- [x] Add a movable crop rectangle with draggable handles and a shaded area outside the crop. Support Free, Original (the displayed original's aspect ratio), 1:1, 4:3, 3:2, 4:5, and 16:9. Keep the rectangle within the image and disable Apply for an empty crop.
+- [x] Add a movable crop rectangle with draggable handles and a shaded area outside the crop. Support Free, Original (the displayed original's aspect ratio), 1:1, 4:3, 3:4, 3:2, 2:3, 4:5, 16:9, and 9:16. Keep the rectangle within the image and disable Apply for an empty crop.
 - [x] Map the crop from the viewer to image coordinates at any zoom, pan, or display scale. Apply EXIF orientation before user edits so the preview and exported crop agree on rotated and mirrored phone photos.
 - [x] Add **Rotate left** and **Rotate right** in 90° steps, plus **Flip horizontal** and **Flip vertical**. Use pixel transposes so these operations require no interpolation. Apply transforms and crops in the order the user makes them.
 

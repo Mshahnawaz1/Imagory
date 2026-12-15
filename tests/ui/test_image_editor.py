@@ -5,11 +5,17 @@ from threading import Event
 
 import pytest
 from PIL import ExifTags, Image, ImageDraw
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QPushButton
 
 from imagory import db
-from imagory.image_editing import load_edit_preview, render_edits, save_edited_copy
+from imagory.image_editing import (
+    Adjustments,
+    Markup,
+    load_edit_preview,
+    render_edits,
+    save_edited_copy,
+)
 from imagory.ui import image_editor
 from imagory.ui.viewer import PhotoViewer
 from tests.imaging import make_image
@@ -108,6 +114,23 @@ def test_edit_heic_and_reject_a_changed_source(tmp_path):
     assert not (tmp_path / "other.png").exists()
 
 
+@pytest.mark.parametrize("kind", ["Solid block", "Pixelate", "Text", "Arrow"])
+def test_adjustment_and_markup_preserve_the_frame(kind):
+    source = Image.new("RGBA", (80, 60), (100, 150, 200, 255))
+    ImageDraw.Draw(source).line((5, 0, 72, 59), fill="white", width=3)
+    adjusted, size = render_edits(source, source.size, (Adjustments(angle=13, grayscale=True),))
+    assert size == source.size and adjusted.size == size
+    assert all(
+        pixel[0] == pixel[1] == pixel[2] and pixel[3] == 255
+        for pixel in adjusted.get_flattened_data()
+    )
+    edited, _ = render_edits(
+        adjusted, size, (Markup(kind, (15, 10, 70, 50), (200, 5, 40), "Note"),)
+    )
+    assert edited.tobytes() != adjusted.tobytes()
+    assert edited.crop((0, 0, 15, 60)).tobytes() == adjusted.crop((0, 0, 15, 60)).tobytes()
+
+
 def test_crop_maps_drag_from_zoomed_canvas_to_image():
     crop = image_editor.CropSelection((400, 200))
     crop.set_ratio(1)
@@ -143,25 +166,36 @@ def test_viewer_edit_workflow(qtbot, tmp_path, monkeypatch):
     viewer.edit_button.click()
     editor = viewer._editor
     assert editor is not None
-    qtbot.waitUntil(editor.crop_button.isEnabled)
+    qtbot.waitUntil(editor.ratio_buttons["Free"].isEnabled)
     assert editor.size == (80, 120)
+    assert editor.tools.geometry().left() >= viewer.stage.geometry().right()
+    assert viewer.bar.geometry().top() >= viewer.canvas.geometry().bottom()
+    assert not viewer.edit_button.icon().isNull()
+    assert all(
+        not button.icon().isNull() and button.toolTip() == button.accessibleName()
+        for button in editor.transforms
+    )
+    assert all(not editor.tabs.tabIcon(index).isNull() for index in range(editor.tabs.count()))
     editor.transforms[1].click()
     assert editor.size == (120, 80)
-    editor.crop_button.click()
+    editor.ratio_buttons["Free"].click()
     for label, ratio in (
         ("Original", 80 / 120),
         ("1:1", 1),
         ("4:3", 4 / 3),
+        ("3:4", 3 / 4),
+        ("2:3", 2 / 3),
         ("3:2", 3 / 2),
         ("4:5", 4 / 5),
         ("16:9", 16 / 9),
+        ("9:16", 9 / 16),
     ):
-        editor.ratios.setCurrentText(label)
+        editor.ratio_buttons[label].click()
         assert editor.crop.rect.width() / editor.crop.rect.height() == pytest.approx(ratio)
-        editor.ratios.setCurrentText("Free")
+        editor.ratio_buttons["Free"].click()
         editor.end_crop()
-        editor.crop_button.click()
-    editor.ratios.setCurrentText("1:1")
+        editor.ratio_buttons["Free"].click()
+    editor.ratio_buttons["1:1"].click()
     editor.apply_button.click()
     assert editor.size == (72, 72) and editor.history.count() == 2
 
@@ -198,7 +232,76 @@ def test_viewer_edit_workflow(qtbot, tmp_path, monkeypatch):
     viewer._go(row)
     qtbot.waitUntil(viewer.edit_button.isVisible)
     viewer.edit_button.click()
-    qtbot.waitUntil(lambda: viewer._editor is not None and viewer._editor.crop_button.isEnabled())
+    qtbot.waitUntil(
+        lambda: viewer._editor is not None and viewer._editor.ratio_buttons["Free"].isEnabled()
+    )
     assert viewer._editor.edits == ()
     viewer.close()
+    conn.close()
+
+
+def test_adjust_markup_resize_and_confirm_unfinished_edits(qtbot, tmp_path):
+    make_source(tmp_path / "phone.png")
+    conn = db.open_database(tmp_path / "test.db")
+    folder = db.create_source(conn, str(tmp_path), "Phone")
+    db.insert_file(conn, folder.id, record("phone.png", format="PNG"), NOW)
+    viewer = PhotoViewer()
+    qtbot.addWidget(viewer)
+    viewer.show()
+    viewer.show_photo(db.grid_photos(conn), {folder.id: folder}, 0)
+    qtbot.waitUntil(viewer.edit_button.isVisible)
+    viewer.edit_button.click()
+    editor = viewer._editor
+    assert editor is not None
+    qtbot.waitUntil(editor.ratio_buttons["Free"].isEnabled)
+    editor.ratio_buttons["Free"].click()
+    dialogs = []
+
+    def answer(label):
+        dialog = QApplication.activeModalWidget()
+        assert isinstance(dialog, QMessageBox)
+        dialogs.append(dialog.text())
+        next(
+            button for button in dialog.findChildren(QPushButton) if button.text() == label
+        ).click()
+
+    QTimer.singleShot(0, lambda: answer("Cancel"))
+    qtbot.keyClick(viewer, Qt.Key.Key_Escape)
+    assert viewer._editor is editor and editor.crop is not None
+    assert dialogs == ["Close editor and discard changes?"]
+    editor.cancel_crop_button.click()
+
+    editor.tabs.setCurrentIndex(1)
+    editor._sliders["Straighten"].setValue(75)
+    editor.grayscale.setChecked(True)
+    qtbot.waitUntil(lambda: viewer.canvas.alignment_grid)
+    assert not editor.save_button.isEnabled()
+    editor.apply_adjustment.click()
+    assert not viewer.canvas.alignment_grid and editor.history.count() == 1
+    editor.tabs.setCurrentIndex(2)
+    editor.markup_kind.setCurrentText("Solid block")
+    editor.markup_select.click()
+    assert editor.tabs.currentIndex() == 2 and editor.markup_apply.isEnabled()
+    editor.markup_apply.click()
+    assert editor.history.count() == 2 and editor.crop is None
+    editor.undo_button.click()
+    assert editor.history.index() == 1
+    editor.redo_button.click()
+
+    editor.tabs.setCurrentIndex(3)
+    editor.resize_copy.setChecked(True)
+    editor.resize_width.setValue(40)
+    assert editor.resize_height.value() == 60
+    editor.format.setCurrentText("JPEG")
+    editor.jpeg_quality.setValue(70)
+    copy = tmp_path / "output.jpg"
+    editor.export(copy, "JPEG")
+    qtbot.waitUntil(lambda: editor.status.text() == "Copy saved.")
+    with Image.open(copy) as image:
+        assert image.size == (40, 60)
+    editor.tabs.setCurrentIndex(1)
+    editor._sliders["Brightness"].setValue(125)
+    QTimer.singleShot(0, lambda: answer("Close editor"))
+    assert viewer.close()
+    assert len(dialogs) == 2
     conn.close()

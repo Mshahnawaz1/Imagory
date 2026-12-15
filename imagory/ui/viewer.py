@@ -171,6 +171,7 @@ class ImageCanvas(QWidget):
         self._faces: list[PhotoFace] = []
         self._faces_visible = False
         self._crop: CropSelection | None = None
+        self.alignment_grid = False
         self.fit_poster = False
         self.fit_preview = False
         self.message = ""
@@ -390,6 +391,14 @@ class ImageCanvas(QWidget):
         else:
             self._paint_fitted(painter)
         self._paint_faces(painter)
+        if self.alignment_grid:
+            rect = self.display_rect()
+            painter.setPen(QPen(QColor(255, 255, 255, 175), 1))
+            for fraction in (1 / 3, 2 / 3):
+                x = rect.left() + rect.width() * fraction
+                y = rect.top() + rect.height() * fraction
+                painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
+                painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
         if self._crop is not None:
             self._crop.paint(painter, self.display_rect())
 
@@ -492,6 +501,7 @@ class PhotoViewer(QWidget):
         self, parent=None, *, thumbs_root: Path | None = None, posters: VideoPosters | None = None
     ) -> None:
         super().__init__(parent, Qt.WindowType.Window)
+        self._editor: ImageEditor | None = None
         self.setWindowTitle("Imagory Viewer")
         self.resize(1000, 700)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -560,8 +570,7 @@ class PhotoViewer(QWidget):
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(0)
-        self._editor: ImageEditor | None = None
-        body = QHBoxLayout()
+        body = self._body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
         body.addWidget(self.stage, 1)
@@ -685,14 +694,16 @@ class PhotoViewer(QWidget):
 
     def _update_overlay_visibility(self) -> None:
         self.bar.setVisible(self._shown)
-        self.previous_button.setVisible(self._shown and self._row > 0)
-        self.next_button.setVisible(self._shown and self._row < len(self._photos) - 1)
+        arrows = self._shown and self._editor is None
+        self.previous_button.setVisible(arrows and self._row > 0)
+        self.next_button.setVisible(arrows and self._row < len(self._photos) - 1)
 
     def _layout_overlay(self) -> None:
         width, height = self.stage.width(), self.stage.height()
-        top = BAR_HEIGHT if self._is_video or self._editor is not None else 0
-        self.canvas.setGeometry(0, top, width, max(0, height - top))
-        self.bar.setGeometry(0, 0, width, BAR_HEIGHT)
+        top = BAR_HEIGHT if self._is_video else 0
+        bottom = BAR_HEIGHT if self._editor is not None else 0
+        self.canvas.setGeometry(0, top, width, max(0, height - top - bottom))
+        self.bar.setGeometry(0, max(0, height - bottom) if bottom else 0, width, BAR_HEIGHT)
         middle = (height + top - ARROW_SIZE) // 2
         self.previous_button.move(16, middle)
         self.next_button.move(width - ARROW_SIZE - 16, middle)
@@ -736,6 +747,8 @@ class PhotoViewer(QWidget):
             size = 22 if button.property("overlay") == "arrow" else 18
             colour = t.photo_accent if button.isChecked() else ink
             button.setIcon(icon(name, colour, size))
+        if self._editor is not None:
+            self._editor.restyle_icons()
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
@@ -765,6 +778,8 @@ class PhotoViewer(QWidget):
         self._conn = conn
 
     def set_info_visible(self, visible: bool) -> None:
+        if self._editor is not None:
+            return
         self.info_panel.setVisible(visible)
         if self.info_button.isChecked() != visible:
             self.info_button.setChecked(visible)
@@ -903,6 +918,10 @@ class PhotoViewer(QWidget):
         self._editor = ImageEditor(self, self.canvas, self._path, self._pool, self._preview_size())
         self._editor.close_requested.connect(self._close_editor)
         self._layout.insertWidget(0, self._editor)
+        self._body.addWidget(self._editor.tools)
+        self.info_panel.hide()
+        for button in (self.back_button, self.info_button, self.more_button):
+            button.hide()
         self._layout_overlay()
         self.wake_overlay()
 
@@ -916,7 +935,11 @@ class PhotoViewer(QWidget):
         self.canvas.fit_preview = False
         self._pool.clear()
         self._layout.removeWidget(editor)
+        self._body.removeWidget(editor.tools)
         editor.finish()
+        for button in (self.back_button, self.info_button, self.more_button):
+            button.show()
+        self.info_panel.setVisible(self.info_button.isChecked())
         self.canvas.set_faces_visible(self.faces_button.isChecked())
         return True
 
@@ -1026,10 +1049,7 @@ class PhotoViewer(QWidget):
         self.wake_overlay()
         key = event.key()
         if key == Qt.Key.Key_Escape and self._editor is not None:
-            if self._editor.crop is not None:
-                self._editor.end_crop()
-            else:
-                self._close_editor()
+            self._close_editor()
         elif key in (Qt.Key.Key_Escape, Qt.Key.Key_Backspace, Qt.Key.Key_Back):
             self.close()
         elif key == Qt.Key.Key_Right:

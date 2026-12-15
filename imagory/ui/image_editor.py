@@ -14,16 +14,20 @@ from PySide6.QtCore import (
     QPointF,
     QRectF,
     QRunnable,
+    QSignalBlocker,
     QSize,
     QSizeF,
     QStandardPaths,
     Qt,
     QThreadPool,
+    QTimer,
     Signal,
     Slot,
 )
 from PySide6.QtGui import (
     QColor,
+    QFont,
+    QIcon,
     QKeySequence,
     QPainter,
     QPainterPath,
@@ -33,20 +37,31 @@ from PySide6.QtGui import (
     QUndoStack,
 )
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
+    QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
+    QScrollArea,
+    QSlider,
+    QSpinBox,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from imagory.image_editing import (
+    ARROW_DIRECTIONS,
     FORMATS,
+    Adjustments,
     Edit,
     EditPreview,
     Edits,
+    Markup,
     Size,
     load_edit_preview,
     on_white,
@@ -54,14 +69,17 @@ from imagory.image_editing import (
     save_edited_copy,
 )
 from imagory.ui.dialogs import confirm_destructive, set_tone
+from imagory.ui.fonts import role_font
+from imagory.ui.icons import icon
 from imagory.ui.images import pil_to_qimage
+from imagory.ui.theme import tokens
 
 if TYPE_CHECKING:
     from imagory.ui.viewer import ImageCanvas
 
 log = logging.getLogger(__name__)
 
-_RATIOS = ("Free", "Original", "1:1", "4:3", "3:2", "4:5", "16:9")
+_RATIOS = ("Free", "Original", "1:1", "4:3", "3:4", "3:2", "2:3", "4:5", "16:9", "9:16")
 _CORNERS = ((-1, -1), (1, -1), (-1, 1), (1, 1))
 _HANDLE = 9
 
@@ -69,12 +87,15 @@ _HANDLE = 9
 class CropSelection:
     """A rectangle in full-resolution pixels of the current, oriented edit."""
 
-    def __init__(self, size: Size) -> None:
+    def __init__(self, size: Size, *, coverage: float = 0.9) -> None:
         self.width, self.height = size
         self.ratio: float | None = None
         self.rect = QRectF()
         self._ratio_area = QRectF(
-            self.width * 0.05, self.height * 0.05, self.width * 0.9, self.height * 0.9
+            self.width * (1 - coverage) / 2,
+            self.height * (1 - coverage) / 2,
+            self.width * coverage,
+            self.height * coverage,
         )
         self._press: QPointF | None = None
         self._start = QRectF()
@@ -215,43 +236,41 @@ class ImageEditor(QWidget):
         self.edits: Edits = ()
         self.size: Size = (0, 0)
         self.crop: CropSelection | None = None
+        self._selecting_markup = False
+        self._saved_options: tuple[Size | None, int] = (None, 92)
+        self._ratio = "Free"
         self.cancellation: Event | None = None
         self.history = QUndoStack(self)
         self.history.setUndoLimit(64)
         self.history.indexChanged.connect(self._update_controls)
         self.history.cleanChanged.connect(self._update_controls)
+        self._button_icons: list[tuple[QPushButton, str]] = []
+        self._tab_icons: list[str] = []
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(8, 6, 8, 6)
-        first, second = QHBoxLayout(), QHBoxLayout()
-        root.addLayout(first)
-        root.addLayout(second)
-        self.crop_button = self._button(first, "Crop", self.start_crop)
-        self.transforms = []
-        for label, operation in (
-            ("Rotate left", Image.Transpose.ROTATE_90),
-            ("Rotate right", Image.Transpose.ROTATE_270),
-            ("Flip horizontal", Image.Transpose.FLIP_LEFT_RIGHT),
-            ("Flip vertical", Image.Transpose.FLIP_TOP_BOTTOM),
-        ):
-            self.transforms.append(
-                self._button(first, label, lambda op=operation, name=label: self.add_edit(op, name))
-            )
-        self.ratios = QComboBox(self)
-        self.ratios.setAccessibleName("Crop aspect ratio")
-        self.ratios.addItems(_RATIOS)
-        self.ratios.currentTextChanged.connect(self.change_ratio)
-        first.addWidget(self.ratios)
-        self.apply_button = self._button(first, "Apply crop", self.apply_crop)
-        self.cancel_crop_button = self._button(first, "Cancel crop", self.end_crop)
-        first.addStretch()
-
-        self.undo_button = self._button(second, "Undo", self.history.undo)
-        self.redo_button = self._button(second, "Redo", self.history.redo)
-        self.reset_button = self._button(second, "Reset all", lambda: self._push((), "Reset all"))
-        self.before_button = self._button(second, "Show original", self._render)
+        self.setObjectName("editor-toolbar")
+        toolbar = QHBoxLayout(self)
+        toolbar.setContentsMargins(12, 8, 12, 8)
+        self.close_button = self._button(
+            "Close editor", self.close_requested.emit, glyph="arrow-left"
+        )
+        toolbar.addWidget(self.close_button)
+        self.undo_button = self._button(
+            "Undo", self.history.undo, glyph="editor-undo", icon_only=True
+        )
+        self.redo_button = self._button(
+            "Redo", self.history.redo, glyph="editor-redo", icon_only=True
+        )
+        self.reset_button = self._button(
+            "Reset all", lambda: self._push((), "Reset all"), glyph="refresh-cw"
+        )
+        self.before_button = self._button(
+            "Show original", self._render, glyph="editor-compare", icon_only=True
+        )
         self.before_button.setCheckable(True)
-        second.addStretch()
+        for control in (self.undo_button, self.redo_button, self.reset_button, self.before_button):
+            control.setProperty("variant", "ghost")
+            toolbar.addWidget(control)
+        toolbar.addStretch()
         self.format = QComboBox(self)
         self.format.setAccessibleName("Copy format")
         self.format.addItems(FORMATS)
@@ -261,15 +280,85 @@ class ImageEditor(QWidget):
                 "JPEG",
             )
         )
-        self.format.currentTextChanged.connect(lambda: self._render(keep_view=True))
-        second.addWidget(self.format)
-        self.save_button = self._button(second, "Save a copy", self.choose_destination)
-        self.cancel_save_button = self._button(second, "Cancel save", self.cancel_save)
-        self.close_button = self._button(second, "Close editor", self.close_requested.emit)
-        self.status = QLabel(self)
+        self.format.currentTextChanged.connect(self._format_changed)
+        toolbar.addWidget(self.format)
+        self.save_button = self._button("Save a copy", self.choose_destination)
+        self.save_button.setProperty("variant", "primary")
+        toolbar.addWidget(self.save_button)
+        self.cancel_save_button = self._button("Cancel save", self.cancel_save)
+        toolbar.addWidget(self.cancel_save_button)
+
+        self.tools = QScrollArea(parent)
+        self.tools.setObjectName("editor-tools")
+        self.tools.setAccessibleName("Photo editing tools")
+        self.tools.setFrameShape(QFrame.Shape.NoFrame)
+        self.tools.setWidgetResizable(True)
+        self.tools.setFixedWidth(306)
+        panel = QWidget()
+        panel.setObjectName("editor-tool-panel")
+        self.tools.setWidget(panel)
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(8, 8, 8, 12)
+        self.tabs = QTabWidget(panel)
+        self.tabs.setObjectName("editor-tabs")
+        self.tabs.setIconSize(QSize(14, 14))
+        layout.addWidget(self.tabs, 1)
+        sections = self._tool_tab("Crop", "editor-crop")
+        sections.setContentsMargins(16, 16, 16, 16)
+        sections.setSpacing(10)
+        sections.addWidget(self._section_title("Crop ratio"))
+        ratios = QGridLayout()
+        self.ratio_buttons = {}
+        for index, label in enumerate(_RATIOS):
+            button = self._button(label, lambda label=label: self.change_ratio(label))
+            button.setProperty("editor-ratio", True)
+            button.setAccessibleName(f"{label} aspect ratio")
+            button.setCheckable(True)
+            self.ratio_buttons[label] = button
+            ratios.addWidget(button, index // 3, index % 3)
+        sections.addLayout(ratios)
+        crop_actions = QHBoxLayout()
+        self.apply_button = self._button("Apply crop", self.apply_crop)
+        self.apply_button.setProperty("variant", "primary")
+        self.cancel_crop_button = self._button("Cancel crop", self.end_crop)
+        crop_actions.addWidget(self.apply_button)
+        crop_actions.addWidget(self.cancel_crop_button)
+        sections.addLayout(crop_actions)
+
+        sections.addSpacing(10)
+        sections.addWidget(self._section_title("Orientation"))
+        transform_grid = QGridLayout()
+        self.transforms = []
+        for index, (label, operation, glyph) in enumerate(
+            (
+                ("Rotate left", Image.Transpose.ROTATE_90, "editor-rotate-left"),
+                ("Rotate right", Image.Transpose.ROTATE_270, "editor-rotate-right"),
+                ("Flip horizontal", Image.Transpose.FLIP_LEFT_RIGHT, "editor-flip-horizontal"),
+                ("Flip vertical", Image.Transpose.FLIP_TOP_BOTTOM, "editor-flip-vertical"),
+            )
+        ):
+            button = self._button(
+                label,
+                lambda op=operation, name=label: self.add_edit(op, name),
+                glyph=glyph,
+                icon_only=True,
+            )
+            self.transforms.append(button)
+            transform_grid.addWidget(button, 0, index)
+        sections.addLayout(transform_grid)
+        sections.addStretch()
+        self._add_adjust_controls()
+        self._add_markup_controls()
+        self._add_output_controls()
+        self.status = QLabel(panel)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
-        root.addWidget(self.status)
+        layout.addWidget(self.status)
+
+        self._adjust_timer = QTimer(self)
+        self._adjust_timer.setSingleShot(True)
+        self._adjust_timer.setInterval(35)
+        self._adjust_timer.timeout.connect(self._preview_adjustment)
 
         for sequence, button in (
             (QKeySequence.StandardKey.Undo, self.undo_button),
@@ -278,16 +367,168 @@ class ImageEditor(QWidget):
             shortcut = QShortcut(sequence, self)
             shortcut.activated.connect(button.click)
         self.canvas.crop_changed.connect(self._update_controls)
+        self.restyle_icons()
         self._status("Preparing photo for editing…")
         self._update_controls()
         size = min(2048, limit.width()), min(2048, limit.height())
         self._run(lambda: load_edit_preview(path, size), self._preview_ready)
 
-    def _button(self, row: QHBoxLayout, text: str, action: Callable) -> QPushButton:
-        button = QPushButton(text, self)
+    def _button(
+        self, text: str, action: Callable, *, glyph: str | None = None, icon_only: bool = False
+    ) -> QPushButton:
+        button = QPushButton("" if icon_only else text)
         button.clicked.connect(lambda: action())
-        row.addWidget(button)
+        if glyph is not None:
+            button.setAccessibleName(text)
+            button.setToolTip(text)
+            button.setIconSize(QSize(18, 18))
+            self._button_icons.append((button, glyph))
+        if icon_only:
+            button.setProperty("editor-icon", True)
+            button.setMinimumWidth(38)
         return button
+
+    def restyle_icons(self) -> None:
+        colours = tokens()
+        for button, glyph in self._button_icons:
+            button_icon = QIcon(icon(glyph, colours.text, 18))
+            button_icon.addPixmap(
+                icon(glyph, colours.text_disabled, 18).pixmap(18, 18), QIcon.Mode.Disabled
+            )
+            button.setIcon(button_icon)
+        for index, glyph in enumerate(self._tab_icons):
+            self.tabs.setTabIcon(index, icon(glyph, colours.text_secondary, 14))
+
+    @staticmethod
+    def _section_title(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setFont(role_font(14, QFont.Weight.DemiBold))
+        return label
+
+    def _tool_tab(self, name: str, glyph: str) -> QVBoxLayout:
+        pane = QWidget()
+        self.tabs.addTab(pane, name)
+        self.tabs.setTabToolTip(self.tabs.count() - 1, name)
+        self._tab_icons.append(glyph)
+        layout = QVBoxLayout(pane)
+        layout.setContentsMargins(10, 12, 10, 12)
+        return layout
+
+    def _add_adjust_controls(self) -> None:
+        page = self._tool_tab("Adjust", "settings")
+        self._sliders: dict[str, QSlider] = {}
+        for name, limits, default, suffix in (
+            ("Straighten", (-150, 150), 0, "°"),
+            ("Brightness", (25, 175), 100, "%"),
+            ("Contrast", (25, 175), 100, "%"),
+            ("Saturation", (0, 200), 100, "%"),
+        ):
+            row = QHBoxLayout()
+            label = QLabel(name)
+            value = QLabel(f"{default}{suffix}")
+            row.addWidget(label)
+            row.addStretch()
+            row.addWidget(value)
+            page.addLayout(row)
+            slider = QSlider(Qt.Orientation.Horizontal)
+            slider.setAccessibleName(name)
+            slider.setRange(*limits)
+            slider.setValue(default)
+            slider.valueChanged.connect(
+                lambda amount, view=value, unit=suffix: view.setText(
+                    f"{amount / 10:.1f}°" if unit == "°" else f"{amount}%"
+                )
+            )
+            slider.valueChanged.connect(self._adjust_changed)
+            page.addWidget(slider)
+            page.addSpacing(8)
+            self._sliders[name] = slider
+        self.grayscale = QCheckBox("Grayscale")
+        self.grayscale.toggled.connect(self._adjust_changed)
+        page.addWidget(self.grayscale)
+        actions = QHBoxLayout()
+        self.apply_adjustment = self._button("Apply", self._apply_adjustment)
+        self.apply_adjustment.setProperty("variant", "primary")
+        self.cancel_adjustment = self._button("Cancel", self._cancel_adjustment)
+        actions.addWidget(self.apply_adjustment)
+        actions.addWidget(self.cancel_adjustment)
+        page.addLayout(actions)
+        page.addStretch()
+
+    def _add_markup_controls(self) -> None:
+        page = self._tool_tab("Markup", "pencil")
+        self.markup_kind = QComboBox()
+        self.markup_kind.setAccessibleName("Markup tool")
+        self.markup_kind.addItems(("Arrow", "Text", "Solid block", "Pixelate"))
+        self.markup_direction = QComboBox()
+        self.markup_direction.setAccessibleName("Arrow direction")
+        self.markup_direction.addItems(ARROW_DIRECTIONS)
+        self.markup_color = QComboBox()
+        self.markup_color.setAccessibleName("Markup color")
+        for name, rgb in (
+            ("Black", (0, 0, 0)),
+            ("White", (255, 255, 255)),
+            ("Red", (220, 48, 44)),
+            ("Yellow", (255, 221, 65)),
+        ):
+            self.markup_color.addItem(name, rgb)
+        self.markup_text = QLineEdit()
+        self.markup_text.setAccessibleName("Annotation text")
+        self.markup_text.setPlaceholderText("Enter text")
+        self.markup_text.setMaxLength(120)
+        self.markup_text.textChanged.connect(self._update_controls)
+        self.markup_kind.currentTextChanged.connect(self._update_controls)
+        for widget in (
+            self.markup_kind,
+            self.markup_direction,
+            self.markup_color,
+            self.markup_text,
+        ):
+            page.addWidget(widget)
+        self.markup_select = self._button("Select area", self._start_markup)
+        page.addWidget(self.markup_select)
+        actions = QHBoxLayout()
+        self.markup_apply = self._button("Apply", self._apply_markup)
+        self.markup_apply.setProperty("variant", "primary")
+        self.markup_cancel = self._button("Cancel", self.end_crop)
+        actions.addWidget(self.markup_apply)
+        actions.addWidget(self.markup_cancel)
+        page.addLayout(actions)
+        page.addStretch()
+
+    def _add_output_controls(self) -> None:
+        page = self._tool_tab("Output", "folder-open")
+        self.resize_copy = QCheckBox("Resize copy")
+        self.resize_copy.toggled.connect(self._update_controls)
+        page.addWidget(self.resize_copy)
+        self.resize_width = QSpinBox()
+        self.resize_height = QSpinBox()
+        for label, control in (("Width", self.resize_width), ("Height", self.resize_height)):
+            caption = QLabel(label)
+            caption.setBuddy(control)
+            page.addWidget(caption)
+            control.setRange(1, 32768)
+            control.setSuffix(" px")
+            control.setKeyboardTracking(False)
+            control.setAccessibleName(f"Output {label.lower()}")
+            page.addWidget(control)
+        self.keep_aspect = QCheckBox("Lock aspect ratio")
+        self.keep_aspect.setChecked(True)
+        page.addWidget(self.keep_aspect)
+        self.resize_width.valueChanged.connect(lambda: self._match_dimension(self.resize_width))
+        self.resize_height.valueChanged.connect(lambda: self._match_dimension(self.resize_height))
+        self.keep_aspect.toggled.connect(lambda: self._match_dimension(self.resize_width))
+        self.jpeg_quality = QSpinBox()
+        self.jpeg_quality.setRange(1, 100)
+        self.jpeg_quality.setValue(92)
+        self.jpeg_quality.setSuffix("%")
+        self.jpeg_quality.setAccessibleName("JPEG quality")
+        label = QLabel("JPEG quality")
+        label.setBuddy(self.jpeg_quality)
+        page.addSpacing(12)
+        page.addWidget(label)
+        page.addWidget(self.jpeg_quality)
+        page.addStretch()
 
     def _run(self, run: Callable, finished: Callable) -> None:
         result = _Result()
@@ -313,6 +554,7 @@ class ImageEditor(QWidget):
             self._status(f"Could not open the editor. {error}", error=True)
         else:
             self._rendered, self.size = preview.image, preview.size
+            self._reset_output_size()
             self._render()
         self._update_controls()
 
@@ -322,13 +564,21 @@ class ImageEditor(QWidget):
         set_tone(self.status, "error" if error else "")
 
     def _update_controls(self) -> None:
-        cropping = self.crop is not None
+        selecting = self.crop is not None
+        cropping = selecting and not self._selecting_markup
         saving = self.cancellation is not None
-        editing = self.preview is not None and not cropping and not saving
-        for widget in (self.crop_button, *self.transforms):
-            widget.setVisible(not cropping)
+        adjusting = self._adjustment() != Adjustments()
+        editing = self.preview is not None and not selecting and not saving and not adjusting
+        self.tabs.setTabEnabled(0, not adjusting and (not selecting or cropping))
+        self.tabs.setTabEnabled(1, not selecting)
+        self.tabs.setTabEnabled(2, not cropping and not adjusting)
+        self.tabs.setTabEnabled(3, not selecting and not adjusting)
+        for widget in self.transforms:
             widget.setEnabled(editing)
-        for widget in (self.ratios, self.apply_button, self.cancel_crop_button):
+        for label, button in self.ratio_buttons.items():
+            button.setEnabled(self.preview is not None and not saving and not adjusting)
+            button.setChecked(cropping and label == self._ratio)
+        for widget in (self.apply_button, self.cancel_crop_button):
             widget.setVisible(cropping)
         self.apply_button.setEnabled(cropping and self.crop.bounds() is not None)
         self.undo_button.setEnabled(editing and self.history.canUndo())
@@ -339,13 +589,132 @@ class ImageEditor(QWidget):
         self.save_button.setEnabled(editing)
         self.cancel_save_button.setVisible(saving)
         self.close_button.setEnabled(not saving)
+        for widget in (*self._sliders.values(), self.grayscale):
+            widget.setEnabled(self.preview is not None and not selecting and not saving)
+        self.apply_adjustment.setEnabled(adjusting and not saving)
+        self.cancel_adjustment.setEnabled(adjusting and not saving)
+        kind = self.markup_kind.currentText()
+        self.markup_direction.setVisible(kind == "Arrow")
+        self.markup_text.setVisible(kind == "Text")
+        self.markup_color.setVisible(kind != "Pixelate")
+        self.markup_select.setVisible(not self._selecting_markup)
+        self.markup_select.setEnabled(editing)
+        for widget in (self.markup_apply, self.markup_cancel):
+            widget.setVisible(self._selecting_markup)
+        self.markup_apply.setEnabled(
+            self._selecting_markup
+            and self.crop is not None
+            and self.crop.bounds() is not None
+            and (kind != "Text" or bool(self.markup_text.text().strip()))
+        )
+        for widget in (
+            self.markup_kind,
+            self.markup_direction,
+            self.markup_color,
+            self.markup_text,
+        ):
+            widget.setEnabled(editing or self._selecting_markup)
+        self.resize_copy.setEnabled(editing)
+        for widget in (self.resize_width, self.resize_height, self.keep_aspect):
+            widget.setEnabled(editing and self.resize_copy.isChecked())
+        self.jpeg_quality.setEnabled(editing and self.format.currentText() == "JPEG")
+
+    def _format_changed(self) -> None:
+        self._render(keep_view=True)
+        self._update_controls()
+
+    def _adjustment(self) -> Adjustments:
+        return Adjustments(
+            self._sliders["Straighten"].value() / 10,
+            self._sliders["Brightness"].value(),
+            self._sliders["Contrast"].value(),
+            self._sliders["Saturation"].value(),
+            self.grayscale.isChecked(),
+        )
+
+    def _adjust_changed(self) -> None:
+        self._adjust_timer.start()
+        self._update_controls()
+
+    def _preview_adjustment(self) -> None:
+        self.before_button.setChecked(False)
+        self._render(keep_view=True)
+
+    def _clear_adjustment(self) -> None:
+        for name, slider in self._sliders.items():
+            slider.setValue(0 if name == "Straighten" else 100)
+        self.grayscale.setChecked(False)
+        self._adjust_timer.stop()
+
+    def _apply_adjustment(self) -> None:
+        adjustment = self._adjustment()
+        self._clear_adjustment()
+        self.add_edit(adjustment, "Adjust")
+
+    def _cancel_adjustment(self) -> None:
+        self._clear_adjustment()
+        self._render(keep_view=True)
+        self._update_controls()
+
+    def _start_markup(self) -> None:
+        self._selecting_markup = True
+        self.start_crop(coverage=0.3)
+        self.tabs.setCurrentIndex(2)
+        self._update_controls()
+
+    def _apply_markup(self) -> None:
+        if self.crop is not None and (bounds := self.crop.bounds()) is not None:
+            kind = self.markup_kind.currentText()
+            self.add_edit(
+                Markup(
+                    kind,
+                    bounds,
+                    self.markup_color.currentData(),
+                    self.markup_text.text().strip(),
+                    self.markup_direction.currentText(),
+                ),
+                kind,
+            )
+            self.end_crop()
+
+    def _reset_output_size(self) -> None:
+        if not self.resize_copy.isChecked():
+            with QSignalBlocker(self.resize_width), QSignalBlocker(self.resize_height):
+                self.resize_width.setValue(self.size[0])
+                self.resize_height.setValue(self.size[1])
+        else:
+            self._match_dimension(self.resize_width)
+
+    def _match_dimension(self, changed: QSpinBox) -> None:
+        if not self.resize_copy.isChecked() or not self.keep_aspect.isChecked() or not self.size[0]:
+            return
+        width, height = self.size
+        if changed is self.resize_width:
+            other, ratio = self.resize_height, height / width
+        else:
+            other, ratio = self.resize_width, width / height
+        with QSignalBlocker(changed), QSignalBlocker(other):
+            if changed.value() * ratio > other.maximum():
+                changed.setValue(max(1, int(other.maximum() / ratio)))
+            other.setValue(max(1, round(changed.value() * ratio)))
+
+    def _output_settings(self) -> tuple[Size | None, int]:
+        size = self.resize_width.value(), self.resize_height.value()
+        quality = self.jpeg_quality.value() if self.format.currentText() == "JPEG" else 92
+        return size if self.resize_copy.isChecked() and size != self.size else None, quality
 
     def _render(self, *, keep_view: bool = False) -> None:
         if self.preview is None or self._rendered is None:
             return
         before = self.before_button.isChecked()
         result = self.preview.image if before else self._rendered
-        self.before_button.setText("Show edits" if before else "Show original")
+        adjustment = self._adjustment()
+        if not before and adjustment != Adjustments():
+            result, _ = render_edits(result, self.size, (adjustment,))
+        self.canvas.alignment_grid = bool(adjustment.angle) and not before
+        label = "Show edits" if before else "Show original"
+        self.before_button.setToolTip(label)
+        self.before_button.setAccessibleName(label)
         if self.format.currentText() == "JPEG" and result.has_transparency_data:
             result = on_white(result)
         self.canvas.set_image(pil_to_qimage(result), keep_view=keep_view)
@@ -363,6 +732,7 @@ class ImageEditor(QWidget):
         else:
             self._rendered, self.size = render_edits(self.preview.image, self.preview.size, edits)
         self.edits = edits
+        self._reset_output_size()
         self.before_button.setChecked(False)
         self._render()
         self._update_controls()
@@ -374,18 +744,20 @@ class ImageEditor(QWidget):
     def add_edit(self, edit: Edit, label: str) -> None:
         self._push((*self.edits, edit), label)
 
-    def start_crop(self) -> None:
+    def start_crop(self, *, coverage: float = 0.9) -> None:
         if self.before_button.isChecked():
             self.before_button.setChecked(False)
             self._render()
-        self.crop = CropSelection(self.size)
-        self.ratios.setCurrentIndex(0)
+        self.crop = CropSelection(self.size, coverage=coverage)
+        self._ratio = "Free"
         self.canvas.set_crop(self.crop)
         self._update_controls()
 
     def change_ratio(self, label: str) -> None:
         if self.crop is None:
-            return
+            self.start_crop()
+        assert self.crop is not None
+        self._ratio = label
         if label == "Free":
             ratio = None
         elif label == "Original":
@@ -406,6 +778,7 @@ class ImageEditor(QWidget):
 
     def end_crop(self) -> None:
         self.crop = None
+        self._selecting_markup = False
         self.canvas.set_crop(None)
         self._update_controls()
 
@@ -439,11 +812,21 @@ class ImageEditor(QWidget):
             return
         cancel = self.cancellation = Event()
         path, stamp, edits = self.path, self.preview.stamp, self.edits
+        output_size, quality = self._output_settings()
         self.cancel_save_button.setEnabled(True)
         self._status("Saving a copy…")
         self._update_controls()
         self._run(
-            lambda: save_edited_copy(path, destination, format_, stamp, edits, cancel),
+            lambda: save_edited_copy(
+                path,
+                destination,
+                format_,
+                stamp,
+                edits,
+                cancel,
+                output_size=output_size,
+                jpeg_quality=quality,
+            ),
             self._save_ready,
         )
 
@@ -460,6 +843,7 @@ class ImageEditor(QWidget):
             self._status(f"Could not save a copy. {error}", error=True)
         elif saved:
             self.history.setClean()
+            self._saved_options = self._output_settings()
             self._status("Copy saved.")
         else:
             self._status("Save cancelled.")
@@ -468,19 +852,28 @@ class ImageEditor(QWidget):
     def can_leave(self) -> bool:
         if self.cancellation is not None:
             return False
-        if not self.edits or self.history.isClean():
+        if (
+            self.crop is None
+            and self._adjustment() == Adjustments()
+            and self.history.isClean()
+            and self._output_settings() == self._saved_options
+        ):
             return True
         return confirm_destructive(
             self,
-            "Discard unsaved edits?",
-            "You can return to the editor to save a copy.",
-            "Discard edits",
+            "Close editor and discard changes?",
+            "Your unfinished edits will be lost. Choose Cancel to keep editing.",
+            "Close editor",
         )
 
     def finish(self) -> None:
         self._active = False
+        self._adjust_timer.stop()
+        self.canvas.alignment_grid = False
         self.canvas.set_crop(None)
         self.canvas.crop_changed.disconnect(self._update_controls)
         self.history.clear()  # releases commands referring to this editor
+        self.tools.hide()
+        self.tools.deleteLater()
         self.hide()
         self.deleteLater()
