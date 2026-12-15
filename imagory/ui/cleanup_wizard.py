@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QScrollArea,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -144,6 +145,7 @@ class CleanupWizard(QWidget):
         self._output_ok = False
         self._output_suggested = False
         self._failed = False
+        self._resuming = False
         self._done: DoneResult | None = None
 
         self.steps = StepIndicator()
@@ -236,7 +238,7 @@ class CleanupWizard(QWidget):
 
     # -- page 1: input ---------------------------------------------------------------------
     def _build_input(self) -> None:
-        box = self._add_page("Choose the Takeout folder")
+        box = self._add_page("Choose the original Takeout folder")
         box.addWidget(_label("Pick the folder you unzipped from Google Takeout. It is only read."))
         self.input_chosen = _label("✓ Folder selected")
         self.input_chosen.setObjectName("folder-chosen")
@@ -255,7 +257,7 @@ class CleanupWizard(QWidget):
         box.addLayout(self._buttons(self.input_next))
 
     def _browse_input(self) -> None:
-        chosen = self._pick_folder(self, "Choose the Takeout folder")
+        chosen = self._pick_folder(self, "Choose the original Takeout folder")
         if chosen:
             self.set_input(Path(chosen))
 
@@ -283,7 +285,7 @@ class CleanupWizard(QWidget):
 
     # -- page 2: output --------------------------------------------------------------------
     def _build_output(self) -> None:
-        box = self._add_page("Choose the output folder")
+        box = self._add_page("Choose the destination folder")
         box.addWidget(
             _label(
                 "Every Takeout is cleaned into the same folder inside your Imagory folder, so "
@@ -294,6 +296,8 @@ class CleanupWizard(QWidget):
         self.output_path_label = _label("No folder chosen")
         self.output_browse = self._browse_button(self._browse_output)
         self.output_message = _label()
+        self.output_notice = _label()
+        self.output_notice.setObjectName("muted")
         self.output_back = QPushButton("Back")
         self.output_back.clicked.connect(lambda: self._stack.setCurrentIndex(PAGE_INPUT))
         self.output_next = self._primary("Analyse")
@@ -302,11 +306,12 @@ class CleanupWizard(QWidget):
         box.addWidget(self.output_path_label)
         box.addWidget(self.output_browse, 0, Qt.AlignmentFlag.AlignLeft)
         box.addWidget(self.output_message)
+        box.addWidget(self.output_notice)
         box.addStretch(1)
         box.addLayout(self._buttons(self.output_back, self.output_next))
 
     def _browse_output(self) -> None:
-        chosen = self._pick_folder(self, "Choose the output folder")
+        chosen = self._pick_folder(self, "Choose the destination folder")
         if chosen:
             self.set_output(Path(chosen))
 
@@ -319,17 +324,21 @@ class CleanupWizard(QWidget):
     def _refresh_output(self) -> None:
         if self._input is None or self._output is None:
             self._output_ok = False
+            self._resuming = False
         else:
             check = self._check_output(self._input, self._output)
             self.output_message.setText(check.message)
             self._output_ok = check.mode != "refused"
+            self._resuming = check.mode == "resume"
             set_tone(self.output_message, "" if self._output_ok else "error")
+        self.output_next.setText("Analyse to resume" if self._resuming else "Analyse")
         self.output_next.setEnabled(self._output_ok)
 
     def _start_analyse(self) -> None:
         if self._input is None or self._output is None or not self._output_ok:
             return
         self._failed = False
+        self.output_notice.clear()
         self.analyse_status.setText("Starting…")
         set_tone(self.analyse_status)
         self.analyse_bar.setRange(0, 0)
@@ -358,6 +367,8 @@ class CleanupWizard(QWidget):
 
     def _build_copy(self) -> None:
         self.copy_status, self.copy_bar, self.copy_cancel = self._build_progress("Copying")
+        self.copy_paths = _label()
+        self.copy_status.parentWidget().layout().insertWidget(1, self.copy_paths)
         self.copy_cancel.clicked.connect(self._cancel_clicked)
 
     def _cancel_clicked(self) -> None:
@@ -396,7 +407,12 @@ class CleanupWizard(QWidget):
             status, bar, cancel = self.analyse_status, self.analyse_bar, self.analyse_cancel
         bar.setRange(0, 1)
         bar.setValue(0)
-        status.setText(f"Something went wrong: {message}")
+        if self.page == PAGE_COPY:
+            message += (
+                "\n\nKeep the original Takeout. Choose the same destination to resume "
+                "and verify the remaining files."
+            )
+        status.setText(message)
         set_tone(status, "error")
         cancel.setText("Back")
         self.compact_changed.emit()
@@ -405,29 +421,51 @@ class CleanupWizard(QWidget):
     def show_cancelled(self) -> None:
         """The pipeline confirmed the cancel; return to the output page."""
         self._failed = False
+        copying = self.page == PAGE_COPY
         self._stack.setCurrentIndex(PAGE_OUTPUT)
         self._refresh_output()
+        self.output_notice.setText(
+            "Copying cancelled. Keep the original Takeout. Use this destination to resume "
+            "copying and verification."
+            if copying
+            else "Analysis cancelled. Analyse again when you are ready."
+        )
+
+    def _folder_summary(self, destination: Path | None = None) -> str:
+        output = destination or self._output
+        if self._input is None or output is None:
+            return ""
+        return f"Original Takeout\n{self._input}\n\nDestination\n{output}"
 
     # -- page 4: preview -------------------------------------------------------------------
     def _build_preview(self) -> None:
         box = self._add_page("Preview")
+        self.preview_paths = _label()
         self.preview_text = _label()
         self.preview_reason = _label()
-        self.preview_start = self._primary("Start copying")
+        self.preview_start = StateButton("Start copying", "Resume copying")
+        self.preview_start.setObjectName("primary")
         self.preview_start.clicked.connect(self._start_copy)
         self.preview_close = self._primary("Close")
         self.preview_close.clicked.connect(self.close)
         self.preview_close.hide()
         back = QPushButton("Back")
         back.clicked.connect(lambda: self._stack.setCurrentIndex(PAGE_OUTPUT))
-        box.addWidget(self.preview_text)
+        box.addWidget(self.preview_paths)
+        preview = QScrollArea()
+        preview.setWidgetResizable(True)
+        preview.setFrameShape(QFrame.Shape.NoFrame)
+        self.preview_text.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        preview.setWidget(self.preview_text)
+        box.addWidget(preview, 1)
         box.addWidget(self.preview_reason)
-        box.addStretch(1)
         box.addLayout(self._buttons(back, self.preview_start, self.preview_close))
 
     @Slot(object)
     def show_preview(self, counts: PreviewCounts) -> None:
         c = counts
+        self.preview_paths.setText(self._folder_summary())
+        self.preview_start.setText("Resume copying" if self._resuming else "Start copying")
         lines = [
             f"Photos to copy: {c.photos}",
             f"Other files to copy: {c.other_files}",
@@ -450,7 +488,7 @@ class CleanupWizard(QWidget):
         enough = c.bytes_to_copy <= c.free_bytes
         self.preview_start.setEnabled(enough)
         self.preview_reason.setText(
-            ""
+            "Imagory verifies the copies and leaves the original Takeout in place."
             if enough
             else f"Not enough free space: {format_bytes(c.bytes_to_copy - c.free_bytes)} more "
             "is needed. Free some space or pick another output folder."
@@ -459,6 +497,7 @@ class CleanupWizard(QWidget):
         self._stack.setCurrentIndex(PAGE_PREVIEW)
 
     def _start_copy(self) -> None:
+        self.copy_paths.setText(self._folder_summary())
         self.copy_status.setText("Starting…")
         set_tone(self.copy_status)
         self.copy_bar.setRange(0, 0)
@@ -470,19 +509,20 @@ class CleanupWizard(QWidget):
     # -- page 6: done ----------------------------------------------------------------------
     def _build_done(self) -> None:
         box = self._add_page("Done")
+        self.done_paths = _label()
         self.done_summary = _label()
         self.done_details = _label()
         self.swap_label = _label(
             "The Takeout folder is already a source in your library. Replace it with the "
             "cleaned copy? Only the library entry is removed; no files are touched."
         )
-        self.swap_button = QPushButton("Replace old source…")
+        self.swap_button = QPushButton("Replace Takeout source…")
         self.swap_label.hide()
         self.swap_button.hide()
         self.swap_button.clicked.connect(self.swap_requested.emit)
-        self.open_folder_button = QPushButton("Open folder")
+        self.open_folder_button = QPushButton("Open destination")
         self.open_folder_button.clicked.connect(self._open_folder)
-        self.open_report_button = QPushButton("Open report")
+        self.open_report_button = QPushButton("Open cleanup report")
         self.open_report_button.clicked.connect(self._open_report)
         self.add_button = self._primary("Add to library")
         self.add_button.clicked.connect(self.add_to_library)
@@ -493,25 +533,32 @@ class CleanupWizard(QWidget):
         longest = added_message(99_999, 999)
         self.add_bar.setMinimumWidth(self.add_bar.fontMetrics().horizontalAdvance(longest) + 24)
         self.add_bar.hide()
+        box.addWidget(self.done_paths)
         box.addWidget(self.done_summary)
-        box.addWidget(self.done_details)
+        self.done_scroll = QScrollArea()
+        self.done_scroll.setWidgetResizable(True)
+        self.done_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.done_details.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.done_scroll.setWidget(self.done_details)
+        box.addWidget(self.done_scroll, 1)
         box.addWidget(self.swap_label)
         box.addWidget(self.swap_button)
         box.addStretch(1)
-        buttons = self._buttons(self.open_folder_button, self.open_report_button, self.add_button)
-        buttons.insertWidget(0, self.add_bar, 2)
+        box.addWidget(self.add_bar)
+        buttons = self._buttons(self.open_report_button, self.open_folder_button, self.add_button)
         box.addLayout(buttons)
 
     @Slot(object)
     def show_done(self, result: DoneResult) -> None:
         self._done = result
+        self.done_paths.setText(self._folder_summary(result.output_path))
         details: list[str] = []
         if result.safe_to_delete:
             self.done_summary.setText(safe_to_delete_message(result.copied))
         else:
             self.done_summary.setText(
-                f"{result.copied} files copied, but some could not be verified. "
-                "Keep the original Takeout folder."
+                f"{result.copied} files copied. Verification is incomplete. "
+                "Keep the original Takeout folder and open the cleanup report for details."
             )
             for title, items in (
                 ("Failed to copy", result.failed),
@@ -524,6 +571,9 @@ class CleanupWizard(QWidget):
                     details.append(f"{title} ({len(items)}):\n{shown}{extra}")
         set_tone(self.done_summary, "" if result.safe_to_delete else "warning")
         self.done_details.setText("\n\n".join(details))
+        self.done_scroll.setVisible(bool(details))
+        self.add_button.show()
+        self._promote_destination(False)
         self.add_button.setEnabled(True)
         self.add_bar.hide()
         self.swap_label.hide()
@@ -556,6 +606,16 @@ class CleanupWizard(QWidget):
 
     def show_added(self, message: str) -> None:
         self._set_add_bar(1, 1, message)
+        if self.add_button.hasFocus():
+            self.open_folder_button.setFocus()
+        self.add_button.hide()
+        self._promote_destination(True)
+
+    def _promote_destination(self, primary: bool) -> None:
+        button = self.open_folder_button
+        button.setObjectName("primary" if primary else "")
+        button.style().unpolish(button)
+        button.style().polish(button)
 
     def show_add_failed(self, message: str) -> None:
         """Add to library stopped; the button can be clicked again. An empty ``message``
@@ -566,6 +626,7 @@ class CleanupWizard(QWidget):
             self.add_bar.hide()
             self.compact_changed.emit()
         self.add_button.setEnabled(True)
+        self.add_button.show()
 
     def _set_add_bar(self, value: int, maximum: int, text: str) -> None:
         self.add_bar.setRange(0, maximum)

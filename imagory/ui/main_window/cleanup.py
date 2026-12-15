@@ -16,9 +16,13 @@ from imagory import db, paths, sources
 from imagory.cleanup import checks as cleanup_checks
 from imagory.cleanup.types import DoneResult
 from imagory.ui.cleanup_thread import CleanupThread
-from imagory.ui.cleanup_wizard import CleanupWizard, added_message, confirm_cancel_cleanup
+from imagory.ui.cleanup_wizard import (
+    PAGE_DONE,
+    CleanupWizard,
+    added_message,
+    confirm_cancel_cleanup,
+)
 from imagory.ui.dialogs import confirm_destructive
-from imagory.ui.info_panel import show_in_explorer
 from imagory.ui.main_window.source_actions import emptied_albums_note
 
 if TYPE_CHECKING:
@@ -141,8 +145,8 @@ class CleanupController:
         wizard.cancel_requested.connect(self.cancel)
         wizard.add_to_library_requested.connect(self._add_to_library)
         wizard.swap_requested.connect(self._swap_requested)
-        wizard.open_folder_requested.connect(self._open_folder)
-        wizard.open_report_requested.connect(show_in_explorer)
+        wizard.open_folder_requested.connect(self._open_path)
+        wizard.open_report_requested.connect(self._open_path)
         self.wizard = wizard
         wizard.show()
 
@@ -179,7 +183,7 @@ class CleanupController:
         return pending
 
     @staticmethod
-    def _open_folder(path: Path) -> None:
+    def _open_path(path: Path) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _on_wizard_destroyed(self, *_args) -> None:
@@ -223,7 +227,7 @@ class CleanupController:
         thread.progressed.connect(lambda *a: self._to_wizard(wizard, "set_progress", *a))
         thread.progressed.connect(
             lambda stage, done, total: self.window.activity.update(
-                "cleanup", done, total, detail=stage
+                "cleanup", done, total, name=stage, detail=f"{input_root.name}\n{stage}"
             )
         )
         thread.preview_ready.connect(lambda c: self._to_wizard(wizard, "show_preview", c))
@@ -236,10 +240,12 @@ class CleanupController:
         self.thread = thread
         self.window.activity.start(
             "cleanup",
-            "Copying" if job == "copy" else "Analysing",
+            "Copying Takeout" if job == "copy" else "Analysing Takeout",
+            detail=str(input_root),
             cancel=self._cancel_from_activity,
-            cancel_tip="Cancel the cleanup",
+            cancel_tip="Cancel cleanup",
             summary=self.open_wizard,
+            context=input_root.name,
         )
         self.window.update_actions()
         self.window.scan_state_changed.emit()
@@ -283,6 +289,16 @@ class CleanupController:
         self._input, self._output = input_root, output_root
         self._run_id = run_id
         wizard.show_done(result)
+        self.window.activity.show_result(
+            "View cleanup results",
+            "Cleanup verified" if result.safe_to_delete else "Cleanup verification incomplete",
+            lambda: (
+                self.open_wizard()
+                if self.wizard is wizard and wizard.page == PAGE_DONE
+                else self._open_path(result.report_path)
+            ),
+            job="cleanup",
+        )
         if self._added_from_source(input_root) is not None:
             self._auto_add = wizard  # the user already asked for it in Add source
 

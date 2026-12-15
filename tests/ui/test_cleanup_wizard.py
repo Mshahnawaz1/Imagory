@@ -150,7 +150,7 @@ def test_preview_shows_all_fields(wiz):
     for expected in ("10", "2", "3", "4", "3.0 MB", "5", "6", "2.0 GB", "10.0 GB"):
         assert expected in text
     assert wiz.preview_start.isEnabled()
-    assert wiz.preview_reason.text() == ""
+    assert "verifies the copies" in wiz.preview_reason.text()
 
 
 def test_preview_disables_copy_on_low_space(wiz):
@@ -169,7 +169,26 @@ def test_preview_of_a_takeout_already_cleaned_offers_only_close(wiz):
     assert not wiz.working
     wiz.show_preview(counts())  # a later, normal preview
     assert not wiz.preview_start.isHidden() and wiz.preview_close.isHidden()
-    assert wiz.preview_reason.text() == ""
+    assert "verifies the copies" in wiz.preview_reason.text()
+
+
+def test_preview_and_resume_keep_folders_and_verification_visible(wiz, state):
+    to_analyse(wiz)
+    wiz.show_preview(counts())
+    for path in (IN, OUT):
+        assert str(path) in wiz.preview_paths.text()
+    wiz.preview_start.click()
+    wiz.show_error("The disk is full.")
+    assert "Keep the original Takeout" in wiz.copy_status.text()
+    assert str(OUT) in wiz.copy_paths.text()
+    state["mode"] = "resume"
+    wiz.show_cancelled()
+    assert "resume" in wiz.output_notice.text()
+    assert wiz.output_next.text() == "Analyse to resume"
+    wiz.output_next.click()
+    wiz.show_preview(counts())
+    assert wiz.preview_start.text() == "Resume copying"
+    assert "verifies the copies" in wiz.preview_reason.text()
 
 
 def test_add_to_library_shows_progress_then_the_result_in_its_bar(wiz):
