@@ -160,6 +160,7 @@ from imagory.db.grid import (
     grid_photos,
     grid_photos_for_files,
     month_counts,
+    sidebar_collection_counts,
 )
 from imagory.db.people import (
     Person,
@@ -273,6 +274,7 @@ __all__ = [
     "MediaCounts",
     "grid_exceeds",
     "grid_media_counts",
+    "sidebar_collection_counts",
     "grid_photos",
     "day_counts",
     "month_counts",

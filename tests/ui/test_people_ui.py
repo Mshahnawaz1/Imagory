@@ -146,6 +146,7 @@ def test_a_search_suggestion_replaces_the_text_with_its_filter(window, qtbot):
     tag(window.conn, "1.jpg", "Annika")
     window.conn.execute("UPDATE people SET hidden = 1 WHERE name = 'Annika'")
     window.refresh_sidebar()
+    assert window.sidebar.rows["people"].count.text() == "1"
     bar = window.filter_bar
     bar.search_box.setFocus()
     qtbot.keyClicks(bar.search_box, "ann")

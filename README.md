@@ -278,6 +278,7 @@ tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
    and **Albums** are at the top of the sidebar. Collections contains **People** and **Recently Added**,
    which shows items first indexed in the last 30 days, newest additions first. Media Types contains **Videos**.
    Utilities contains **Trash**, **Duplicates**, **Sources**, and **Clean up Takeout**.
+   Sidebar badges show library-wide totals, including the exact copies in **Duplicates**.
    Select photos to add them to an album or a person. Use an album's **⋯** menu to pin it to the sidebar.
 4. **View:** double-click a thumbnail or press Enter to open the preview in a separate
    window. **Left** and **Right** move between items. In a video preview, choose **Play** or press

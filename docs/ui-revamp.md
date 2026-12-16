@@ -91,7 +91,9 @@ only new browsing features), a custom title bar, and editing.
   Takeout). In the icon strip the headings become hairlines. The links scroll when space is short.
 - **Grid shortcuts:** Favourites, Recently Added, Videos, and Duplicates open library-wide views
   using the corresponding grid filter. Additional filters can be applied from the header.
-- **Counts:** Photos and Videos show library-wide counts. The page header shows the current view's count.
+- **Counts:** sidebar rows show library-wide totals where available. People counts visible named
+  people, Duplicates counts the copies shown in that view, and pinned albums count their visible
+  items. The page header shows the current view's count.
 - **Footer:** the activity item appears only while a job runs. It shows the job, its percentage,
   a thin bar and ✕ (cancel, with the same confirmation as today). Clicking it opens the job's
   summary (scan summary, the cleanup wizard, or Settings › Face recognition). It is the same

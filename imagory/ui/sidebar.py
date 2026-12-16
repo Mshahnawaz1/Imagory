@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from PySide6.QtCore import QEasingCurve, QEvent, QSize, Qt, QVariantAnimation, Signal
-from PySide6.QtGui import QFont, QIcon
+from PySide6.QtGui import QFont, QIcon, QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -19,6 +19,8 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QStyle,
+    QStyleOptionButton,
     QVBoxLayout,
     QWidget,
 )
@@ -34,6 +36,7 @@ ANIMATION_MS = 160
 ICON_SIZE = 18
 ROW_HEIGHT = 36
 HEADING_HEIGHT = 24
+COUNT_INSET = 12
 
 # (key, label, Lucide icon) per group; the keys are what pageRequested sends.
 GROUPS = (
@@ -70,8 +73,9 @@ class NavRow(QPushButton):
         self.count.setFont(role_font(12))
         self.count.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.count.setVisible(False)
+        self._label_shown = True
         row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 12, 0)
+        row.setContentsMargins(0, 0, COUNT_INSET, 0)
         row.addStretch(1)
         row.addWidget(self.count)
 
@@ -79,8 +83,30 @@ class NavRow(QPushButton):
         """A click doesn't check the row: the window does once the page shows."""
 
     def set_label_shown(self, shown: bool) -> None:
-        self.setText(self.label.replace("&", "&&") if shown else "")
+        self._label_shown = shown
         self.count.setVisible(shown and bool(self.count.text()))
+        self._fit_label()
+
+    def _fit_label(self) -> None:
+        label = self.label if self._label_shown else ""
+        if label and not self.count.isHidden():
+            option = QStyleOptionButton()
+            self.initStyleOption(option)
+            content = self.style().subElementRect(QStyle.SubElement.SE_PushButtonContents, option)
+            label_width = (
+                self.width()
+                - COUNT_INSET
+                - self.count.sizeHint().width()
+                - content.left()
+                - self.iconSize().width()
+                - 12
+            )
+            label = self.fontMetrics().elidedText(label, Qt.TextElideMode.ElideRight, label_width)
+        self.setText(label.replace("&", "&&"))
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._fit_label()
 
     def tint(self) -> None:
         t = theme.tokens()
@@ -217,12 +243,21 @@ class Sidebar(QFrame):
     def set_count(self, key: str, count: int | None) -> None:
         """Set a row's count. Pass ``None`` to hide it."""
         row = self.rows[key]
-        row.count.setText("" if count is None else f"{count:,}")
+        formatted = "" if count is None else f"{count:,}"
+        if row.count.text() == formatted:
+            return
+        row.count.setText(formatted)
+        row.setAccessibleDescription(formatted)
         row.set_label_shown(not self.collapsed)
 
-    def set_pinned_albums(self, albums: Sequence[tuple[int, str]]) -> None:
+    def set_pinned_albums(self, albums: Sequence[tuple[int, str, int]]) -> None:
         """Refresh shortcuts when the pinned album list changes."""
-        pins = tuple(albums)
+        pins = tuple((album_id, name) for album_id, name, _ in albums)
+        self._set_pinned_rows(pins)
+        for album_id, _, count in albums:
+            self.set_count(f"album:{album_id}", count)
+
+    def _set_pinned_rows(self, pins: tuple[tuple[int, str], ...]) -> None:
         if self._pins == pins:
             return
         for album_id, _ in self._pins:

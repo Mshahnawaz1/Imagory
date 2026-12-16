@@ -295,9 +295,12 @@ class TrashPage(QWidget):
             )
         )
 
+    def file_count(self) -> int | None:
+        return None if self._read_failed else self.files.count()
+
     def count_text(self) -> str:
-        count = self.files.count()
-        return "" if self._read_failed else f"{count:,} {'file' if count == 1 else 'files'}"
+        count = self.file_count()
+        return "" if count is None else f"{count:,} {'file' if count == 1 else 'files'}"
 
     def _open_folder(self) -> None:
         if self.folder.is_dir() and not (self.folder.is_symlink() or self.folder.is_junction()):

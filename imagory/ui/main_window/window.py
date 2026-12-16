@@ -73,6 +73,10 @@ NARROW_WIDTH = 1100  # below this window width the sidebar becomes the icon stri
 BACKGROUND_FILTER_SIZE = 2000  # small libraries can show the first filtered rows immediately
 
 
+def _recent_cutoff() -> str:
+    return (datetime.now(UTC) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
 class MainWindow(QMainWindow):
     sources_changed = Signal()
     scan_state_changed = Signal()
@@ -243,6 +247,7 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.albums.page)  # PAGE_ALBUMS
         self.pages.addWidget(self.trash_page)  # PAGE_TRASH
         self.sidebar.set_collapsed(preferences.load().sidebar_collapsed, animate=False)
+        self.trash_page.refresh()
         self.refresh_sidebar()
         self.reload_grid()
 
@@ -342,10 +347,9 @@ class MainWindow(QMainWindow):
         elif key == "favorites":
             self._show_library_view(db.PhotoFilter(favorites_only=True))
         elif key == "recent":
-            cutoff = datetime.now(UTC) - timedelta(days=30)
-            self._show_library_view(
-                db.PhotoFilter(added_since=cutoff.strftime("%Y-%m-%dT%H:%M:%S.%fZ"))
-            )
+            cutoff = _recent_cutoff()
+            self._refresh_collection_counts(cutoff)
+            self._show_library_view(db.PhotoFilter(added_since=cutoff))
         elif key == "videos":
             self._show_library_view(db.PhotoFilter(videos_only=True))
         elif key == "duplicates":
@@ -572,6 +576,9 @@ class MainWindow(QMainWindow):
         if self.busy:
             return
         db.set_photo_favorite(self.conn, photo_id, favorite)
+        self.sidebar.set_count(
+            "favorites", db.grid_media_counts(self.conn, db.PhotoFilter(favorites_only=True)).total
+        )
         self._show_grid_info(self.grid.current_index())
         self.refresh_viewer()
         if self.current_filter().favorites_only:
@@ -789,15 +796,30 @@ class MainWindow(QMainWindow):
     def refresh_sidebar(self) -> None:
         """Catch up with edits to people, albums and sources: the person filter, the People
         page, the face groups, the counts and the sidebar highlight."""
-        self.filter_bar.set_people(self._person_options())
-        self.sidebar.set_pinned_albums(db.pinned_albums(self.conn))
+        people = self._person_options()
+        self.filter_bar.set_people(people)
+        albums = db.list_albums(self.conn)
+        self.sidebar.set_count("people", sum(not hidden for _, _, _, hidden in people))
+        self.sidebar.set_count("albums", len(albums))
+        self.sidebar.set_count("sources", len(self.sources))
+        self.sidebar.set_pinned_albums(
+            [(album.id, album.name, album.photo_count) for album in albums if album.pinned]
+        )
+        self._refresh_collection_counts()
         if self.pages.currentIndex() == PAGE_PEOPLE:
             self.people.refresh_page()
         elif self.pages.currentIndex() == PAGE_ALBUMS:
-            self.albums.refresh()
+            self.albums.refresh(albums)
         self.face_groups.refresh()
         self._sync_sidebar_selection()
         self._update_header()
+
+    def _refresh_collection_counts(self, cutoff: str | None = None) -> None:
+        if self.scanning:
+            return
+        counts = db.sidebar_collection_counts(self.conn, cutoff or _recent_cutoff())
+        for key, count in zip(("favorites", "recent", "duplicates"), counts, strict=True):
+            self.sidebar.set_count(key, count)
 
     def _person_options(self) -> list[tuple[int, str, int, bool]]:
         return [(p.id, p.name, p.photo_count, p.hidden) for p in db.list_people(self.conn)]
@@ -1166,8 +1188,7 @@ class MainWindow(QMainWindow):
         if restoring:
             self.trash_page.pause_previews(False)
         self.activity.end("trash")
-        if self.pages.currentIndex() == PAGE_TRASH:
-            self.trash_page.refresh()
+        self.trash_page.refresh()
         self.sources_updated()
         self.sync_current_album()
         self.refresh_sidebar()
@@ -1212,6 +1233,7 @@ class MainWindow(QMainWindow):
         self._update_bars()
 
     def _update_trash_count(self) -> None:
+        self.sidebar.set_count("trash", self.trash_page.file_count())
         self._update_restore_result_visibility()
         if self.pages.currentIndex() == PAGE_TRASH:
             self.header.set_count(self.trash_page.count_text())

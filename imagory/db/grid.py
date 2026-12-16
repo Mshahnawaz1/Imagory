@@ -343,6 +343,23 @@ def grid_media_counts(conn: sqlite3.Connection, f: PhotoFilter) -> MediaCounts:
     return MediaCounts(total, videos)
 
 
+def sidebar_collection_counts(conn: sqlite3.Connection, added_since: str) -> tuple[int, int, int]:
+    """Library-wide counts of favourites, recently added items, and exact duplicate copies."""
+    row = conn.execute(
+        "WITH copies AS ("
+        " SELECT photo_id, MIN(first_seen_at) AS first_seen, "
+        " COUNT(CASE WHEN status = 'ok' THEN 1 END) AS available"
+        " FROM files GROUP BY photo_id"
+        ") "
+        f"SELECT COUNT(CASE WHEN {EFFECTIVE_FAVORITE} = 1 THEN 1 END), "
+        "COUNT(CASE WHEN c.first_seen >= ? THEN 1 END), "
+        "COALESCE(SUM(CASE WHEN c.available > 1 THEN c.available END), 0) "
+        "FROM copies c JOIN photos p ON p.id = c.photo_id WHERE c.available > 0",
+        (added_since,),
+    ).fetchone()
+    return row[0], row[1], row[2]
+
+
 def folder_paths(conn: sqlite3.Connection, source_id: int) -> list[str]:
     """Every folder of a source that holds files, plus their ancestors, without a trailing
     slash and sorted case-insensitively. The source root itself ("") is not listed."""

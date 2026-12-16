@@ -317,6 +317,9 @@ def test_sidebar_collections_and_pins(qtbot, tmp_path):
     wait_loaded(qtbot, window)
 
     sidebar = window.sidebar.rows
+    assert {
+        key: sidebar[key].count.text() for key in ("favorites", "recent", "duplicates", "sources")
+    } == {"favorites": "0", "recent": "2", "duplicates": "2", "sources": "1"}
     sidebar["recent"].click()
     wait_loaded(qtbot, window)
     assert sidebar["recent"].isChecked()
@@ -333,6 +336,7 @@ def test_sidebar_collections_and_pins(qtbot, tmp_path):
     window.grid_page.info_action.trigger()
     panel.favorite_button.click()
     assert panel.favorite_button.text() == "Remove from favourites"
+    assert sidebar["favorites"].count.text() == "1"
     sidebar["favorites"].click()
     wait_loaded(qtbot, window)
     assert sidebar["favorites"].isChecked()
@@ -341,13 +345,19 @@ def test_sidebar_collections_and_pins(qtbot, tmp_path):
     panel.favorite_button.click()
     wait_loaded(qtbot, window)
     assert window.photos == []
+    assert sidebar["favorites"].count.text() == "0"
 
     album_id = db.create_album(conn, "Trip")
+    recent_photo = db.filtered_grid_photos(conn, db.PhotoFilter(text="recent.jpg"))[0]
+    db.add_photos_to_album(conn, album_id, [recent_photo.photo_id])
+    window.refresh_sidebar()
+    assert sidebar["albums"].count.text() == "1"
     sidebar["albums"].click()
     tile = window.albums.page.tiles()[0]
     tile.menu().actions()[1].trigger()
     pin = f"album:{album_id}"
     assert sidebar[pin].label == "Trip"
+    assert sidebar[pin].count.text() == "1"
     sidebar[pin].click()
     wait_loaded(qtbot, window)
     assert sidebar[pin].isChecked() and window.current_filter().album_id == album_id

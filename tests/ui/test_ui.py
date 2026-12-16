@@ -240,6 +240,7 @@ def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypat
     assert row.isChecked() and window.pages.currentIndex() == mw.PAGE_TRASH
     assert window.header.title.text() == "Trash"
     assert page.files.count() == 0 and page.files.isVisible()
+    assert row.count.text() == "0"
     assert not page.open_button.isEnabled() and not folder.exists()
 
     folder.mkdir()
@@ -248,6 +249,7 @@ def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypat
     (folder / "subfolder").mkdir()
     row.click()
     assert window.header.count.text() == "2 files"
+    assert row.count.text() == "2"
     assert [page.item(i) for i in range(page.files.count())] == [
         ".trash-Photo.jpg",
         ".trash-video.avi",
@@ -280,6 +282,7 @@ def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypat
     clip.unlink()
     qtbot.waitUntil(lambda: page.files.count() == 1)
     assert window.header.count.text() == "1 file"
+    assert row.count.text() == "1"
     assert page.files.selected_indexes() == [0]
 
     window.sidebar.rows["photos"].click()

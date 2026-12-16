@@ -55,11 +55,13 @@ class AlbumsController:
         self.album_menu.addSeparator()
         self.album_menu.addActions([self.rename_action, self.pin_action, self.delete_action])
 
-    def refresh(self) -> None:
+    def refresh(self, albums: list[db.Album] | None = None) -> None:
         """Show the albums and their covers as the database has them now."""
         conn = self.window.conn
         covers = db.album_covers(conn)
-        self.page.set_albums([(album, covers.get(album.id)) for album in db.list_albums(conn)])
+        if albums is None:
+            albums = db.list_albums(conn)
+        self.page.set_albums([(album, covers.get(album.id)) for album in albums])
 
     def update_header(self, header: PageHeader, *, on_page: bool, in_album: bool) -> None:
         """Fit the header to the Albums page or to one album's photos, and hide the album
