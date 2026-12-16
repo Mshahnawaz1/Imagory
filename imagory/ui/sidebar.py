@@ -42,7 +42,8 @@ COUNT_INSET = 12
 GROUPS = (
     (None, (("photos", "Photos", "image"), ("favorites", "Favourites", "heart"),
             ("albums", "Albums", "book-image"))),
-    ("Collections", (("people", "People", "users"), ("recent", "Recently Added", "clock"))),
+    ("Collections", (("people", "People", "users"), ("places", "Places", "map-pin"),
+                     ("recent", "Recently Added", "clock"))),
     ("Media Types", (("videos", "Videos", "media-play"),)),
     ("Utilities", (("trash", "Trash", "trash-2"), ("duplicates", "Duplicates", "action-copy"),
                    ("sources", "Sources", "folder"), ("cleanup", "Clean up Takeout", "sparkles"))),

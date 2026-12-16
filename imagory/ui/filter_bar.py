@@ -4,6 +4,7 @@ The window puts ``search_box`` in the page header's search slot and ``attach``es
 Filter button, which opens the popover and shows how many filters are on. The bar itself is
 the row of chips under the header, visible only while a filter is on. It takes the available
 sources, folders and people through setters or callables, and emits ``filterChanged``.
+Picking an album opens its grid through a navigation signal.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from PySide6.QtCore import (
     QModelIndex,
     QObject,
     QSignalBlocker,
+    QSortFilterProxyModel,
     Qt,
     QTimer,
     Signal,
@@ -45,6 +47,8 @@ SOURCE_LABEL = "All sources"
 ALL_FOLDERS = "All folders"
 ANY_PERSON = "Any person"
 ADD_PERSON = "Add another person"
+ANY_PLACE = "Any place"
+ADD_PLACE = "Add another place"
 SUGGESTIONS_SHOWN = 8
 NO_DATE = QDate(1900, 1, 1)  # the minimum date stands for "not set" and shows "Any"
 # The calendar of an unset date opens on this day. A fixed day for now; it was 1900-01-01.
@@ -58,11 +62,32 @@ PersonOptions = Iterable[tuple[int, str, int, bool]]  # (person id, name, photo 
 Chip = tuple[str | int, str, Callable[[], None]]  # stable key, label, removal action
 
 
+class _SuggestionMatches(QSortFilterProxyModel):
+    """Match each search word against the same suggestion, regardless of word order."""
+
+    def __init__(self, parent: QObject) -> None:
+        super().__init__(parent)
+        self._words: tuple[str, ...] = ()
+
+    def set_query(self, text: str) -> None:
+        words = tuple(text.casefold().split())
+        if words != self._words:
+            self.beginFilterChange()
+            self._words = words
+            self.endFilterChange(QSortFilterProxyModel.Direction.Rows)
+
+    def filterAcceptsRow(self, row: int, parent: QModelIndex) -> bool:
+        source = self.sourceModel()
+        name = (source.index(row, 0, parent).data(_MATCH_ROLE) or "").casefold()
+        return bool(self._words) and all(word in name for word in self._words)
+
+
 class FilterBar(QWidget):
     """The search box, the popover with the other filters, and the chips that show and remove
     the active ones."""
 
     filterChanged = Signal(PhotoFilter)
+    albumRequested = Signal(int)
 
     DEBOUNCE_MS = 250
 
@@ -82,7 +107,10 @@ class FilterBar(QWidget):
         self._people_provider = people
         self._sources: list[tuple[int, str]] = []
         self._people: list[tuple[int, str, int, bool]] = []
+        self._albums: list[tuple[int, str]] = []
+        self._places: list[str] = []
         self._chosen: list[int] = []  # the people filtered on, in the order picked
+        self._chosen_places: list[str] = []
         self._suggestions_stale = True
         self._last = PhotoFilter()
         self._favorites_only = False
@@ -97,13 +125,18 @@ class FilterBar(QWidget):
         self._text = QLineEdit()
         self._text.setPlaceholderText("Search")
         self._text.setAccessibleName("Search photos")
-        self._text.setToolTip("Search file names, folders, people and captions")
+        self._text.setToolTip(
+            "Search file names, folders, people, places and captions, or open an album"
+        )
         self._text.setMinimumWidth(80)
-        self._text.setMaximumWidth(220)
         self._text.setClearButtonEnabled(True)
+        self.completer = self._build_completer()
+        self._suggestion_refresh = QTimer(self)
+        self._suggestion_refresh.setSingleShot(True)
+        self._suggestion_refresh.timeout.connect(self._refresh_visible_suggestions)
         self._text.textChanged.connect(lambda _text: self._debounce.start())
         self._text.textEdited.connect(self._suggest)
-        self.completer = self._build_completer()
+        self._text.installEventFilter(self)
 
         self._date_from = self._make_date_edit("From date", "Any date")
         self._date_to = self._make_date_edit("To date", "Any")
@@ -136,6 +169,17 @@ class FilterBar(QWidget):
         self._person.addItem(ANY_PERSON, None)
         self._person.setVisible(False)  # shown once there are people
         self._person.activated.connect(self._person_picked)
+
+        self._place = ChoiceBox()
+        self._place.setAccessibleName("Place")
+        self._place.setToolTip("Show photos from any of the selected places")
+        self._place.setMinimumContentsLength(8)
+        self._place.setSizeAdjustPolicy(
+            ChoiceBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self._place.addItem(ANY_PLACE, None)
+        self._place.setVisible(False)
+        self._place.activated.connect(self._place_picked)
 
         self._show_only_menu = QMenu(self)
         self.videos_action = self._show_only_menu.addAction("Videos")
@@ -202,6 +246,7 @@ class FilterBar(QWidget):
             has_duplicates=self.duplicates_action.isChecked(),
             missing=self.missing_action.isChecked(),
             person_ids=frozenset(self._chosen),
+            place_names=frozenset(self._chosen_places),
             videos_only=self.videos_action.isChecked(),
             favorites_only=self._favorites_only,
             added_since=self._added_since,
@@ -213,9 +258,14 @@ class FilterBar(QWidget):
         self._debounce.stop()
         self._favorites_only = f.favorites_only
         self._added_since = f.added_since
+        kept_places = [name for name in self._chosen_places if name in f.place_names]
+        self._chosen_places = kept_places + sorted(f.place_names.difference(kept_places))
+        self._fill_places()
         source_ids = set(f.source_ids)
         if f.folder is not None:
             source_ids = {f.folder[0]}
+        if self._text.text() != f.text:
+            self.completer.popup().hide()
         with QSignalBlocker(self._text):
             self._text.setText(f.text)
         for edit, value in ((self._date_from, f.date_from), (self._date_to, f.date_to)):
@@ -281,6 +331,7 @@ class FilterBar(QWidget):
         """Replace the source choices, keeping the checked ones that still exist."""
         keep = {i for i in self._checked_source_ids()}
         self._sources = list(sources)
+        self._invalidate_suggestions()
         self._source_menu.clear()
         for source_id, label in self._sources:
             action = self._source_menu.addAction(label)
@@ -296,7 +347,6 @@ class FilterBar(QWidget):
         others are dropped from the filter. The control is hidden when there are none.
         Hidden people can be picked in the popover but are never suggested by the search."""
         self._people = list(people)
-        self._suggestions_stale = True
         listed = {person[0] for person in self._people}
         self._chosen = [i for i in self._chosen if i in listed]
         self._fill_people()
@@ -309,14 +359,31 @@ class FilterBar(QWidget):
         """The listed name of a person."""
         return next((name for i, name, *_ in self._people if i == person_id), None)
 
+    def set_albums(self, albums: Iterable[tuple[int, str]]) -> None:
+        choices = list(albums)
+        if choices != self._albums:
+            self._albums = choices
+            self._invalidate_suggestions()
+
+    def set_places(self, places: Iterable[str]) -> None:
+        names = list(places)
+        if names != self._places:
+            self._places = names
+            self._fill_places()
+
     def suggestions(self) -> list[tuple[str, str, tuple[str, object]]]:
-        """What the search box can suggest, as (text to match, text to show, choice): the
-        people not hidden or already chosen, then the folders of every source."""
+        """The search suggestions as (text to match, text to show, choice)."""
         found = [
             (name, f"{name}  · person", ("person", i))
             for i, name, _count, hidden in self._people
             if not hidden and i not in self._chosen
         ]
+        found.extend(
+            (name, f"{name}  · place", ("place", name))
+            for name in self._places
+            if name not in self._chosen_places
+        )
+        found.extend((name, f"{name}  · album", ("album", i)) for i, name in self._albums)
         if self._folders_provider is None:
             return found
         for source_id, label in self._sources:
@@ -328,12 +395,19 @@ class FilterBar(QWidget):
         return found
 
     def choose(self, kind: str, value) -> None:
-        """Turn a picked suggestion into its filter, in place of the typed text."""
+        """Open a selected collection or replace the typed search with its filter."""
+        if kind == "album":
+            self.albumRequested.emit(value)
+            return
         f = replace(self.filter(), text="")
         if kind == "person":
             f = replace(f, person_ids=f.person_ids | {value})
-        else:
+        elif kind == "place":
+            f = replace(f, place_names=f.place_names | {value})
+        elif kind == "folder":
             f = replace(f, folder=value)
+        else:
+            raise ValueError(f"Unknown search suggestion kind: {kind}")
         self.set_filter(f)
 
     def set_providers(
@@ -352,7 +426,7 @@ class FilterBar(QWidget):
 
     def refresh_options(self) -> None:
         """Re-query the providers, e.g. after a scan or when sources change."""
-        self._suggestions_stale = True
+        self._invalidate_suggestions()
         if self._sources_provider is not None:
             self.set_sources(self._sources_provider())
         else:
@@ -364,13 +438,13 @@ class FilterBar(QWidget):
 
     def _build_completer(self) -> QCompleter:
         """The search box's suggestion list. It is only attached with ``setWidget``, so
-        picking a suggestion runs :meth:`choose` and never types into the box."""
+        picking a suggestion runs :meth:`choose` without inserting the popup label."""
         completer = QCompleter(self)
-        completer.setModel(QStandardItemModel(completer))
+        self._suggestion_model = QStandardItemModel(completer)
+        self._suggestion_matches = _SuggestionMatches(completer)
+        self._suggestion_matches.setSourceModel(self._suggestion_model)
+        completer.setModel(self._suggestion_matches)
         completer.setWidget(self._text)
-        completer.setCompletionRole(_MATCH_ROLE)
-        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        completer.setFilterMode(Qt.MatchFlag.MatchContains)
         completer.setMaxVisibleItems(SUGGESTIONS_SHOWN)
         style_completion_popup(completer.popup())
         completer.activated[QModelIndex].connect(
@@ -378,10 +452,39 @@ class FilterBar(QWidget):
         )
         return completer
 
+    def _invalidate_suggestions(self) -> None:
+        self._suggestions_stale = True
+        self._suggestion_refresh.start(0)
+
+    def _refresh_visible_suggestions(self) -> None:
+        if self._text.isVisible() and (self._text.hasFocus() or self.completer.popup().isVisible()):
+            self._suggest(self._text.text())
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if watched is self._text:
+            if (
+                event.type() == QEvent.Type.FocusIn
+                and event.reason() != Qt.FocusReason.PopupFocusReason
+            ):
+                self._suggestion_refresh.start(0)
+            if (
+                event.type() == QEvent.Type.KeyPress
+                and event.key() == Qt.Key.Key_Down
+                and not self.completer.popup().isVisible()
+            ):
+                self._suggest(self._text.text())
+                return self.completer.popup().isVisible()
+        return super().eventFilter(watched, event)
+
     def _suggest(self, text: str) -> None:
         """Show the suggestions matching what has been typed."""
+        if not text.strip():
+            self._suggestion_matches.set_query("")
+            self.completer.popup().hide()
+            return
+        self._suggestion_matches.set_query(text)
         if self._suggestions_stale:
-            model = self.completer.model()
+            model = self._suggestion_model
             model.clear()
             for match, shown, choice in self.suggestions():
                 item = QStandardItem(shown)
@@ -389,8 +492,7 @@ class FilterBar(QWidget):
                 item.setData(choice, _CHOICE_ROLE)
                 model.appendRow(item)
             self._suggestions_stale = False
-        self.completer.setCompletionPrefix(text.strip())
-        if text.strip() and self.completer.completionCount():
+        if self.completer.completionCount():
             self.completer.popup().setMinimumWidth(320)
             self.completer.complete()
         else:
@@ -404,7 +506,7 @@ class FilterBar(QWidget):
             for person_id, name, count, _hidden in self._people:
                 if person_id not in self._chosen:
                     self._person.addItem(f"{name}  ({count:,})", person_id)
-        self._suggestions_stale = True
+        self._invalidate_suggestions()
 
     def _person_picked(self, index: int) -> None:
         person_id = self._person.itemData(index)
@@ -419,6 +521,29 @@ class FilterBar(QWidget):
         self._fill_people()
         self._on_changed()
 
+    def _fill_places(self) -> None:
+        with QSignalBlocker(self._place):
+            self._place.clear()
+            self._place.addItem(ADD_PLACE if self._chosen_places else ANY_PLACE, None)
+            for name in self._places:
+                if name not in self._chosen_places:
+                    self._place.addItem(name, name)
+        self._place.setVisible(bool(self._places))
+        self._place_label.setVisible(bool(self._places))
+        self._invalidate_suggestions()
+
+    def _place_picked(self, index: int) -> None:
+        name = self._place.itemData(index)
+        if name is not None:
+            self._chosen_places.append(name)
+            self._fill_places()
+            self._on_changed()
+
+    def _remove_place(self, name: str) -> None:
+        self._chosen_places.remove(name)
+        self._fill_places()
+        self._on_changed()
+
     def _build_form(self) -> QWidget:
         """The popover's content: one labelled row per filter."""
         form = QWidget()
@@ -429,20 +554,24 @@ class FilterBar(QWidget):
         grid.setVerticalSpacing(8)
         self._person_label = QLabel("Person")
         self._person_label.setVisible(False)
+        self._place_label = QLabel("Place")
+        self._place_label.setVisible(False)
         rows = (
             (QLabel("Source"), self._source_button),
             (QLabel("Folder"), self._folder),
             (self._person_label, self._person),
+            (self._place_label, self._place),
         )
         for row, (label, widget) in enumerate(rows):
             grid.addWidget(label, row, 0)
             grid.addWidget(widget, row, 1, 1, 3)
-        grid.addWidget(QLabel("Date"), 3, 0)
-        grid.addWidget(self._date_from, 3, 1)
-        grid.addWidget(QLabel("to"), 3, 2)
-        grid.addWidget(self._date_to, 3, 3)
-        grid.addWidget(QLabel("Show only"), 4, 0)
-        grid.addWidget(self._show_only_button, 4, 1, 1, 3)
+        date_row = len(rows)
+        grid.addWidget(QLabel("Date"), date_row, 0)
+        grid.addWidget(self._date_from, date_row, 1)
+        grid.addWidget(QLabel("to"), date_row, 2)
+        grid.addWidget(self._date_to, date_row, 3)
+        grid.addWidget(QLabel("Show only"), date_row + 1, 0)
+        grid.addWidget(self._show_only_button, date_row + 1, 1, 1, 3)
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(3, 1)
         return form
@@ -628,6 +757,8 @@ class FilterBar(QWidget):
                     lambda i=person_id: self._remove_person(i),
                 )
             )
+        for name in self._chosen_places:
+            chips.append((f"place:{name}", f"{name} · place", lambda n=name: self._remove_place(n)))
         if self.duplicates_action.isChecked():
             chips.append(
                 (

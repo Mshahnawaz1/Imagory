@@ -11,6 +11,7 @@ run by the controllers in this package (:mod:`.source_actions`, :mod:`.scan`, :m
 
 from __future__ import annotations
 
+import logging
 import os
 import sqlite3
 from contextlib import suppress
@@ -44,6 +45,7 @@ from imagory.ui.filter_bar import FilterBar
 from imagory.ui.fonts import apply_font
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, view_queries
 from imagory.ui.grid_page import GridPage
+from imagory.ui.grid_query import GridQuery
 from imagory.ui.main_window.albums import AlbumsController
 from imagory.ui.main_window.cleanup import CleanupController
 from imagory.ui.main_window.face_groups import FaceGroupsController
@@ -53,6 +55,7 @@ from imagory.ui.main_window.scan import ScanController
 from imagory.ui.main_window.source_actions import SourceActions
 from imagory.ui.page_header import PageHeader
 from imagory.ui.people_page import HIDDEN_TAB, PEOPLE_TAB, PeoplePage
+from imagory.ui.places_page import PlacesPage
 from imagory.ui.selection_actions import more_action
 from imagory.ui.settings_page import SettingsPage
 from imagory.ui.sidebar import Sidebar
@@ -66,9 +69,20 @@ from imagory.ui.trash_page import TrashPage
 from imagory.ui.trash_thread import TrashThread
 from imagory.ui.viewer import PhotoViewer
 
-PAGE_EMPTY, PAGE_GRID, PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS, PAGE_TRASH = range(7)
+log = logging.getLogger(__name__)
+
+(
+    PAGE_EMPTY,
+    PAGE_GRID,
+    PAGE_PEOPLE,
+    PAGE_SETTINGS,
+    PAGE_SOURCES,
+    PAGE_ALBUMS,
+    PAGE_TRASH,
+    PAGE_PLACES,
+) = range(8)
 # Pages that stay up while the grid reloads under them; opening photos leaves them for the grid.
-OTHER_PAGES = (PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS, PAGE_TRASH)
+OTHER_PAGES = (PAGE_PEOPLE, PAGE_SETTINGS, PAGE_SOURCES, PAGE_ALBUMS, PAGE_TRASH, PAGE_PLACES)
 NARROW_WIDTH = 1100  # below this window width the sidebar becomes the icon strip
 BACKGROUND_FILTER_SIZE = 2000  # small libraries can show the first filtered rows immediately
 
@@ -106,6 +120,12 @@ class MainWindow(QMainWindow):
         self._focus_grid_anchor = False
         self.closing = False
         self.album: db.Album | None = None  # the album being shown, if any
+        self.place: str | None = None
+        self._places: list[db.PlaceCollection] | None = None
+        self._places_loading = False
+        self._places_token = 0
+        self._places_query = GridQuery(self.db_file, self)
+        self._places_query.loaded.connect(self._on_places_loaded)
 
         self.setWindowTitle("Imagory")
         self.resize(1200, 800)
@@ -201,6 +221,7 @@ class MainWindow(QMainWindow):
             people=self._person_options,
         )
         self.filter_bar.filterChanged.connect(self._on_filter_changed)
+        self.filter_bar.albumRequested.connect(self._open_album_by_id)
         self.activity = Activity(self)
         self.sidebar = Sidebar(self.activity, self)
         self.sidebar.pageRequested.connect(self._on_page_requested)
@@ -246,6 +267,9 @@ class MainWindow(QMainWindow):
         self.albums.attach(self.people_thumbnails, self.header, self.photos_menu.actions())
         self.pages.addWidget(self.albums.page)  # PAGE_ALBUMS
         self.pages.addWidget(self.trash_page)  # PAGE_TRASH
+        self.places_page = PlacesPage(self.people_thumbnails, self)
+        self.places_page.placeRequested.connect(self.show_place)
+        self.pages.addWidget(self.places_page)  # PAGE_PLACES
         self.sidebar.set_collapsed(preferences.load().sidebar_collapsed, animate=False)
         self.trash_page.refresh()
         self.refresh_sidebar()
@@ -350,6 +374,8 @@ class MainWindow(QMainWindow):
             cutoff = _recent_cutoff()
             self._refresh_collection_counts(cutoff)
             self._show_library_view(db.PhotoFilter(added_since=cutoff))
+        elif key == "places":
+            self.show_places_page()
         elif key == "videos":
             self._show_library_view(db.PhotoFilter(videos_only=True))
         elif key == "duplicates":
@@ -367,10 +393,12 @@ class MainWindow(QMainWindow):
         elif key == "settings":
             self.show_settings()
         elif key.startswith("album:"):
-            album_id = int(key.removeprefix("album:"))
-            album = next((a for a in db.list_albums(self.conn) if a.id == album_id), None)
-            if album is not None:
-                self._show_library_view(db.PhotoFilter(), album=album)
+            self._open_album_by_id(int(key.removeprefix("album:")))
+
+    def _open_album_by_id(self, album_id: int) -> None:
+        album = next((a for a in db.list_albums(self.conn) if a.id == album_id), None)
+        if album is not None:
+            self._show_library_view(db.PhotoFilter(), album=album)
 
     def show_settings(self) -> None:
         self.pages.setCurrentIndex(PAGE_SETTINGS)
@@ -381,8 +409,12 @@ class MainWindow(QMainWindow):
         self.activity.show_message(text)
 
     def _on_breadcrumb(self) -> None:
-        """‹ People from a person or the Unnamed groups, ‹ Albums from an album."""
-        if self.album is not None and self.pages.currentIndex() == PAGE_GRID:
+        """Return to the collection containing the current grid."""
+        if self.place is not None and self.pages.currentIndex() == PAGE_GRID:
+            place = self.place
+            self.show_places_page()
+            self.places_page.focus_place(place)
+        elif self.album is not None and self.pages.currentIndex() == PAGE_GRID:
             album_id = self.album.id
             self.show_albums_page()
             tile = next((t for t in self.albums.page.tiles() if t.album.id == album_id), None)
@@ -436,8 +468,12 @@ class MainWindow(QMainWindow):
         return self.grid_source.photos
 
     def current_filter(self) -> db.PhotoFilter:
-        """What the grid shows: the filter bar's filter, within the album if one is open."""
-        return replace(self.filter_bar.filter(), album_id=self.album.id if self.album else None)
+        """The filter bar's filter scoped to the open album or place."""
+        return replace(
+            self.filter_bar.filter(),
+            album_id=self.album.id if self.album else None,
+            place=self.place,
+        )
 
     def _apply_view(self) -> None:
         """Point the grid at the current filter and album, and show it from the top."""
@@ -471,6 +507,7 @@ class MainWindow(QMainWindow):
                 PAGE_SOURCES,
                 PAGE_ALBUMS,
                 PAGE_TRASH,
+                PAGE_PLACES,
             ):
                 self.pages.setCurrentIndex(PAGE_EMPTY)
             self._update_bars()  # also the counts
@@ -537,13 +574,22 @@ class MainWindow(QMainWindow):
         elif page == PAGE_SETTINGS:
             header.set_title("Settings")
             header.set_menu(None)
+        elif page == PAGE_PLACES:
+            count = len(self._places) if self._places is not None else None
+            header.set_title(
+                "Places",
+                "" if count is None else f"{count:,} {'place' if count == 1 else 'places'}",
+            )
+            header.set_menu(None)
         elif page == PAGE_EMPTY:
             header.set_title("All photos")
             header.set_menu(None)
         elif page != PAGE_ALBUMS:
             person = self.people.shown_person()
             header.set_menu(self.photos_menu)
-            if self.album is None and person is not None:
+            if self.place is not None:
+                header.set_title(self.place, breadcrumb="Places")
+            elif self.album is None and person is not None:
                 self.people.show_in_header(person, self.photos_menu)
             else:
                 shortcut = self._grid_shortcut()
@@ -688,6 +734,9 @@ class MainWindow(QMainWindow):
             text = "No favourites yet"
             detail = "Open a photo’s info panel and choose Add to favourites."
             action = ("Browse photos", self._sidebar_all_photos, "image")
+        elif self.place is not None and not filtered:
+            text = f"No photos near {self.place}"
+            action = ("Browse places", self.show_places_page, "map-pin")
         elif (
             self.album is None
             and filters.added_since
@@ -779,6 +828,7 @@ class MainWindow(QMainWindow):
             missing=f.has_duplicates and f.missing,
             videos_only=f.videos_only,
             favorites_only=f.favorites_only,
+            place=f.place,
             added_since=f.added_since,
         )
 
@@ -801,11 +851,13 @@ class MainWindow(QMainWindow):
         albums = db.list_albums(self.conn)
         self.sidebar.set_count("people", sum(not hidden for _, _, _, hidden in people))
         self.sidebar.set_count("albums", len(albums))
+        self.filter_bar.set_albums((album.id, album.name) for album in albums)
         self.sidebar.set_count("sources", len(self.sources))
         self.sidebar.set_pinned_albums(
             [(album.id, album.name, album.photo_count) for album in albums if album.pinned]
         )
         self._refresh_collection_counts()
+        self._refresh_places()
         if self.pages.currentIndex() == PAGE_PEOPLE:
             self.people.refresh_page()
         elif self.pages.currentIndex() == PAGE_ALBUMS:
@@ -821,6 +873,45 @@ class MainWindow(QMainWindow):
         for key, count in zip(("favorites", "recent", "duplicates"), counts, strict=True):
             self.sidebar.set_count(key, count)
 
+    def _refresh_places(self) -> None:
+        """Refresh the shared Places overview, sidebar badge and search suggestions."""
+        if self.scanning or self.closing:
+            return
+        self._places_token += 1
+        token = self._places_token
+        self._places_query.cancel()
+        try:
+            if self.sources and db.grid_exceeds(self.conn, BACKGROUND_FILTER_SIZE):
+                self._places_loading = True
+                self._places_query.start(db.place_collections, token)
+                return
+            places = db.place_collections(self.conn) if self.sources else []
+        except sqlite3.Error:
+            log.exception("Could not load places")
+            places = None
+        self._on_places_loaded(token, places)
+
+    def _on_places_loaded(self, token: int, places: list[db.PlaceCollection] | None) -> None:
+        if self.closing or token != self._places_token:
+            return
+        self._places_loading = False
+        self._places = places
+        self.filter_bar.set_places(place.name for place in (places or ()))
+        self.sidebar.set_count(
+            "places", None if places is None else sum(place.photo_count for place in places)
+        )
+        if self.pages.currentIndex() == PAGE_PLACES:
+            self._render_places()
+            self._update_header()
+
+    def _render_places(self) -> None:
+        if self._places is not None:
+            self.places_page.set_places(self._places)
+        elif self._places_loading:
+            self.places_page.set_status("Loading places…")
+        else:
+            self.places_page.set_status("Could not load places.")
+
     def _person_options(self) -> list[tuple[int, str, int, bool]]:
         return [(p.id, p.name, p.photo_count, p.hidden) for p in db.list_people(self.conn)]
 
@@ -834,6 +925,8 @@ class MainWindow(QMainWindow):
             self.sidebar.set_current("sources")
         elif page == PAGE_TRASH:
             self.sidebar.set_current("trash")
+        elif page == PAGE_PLACES or (page == PAGE_GRID and self.place is not None):
+            self.sidebar.set_current("places")
         elif page == PAGE_GRID and self.album is not None:
             key = f"album:{self.album.id}"
             self.sidebar.set_current(key if key in self.sidebar.rows else "albums")
@@ -884,6 +977,10 @@ class MainWindow(QMainWindow):
         if self.pages.currentIndex() in OTHER_PAGES:
             self.pages.setCurrentIndex(PAGE_GRID)
         f = replace(self.filter_bar.filter(), person_ids=frozenset({person_id}))
+        if self.place is not None:
+            self._show_library_view(f)
+            self.grid.setFocus()
+            return
         self.filter_bar.set_filter(f)
         self._update_bars()
         self.grid.setFocus()
@@ -895,22 +992,47 @@ class MainWindow(QMainWindow):
 
     def show_album(self, album: db.Album | None) -> None:
         """Show one album in the grid, or all photos with ``None``. The filters still apply."""
+        self._open_grid(album=album)
+        if album is not None:
+            self.grid.setFocus()
+
+    def _open_grid(self, *, album: db.Album | None = None, place: str | None = None) -> None:
         self.album = album
+        self.place = place
         if self.pages.currentIndex() in OTHER_PAGES:
             self.pages.setCurrentIndex(PAGE_GRID)
         self._apply_view()
-        if album is not None:
-            self.grid.setFocus()
 
     def show_albums_page(self) -> None:
         """Every album as a tile. It leaves the album shown; edits are locked during scans."""
         self.albums.refresh()
         self.pages.setCurrentIndex(PAGE_ALBUMS)
-        if self.album is not None:
+        if self.album is not None or self.place is not None:
             self.album = None
+            self.place = None
             self._apply_view()
         else:
             self._update_bars()
+
+    def show_places_page(self) -> None:
+        """Show the matched locations as cover tiles."""
+        if self._places is None and not self._places_loading:
+            self._refresh_places()
+        self._render_places()
+        self.pages.setCurrentIndex(PAGE_PLACES)
+        if self.album is not None or self.place is not None:
+            self.album = None
+            self.place = None
+            self._apply_view()
+        else:
+            self._update_bars()
+
+    def show_place(self, place: str) -> None:
+        """Open the photos matched to one place."""
+        with QSignalBlocker(self.filter_bar):
+            self.filter_bar.clear()
+        self._open_grid(place=place)
+        self.grid.setFocus()
 
     def sync_current_album(self) -> None:
         """Catch up with the album being shown after it may have been renamed or deleted."""
@@ -1307,7 +1429,7 @@ class MainWindow(QMainWindow):
         self.trash_page.set_restore_allowed(idle and not self.faces.running)
         self.sidebar.rows["people"].setEnabled(not self.scanning)
         self.sidebar.rows["cleanup"].setEnabled(self.cleanup_action.isEnabled())
-        for key in ("favorites", "recent", "videos", "duplicates"):
+        for key in ("favorites", "recent", "places", "videos", "duplicates"):
             self.sidebar.rows[key].setEnabled(bool(self.sources))
         self.grid_page.info.favorite_button.setEnabled(idle)
         self.viewer.info_panel.favorite_button.setEnabled(idle)
@@ -1327,8 +1449,11 @@ class MainWindow(QMainWindow):
         self.closing = True
         if not self.viewer.close():
             self.closing = False
+            if self._places_loading:
+                self._refresh_places()
             event.ignore()
             return
+        self._places_query.cancel()
         self.viewer.close_playback()
         self.thumbnails.posters.stop()
         self.trash_page.pause_previews(True)
@@ -1340,6 +1465,7 @@ class MainWindow(QMainWindow):
             self.trash_thread.requestInterruption()
             self.trash_thread.wait()
         self.grid_source.wait()
+        self._places_query.wait()
         for provider in (
             self.thumbnails,
             self.people_thumbnails,

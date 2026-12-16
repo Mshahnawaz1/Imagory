@@ -10,6 +10,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QMessageBox, QPushButton, QToolButton  # noqa: E402
 
 from imagory import db, paths  # noqa: E402
@@ -185,6 +186,69 @@ def test_search_and_filter_button_sit_in_the_header(qtbot):
     assert window.add_to_album_action not in window.photos_menu.actions()
     window.filter_bar.missing_action.trigger()
     assert window.filter_bar.filter().missing
+
+
+def test_header_search_uses_the_available_width(qtbot, tmp_path):
+    window, conn = open_window(qtbot)
+    db.create_source(conn, str(tmp_path), "Photos")
+    window.sources_updated()
+    window.reload_grid()
+    search = window.filter_bar.search_box
+    window.resize(1460, 800)
+    qtbot.waitUntil(lambda: search.width() > 320)
+    assert search.width() == window.header.search_slot.width()
+    wider = search.width()
+    window.resize(980, 800)
+    qtbot.waitUntil(lambda: search.width() < wider)
+    assert search.width() == window.header.search_slot.width()
+    assert window.header.filter_button.isVisible() and window.header.more_button.isVisible()
+    window.header.set_title("A long collection name " * 20)
+    qtbot.waitUntil(
+        lambda: search.width() < wider and search.width() == window.header.search_slot.width()
+    )
+    assert search.width() >= search.minimumWidth()
+    window.close()
+    conn.close()
+
+
+def test_suggestions_refresh_and_match_search_words(qtbot, tmp_path):
+    window, conn = open_window(qtbot)
+    db.create_source(conn, str(tmp_path), "Photos")
+    window.sources_updated()
+    window.reload_grid()
+    bar = window.filter_bar
+    search = bar.search_box
+    search.setFocus()
+    qtbot.keyClicks(search, "trip")
+    popup = bar.completer.popup()
+    assert not popup.isVisible()
+
+    album_id = db.create_album(conn, "Summer trip")
+    window.refresh_sidebar()
+    qtbot.waitUntil(popup.isVisible)
+    assert bar.completer.completionModel().index(0, 0).data() == "Summer trip  · album"
+    search.selectAll()
+    qtbot.keyClicks(search, "trip  sum")
+    qtbot.waitUntil(popup.isVisible)
+    assert bar.completer.completionModel().index(0, 0).data() == "Summer trip  · album"
+    popup.hide()
+    search.setFocus()
+    qtbot.keyClick(search, Qt.Key.Key_Down)
+    qtbot.waitUntil(popup.isVisible)
+
+    db.delete_album(conn, album_id)
+    window.refresh_sidebar()
+    qtbot.waitUntil(lambda: not popup.isVisible())
+    assert bar.completer.completionCount() == 0
+
+    search.selectAll()
+    qtbot.keyClicks(search, "del  new")
+    assert not popup.isVisible()
+    bar.set_places(["New Delhi"])
+    qtbot.waitUntil(popup.isVisible)
+    assert bar.completer.completionModel().index(0, 0).data() == "New Delhi  · place"
+    window.close()
+    conn.close()
 
 
 def test_filter_button_counts_active_filters(qtbot, photos_dir):
@@ -364,6 +428,129 @@ def test_sidebar_collections_and_pins(qtbot, tmp_path):
     assert not window.current_filter().favorites_only
     window.albums.pin_action.trigger()
     assert pin not in sidebar and sidebar["albums"].isChecked()
+    window.close()
+    conn.close()
+
+
+@pytest.mark.parametrize("background_threshold", [0, 2000])
+def test_search_matches_nearby_place_names(qtbot, tmp_path, monkeypatch, background_threshold):
+    monkeypatch.setattr(
+        "imagory.ui.main_window.window.BACKGROUND_FILTER_SIZE", background_threshold
+    )
+    window, conn = open_window(qtbot)
+    source = db.create_source(conn, str(tmp_path), "Media")
+    for name, coordinates in (
+        ("Market.jpg", (28.60002, 77.19998)),
+        ("Park.jpg", (28.60002, 77.19998)),
+        ("Fort.jpg", (27.18, 78.02)),
+        ("Market-copy.jpg", (48.86, 2.35)),
+        ("Unknown.jpg", (None, None)),
+        ("Clip.avi", (28.60002, 77.19998)),
+    ):
+        media_format = VIDEO_FORMAT if name.endswith(".avi") else "JPEG"
+        record = db.FileRecord(name, 1, 0, 4, 3, media_format, None, None)
+        file_id = db.insert_file(conn, source.id, record, db.utc_now())
+        db.set_photo_location(conn, file_id, *coordinates)
+    window.sources_updated()
+    window.reload_grid()
+    wait_loaded(qtbot, window)
+
+    search = window.filter_bar.search_box
+    search.setText("nEw DeLhI")
+    qtbot.waitUntil(lambda: window.header.count.text() == "3 of 6 items")
+    assert {p.relative_path for p in window.photos} == {"Market.jpg", "Park.jpg", "Clip.avi"}
+    assert db.filtered_day_counts(conn, window.current_filter()) == [(None, 3)]
+    assert db.grid_media_counts(conn, window.current_filter()).total == 3
+    search.setText("new delhi market")
+    qtbot.waitUntil(lambda: window.header.count.text() == "1 of 6 items")
+    assert [p.relative_path for p in window.photos] == ["Market.jpg"]
+
+    places = window.sidebar.rows["places"]
+    qtbot.waitUntil(lambda: places.count.text() == "3")
+    places.click()
+    assert window.pages.currentIndex() == mw.PAGE_PLACES
+    assert places.isChecked() and window.header.title.text() == "Places"
+    assert window.header.count.text() == "2 places"
+    assert [(tile.name, tile.count) for tile in window.places_page.grid.tiles] == [
+        ("Agra", "1 photo"),
+        ("New Delhi", "2 photos"),
+    ]
+    delhi_tile = window.places_page.grid.tiles[1]
+    qtbot.mouseClick(delhi_tile, Qt.MouseButton.LeftButton)
+    wait_loaded(qtbot, window)
+    assert places.isChecked() and window.header.title.text() == "New Delhi"
+    assert window.header.breadcrumb.text() == "‹ Places"
+    assert window.header.count.text() == "2 photos"
+    assert search.text() == ""
+    assert {p.relative_path for p in window.photos} == {"Market.jpg", "Park.jpg"}
+    search.setText("market")
+    qtbot.waitUntil(lambda: window.header.count.text() == "1 of 2 photos")
+    assert places.count.text() == "3"
+    assert [p.relative_path for p in window.photos] == ["Market.jpg"]
+    window.header.breadcrumb.click()
+    assert window.pages.currentIndex() == mw.PAGE_PLACES
+    assert window.places_page.grid.tiles[1].hasFocus()
+    qtbot.keyClick(window.places_page.grid.tiles[0], Qt.Key.Key_Return)
+    wait_loaded(qtbot, window)
+    assert window.header.title.text() == "Agra"
+    assert search.text() == ""
+    assert [p.relative_path for p in window.photos] == ["Fort.jpg"]
+    window.filter_bar.choose("place", "New Delhi")
+    wait_loaded(qtbot, window)
+    assert window.header.title.text() == "Agra"
+    assert window.current_filter().place == "Agra"
+    assert window.photos == []
+
+    window.sidebar.rows["photos"].click()
+    wait_loaded(qtbot, window)
+    album_id = db.create_album(conn, "Delhi trip")
+    photo_id = next(
+        photo.photo_id for photo in window.photos if photo.relative_path == "Market.jpg"
+    )
+    db.add_photos_to_album(conn, album_id, [photo_id])
+    window.refresh_sidebar()
+    bar = window.filter_bar
+    bar.set_filter(db.PhotoFilter(source_ids=frozenset({source.id})))
+    search.setFocus()
+    qtbot.keyClicks(search, "delh")
+    popup = window.filter_bar.completer.popup()
+    qtbot.waitUntil(popup.isVisible)
+    model = window.filter_bar.completer.completionModel()
+    assert [model.index(i, 0).data() for i in range(model.rowCount())] == [
+        "New Delhi  · place",
+        "Delhi trip  · album",
+    ]
+    popup.setCurrentIndex(model.index(0, 0))
+    qtbot.keyClick(popup, Qt.Key.Key_Return)
+    wait_loaded(qtbot, window)
+    assert window.header.title.text() == "All photos"
+    assert search.text() == "" and window.current_filter().place is None
+    assert window.current_filter().place_names == {"New Delhi"}
+    assert window.current_filter().source_ids == {source.id}
+    assert {p.relative_path for p in window.photos} == {"Market.jpg", "Park.jpg"}
+    bar._place.activated.emit(bar._place.findData("Agra"))
+    wait_loaded(qtbot, window)
+    assert window.current_filter().place_names == {"Agra", "New Delhi"}
+    assert {p.relative_path for p in window.photos} == {"Fort.jpg", "Market.jpg", "Park.jpg"}
+    next(
+        button
+        for button in bar.findChildren(QPushButton)
+        if button.accessibleName() == "Remove filter: New Delhi · place"
+    ).click()
+    wait_loaded(qtbot, window)
+    assert window.current_filter().place_names == {"Agra"}
+    assert [p.relative_path for p in window.photos] == ["Fort.jpg"]
+
+    search.setFocus()
+    qtbot.keyClicks(search, "delhi trip")
+    qtbot.waitUntil(popup.isVisible)
+    popup.setCurrentIndex(model.index(0, 0))
+    qtbot.keyClick(popup, Qt.Key.Key_Return)
+    wait_loaded(qtbot, window)
+    assert window.header.title.text() == "Delhi trip"
+    assert window.current_filter().album_id == album_id and window.current_filter().place is None
+    assert not window.current_filter().place_names
+    assert [p.relative_path for p in window.photos] == ["Market.jpg"]
     window.close()
     conn.close()
 

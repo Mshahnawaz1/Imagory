@@ -150,6 +150,7 @@ from imagory.db.grid import (
     GridPhoto,
     MediaCounts,
     PhotoFilter,
+    PlaceCollection,
     day_counts,
     filtered_day_counts,
     filtered_grid_photos,
@@ -160,6 +161,7 @@ from imagory.db.grid import (
     grid_photos,
     grid_photos_for_files,
     month_counts,
+    place_collections,
     sidebar_collection_counts,
 )
 from imagory.db.people import (
@@ -278,8 +280,10 @@ __all__ = [
     "grid_photos",
     "day_counts",
     "month_counts",
+    "place_collections",
     "grid_photos_for_files",
     "PhotoFilter",
+    "PlaceCollection",
     "filtered_grid_photos",
     "filtered_day_counts",
     "filtered_month_counts",

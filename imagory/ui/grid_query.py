@@ -45,7 +45,7 @@ class _QueryTask(QRunnable):
         except Exception:
             if self.cancelled.is_set():
                 return
-            log.exception("Could not load the photo grid")
+            log.exception("Could not load the library view")
             result = None
         # The query object may have been destroyed while this task ran (shutdown).
         if not self.cancelled.is_set():

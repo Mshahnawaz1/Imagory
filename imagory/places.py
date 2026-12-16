@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import logging
-from functools import cache
+from bisect import bisect_left, bisect_right
+from functools import cache, lru_cache
 from math import asin, cos, radians, sin, sqrt
+from operator import itemgetter
 from pathlib import Path
 
 from imagory.metadata import valid_location
@@ -20,9 +22,10 @@ PLACES_PATH = Path(__file__).resolve().parents[1] / "assets" / "india-places.jso
 def _places() -> tuple[tuple[str, float, float], ...]:
     try:
         data = json.loads(PLACES_PATH.read_text(encoding="utf-8"))
-        return tuple(
+        positions = (
             (p["name"], radians(p["latitude"]), radians(p["longitude"])) for p in data["places"]
         )
+        return tuple(sorted(positions, key=itemgetter(1)))
     except (OSError, ValueError, KeyError, TypeError):
         log.warning("Could not load the bundled places", exc_info=True)
         return ()
@@ -36,11 +39,23 @@ def nearest_place(
     if lat is None or lon is None:
         return None
     lat, lon = radians(lat), radians(lon)
+    # Great-circle distance cannot be shorter than the north–south separation.
+    latitude_span = radius_km / EARTH_RADIUS_KM
+    places = _places()
+    start = bisect_left(places, lat - latitude_span, key=itemgetter(1))
+    stop = bisect_right(places, lat + latitude_span, key=itemgetter(1))
     nearest = None
-    for name, place_lat, place_lon in _places():
+    for name, place_lat, place_lon in places[start:stop]:
         h = sin((place_lat - lat) / 2) ** 2
         h += cos(lat) * cos(place_lat) * sin((place_lon - lon) / 2) ** 2
         distance = 2 * EARTH_RADIUS_KM * asin(sqrt(min(1.0, h)))
         if distance <= radius_km and (nearest is None or distance < nearest[1]):
             nearest = (name, distance)
     return nearest
+
+
+@lru_cache(maxsize=8192)
+def place_name(latitude: float | None, longitude: float | None) -> str | None:
+    """The name shown for these coordinates, shared across search words and duplicate copies."""
+    match = nearest_place(latitude, longitude)
+    return match[0] if match else None

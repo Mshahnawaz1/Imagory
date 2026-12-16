@@ -54,8 +54,10 @@ each photo was actually taken.
 - **Video playback:** open a video thumbnail and click **Play** to watch it in a separate window.
   Open **Videos** in the sidebar to find clips, or use **Filter › Show only › Videos** to combine
   it with other filters.
-- **Search and filter:** by file name, folder, person, or caption, with suggestions of
-  people and folders as you type, and by date, source, folder, or several people at once.
+- **Search and filter:** by file name, folder, person, caption, or nearby place name shown in
+  **Info**. Search suggests people, places with photos, albums, and folders as you type.
+  Filter by date, source, folder, or several people at once.
+  Choose a place suggestion to filter the current grid. Add several places to see photos from any of them.
 - **Moved a folder or plugged the drive into a new letter?** Point the source at its new place
   without a full rescan. Photos that go missing are hidden, not forgotten.
 
@@ -275,10 +277,12 @@ tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
    through your library, and Ctrl+scroll changes the thumbnail size.
 3. **Find photos:** use the search box and the **Filter** button above the grid (source,
    folder, people, dates, show only videos, duplicates, or missing files). **Photos**, **Favourites**
-   and **Albums** are at the top of the sidebar. Collections contains **People** and **Recently Added**,
+   and **Albums** are at the top of the sidebar. Collections contains **People**, **Places**, and **Recently Added**,
    which shows items first indexed in the last 30 days, newest additions first. Media Types contains **Videos**.
    Utilities contains **Trash**, **Duplicates**, **Sources**, and **Clean up Takeout**.
    Sidebar badges show library-wide totals, including the exact copies in **Duplicates**.
+   **Places** groups photos by nearby name from the bundled offline location list. Each place
+   has a cover and photo count. Open a place to browse or search its photos.
    Select photos to add them to an album or a person. Use an album's **⋯** menu to pin it to the sidebar.
 4. **View:** double-click a thumbnail or press Enter to open the preview in a separate
    window. **Left** and **Right** move between items. In a video preview, choose **Play** or press

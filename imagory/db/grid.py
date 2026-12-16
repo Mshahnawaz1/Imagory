@@ -10,6 +10,7 @@ from typing import NamedTuple
 
 from imagory.db.photos import EFFECTIVE_FAVORITE
 from imagory.media import VIDEO_FORMAT
+from imagory.places import place_name
 
 
 class GridPhoto(NamedTuple):
@@ -40,6 +41,13 @@ class GridPhoto(NamedTuple):
 class MediaCounts(NamedTuple):
     total: int
     videos: int
+
+
+@dataclass(frozen=True)
+class PlaceCollection:
+    name: str
+    photo_count: int
+    cover: GridPhoto
 
 
 def grid_exceeds(conn: sqlite3.Connection, size: int) -> bool:
@@ -160,7 +168,7 @@ class PhotoFilter:
     view, these fields match the exact copy shown.
     """
 
-    text: str = ""  # whitespace-separated words, all must be in the file's relative path
+    text: str = ""  # each word matches the path or metadata (person, caption, place)
     date_from: str | None = None  # inclusive local date, "YYYY-MM-DD"
     date_to: str | None = None  # inclusive local date, "YYYY-MM-DD"
     source_ids: frozenset[int] = frozenset()  # empty = all sources
@@ -171,6 +179,8 @@ class PhotoFilter:
     person_ids: frozenset[int] = frozenset()  # only photos with every one of these people
     videos_only: bool = False
     favorites_only: bool = False
+    place: str | None = None  # scope of an open Places collection
+    place_names: frozenset[str] = frozenset()  # any of these selected place filters
     added_since: str | None = None  # UTC cutoff for the first indexed copy
 
     @property
@@ -191,9 +201,17 @@ _ROW_FILE = (
     "f.id = COALESCE(p.primary_file_id, (SELECT MIN(m.id) FROM files m WHERE m.photo_id = p.id))"
 )
 _FIRST_INDEXED = "(SELECT MIN(a.first_seen_at) FROM files a WHERE a.photo_id = p.id)"
+_IMAGE_WITH_GPS = "p.format IS NOT ? AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL"
+_PLACE_NAME = "imagory_place(p.latitude, p.longitude)"
 
 
-def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
+def _register_place_lookup(conn: sqlite3.Connection) -> None:
+    conn.create_function("imagory_place", 2, place_name, deterministic=True)
+
+
+def _filter_sql(
+    conn: sqlite3.Connection, f: PhotoFilter, ordered: bool = False
+) -> tuple[str, list]:
     """The ``FROM ... WHERE ...`` part shared by the filtered queries, and its parameters.
 
     CROSS JOIN makes SQLite walk photos in ``taken_at_local`` order, so a LIMIT can stop early.
@@ -220,18 +238,21 @@ def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
         if prefix:
             file_conds.append(f"{copy}.relative_path LIKE ? ESCAPE '\\'")
             file_params.append(_like_escape(prefix) + "/%")
-    for word in f.text.split():
-        # A word matches the path of this copy, or a person name or the caption of the photo.
+    words = f.text.split()
+    if words or f.place is not None or f.place_names:
+        _register_place_lookup(conn)
+    for word in words:
         file_conds.append(
             f"({copy}.relative_path LIKE ? ESCAPE '\\' "
             "OR EXISTS (SELECT 1 FROM photo_people tp JOIN people tn ON tn.id = tp.person_id "
             f"WHERE tp.photo_id = {copy}.photo_id AND tn.hidden = 0 "
             "AND tn.name LIKE ? ESCAPE '\\') "
             f"OR EXISTS (SELECT 1 FROM photos td WHERE td.id = {copy}.photo_id "
-            "AND td.description LIKE ? ESCAPE '\\'))"
+            "AND (td.description LIKE ? ESCAPE '\\' "
+            "OR imagory_place(td.latitude, td.longitude) LIKE ? ESCAPE '\\')))"
         )
         like = f"%{_like_escape(word)}%"
-        file_params.extend((like, like, like))
+        file_params.extend((like, like, like, like))
     if f.has_duplicates:
         where.extend(file_conds)
         params.extend(file_params)
@@ -274,6 +295,17 @@ def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
         params.append(VIDEO_FORMAT)
     if f.favorites_only:
         where.append(f"{EFFECTIVE_FAVORITE} = 1")
+    if f.place is not None or f.place_names:
+        places = f.place_names
+        if f.place is not None:
+            scope = frozenset({f.place})
+            places = places & scope if places else scope
+        if places:
+            placeholders = ",".join("?" * len(places))
+            where.append(f"{_IMAGE_WITH_GPS} AND {_PLACE_NAME} IN ({placeholders})")
+            params.extend((VIDEO_FORMAT, *sorted(places)))
+        else:
+            where.append("0")  # the selected places exclude the open collection
     if f.added_since:
         where.append(f"{_FIRST_INDEXED} >= ?")
         params.append(f.added_since)
@@ -292,7 +324,7 @@ def filtered_grid_photos(
     conn: sqlite3.Connection, f: PhotoFilter, limit: int | None = None, offset: int = 0
 ) -> list[GridPhoto]:
     """Filtered grid rows. Duplicates stay adjacent, with the primary copy first."""
-    sql, params = _filter_sql(f, ordered=not f.added_since)
+    sql, params = _filter_sql(conn, f, ordered=not f.added_since)
     cur = conn.cursor()
     cur.row_factory = None
     extra_columns = ", f.id" if f.has_duplicates else ""
@@ -314,7 +346,7 @@ def filtered_grid_photos(
 
 def filtered_day_counts(conn: sqlite3.Connection, f: PhotoFilter) -> list[tuple[str | None, int]]:
     """``("YYYY-MM-DD", n)`` newest first, then ``(None, n)`` for unknown dates if any."""
-    sql, params = _filter_sql(f)
+    sql, params = _filter_sql(conn, f)
     date_column = _FIRST_INDEXED if f.added_since else "p.taken_at_local"
     rows = conn.execute(
         f"SELECT substr({date_column}, 1, 10) AS d, COUNT(*) {sql} GROUP BY d", params
@@ -335,7 +367,7 @@ def grid_media_counts(conn: sqlite3.Connection, f: PhotoFilter) -> MediaCounts:
         sql = "FROM photos p JOIN files f ON f.id = p.primary_file_id WHERE f.status = 'ok'"
         params = []
     else:
-        sql, params = _filter_sql(f)
+        sql, params = _filter_sql(conn, f)
     total, videos = conn.execute(
         f"SELECT COUNT(*), COUNT(CASE WHEN p.format = ? THEN 1 END) {sql}",
         [VIDEO_FORMAT, *params],
@@ -344,7 +376,7 @@ def grid_media_counts(conn: sqlite3.Connection, f: PhotoFilter) -> MediaCounts:
 
 
 def sidebar_collection_counts(conn: sqlite3.Connection, added_since: str) -> tuple[int, int, int]:
-    """Library-wide counts of favourites, recently added items, and exact duplicate copies."""
+    """Library-wide counts of favourites, recent items, and duplicate copies."""
     row = conn.execute(
         "WITH copies AS ("
         " SELECT photo_id, MIN(first_seen_at) AS first_seen, "
@@ -358,6 +390,30 @@ def sidebar_collection_counts(conn: sqlite3.Connection, added_since: str) -> tup
         (added_since,),
     ).fetchone()
     return row[0], row[1], row[2]
+
+
+def place_collections(conn: sqlite3.Connection) -> list[PlaceCollection]:
+    """Each matched place, its visible photo count, and its newest photo as the cover."""
+    _register_place_lookup(conn)
+    cur = conn.cursor()
+    cur.row_factory = None
+    cur.execute(
+        "WITH located AS MATERIALIZED ("
+        f"SELECT {_PLACE_NAME} AS place, p.id, f.source_id, f.relative_path, "
+        "p.width, p.height, p.format, p.taken_at_local, p.date_source, p.content_hash "
+        "FROM photos p JOIN files f ON f.id = p.primary_file_id "
+        f"WHERE f.status = 'ok' AND {_IMAGE_WITH_GPS}"
+        "), ranked AS ("
+        "SELECT *, COUNT(*) OVER (PARTITION BY place) AS photo_count, "
+        "ROW_NUMBER() OVER (PARTITION BY place "
+        "ORDER BY taken_at_local DESC, relative_path, source_id) AS rank "
+        "FROM located WHERE place IS NOT NULL"
+        ") SELECT place, photo_count, id, source_id, relative_path, width, height, format, "
+        "taken_at_local, date_source, content_hash "
+        "FROM ranked WHERE rank = 1 ORDER BY place COLLATE NOCASE",
+        (VIDEO_FORMAT,),
+    )
+    return [PlaceCollection(name, count, GridPhoto(*cover)) for name, count, *cover in cur]
 
 
 def folder_paths(conn: sqlite3.Connection, source_id: int) -> list[str]:

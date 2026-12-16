@@ -33,9 +33,9 @@ only new browsing features), a custom title bar, and editing.
 | Menu bar | Removed, with no ☰ menu to replace it (2026-12-03, mock-up review): each action has a home on a page or in the sidebar (§3), and every existing shortcut stays |
 | Sidebar | Pages with Lucide icons and small group headings. Labelled (232 px) by default; collapses to a 56 px icon strip (Ctrl+B, and on its own under ~1000 px). The choice is remembered |
 | Sidebar selection | A 3 px accent bar on the left, a subtle `selected` fill and accent text. Never a solid lime row |
-| Sidebar destinations | Photos, Favourites, and Albums, then Collections (People, Recently Added), Media Types (Videos), Pinned Albums, and Utilities (Trash, Duplicates, Sources, Clean up Takeout). Settings is pinned to the bottom |
+| Sidebar destinations | Photos, Favourites, and Albums, then Collections (People, Places, Recently Added), Media Types (Videos), Pinned Albums, and Utilities (Trash, Duplicates, Sources, Clean up Takeout). Settings is pinned to the bottom |
 | Progress | Scan, cleanup and face-run activity show in the sidebar footer, above Settings. The status bar is removed |
-| Page header | One row: title and count, search, Filter (n), ⓘ, ⋯. Active filters show as small chips under the title |
+| Page header | One row: title and count, an expanding search field, Filter (n), ⓘ, ⋯. Active filters show as small chips under the title |
 | Filters | A popover: source, folder, person, date range, and Show only: Videos, Duplicates, Missing |
 | Selection | A tick circle appears on a hovered thumbnail and starts selection mode. While anything is selected, the header becomes the action bar ("3 selected"). Ctrl/Shift-click, Ctrl+A and the keys keep working |
 | Grid | Justified rows at true aspect ratio, no filenames (shown in the tooltip and info panel), day groups inside months, a sticky month header and a year scrubber on the right |
@@ -86,11 +86,13 @@ only new browsing features), a custom title bar, and editing.
   - Labels, counts and group headings fade out but keep their space. A heading's row becomes a
     hairline of the same height.
   - The logo keeps its size. The width animates over 160 ms.
-- **Groups:** Photos, Favourites, and Albums sit above Collections (People, Recently Added), Media
+- **Groups:** Photos, Favourites, and Albums sit above Collections (People, Places, Recently Added), Media
   Types (Videos), Pinned Albums when present, and Utilities (Trash, Duplicates, Sources, Clean up
   Takeout). In the icon strip the headings become hairlines. The links scroll when space is short.
 - **Grid shortcuts:** Favourites, Recently Added, Videos, and Duplicates open library-wide views
   using the corresponding grid filter. Additional filters can be applied from the header.
+- **Places:** an overview with a cover and photo count for each matched place. Open a tile for
+  that place's photo grid and use the Places breadcrumb to return.
 - **Counts:** sidebar rows show library-wide totals where available. People counts visible named
   people, Duplicates counts the copies shown in that view, and pinned albums count their visible
   items. The page header shows the current view's count.

@@ -348,7 +348,6 @@ class PeoplePage(QWidget):
         self.search_box.setPlaceholderText("Search people")
         self.search_box.setAccessibleName("Search people")
         self.search_box.setClearButtonEnabled(True)
-        self.search_box.setMaximumWidth(320)
         self.search_box.textChanged.connect(self._fill)
 
         self.hint = self._build_hint()

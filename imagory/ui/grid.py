@@ -70,6 +70,8 @@ def photo_matches(f: db.PhotoFilter, photo: GridPhoto) -> bool:
         or f.album_id is not None
         or f.person_ids
         or f.favorites_only
+        or f.place is not None
+        or f.place_names
         or f.added_since
     ):
         return False
