@@ -130,7 +130,7 @@ def test_albums_page_new_open_and_back(window, qtbot, monkeypatch):
     assert window.albums.rename_button.isVisible() and not window.albums.new_button.isVisible()
     assert header.more_button.menu() is window.albums.album_menu
     texts = [a.text() for a in window.albums.album_menu.actions() if not a.isSeparator()]
-    assert texts[-3:] == ["Select all", "Rename album…", "Delete album…"]
+    assert texts[-4:] == ["Select all", "Rename album…", "Pin to sidebar", "Delete album…"]
 
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Trip 2024", True))
     window.albums.rename_button.click()
@@ -172,6 +172,7 @@ def test_album_actions_are_disabled_while_scanning(window, monkeypatch):
     assert not window.remove_from_album_action.isEnabled()
     assert not window.albums.new_button.isEnabled()
     assert not window.albums.rename_action.isEnabled()
+    assert not window.albums.pin_action.isEnabled()
     assert not window.albums.delete_action.isEnabled()
     assert not window.albums.page.editable
     monkeypatch.undo()

@@ -255,6 +255,12 @@ def update_file(conn: sqlite3.Connection, file_id: int, rec: FileRecord, now: st
             "SELECT album_id, ?, added_at FROM album_photos WHERE photo_id = ?",
             (photo_id, old_photo),
         )
+        conn.execute(
+            "UPDATE photos SET favorite_override = "
+            "(SELECT favorite_override FROM photos WHERE id = ?) "
+            "WHERE id = ? AND favorite_override IS NULL",
+            (old_photo, photo_id),
+        )
     refresh_photos(conn, [pid for pid in dict.fromkeys((photo_id, old_photo)) if pid is not None])
 
 

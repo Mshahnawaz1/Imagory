@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -25,6 +26,16 @@ def test_date_shown_to_the_second():
     loc = db.PhotoLocation(1, "Phone", "/x", "a.jpg", 10, "ok")
     burst = db.PhotoInfo(1, "2019-01-31T23:59:59.250", "exif", None, None, 1, 1, "JPEG", loc, ())
     assert "2019-01-31 23:59:59 (from EXIF capture date)" in info_panel.describe(burst)
+
+
+def test_nearby_place_keeps_the_original_coordinates():
+    for lat, lon, place in ((27.18, 78.02, "Near Agra"), (48.86, 2.35, None)):
+        text = info_panel.describe(replace(info(), latitude=lat, longitude=lon), expanded=False)
+        assert info_panel.format_coordinates(lat, lon) in text
+        if place is None:
+            assert "Near " not in text
+        else:
+            assert place in text
 
 
 def test_rows_shown_when_present():

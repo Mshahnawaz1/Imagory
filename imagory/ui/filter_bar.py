@@ -85,6 +85,8 @@ class FilterBar(QWidget):
         self._chosen: list[int] = []  # the people filtered on, in the order picked
         self._suggestions_stale = True
         self._last = PhotoFilter()
+        self._favorites_only = False
+        self._added_since: str | None = None
         self._pending_folder: str | None = None
 
         self._debounce = QTimer(self)
@@ -201,12 +203,16 @@ class FilterBar(QWidget):
             missing=self.missing_action.isChecked(),
             person_ids=frozenset(self._chosen),
             videos_only=self.videos_action.isChecked(),
+            favorites_only=self._favorites_only,
+            added_since=self._added_since,
         )
 
     def set_filter(self, f: PhotoFilter) -> None:
         """Show ``f`` in the controls and emit ``filterChanged`` if it differs from the last
         filter emitted. A folder pins the source picker to the folder's source (same results)."""
         self._debounce.stop()
+        self._favorites_only = f.favorites_only
+        self._added_since = f.added_since
         source_ids = set(f.source_ids)
         if f.folder is not None:
             source_ids = {f.folder[0]}
@@ -634,6 +640,22 @@ class FilterBar(QWidget):
             chips.append(("missing", "Missing", lambda: self.missing_action.setChecked(False)))
         if self.videos_action.isChecked():
             chips.append(("videos", "Videos", lambda: self.videos_action.setChecked(False)))
+        if self._favorites_only:
+            chips.append(
+                (
+                    "favorites",
+                    "Favourites",
+                    lambda: self.set_filter(replace(self.filter(), favorites_only=False)),
+                )
+            )
+        if self._added_since:
+            chips.append(
+                (
+                    "added",
+                    "Added in the last 30 days",
+                    lambda: self.set_filter(replace(self.filter(), added_since=None)),
+                )
+            )
         return chips
 
     def _clear_text(self) -> None:

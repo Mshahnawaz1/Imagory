@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from itertools import starmap
 from typing import NamedTuple
 
+from imagory.db.photos import EFFECTIVE_FAVORITE
 from imagory.media import VIDEO_FORMAT
 
 
@@ -23,6 +24,12 @@ class GridPhoto(NamedTuple):
     date_source: str | None
     content_hash: str | None = None  # thumbnail key; None for a row stored without one
     file_id: int | None = None  # a specific copy in the Duplicates view
+    first_indexed_at: str | None = None  # populated only in Recently Added
+
+    @property
+    def grid_date(self) -> str | None:
+        """The date used to order and group the row in its current view."""
+        return self.first_indexed_at or self.taken_at_local
 
     @property
     def grid_key(self) -> int:
@@ -163,6 +170,8 @@ class PhotoFilter:
     album_id: int | None = None  # only photos in this album
     person_ids: frozenset[int] = frozenset()  # only photos with every one of these people
     videos_only: bool = False
+    favorites_only: bool = False
+    added_since: str | None = None  # UTC cutoff for the first indexed copy
 
     @property
     def is_empty(self) -> bool:
@@ -181,6 +190,7 @@ def _next_day(day: str) -> str:
 _ROW_FILE = (
     "f.id = COALESCE(p.primary_file_id, (SELECT MIN(m.id) FROM files m WHERE m.photo_id = p.id))"
 )
+_FIRST_INDEXED = "(SELECT MIN(a.first_seen_at) FROM files a WHERE a.photo_id = p.id)"
 
 
 def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
@@ -262,6 +272,11 @@ def _filter_sql(f: PhotoFilter, ordered: bool = False) -> tuple[str, list]:
     if f.videos_only:
         where.append("p.format = ?")
         params.append(VIDEO_FORMAT)
+    if f.favorites_only:
+        where.append(f"{EFFECTIVE_FAVORITE} = 1")
+    if f.added_since:
+        where.append(f"{_FIRST_INDEXED} >= ?")
+        params.append(f.added_since)
 
     # With EXISTS in the WHERE clause the planner stops using the date index and sorts
     # everything; ``ordered`` pins it so a LIMIT stops early (counts do better without it).
@@ -277,15 +292,20 @@ def filtered_grid_photos(
     conn: sqlite3.Connection, f: PhotoFilter, limit: int | None = None, offset: int = 0
 ) -> list[GridPhoto]:
     """Filtered grid rows. Duplicates stay adjacent, with the primary copy first."""
-    sql, params = _filter_sql(f, ordered=True)
+    sql, params = _filter_sql(f, ordered=not f.added_since)
     cur = conn.cursor()
     cur.row_factory = None
-    file_id = ", f.id" if f.has_duplicates else ""
+    extra_columns = ", f.id" if f.has_duplicates else ""
+    date_order = "p.taken_at_local"
+    if f.added_since:
+        extra_columns = extra_columns or ", NULL"
+        extra_columns += f", {_FIRST_INDEXED} AS first_indexed_at"
+        date_order = "first_indexed_at"
     group_order = "p.id, (f.id IS p.primary_file_id) DESC, " if f.has_duplicates else ""
     cur.execute(
         "SELECT p.id, f.source_id, f.relative_path, p.width, p.height, p.format, "
-        f"p.taken_at_local, p.date_source, p.content_hash{file_id} {sql} "
-        f"ORDER BY p.taken_at_local DESC, {group_order}f.relative_path, f.source_id "
+        f"p.taken_at_local, p.date_source, p.content_hash{extra_columns} {sql} "
+        f"ORDER BY {date_order} DESC, {group_order}f.relative_path, f.source_id "
         "LIMIT ? OFFSET ?",
         [*params, -1 if limit is None else limit, offset],
     )
@@ -295,8 +315,9 @@ def filtered_grid_photos(
 def filtered_day_counts(conn: sqlite3.Connection, f: PhotoFilter) -> list[tuple[str | None, int]]:
     """``("YYYY-MM-DD", n)`` newest first, then ``(None, n)`` for unknown dates if any."""
     sql, params = _filter_sql(f)
+    date_column = _FIRST_INDEXED if f.added_since else "p.taken_at_local"
     rows = conn.execute(
-        f"SELECT substr(p.taken_at_local, 1, 10) AS d, COUNT(*) {sql} GROUP BY d", params
+        f"SELECT substr({date_column}, 1, 10) AS d, COUNT(*) {sql} GROUP BY d", params
     ).fetchall()
     dated = sorted(((d, n) for d, n in rows if d is not None), reverse=True)
     unknown = sum(n for d, n in rows if d is None)

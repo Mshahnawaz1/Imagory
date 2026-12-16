@@ -64,7 +64,14 @@ def photo_matches(f: db.PhotoFilter, photo: GridPhoto) -> bool:
     the reload after the scan settles it (people are linked by the scan thread, so a person
     filter rejects rows too).
     """
-    if f.missing or f.has_duplicates or f.album_id is not None or f.person_ids:
+    if (
+        f.missing
+        or f.has_duplicates
+        or f.album_id is not None
+        or f.person_ids
+        or f.favorites_only
+        or f.added_since
+    ):
         return False
     if f.videos_only and photo.format != VIDEO_FORMAT:
         return False
@@ -111,14 +118,14 @@ def format_date(taken_at_local: str | None) -> str:
 
 
 def sorts_before(a: GridPhoto, b: GridPhoto) -> bool:
-    """Grid order, as in ``db.grid_photos``: newest first, no date last, then by path,
-    then by source."""
-    if a.taken_at_local != b.taken_at_local:
-        if a.taken_at_local is None:
+    """Grid order by the view's date, newest first and undated last, then by path and source."""
+    a_date, b_date = a.grid_date, b.grid_date
+    if a_date != b_date:
+        if a_date is None:
             return False
-        if b.taken_at_local is None:
+        if b_date is None:
             return True
-        return a.taken_at_local > b.taken_at_local
+        return a_date > b_date
     # NOCASE in SQLite folds ASCII only; lower() can differ for other letters, and the
     # full reload after the scan settles any difference.
     a_path, b_path = a.relative_path.lower(), b.relative_path.lower()
@@ -150,7 +157,7 @@ def _day(taken_at_local: str | None) -> str | None:
 
 def day_counts_of(photos: Iterable[GridPhoto]) -> dict[str | None, int]:
     """Photos per day, counted from the rows themselves."""
-    return dict(Counter(_day(p.taken_at_local) for p in photos))
+    return dict(Counter(_day(p.grid_date) for p in photos))
 
 
 def aspect(photo: GridPhoto) -> float | None:
@@ -376,7 +383,7 @@ class PhotoDataSource(QObject):
                     self._pending[p.grid_key] = p  # its place is not loaded yet
                 else:
                     loaded.append(p)
-                key = _day(p.taken_at_local)
+                key = _day(p.grid_date)
                 self._counts[key] = self._counts.get(key, 0) + 1
             return self._insert_sorted(loaded, count=False)
         return self._insert_sorted(new)
@@ -393,7 +400,7 @@ class PhotoDataSource(QObject):
             positions.append(row)
             lo = row + 1
             if count:
-                key = _day(p.taken_at_local)
+                key = _day(p.grid_date)
                 self._counts[key] = self._counts.get(key, 0) + 1
         if positions:
             self._index = None  # indexes after each insertion point moved

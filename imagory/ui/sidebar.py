@@ -1,11 +1,14 @@
 """The left sidebar: page navigation (docs/ui-revamp.md §3). No database access.
 
-Groups "Library" (Photos, People, Albums) and "Manage" (Sources, Clean up Takeout, Trash), then the
-footer: the activity item, Settings and the Collapse sidebar row. It collapses to a 56 px icon
-strip without moving anything vertically; every icon stays at x = 19.
+Photos, Favourites, and Albums lead the navigation, followed by Collections, Media Types,
+Pinned Albums and Utilities.
+The activity item, Settings and Collapse sidebar sit in the footer. The sidebar collapses to
+a 56 px icon strip without moving anything vertically.
 """
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 from PySide6.QtCore import QEasingCurve, QEvent, QSize, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QFont, QIcon
@@ -14,6 +17,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -29,21 +33,23 @@ STRIP_WIDTH = 56
 ANIMATION_MS = 160
 ICON_SIZE = 18
 ROW_HEIGHT = 36
-HEADING_HEIGHT = 28
+HEADING_HEIGHT = 24
 
 # (key, label, Lucide icon) per group; the keys are what pageRequested sends.
 GROUPS = (
-    ("Library", (("photos", "Photos", "image"), ("people", "People", "users"),
-                 ("albums", "Albums", "book-image"))),
-    ("Manage", (("sources", "Sources", "folder"), ("cleanup", "Clean up Takeout", "sparkles"),
-                ("trash", "Trash", "trash-2"))),
+    (None, (("photos", "Photos", "image"), ("favorites", "Favourites", "heart"),
+            ("albums", "Albums", "book-image"))),
+    ("Collections", (("people", "People", "users"), ("recent", "Recently Added", "clock"))),
+    ("Media Types", (("videos", "Videos", "media-play"),)),
+    ("Utilities", (("trash", "Trash", "trash-2"), ("duplicates", "Duplicates", "action-copy"),
+                   ("sources", "Sources", "folder"), ("cleanup", "Clean up Takeout", "sparkles"))),
 )  # fmt: skip
 SETTINGS = ("settings", "Settings", "settings")
 SHORTCUTS = {"settings": "Ctrl+,"}
 
 
 class NavRow(QPushButton):
-    """One page link: an icon, its label and, for Photos, a count on the right."""
+    """One page link with an icon, a label and an optional count."""
 
     def __init__(self, key: str, label: str, icon_name: str, parent: QWidget) -> None:
         super().__init__(label, parent)
@@ -73,7 +79,7 @@ class NavRow(QPushButton):
         """A click doesn't check the row: the window does once the page shows."""
 
     def set_label_shown(self, shown: bool) -> None:
-        self.setText(self.label if shown else "")
+        self.setText(self.label.replace("&", "&&") if shown else "")
         self.count.setVisible(shown and bool(self.count.text()))
 
     def tint(self) -> None:
@@ -125,6 +131,7 @@ class Sidebar(QFrame):
         self.collapsed = False
         self.rows: dict[str, NavRow] = {}
         self._headings: list[_Heading] = []
+        self._pins: tuple[tuple[int, str], ...] = ()
         self._animation = QVariantAnimation(self)
         self._animation.setDuration(ANIMATION_MS)
         self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -134,14 +141,39 @@ class Sidebar(QFrame):
         column.setContentsMargins(8, 8, 8, 8)
         column.setSpacing(2)
         column.addWidget(self._header())
+
+        scroll = QScrollArea(self)
+        scroll.setObjectName("sidebar-scroll")
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        nav = QWidget()
+        nav.setObjectName("sidebar-links")
+        links = QVBoxLayout(nav)
+        links.setContentsMargins(0, 0, 0, 0)
+        links.setSpacing(2)
+        self._pinned_box = QWidget(nav)
+        self._pinned_layout = QVBoxLayout(self._pinned_box)
+        self._pinned_layout.setContentsMargins(0, 6, 0, 0)
+        self._pinned_layout.setSpacing(2)
+        pinned_heading = _Heading("Pinned Albums", self._pinned_box)
+        self._headings.append(pinned_heading)
+        self._pinned_layout.addWidget(pinned_heading)
+        self._pinned_box.hide()
         for title, rows in GROUPS:
-            heading = _Heading(title, self)
-            self._headings.append(heading)
-            column.addSpacing(6)
-            column.addWidget(heading)
+            if title == "Utilities":
+                links.addWidget(self._pinned_box)
+            if title is not None:
+                heading = _Heading(title, nav)
+                self._headings.append(heading)
+                links.addSpacing(6)
+                links.addWidget(heading)
             for key, label, icon_name in rows:
-                column.addWidget(self._row(key, label, icon_name))
-        column.addStretch(1)
+                links.addWidget(self._row(key, label, icon_name))
+        links.addStretch(1)
+        scroll.setWidget(nav)
+        column.addWidget(scroll, 1)
         column.addWidget(activity)
         column.addWidget(self._row(*SETTINGS))
         self.collapse_row = NavRow("collapse", "Collapse sidebar", "panel-left-close", self)
@@ -182,11 +214,30 @@ class Sidebar(QFrame):
         for row_key, row in self.rows.items():
             row.setChecked(row_key == key)
 
-    def set_photo_count(self, count: int | None) -> None:
-        """The Photos row's count; ``None`` hides it."""
-        row = self.rows["photos"]
+    def set_count(self, key: str, count: int | None) -> None:
+        """Set a row's count. Pass ``None`` to hide it."""
+        row = self.rows[key]
         row.count.setText("" if count is None else f"{count:,}")
         row.set_label_shown(not self.collapsed)
+
+    def set_pinned_albums(self, albums: Sequence[tuple[int, str]]) -> None:
+        """Refresh shortcuts when the pinned album list changes."""
+        pins = tuple(albums)
+        if self._pins == pins:
+            return
+        for album_id, _ in self._pins:
+            row = self.rows.pop(f"album:{album_id}")
+            self._pinned_layout.removeWidget(row)
+            row.hide()
+            row.deleteLater()
+        self._pins = pins
+        for album_id, name in pins:
+            row = self._row(f"album:{album_id}", name, "book-image")
+            self._pinned_layout.addWidget(row)
+            row.set_label_shown(not self.collapsed)
+            row.tint()
+            row.show()
+        self._pinned_box.setVisible(bool(pins))
 
     def set_collapsed(self, collapsed: bool, animate: bool = True) -> None:
         """Become the icon strip, or the labelled sidebar again, over ``ANIMATION_MS``."""

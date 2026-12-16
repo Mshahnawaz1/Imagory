@@ -3,6 +3,7 @@
 import os
 import sqlite3
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from threading import Event
 
 import pytest
@@ -223,9 +224,13 @@ def test_videos_filter_updates_grid_count_and_chip(qtbot, tmp_path):
     dropdown = form.findChild(QToolButton, "filter-show-only")
     assert dropdown.text() == "All items"
     videos, duplicates, _ = dropdown.menu().actions()
-    videos.trigger()
+    sidebar = window.sidebar.rows
+    assert sidebar["videos"].count.text() == "1"
+    sidebar["videos"].click()
     wait_loaded(qtbot, window)
     assert [item.relative_path for item in window.photos] == ["clip.mp4"]
+    assert sidebar["videos"].isChecked()
+    assert window.header.title.text() == "Videos"
     assert window.header.count.text() == "1 video"
     assert window.header.filter_button.text() == "Filter (1)"
     assert dropdown.text() == "Videos"
@@ -237,6 +242,24 @@ def test_videos_filter_updates_grid_count_and_chip(qtbot, tmp_path):
     assert window.current_filter() == db.PhotoFilter(videos_only=True, has_duplicates=True)
     assert {item.relative_path for item in window.photos} == {"clip.mp4", "backup-clip.mp4"}
     assert window.header.count.text() == "2 copies"
+    window.show_settings()
+    sidebar["duplicates"].click()
+    wait_loaded(qtbot, window)
+    assert window.current_filter() == db.PhotoFilter(has_duplicates=True)
+    assert sidebar["duplicates"].isChecked()
+    assert window.header.title.text() == "Duplicates"
+    assert {item.relative_path for item in window.photos} == {
+        "clip.mp4",
+        "backup-clip.mp4",
+        "still.jpg",
+        "backup-still.jpg",
+    }
+    assert sidebar["videos"].count.text() == "1"
+    sidebar["photos"].click()
+    wait_loaded(qtbot, window)
+    assert window.current_filter().is_empty
+    assert sidebar["photos"].isChecked()
+    assert len(window.photos) == 3
     window.filter_bar.set_filter(db.PhotoFilter(videos_only=True, text="animation"))
     wait_loaded(qtbot, window)
     assert window.photos == []
@@ -252,6 +275,7 @@ def test_videos_filter_updates_grid_count_and_chip(qtbot, tmp_path):
     wait_loaded(qtbot, window)
     assert not videos.isChecked()
     assert dropdown.text() == "All items"
+    assert sidebar["photos"].isChecked()
     assert len(window.photos) == 3
     assert window.header.count.text() == "3 items"
     window.close()
@@ -267,6 +291,69 @@ def test_unfiltered_video_library_counts_videos(qtbot, tmp_path):
     window.reload_grid()
     assert window.header.title.text() == "All photos"
     assert window.header.count.text() == "1 video"
+    window.close()
+    conn.close()
+
+
+def test_sidebar_collections_and_pins(qtbot, tmp_path):
+    window, conn = open_window(qtbot)
+    source = db.create_source(conn, str(tmp_path), "Photos")
+    old = db.FileRecord("old.jpg", 10, 0, 4, 3, "JPEG", None, None, content_hash="old")
+    recent = replace(old, relative_path="recent.jpg", content_hash="recent")
+    earlier = replace(
+        old,
+        relative_path="earlier.jpg",
+        content_hash="earlier",
+        taken_at_local="2024-01-01T00:00:00",
+        date_source="exif",
+    )
+    db.insert_file(conn, source.id, old, "2000-05-01T00:00:00Z")
+    db.insert_file(conn, source.id, replace(old, relative_path="old-copy.jpg"), db.utc_now())
+    yesterday = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    db.insert_file(conn, source.id, earlier, yesterday)
+    db.insert_file(conn, source.id, recent, db.utc_now())
+    window.sources_updated()
+    window.reload_grid()
+    wait_loaded(qtbot, window)
+
+    sidebar = window.sidebar.rows
+    sidebar["recent"].click()
+    wait_loaded(qtbot, window)
+    assert sidebar["recent"].isChecked()
+    assert window.header.title.text() == "Recently Added"
+    assert [photo.relative_path for photo in window.photos] == ["recent.jpg", "earlier.jpg"]
+    assert [photo.taken_at_local for photo in window.photos] == [None, earlier.taken_at_local]
+    assert len(window.grid_source.day_counts()) == 2
+    assert db.filtered_day_counts(conn, window.current_filter()) == [
+        (photo.first_indexed_at[:10], 1) for photo in window.photos
+    ]
+
+    panel = window.grid_page.info
+    window.grid.set_current_index(0)
+    window.grid_page.info_action.trigger()
+    panel.favorite_button.click()
+    assert panel.favorite_button.text() == "Remove from favourites"
+    sidebar["favorites"].click()
+    wait_loaded(qtbot, window)
+    assert sidebar["favorites"].isChecked()
+    assert [photo.relative_path for photo in window.photos] == ["recent.jpg"]
+    window.grid.set_current_index(0)
+    panel.favorite_button.click()
+    wait_loaded(qtbot, window)
+    assert window.photos == []
+
+    album_id = db.create_album(conn, "Trip")
+    sidebar["albums"].click()
+    tile = window.albums.page.tiles()[0]
+    tile.menu().actions()[1].trigger()
+    pin = f"album:{album_id}"
+    assert sidebar[pin].label == "Trip"
+    sidebar[pin].click()
+    wait_loaded(qtbot, window)
+    assert sidebar[pin].isChecked() and window.current_filter().album_id == album_id
+    assert not window.current_filter().favorites_only
+    window.albums.pin_action.trigger()
+    assert pin not in sidebar and sidebar["albums"].isChecked()
     window.close()
     conn.close()
 

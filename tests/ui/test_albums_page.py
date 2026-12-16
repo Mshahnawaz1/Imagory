@@ -122,8 +122,8 @@ def test_tile_opens_and_offers_rename_and_delete(conn, page, qtbot):
     qtbot.waitUntil(tile.more_button.isVisible)
 
     menu = tile.menu()
-    rename, delete = menu.actions()
-    assert [rename.text(), delete.text()] == ["Rename…", "Delete…"]
+    rename, pin, delete = menu.actions()
+    assert [rename.text(), pin.text(), delete.text()] == ["Rename…", "Pin to sidebar", "Delete…"]
     rename.trigger()
     delete.trigger()
     assert renamed == [album] and deleted == [album]

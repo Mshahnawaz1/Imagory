@@ -12,8 +12,10 @@ from imagory.db.albums import (
     create_album,
     delete_album,
     list_albums,
+    pinned_albums,
     remove_photos_from_album,
     rename_album,
+    set_album_pinned,
 )
 from imagory.db.cleaned import (
     OUTPUT_MIN_VERSION,
@@ -179,7 +181,7 @@ from imagory.db.people import (
     set_photo_takeout_metadata,
 )
 from imagory.db.photo_info import PhotoInfo, PhotoLocation, photo_info
-from imagory.db.photos import refresh_photos
+from imagory.db.photos import refresh_photos, set_photo_favorite
 from imagory.db.schema import (
     BASELINE_VERSION,
     MIGRATIONS,
@@ -338,6 +340,9 @@ __all__ = [
     "AlbumNameError",
     "Album",
     "list_albums",
+    "pinned_albums",
+    "set_album_pinned",
+    "set_photo_favorite",
     "create_album",
     "rename_album",
     "delete_album",

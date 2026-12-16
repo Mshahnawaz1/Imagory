@@ -31,6 +31,8 @@ class AlbumsController:
         self.rename_action.triggered.connect(lambda: self.rename(window.album))
         self.delete_action = QAction("Delete album…", window)
         self.delete_action.triggered.connect(lambda: self.delete(window.album))
+        self.pin_action = QAction("Pin to sidebar", window)
+        self.pin_action.triggered.connect(lambda: self.toggle_pin(window.album))
 
     def attach(
         self, thumbnails: ThumbnailProvider, header: PageHeader, grid_actions: Iterable[QAction]
@@ -41,6 +43,7 @@ class AlbumsController:
         self.page.albumRequested.connect(self.window.show_album)
         self.page.newRequested.connect(self.create)
         self.page.renameRequested.connect(self.rename)
+        self.page.pinRequested.connect(self.toggle_pin)
         self.page.deleteRequested.connect(self.delete)
         self.rename_button = header.add_icon_button("pencil", "Rename album")
         self.rename_button.clicked.connect(self.rename_action.trigger)
@@ -50,7 +53,7 @@ class AlbumsController:
         self.album_menu = QMenu(self.window)
         self.album_menu.addActions(list(grid_actions))
         self.album_menu.addSeparator()
-        self.album_menu.addActions([self.rename_action, self.delete_action])
+        self.album_menu.addActions([self.rename_action, self.pin_action, self.delete_action])
 
     def refresh(self) -> None:
         """Show the albums and their covers as the database has them now."""
@@ -67,12 +70,21 @@ class AlbumsController:
             header.set_title("Albums", counted(len(self.page.tiles()), "album"))
             header.set_menu(None)
         elif in_album:
+            self.pin_action.setText(
+                "Unpin from sidebar" if self.window.album.pinned else "Pin to sidebar"
+            )
             header.set_title(self.window.album.name, breadcrumb="Albums")
             header.set_menu(self.album_menu)
 
     def update_actions(self) -> None:
         idle = not self.window.busy
-        for edit in (self.new_button, self.rename_button, self.rename_action, self.delete_action):
+        for edit in (
+            self.new_button,
+            self.rename_button,
+            self.rename_action,
+            self.pin_action,
+            self.delete_action,
+        ):
             edit.setEnabled(idle)
         self.page.set_editable(idle)
 
@@ -89,6 +101,12 @@ class AlbumsController:
             return
         if rename_album_interactive(self.window.conn, album, self.window):
             self._changed()
+
+    def toggle_pin(self, album: db.Album | None) -> None:
+        if self.window.busy or album is None:
+            return
+        db.set_album_pinned(self.window.conn, album.id, not album.pinned)
+        self._changed()
 
     def delete(self, album: db.Album) -> None:
         window = self.window

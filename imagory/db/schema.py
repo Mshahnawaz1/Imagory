@@ -346,10 +346,22 @@ def _migration_9_face_group_index(conn: sqlite3.Connection) -> None:
     _execute_script(conn, "CREATE INDEX idx_faces_group_id ON faces(group_id);")
 
 
+def _migration_10_sidebar_collections(conn: sqlite3.Connection) -> None:
+    _execute_script(
+        conn,
+        "ALTER TABLE photos ADD COLUMN favorite_override INTEGER "
+        "CHECK (favorite_override IN (0, 1));\n"
+        "ALTER TABLE albums ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0 "
+        "CHECK (pinned IN (0, 1));\n"
+        "CREATE INDEX idx_files_photo_first_seen ON files(photo_id, first_seen_at);",
+    )
+
+
 # MIGRATIONS[i] moves the schema from BASELINE_VERSION + i to BASELINE_VERSION + i + 1.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_8_faces,
     _migration_9_face_group_index,
+    _migration_10_sidebar_collections,
 ]
 SCHEMA_VERSION = BASELINE_VERSION + len(MIGRATIONS)
 

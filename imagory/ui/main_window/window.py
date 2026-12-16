@@ -15,9 +15,10 @@ import os
 import sqlite3
 from contextlib import suppress
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QUrl, Signal
 from PySide6.QtGui import (
     QAction,
     QCloseEvent,
@@ -118,6 +119,7 @@ class MainWindow(QMainWindow):
         )
         self.grid_page = GridPage(self)
         self.grid_page.info_requested.connect(self._show_grid_info)
+        self.grid_page.info.favorite_requested.connect(self._set_favorite)
         self.grid = self.grid_page.grid
         self.grid.setAccessibleName("Photos")
         self.grid.set_provider(self.thumbnails)
@@ -138,6 +140,7 @@ class MainWindow(QMainWindow):
         )
         self._viewer_filter: db.PhotoFilter | None = None
         self.viewer.set_connection(self.conn)
+        self.viewer.info_panel.favorite_requested.connect(self._set_favorite)
         self.viewer.closed.connect(self._on_viewer_closed)
         self.viewer.photoShown.connect(self.face_groups.show_viewer_faces)
         self.viewer.faceClicked.connect(self.face_groups.show_face_menu)
@@ -336,6 +339,17 @@ class MainWindow(QMainWindow):
     def _on_page_requested(self, key: str) -> None:
         if key == "photos":
             self._sidebar_all_photos()
+        elif key == "favorites":
+            self._show_library_view(db.PhotoFilter(favorites_only=True))
+        elif key == "recent":
+            cutoff = datetime.now(UTC) - timedelta(days=30)
+            self._show_library_view(
+                db.PhotoFilter(added_since=cutoff.strftime("%Y-%m-%dT%H:%M:%S.%fZ"))
+            )
+        elif key == "videos":
+            self._show_library_view(db.PhotoFilter(videos_only=True))
+        elif key == "duplicates":
+            self._show_library_view(db.PhotoFilter(has_duplicates=True))
         elif key == "people":
             self.show_people_page()
         elif key == "albums":
@@ -348,6 +362,11 @@ class MainWindow(QMainWindow):
             self.show_trash()
         elif key == "settings":
             self.show_settings()
+        elif key.startswith("album:"):
+            album_id = int(key.removeprefix("album:"))
+            album = next((a for a in db.list_albums(self.conn) if a.id == album_id), None)
+            if album is not None:
+                self._show_library_view(db.PhotoFilter(), album=album)
 
     def show_settings(self) -> None:
         self.pages.setCurrentIndex(PAGE_SETTINGS)
@@ -523,7 +542,8 @@ class MainWindow(QMainWindow):
             if self.album is None and person is not None:
                 self.people.show_in_header(person, self.photos_menu)
             else:
-                header.set_title("All photos")
+                shortcut = self._grid_shortcut()
+                header.set_title(self.sidebar.rows[shortcut].label if shortcut else "All photos")
             more = self.selection_more.menu()
             more.clear()
             more.addAction(self.people.add_action)
@@ -547,6 +567,15 @@ class MainWindow(QMainWindow):
             db.photo_info(self.conn, photo.photo_id, photo.file_id) if photo is not None else None
         )
         self.grid_page.info.set_info(info)
+
+    def _set_favorite(self, photo_id: int, favorite: bool) -> None:
+        if self.busy:
+            return
+        db.set_photo_favorite(self.conn, photo_id, favorite)
+        self._show_grid_info(self.grid.current_index())
+        self.refresh_viewer()
+        if self.current_filter().favorites_only:
+            self.reload_grid()
 
     def _on_rest_of_grid(self, positions: list[int]) -> None:
         if self.closing:
@@ -648,6 +677,17 @@ class MainWindow(QMainWindow):
             text = "Source folders are unavailable"
             detail = "Reconnect the drive or relocate the folder in Sources."
             action = ("Manage sources", self.show_sources, "folder-open")
+        elif filters == db.PhotoFilter(favorites_only=True) and self.album is None:
+            text = "No favourites yet"
+            detail = "Open a photo’s info panel and choose Add to favourites."
+            action = ("Browse photos", self._sidebar_all_photos, "image")
+        elif (
+            self.album is None
+            and filters.added_since
+            and filters == db.PhotoFilter(added_since=filters.added_since)
+        ):
+            text = "No items added in the last 30 days"
+            action = ("Browse photos", self._sidebar_all_photos, "image")
         elif filtered:
             text = (
                 "No videos match these filters" if filters.videos_only else empty_state.NO_RESULTS
@@ -683,8 +723,7 @@ class MainWindow(QMainWindow):
         self.filter_bar.search_box.setFocus()
 
     def show_photo_count(self) -> None:
-        """The header's count (or "n selected" while photos are selected) and the sidebar's
-        Photos count. Kept as they are during a scan; the scan's end brings them up to date."""
+        """Update the header and sidebar counts once the current results are available."""
         page = self.pages.currentIndex()
         in_grid = bool(self.sources) and page == PAGE_GRID
         selected = self.grid.selected_count() if in_grid else 0
@@ -692,7 +731,8 @@ class MainWindow(QMainWindow):
         if self.scanning:
             return
         if not self.sources:
-            self.sidebar.set_photo_count(None)
+            self.sidebar.set_count("photos", None)
+            self.sidebar.set_count("videos", None)
             return
         if self.grid_source.loading or self.grid_source.load_failed:
             if in_grid:
@@ -700,12 +740,15 @@ class MainWindow(QMainWindow):
             return
         f = self.current_filter()
         total = self.grid_source.count()
-        library_total = total if f.is_empty else self._count_of(db.PhotoFilter()).total
-        self.sidebar.set_photo_count(library_total)
+        current_counts = self.grid_source.media_counts()
+        library_counts = current_counts if f.is_empty else self._count_of(db.PhotoFilter())
+        self.sidebar.set_count("photos", library_counts.total if library_counts else total)
+        if library_counts is not None:
+            self.sidebar.set_count("videos", library_counts.videos)
         if page != PAGE_GRID:
             return
         scope = self._count_scope(f)
-        counts = self.grid_source.media_counts() if f == scope else self._count_of(scope)
+        counts = current_counts if f == scope else self._count_of(scope)
         if f.has_duplicates:
             singular, plural = "copy", "copies"
         elif f.videos_only or (counts is not None and counts.total == counts.videos > 0):
@@ -728,6 +771,8 @@ class MainWindow(QMainWindow):
             has_duplicates=f.has_duplicates,
             missing=f.has_duplicates and f.missing,
             videos_only=f.videos_only,
+            favorites_only=f.favorites_only,
+            added_since=f.added_since,
         )
 
     def _count_of(self, view: db.PhotoFilter) -> db.MediaCounts:
@@ -745,6 +790,7 @@ class MainWindow(QMainWindow):
         """Catch up with edits to people, albums and sources: the person filter, the People
         page, the face groups, the counts and the sidebar highlight."""
         self.filter_bar.set_people(self._person_options())
+        self.sidebar.set_pinned_albums(db.pinned_albums(self.conn))
         if self.pages.currentIndex() == PAGE_PEOPLE:
             self.people.refresh_page()
         elif self.pages.currentIndex() == PAGE_ALBUMS:
@@ -766,16 +812,39 @@ class MainWindow(QMainWindow):
             self.sidebar.set_current("sources")
         elif page == PAGE_TRASH:
             self.sidebar.set_current("trash")
-        elif page == PAGE_ALBUMS or self.album is not None:
+        elif page == PAGE_GRID and self.album is not None:
+            key = f"album:{self.album.id}"
+            self.sidebar.set_current(key if key in self.sidebar.rows else "albums")
+        elif page == PAGE_ALBUMS:
             self.sidebar.set_current("albums")
         elif len(self.filter_bar.filter().person_ids) == 1:
             self.sidebar.set_current("people")
         else:
-            self.sidebar.set_current("photos")
+            self.sidebar.set_current(self._grid_shortcut() or "photos")
+
+    def _grid_shortcut(self) -> str | None:
+        """The sidebar destination for the current library grid."""
+        if self.pages.currentIndex() != PAGE_GRID or self.album is not None:
+            return None
+        filters = self.filter_bar.filter()
+        if filters.favorites_only:
+            return "favorites"
+        if filters.added_since:
+            return "recent"
+        if filters.has_duplicates:
+            return "duplicates"
+        if filters.videos_only:
+            return "videos"
+        return None
 
     def _sidebar_all_photos(self) -> None:
-        self.filter_bar.clear()
-        self.show_album(None)
+        self._show_library_view(db.PhotoFilter())
+
+    def _show_library_view(self, filters: db.PhotoFilter, album: db.Album | None = None) -> None:
+        """Leave the current page and open a library-wide filter in one grid reload."""
+        with QSignalBlocker(self.filter_bar):
+            self.filter_bar.set_filter(filters)
+        self.show_album(album)
 
     def show_people_page(self) -> None:
         """Every person as a tile. Locked during scans, like the People section."""
@@ -1216,6 +1285,10 @@ class MainWindow(QMainWindow):
         self.trash_page.set_restore_allowed(idle and not self.faces.running)
         self.sidebar.rows["people"].setEnabled(not self.scanning)
         self.sidebar.rows["cleanup"].setEnabled(self.cleanup_action.isEnabled())
+        for key in ("favorites", "recent", "videos", "duplicates"):
+            self.sidebar.rows[key].setEnabled(bool(self.sources))
+        self.grid_page.info.favorite_button.setEnabled(idle)
+        self.viewer.info_panel.favorite_button.setEnabled(idle)
         self.people_page.setEnabled(not self.scanning)
         self.face_groups.update_actions()
 

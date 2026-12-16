@@ -52,7 +52,8 @@ each photo was actually taken.
   camera, lens and exposure settings when the photo has them.
 - **Duplicates shown once by default:** use the **Duplicates** filter to review individual copies.
 - **Video playback:** open a video thumbnail and click **Play** to watch it in a separate window.
-  Use **Filter › Show only › Videos** to find clips.
+  Open **Videos** in the sidebar to find clips, or use **Filter › Show only › Videos** to combine
+  it with other filters.
 - **Search and filter:** by file name, folder, person, or caption, with suggestions of
   people and folders as you type, and by date, source, folder, or several people at once.
 - **Moved a folder or plugged the drive into a new letter?** Point the source at its new place
@@ -157,7 +158,7 @@ free up the original path, then retry the restore. For files without a saved sou
 use **Open trash folder** to move them manually. Those files stay in Trash if selected alongside
 files with saved locations.
 
-To remove extra copies, turn on **Filter › Duplicates** and choose **Select all duplicates**
+To remove extra copies, open **Duplicates** under Utilities and choose **Select all duplicates**
 from the Photos **More** menu.
 Imagory keeps one visible copy of each photo, preferring the primary copy when it is visible.
 **Move to trash** then moves the selected files and keeps the photo in your library.
@@ -273,12 +274,20 @@ tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
    scan runs in the background. You can cancel at any time. The years down the right edge jump
    through your library, and Ctrl+scroll changes the thumbnail size.
 3. **Find photos:** use the search box and the **Filter** button above the grid (source,
-   folder, people, dates, show only videos, duplicates, or missing files). **People** and
-   **Albums** in the sidebar have their own pages. Select photos to add them to an album or a person.
+   folder, people, dates, show only videos, duplicates, or missing files). **Photos**, **Favourites**
+   and **Albums** are at the top of the sidebar. Collections contains **People** and **Recently Added**,
+   which shows items first indexed in the last 30 days, newest additions first. Media Types contains **Videos**.
+   Utilities contains **Trash**, **Duplicates**, **Sources**, and **Clean up Takeout**.
+   Select photos to add them to an album or a person. Use an album's **⋯** menu to pin it to the sidebar.
 4. **View:** double-click a thumbnail or press Enter to open the preview in a separate
    window. **Left** and **Right** move between items. In a video preview, choose **Play** or press
    **Space** to open playback in a separate window. **Esc** closes playback or the preview.
-   **Info** prioritizes date, dimensions, and location. Use **More details** for paths and metadata.
+   **Info** shows date, dimensions and location, and lets you add or remove a favourite.
+   Your choice is saved in the library and takes precedence over imported favourites on rescans.
+   Use **More details** for paths and metadata. For a GPS match within 50 km of a listed Indian city
+   or town, the location shows **Near** the place name, the distance and the original coordinates.
+   Other GPS locations show the coordinates alone. The [bundled list](assets/india-places.json) uses
+   [Natural Earth Populated Places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/).
 5. **Rescan all** (the Sources page, or F5): finds new, changed, and missing files in every source, and carries on
    where a cancelled scan stopped.
 

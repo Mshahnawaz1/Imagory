@@ -397,6 +397,8 @@ QSlider::handle:horizontal {{ background: {t.accent}; width: 14px; margin: -5px 
 QSlider::handle:horizontal:focus {{ border: 2px solid {t.focus}; }}
 
 QFrame#sidebar {{ background: {t.surface}; border: 0; border-right: 1px solid {t.border_subtle}; }}
+QScrollArea#sidebar-scroll, QWidget#sidebar-links {{ background: {t.surface}; }}
+QScrollArea#sidebar-scroll QScrollBar:vertical {{ width: 6px; }}
 QFrame#sidebar QPushButton[nav="true"] {{ padding: 0 8px; }}
 QFrame#sidebar QPushButton[nav="true"]:focus {{ padding: 0 8px 0 9px; }}
 QLabel#sidebar-heading, QLabel#muted {{ color: {t.text_muted}; }}

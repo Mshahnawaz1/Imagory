@@ -105,6 +105,10 @@ class AlbumTile(QWidget):
         menu = QMenu(self)
         for text, signal in (
             ("Rename…", self.page.renameRequested),
+            (
+                "Unpin from sidebar" if self.album.pinned else "Pin to sidebar",
+                self.page.pinRequested,
+            ),
             ("Delete…", self.page.deleteRequested),
         ):
             action = menu.addAction(text)
@@ -258,6 +262,7 @@ class AlbumsPage(QScrollArea):
 
     albumRequested = Signal(object)  # Album
     renameRequested = Signal(object)  # Album
+    pinRequested = Signal(object)  # Album
     deleteRequested = Signal(object)  # Album
     newRequested = Signal()
 

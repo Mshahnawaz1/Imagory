@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from imagory.db import PhotoInfo, PhotoLocation, PhotoPerson
 from imagory.metadata import CameraInfo
+from imagory.places import nearest_place
 from imagory.ui import theme
 from imagory.ui.grid import format_date
 from imagory.ui.icons import button_icon
@@ -227,8 +228,17 @@ def describe(
     parts = [
         row("Date", date),
         row("Dimensions", dims),
-        row("Location", format_coordinates(info.latitude, info.longitude)),
     ]
+    coordinates = format_coordinates(info.latitude, info.longitude)
+    nearby = nearest_place(info.latitude, info.longitude)
+    if nearby is None:
+        parts.append(row("Location", coordinates))
+    else:
+        name, distance = nearby
+        parts.append(
+            f"<p>{label('Location')}<br>{escape(f'Near {name} ({distance:.0f} km)')}"
+            f"<br>{escape(coordinates)}</p>"
+        )
     if info.people:
         parts.append(f"<p>{label('People')}<br>{format_people(info.people, text_colour)}</p>")
     primary = info.primary
@@ -271,6 +281,7 @@ class InfoPanel(QWidget):
     """
 
     reveal_requested = Signal(object)  # PhotoLocation
+    favorite_requested = Signal(int, bool)
 
     def __init__(self, parent: QWidget | None = None, on_photo: bool = False) -> None:
         super().__init__(parent)
@@ -292,6 +303,11 @@ class InfoPanel(QWidget):
         self.more_button.setCheckable(True)
         self.more_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.more_button.toggled.connect(self._toggle_details)
+        self.favorite_button = QPushButton(self)
+        self.favorite_button.setProperty("variant", "secondary")
+        self.favorite_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.favorite_button.setEnabled(False)
+        self.favorite_button.clicked.connect(self._toggle_favorite)
         self.reveal_button = QPushButton("Show in folder", self)
         self.reveal_button.setProperty("variant", "secondary")
         self.reveal_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click keeps the focus
@@ -308,6 +324,7 @@ class InfoPanel(QWidget):
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(8)
         layout.addWidget(scroll, 1)
+        layout.addWidget(self.favorite_button)
         layout.addWidget(self.more_button)
         layout.addWidget(self.reveal_button)
         self._restyle()
@@ -316,6 +333,10 @@ class InfoPanel(QWidget):
     def set_info(self, info: PhotoInfo | None) -> None:
         self._info = info
         self._primary = info.primary if info else None
+        self.favorite_button.setVisible(info is not None)
+        self.favorite_button.setText(
+            "Remove from favourites" if info and info.favorite else "Add to favourites"
+        )
         self.reveal_button.setEnabled(self._primary is not None)
         self.more_button.setVisible(
             info is not None
@@ -329,6 +350,10 @@ class InfoPanel(QWidget):
             )
         )
         self._render_details()
+
+    def _toggle_favorite(self) -> None:
+        if self._info is not None:
+            self.favorite_requested.emit(self._info.photo_id, not self._info.favorite)
 
     def _toggle_details(self, expanded: bool) -> None:
         self.more_button.setText("Fewer details" if expanded else "More details")
@@ -358,6 +383,7 @@ class InfoPanel(QWidget):
         text, muted = self._colours()
         disabled = muted if self._on_photo else theme.tokens().text_disabled
         self.reveal_button.setIcon(button_icon("folder-open", text, disabled))
+        self.favorite_button.setIcon(button_icon("heart", text, disabled))
         self.details.setStyleSheet(f"color: {text}; font-size: 14px;")
         if self._on_photo:  # the normal button colours are for the normal surface
             t = theme.tokens()
@@ -370,6 +396,7 @@ class InfoPanel(QWidget):
             )
             self.reveal_button.setStyleSheet(styles)
             self.more_button.setStyleSheet(styles)
+            self.favorite_button.setStyleSheet(styles)
 
     def paintEvent(self, event) -> None:
         t = theme.tokens()

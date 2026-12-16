@@ -96,8 +96,8 @@ def names(conn):
 # --- migration ----------------------------------------------------------------------------
 
 
-def test_new_library_gets_version_9(conn):
-    assert db.schema_version(conn) == db.SCHEMA_VERSION == 9
+def test_new_library_has_face_schema(conn):
+    assert db.schema_version(conn) == db.SCHEMA_VERSION
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"faces", "face_groups", "face_rejections", "group_rejections"} <= tables
     assert {"face_scans", "face_runs"} <= tables
@@ -113,6 +113,8 @@ def test_baseline_7_library_migrates_and_keeps_its_data(tmp_path, monkeypatch):
         old = db.open_database(path)
     s = add_source(old, tmp_path / "src")
     p = add_photo(old, s, ("a.jpg", "ok"))
+    old.execute("UPDATE photos SET favorite = 1 WHERE id = ?", (p,))
+    album_id = db.create_album(old, "Trip")
     ana, bo = person(old, "Ana"), person(old, "Bo")
     link(old, p, ana, "takeout")
     link(old, p, bo, "manual")
@@ -124,7 +126,10 @@ def test_baseline_7_library_migrates_and_keeps_its_data(tmp_path, monkeypatch):
     old.close()
 
     conn = db.open_database(path)
-    assert db.schema_version(conn) == 9
+    assert db.schema_version(conn) == db.SCHEMA_VERSION
+    assert db.photo_info(conn, p).favorite
+    assert db.list_albums(conn)[0].id == album_id
+    assert db.pinned_albums(conn) == []
     assert sorted(rows(conn, "SELECT person_id, origin FROM photo_people")) == [
         (ana, "takeout"),
         (bo, "manual"),
