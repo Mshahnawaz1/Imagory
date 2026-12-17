@@ -15,12 +15,12 @@ How to keep it up to date:
 - At release, date the version, and copy the version file without hashes to the site
   entry `frontend/src/content/changelog/<version>.md`.
 
-## 0.4.0 (unreleased, branch `release/v0.4.0`)
+## 1.0.0 (unreleased, branch `release/v1.0.0`)
 
 - A redesigned window: sidebar pages, a Settings page, a justified photo grid with day groups, new colours, icons and fonts.
 - Optional on-device face recognition: find faces, name face groups, Takeout name suggestions, round face avatars.
 
-[Details](changelog/v0.4.0.md)
+[Details](changelog/v1.0.0.md)
 
 ## 0.3.0 (2026-11-28)
 

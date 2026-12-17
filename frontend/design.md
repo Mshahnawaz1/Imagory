@@ -301,7 +301,7 @@ site is plain static pages with clear text. What is in place, and where:
 
 Rules when changing the site:
 
-- Never claim a feature the app lacks. Faces: they ship in 0.4.0 as an optional extension
+- Never claim a feature the app lacks. Faces: they ship in 1.0.0 as an optional extension
   (about 90 MB, installed from a file, runs offline). Say "optional extension", never that
   faces are built in or still planned. The app also uses names from Google Photos metadata. The schema text in `seo.ts` is public, so
   keep it in step with the PRD.

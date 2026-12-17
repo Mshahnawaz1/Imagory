@@ -22,7 +22,7 @@ export const homeFaqs: { q: string; a: string }[] = [
   },
   {
     q: "Does it find faces?",
-    a: "Yes, from version 0.4.0, with an optional extension of about 90 MB that you install from a file. It runs on your computer only and nothing is uploaded. Without it, the People section uses the names already tagged in Google Photos, read from your Takeout export.",
+    a: "Yes, from version 1.0.0, with an optional extension of about 90 MB that you install from a file. It runs on your computer only and nothing is uploaded. Without it, the People section uses the names already tagged in Google Photos, read from your Takeout export.",
   },
   {
     q: "How is Imagory different from Immich, PhotoPrism or digiKam?",

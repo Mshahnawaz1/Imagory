@@ -11,8 +11,8 @@ edits this file and ticks the **Merged** column.
 ## Branches
 
 - **`feat/faces`** is the integration branch, made from `release/v0.3.0` on 2026-11-28. Faces ship
-  in **0.4.0** (author, 2026-11-28): `main` and `release/v0.4.0` were merged in on 2026-11-28, and
-  `feat/faces` merges into `release/v0.4.0` after phase 6.
+  in **1.0.0** (author, 2026-11-28): `main` and `release/v1.0.0` were merged in on 2026-11-28, and
+  `feat/faces` merges into `release/v1.0.0` after phase 6.
 - Each agent works in its own git worktree on its own branch from `feat/faces`, named in the task
   table. The lead reviews every branch, runs the full tests and ruff, and merges it into
   `feat/faces` (`git merge --no-ff`). Nothing is pushed.
@@ -776,7 +776,7 @@ agents never push.
   "Database is locked" no longer expected), `windows-warnings.md`, `backup-imagory-library.md`
   (face data is in the backup). Follow `frontend/design.md` and the existing pages' frontmatter;
   run the site build if Node is available.
-- **`frontend/design.md`:** the "planned" rule for faces becomes "ships in 0.4.0 as an optional
+- **`frontend/design.md`:** the "planned" rule for faces becomes "ships in 1.0.0 as an optional
   extension"; any site copy that says faces are planned is updated to match.
 - **`docs/architecture.md`:** the helper program, the face thread, the group step and its apply
   lock, and where face data lives.
@@ -840,13 +840,13 @@ settled ones.
 | 2026-11-28 | Wave 4c started: E6b wiring the pages (Sonnet) | — |
 | 2026-11-28 | E6b wiring merged (agent's suite: 1066 passed, 4 skipped; `run-app` faces scenario in both themes, 0 failed checks; lead looked at the groups page and person strip). Safety and network greps clean | `2fb8dd8` |
 | 2026-11-28 | Phase 4 done: full suite 1066 passed, 4 skipped; `docs/tasks.md`, PRD §5, §6.2, §8.9, §16 and `GLOSSARY.md` (Person, Extension, Face model, Face, Face group, Face run) updated | `e977fae` |
-| 2026-11-28 | Lead: removed the phase 0-4 worktrees and branches (kept `spike/faces-eval`, whose eval script is not on `feat/faces`); merged `main` and `release/v0.4.0` (faces ship in 0.4.0); full suite and ruff pass; phase 5 contracts written | `ac3d8b0` |
+| 2026-11-28 | Lead: removed the phase 0-4 worktrees and branches (kept `spike/faces-eval`, whose eval script is not on `feat/faces`); merged `main` and `release/v1.0.0` (faces ship in 1.0.0); full suite and ruff pass; phase 5 contracts written | `ac3d8b0` |
 | 2026-11-28 | Wave 5a started (F1 Opus, F2 and F3 Sonnet). F2 origins merged: names are anchors whose hover shows the origins; explicit text colour because a styled QLabel ignores the palette link colour (agent's suite 1068 passed, 4 skipped, real-app check in both themes). Hover tooltip not seen offscreen: check by hand on Windows | `733d9e5` |
 | 2026-11-28 | F3 polish merged (`376c7fa`): `db.person_meant_by` (alias aware, finds hidden and photo-less people), Done is the only default in Review suggestions, no default button in the Face recognition dialog, strip keeps its selection, pages refresh when apply is written, singular photo text. F1 viewer merged (`792b012`): `photo_faces`, `hide_faces`, boxes with F, click menu; lead switched its name lookup to `person_meant_by`. Open: a visible Faces toggle next to Info, a Face recognition dialog screenshot in `drive_app.py`, light theme viewer background is the paper colour (L6) | — |
 | 2026-11-28 | F4 bench merged (`ee147b0`, numbers in `docs/archive/face-bench.md`, quiet 4-core Ryzen on WSL): apply 100k photos 5 s; regroup 200k faces 90 s end to end (target 180 s; E1's 259 s was load), no helper tuning. Found and fixed `list_face_groups` running its photo count per face: page data at 100k faces 296 s → 1.05 s (`9eeb90d`). Still at the 1 s edge: reading Takeout suggestions only for visible tiles is the next step if real libraries are slower | `9eeb90d` |
 | 2026-11-28 | L6 theme check (run-app `faces` in both themes, 14 checks each, plus the Face recognition dialog rendered installed and not installed): the viewer canvas was the light page colour in the light theme since 0.3.0 (the app stylesheet overrode the window's palette), now painted from the viewer colours, boxes lime in both themes (`9ac9c59`); dialog spacing (`85dd307`). Groups page, strip, avatars, Review dialog fine. One unexplained full-suite failure in one run, three clean runs after. Phase 5 done except the author's eval run | `85dd307` |
 | 2026-11-28 | Phase 5 extra (author asked): a Faces button next to Info in the viewer, shown while the photo has faces (`4fcc64f`). Phase 6 started: G1 CI build and G2 user docs (Sonnet); L7 faces Windows checks and the `faces-v0.1.0` release steps in `docs/tasks.md`, PRD §13 and §14 | `2bee52f` |
-| 2026-11-28 | G2 docs merged: README section 4, site page `/docs/face-recognition` and links, home/FAQ/compare copy, `frontend/design.md` rule, `docs/architecture.md` (site build: 22 pages). Open: the site deploys from the release branch, so its face copy goes live when `feat/faces` merges into `release/v0.4.0`, before the extension is downloadable | `bf0cfb1` |
+| 2026-11-28 | G2 docs merged: README section 4, site page `/docs/face-recognition` and links, home/FAQ/compare copy, `frontend/design.md` rule, `docs/architecture.md` (site build: 22 pages). Open: the site deploys from the release branch, so its face copy goes live when `feat/faces` merges into `release/v1.0.0`, before the extension is downloadable | `bf0cfb1` |
 | 2026-11-28 | G1 CI merged (`55822e3`): `faces-build.yml` (Windows, Ubuntu 22.04), `smoke.py`, `offline_check.py`. The local Linux run found PyInstaller's library links (the app refuses them: now copied, archive 99 MB) and bundled network modules (`ssl`, `http`, `urllib.request`, … now excluded in the spec; `socket` stays for multiprocessing). Lead fixed the archive-finding step, which would have failed on both OSes (`2a724b7`). Never run on GitHub; Windows untested. Phase 6 code and docs done; left: the author's Actions run, Windows checks, eval run, `faces-v0.1.0` release | `2a724b7` |
 
 ## Decisions log (lead)
@@ -890,4 +890,4 @@ settled ones.
 | 2026-11-28 | Phase 5 polish list (from phase 4 reviews): the Review dialog's default button looks like Close in dark mode and Verify is highlighted in the Face recognition dialog; a typed name that is only an alias, or a person with no visible photos, joins without the confirmation (needs a public `db` name lookup); the strip loses its selection on grid reloads; refresh pages right after apply; "1 photos match" wording; time grouping at 200k on a quiet machine; the cleanup-output version question above. This file stays live for phases 5 and 6 |
 | 2026-12-01 | Author: face runs are **per source**. The dialog has a Source box; `face_work`, `face_counts`, `clear_face_errors`, `run_detection`, `FacesThread` and `FacesController.start(source_id)` take a source, the group step stays library-wide, and the automatic run after a scan (and `_has_work`, `_auto`, `scan._completed`) is removed. Re-group runs detection for the picked source first. Tests and docs updated | `81b9871` |
 | 2026-12-03 | Thresholds calibrated on a sample of the author's Takeout photos (weak labels, no hand labelling; method and numbers in the plan, "Clustering"): group 0.55, join 0.50, suggest 0.36; detection stays at 1,024 px; no margin rule, no quality gate. **Re-group** applies them to an existing library | `14cc5c4` |
-| 2026-12-03 | Author: `feat/faces` merged into `release/v0.4.0` (full tests pass, not pushed) | `8e3635d` |
+| 2026-12-03 | Author: `feat/faces` merged into `release/v1.0.0` (full tests pass, not pushed) | `8e3635d` |

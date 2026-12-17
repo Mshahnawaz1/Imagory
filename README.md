@@ -94,7 +94,7 @@ turns it into a tidy folder you'd be happy to keep:
 
 ### 4. Finding the people in your photos (optional)
 
-Imagory 0.4.0 can find the faces in your photos and group the ones that look alike, so you
+Imagory 1.0.0 can find the faces in your photos and group the ones that look alike, so you
 can name them. It is an **optional extension**: Imagory works fully without it.
 
 - **A separate download of about 90 MB.** Get it from the
@@ -253,8 +253,8 @@ Download `Imagory-<version>-linux-x86_64.tar.gz` from the
 [releases page](https://github.com/Mshahnawaz1/Imagory/releases), then:
 
 ```sh
-tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
-./Imagory-0.4.0-linux-x86_64/Imagory-0.4.0
+tar -xzf Imagory-1.0.0-linux-x86_64.tar.gz
+./Imagory-1.0.0-linux-x86_64/Imagory-1.0.0
 ```
 
 - Runs on Ubuntu 22.04 or newer (x86_64) and other distros of the same age.

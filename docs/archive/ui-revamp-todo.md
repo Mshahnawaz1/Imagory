@@ -20,9 +20,9 @@ starts. The log at the bottom is the hand-off.
 
 ## Branches
 
-- **`feat/ui-revamp`** is the integration branch, made from `release/v0.4.0`. It merges into
-  `release/v0.4.0` after wave 5.
-- **Agreed fallback (2026-12-03):** if 0.4.0 must ship first, merge after wave 2 or 3 and move
+- **`feat/ui-revamp`** is the integration branch, made from `release/v1.0.0`. It merges into
+  `release/v1.0.0` after wave 5.
+- **Agreed fallback (2026-12-03):** if 1.0.0 must ship first, merge after wave 2 or 3 and move
   the grid and page work (waves 3b, 4) to the next release.
 - **Worktrees:** each agent works in its own git worktree, on a branch from `feat/ui-revamp`
   named in the table. The lead reviews every branch, runs the full tests, ruff and the `run-app`
@@ -90,7 +90,7 @@ starts. The log at the bottom is the hand-off.
 | 4 | L5 merge wave 4, window wiring | Lead | `feat/ui-revamp` | N1, N2, N3, D1 | [x] |
 | 5 | R1 `drive_app.py` scenarios for the new navigation; screenshots at three sizes, both themes | Haiku | `feat/ui-drive` | L5 | [x] |
 | 5 | Q1 keyboard and focus pass, accessible names, shortcut tests | Sonnet | `feat/ui-a11y` | L5 | [x] |
-| 5 | L6 docs: PRD (§11 of the plan), README, site docs, changelog, `docs/tasks.md` Windows checks; 100k performance check; merge into `release/v0.4.0` | Lead | `feat/ui-revamp` | R1, Q1 | [ ] |
+| 5 | L6 docs: PRD (§11 of the plan), README, site docs, changelog, `docs/tasks.md` Windows checks; 100k performance check; merge into `release/v1.0.0` | Lead | `feat/ui-revamp` | R1, Q1 | [ ] |
 
 Parallel groups (each in its own worktree): wave 1 runs A1, T1, P1 and G1 at once. Wave 3 runs
 F1, V1, K1 and G2 at once. Wave 4 runs N1, N2, N3 and D1 at once. G1 only touches the pure
@@ -295,10 +295,10 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 
 ### L6 finish (lead)
 - [x] PRD changes from plan §11, the §16 decisions, CLAUDE.md, README, site docs and
-  screenshots, the `docs/changelog/v0.4.0.md` bullets
+  screenshots, the `docs/changelog/v1.0.0.md` bullets
 - [x] `docs/tasks.md`: Windows checks (rendering, scaling at 125–200 %, packaged fonts and
   icons) for the author
-- [ ] Merge into `release/v0.4.0`. Move this file to `docs/archive/` (on hold: the author
+- [ ] Merge into `release/v1.0.0`. Move this file to `docs/archive/` (on hold: the author
   asked to stay on `feat/ui-revamp`, 2026-12-04)
 
 ## Notes for the author's review (from wave 5)
@@ -405,7 +405,7 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | Date | Step | Commit |
 | --- | --- | --- |
 | 2026-12-03 | Design question rounds with the author; `docs/ui-revamp.md` drafted | — |
-| 2026-12-03 | Preferences in `ui.json` (not the library); phases 4–5 may move past 0.4.0 | — |
+| 2026-12-03 | Preferences in `ui.json` (not the library); phases 4–5 may move past 1.0.0 | — |
 | 2026-12-03 | This file; `docs/tasks.md` entry | — |
 | 2026-12-03 | L1 mock-up published (waiting for the author's review) | — |
 | 2026-12-03 | Review round 1: compact Sources cards, ☰ menu removed, collapsing moves nothing vertically, font tweak added | — |
@@ -433,7 +433,7 @@ Owns the tests in `tests/ui/test_keyboard*.py`, and small fixes in any UI file (
 | 2026-12-04 | Next: wave 5 (R1 Haiku, Q1 Sonnet), then L6, in a fresh lead session | — |
 | 2026-12-04 | Destructive confirmations (remove source, remove missing, merge and delete person, reset all people, delete album) all use `confirm_destructive`; "Clean up first" note fixed. 1256 passed, only the known flaky viewer test failed (passes alone); run-app people and albums pass in both themes | — |
 | 2026-12-04 | Merged agent worktrees and branches removed (waves 1–4 and the older face ones); `spike/faces-eval` and the remote branches kept | — |
-| 2026-12-04 | Wave 5 started: R1 (Haiku) and Q1 (Sonnet). The author asked not to merge into `release/v0.4.0` yet: L6 stops on `feat/ui-revamp` | — |
+| 2026-12-04 | Wave 5 started: R1 (Haiku) and Q1 (Sonnet). The author asked not to merge into `release/v1.0.0` yet: L6 stops on `feat/ui-revamp` | — |
 | 2026-12-04 | R1 merged: `pages` scenario at three sizes in both themes, `--size`; its full run had only the known flaky viewer test failing; `pages` re-run after the merge passes in both themes | — |
 | 2026-12-04 | Q1 merged: keyboard order and focus (`ui/tab_order.py`), every old shortcut tested, the flaky tests fixed (a leaked `QT_SCALE_FACTOR`, WSL clock steps in `waitUntil`), a stray chip window fixed. 1279 passed, 1 skipped; all six run-app scenarios pass in both themes | — |
-| 2026-12-04 | L6 docs: PRD, CLAUDE.md, README, site docs and screenshots, changelog, tasks. Not merged into `release/v0.4.0`. Next: the author's review | — |
+| 2026-12-04 | L6 docs: PRD, CLAUDE.md, README, site docs and screenshots, changelog, tasks. Not merged into `release/v1.0.0`. Next: the author's review | — |

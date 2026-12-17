@@ -1,6 +1,6 @@
 # UI revamp plan
 
-Status: **approved** (2026-12-03, after the mock-up review) and **built** (2026-12-04); merged into `release/v0.4.0` on 2026-12-05.
+Status: **approved** (2026-12-03, after the mock-up review) and **built** (2026-12-04); merged into `release/v1.0.0` on 2026-12-05.
 
 This is the source of truth for the redesign. The author's starting brief ("DESIGN_plan", not
 kept in the repo) proposed the colour tokens in §4; this plan supersedes it. The decisions below
@@ -54,7 +54,7 @@ only new browsing features), a custom title bar, and editing.
 | Icons | Lucide (ISC) SVGs bundled with the app |
 | Font | **Source Sans 3 by default, with a Font choice in Settings › Appearance** (author, 2026-12-03): Source Sans 3 (default), Inter, IBM Plex Sans, Noto Sans, and System (Segoe UI on Windows, not bundled). DM Sans, Figtree, Manrope and Nunito Sans were dropped (author, 2026-12-04): they ship only as variable fonts, whose weights Qt ignores. Every family ships with the app (OFL), weights 400/500/600. The system font is the fallback |
 | Motion | Short 120–180 ms fades. Nothing delays input |
-| Release | 0.4.0 |
+| Release | 1.0.0 |
 
 ## 3. Shell
 
@@ -427,7 +427,7 @@ and 2 stop for a screenshot review with the author.
 | PRD §8.1 | Sources page in place of the Sources dialog |
 | PRD §16 | New decisions: menu bar removed, sidebar pages, Settings page, filters in a popover, justified grid, palette, Source Sans 3 plus a Font setting, Lucide. The "Toolbar filters (2026-11-27)" entry is marked as superseded |
 | README, site docs, screenshots | New navigation and screenshots |
-| `docs/changelog/v0.4.0.md` | User-visible bullets for each phase |
+| `docs/changelog/v1.0.0.md` | User-visible bullets for each phase |
 | `docs/tasks.md` | A UI revamp section with the phases and the Windows checks |
 
 No schema change is planned.
@@ -447,8 +447,8 @@ the library database, so a library opened on another PC keeps that PC's look.
 
 ## 12. Risks and open points
 
-- **The size of 0.4.0:** face recognition and the Windows checks are still pending, and the grid
-  rewrite (phase 4) is the largest and riskiest part. **Agreed fallback (2026-12-03):** if 0.4.0
+- **The size of 1.0.0:** face recognition and the Windows checks are still pending, and the grid
+  rewrite (phase 4) is the largest and riskiest part. **Agreed fallback (2026-12-03):** if 1.0.0
   needs to ship first, phases 4–5 move to the next release. Each phase leaves the app working,
   so nothing ships half-converted.
 - **Justified grid performance at 100k photos:** prototype it and measure first in phase 4,

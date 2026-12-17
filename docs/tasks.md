@@ -22,7 +22,7 @@ Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end
 
 ## Face recognition (V2, `docs/face-recognition.md`)
 
-Ships in 0.4.0 (decided 2026-11-28). Built on branch `feat/faces`, merged into `release/v0.4.0` on 2026-12-03. Agent breakdown and status: `docs/face-recognition-todo.md`.
+Ships in 1.0.0 (decided 2026-11-28). Built on branch `feat/faces`, merged into `release/v1.0.0` on 2026-12-03. Agent breakdown and status: `docs/face-recognition-todo.md`.
 
 - [x] Phase 0: spikes (runtime, clustering, licences). Thresholds and detection size still wait for the author's labelled photos (`docs/archive/face-spike-eval.md`)
 - [x] Phase 2: extension format and install (manifest, install from file, Face recognition dialog, helper skeleton). Windows run still open
@@ -47,38 +47,38 @@ On real Windows, not WSL, with the `.exe` and the Windows extension archive from
 - [ ] The info panel's hover on a name shows where it came from
 - [ ] Re-group, Delete all face data, then Uninstall: the extension folder is gone and the photos are untouched
 
-### Release faces-v0.1.0 (with 0.4.0)
+### Release faces-v0.1.0 (with 1.0.0)
 
-The extension is released apart from the app, under its own tag, and must be published before or with 0.4.0.
+The extension is released apart from the app, under its own tag, and must be published before or with 1.0.0.
 
 - [ ] Versions match in `extensions/faces/pyproject.toml` and `imagory_faces/__init__.py` (a test checks)
 - [ ] Push the branch (this runs **Faces extension build** in Actions, Windows and Linux); both smoke tests pass
 - [ ] Tag `faces-v0.1.0`, publish a GitHub release with both archives and `SHA256SUMS` in its notes (mark it not latest, so the app's release stays the latest)
 - [ ] Install each published archive once (Windows and Linux) and check the SHA-256 the dialog shows matches `SHA256SUMS`
 
-## UI revamp (0.4.0, `docs/ui-revamp.md`)
+## UI revamp (1.0.0, `docs/ui-revamp.md`)
 
-Redesign of the window, navigation, grid and pages (decided with the author on 2026-12-03). All waves were built on `feat/ui-revamp` and merged into `release/v0.4.0` on 2026-12-05. The agent breakdown is in `docs/archive/ui-revamp-todo.md`.
+Redesign of the window, navigation, grid and pages (decided with the author on 2026-12-03). All waves were built on `feat/ui-revamp` and merged into `release/v1.0.0` on 2026-12-05. The agent breakdown is in `docs/archive/ui-revamp-todo.md`.
 
 - [x] Plan and HTML mock-up reviewed by the author (2026-12-03)
 - [x] Waves 1–5 merged into `feat/ui-revamp`, docs updated (2026-12-04)
-- [x] Merged into `release/v0.4.0` at the author's request (2026-12-05, `991d046`); todo moved to `docs/archive/`
+- [x] Merged into `release/v1.0.0` at the author's request (2026-12-05, `991d046`); todo moved to `docs/archive/`
 - [ ] Windows checks (real display): rendering in both themes, display scaling at 125–200 % with each interface size, bundled fonts and icons in the packaged `.exe`
 - [ ] Windows checks: Tab through every page (dashed ring on primary buttons), the Filter popover by keyboard and mouse, the Review suggestions dialog
 - [ ] Windows: re-measure the grid at 100,000 photos (scroll, resize with large thumbnails, a running scan)
 
-## Release 0.4.0
+## Release 1.0.0
 
-Steps in order, on `release/v0.4.0`. Notes: `docs/changelog/v0.4.0.md`.
+Steps in order, on `release/v1.0.0`. Notes: `docs/changelog/v1.0.0.md`.
 
 - [ ] All Windows checks above done, or listed as known limits in the notes
-- [x] `feat/faces` merged into `release/v0.4.0` (after phase 6), full tests pass
+- [x] `feat/faces` merged into `release/v1.0.0` (after phase 6), full tests pass
 - [ ] `faces-v0.1.0` published (see above)
-- [x] Bump the version to 0.4.0 in `pyproject.toml` and `imagory/__init__.py` (`76b9038`)
-- [ ] Check every bullet in `docs/changelog/v0.4.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
-- [ ] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.4.0.md` entry (the notes without hashes), and the site docs
+- [x] Bump the version to 1.0.0 in `pyproject.toml` and `imagory/__init__.py` (`76b9038`)
+- [ ] Check every bullet in `docs/changelog/v1.0.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
+- [ ] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/1.0.0.md` entry (the notes without hashes), and the site docs
 - [ ] Push the branch (this runs **Windows build** and **Linux build** in Actions), smoke test both
-- [ ] Merge into `main`, tag `v0.4.0`, push, publish the GitHub release with both files
+- [ ] Merge into `main`, tag `v1.0.0`, push, publish the GitHub release with both files
 - [ ] Start the next release branch and point CLAUDE.md at it
 
 ## Takeout cleanup: Windows checks
