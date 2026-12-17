@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import replace
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -108,7 +109,7 @@ def test_panel_prioritizes_photo_facts_and_expands_long_metadata(qtbot):
     assert "A long caption" not in summary
     panel.more_button.click()
     assert "A long caption" in panel.details.text()
-    assert "/x/a.jpg" in panel.details.text()
+    assert str(Path("/x/a.jpg")) in panel.details.text()
     assert panel.more_button.text() == "Fewer details"
     panel.more_button.click()
     assert panel.details.text() == summary

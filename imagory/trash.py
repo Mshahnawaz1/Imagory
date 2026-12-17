@@ -460,11 +460,5 @@ def _copy_file(
 
 
 def _check_unchanged(original: os.stat_result, current: os.stat_result) -> None:
-    # Windows lstat and fstat can report creation and change time respectively as ctime.
-    time_field = "st_birthtime_ns" if os.name == "nt" else "st_ctime_ns"
-    if not os.path.samestat(original, current) or (
-        original.st_size,
-        original.st_mtime_ns,
-        getattr(original, time_field),
-    ) != (current.st_size, current.st_mtime_ns, getattr(current, time_field)):
+    if paths.file_stamp(original) != paths.file_stamp(current):
         raise OSError("The file changed while it was being moved.")

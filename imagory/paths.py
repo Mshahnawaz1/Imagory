@@ -19,6 +19,15 @@ CLEANUP_DIR_NAME = ".imagory"
 CLEANUP_OUTPUTS_NAME = "takeout-cleanup"
 TRASH_PREFIX = ".trash-"
 
+type FileStamp = tuple[int, int, int, int, int]
+
+
+def file_stamp(info: os.stat_result) -> FileStamp:
+    """Compare file identity and timestamps from either a path or an open handle."""
+    # Windows lstat and fstat can report creation and change time respectively as ctime.
+    timestamp = info.st_birthtime_ns if os.name == "nt" else info.st_ctime_ns
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, timestamp
+
 
 def env_override() -> Path | None:
     """The ``IMAGORY_LIBRARY`` folder, if set. It skips ``config.json`` entirely."""

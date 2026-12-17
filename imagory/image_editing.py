@@ -11,14 +11,13 @@ from threading import Event
 
 from PIL import ExifTags, Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
 
-from imagory.paths import resource_path
+from imagory.paths import FileStamp, file_stamp, resource_path
 from imagory.thumbs import fit_within, register_heif
 
 FORMATS = {"JPEG": (".jpg", ".jpeg"), "PNG": (".png",), "WebP": (".webp",)}
 
 type Size = tuple[int, int]
 type Bounds = tuple[int, int, int, int]
-type Stamp = tuple[int, int, int, int, int]
 
 ARROW_DIRECTIONS = {
     "Right": (1, 0),
@@ -58,11 +57,7 @@ type Edits = tuple[Edit, ...]
 class EditPreview:
     image: Image.Image
     size: Size
-    stamp: Stamp
-
-
-def image_stamp(info: os.stat_result) -> Stamp:
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    stamp: FileStamp
 
 
 def load_edit_preview(path: Path, limit: Size) -> EditPreview:
@@ -70,7 +65,7 @@ def load_edit_preview(path: Path, limit: Size) -> EditPreview:
     with path.open("rb") as stream, Image.open(stream) as image:
         if getattr(image, "is_animated", False):
             raise ValueError("Only still photos can be edited.")
-        stamp = image_stamp(os.fstat(stream.fileno()))
+        stamp = file_stamp(os.fstat(stream.fileno()))
         size = image.size
         orientation = image.getexif().get(ExifTags.Base.Orientation)
         if orientation in (5, 6, 7, 8):
@@ -81,7 +76,7 @@ def load_edit_preview(path: Path, limit: Size) -> EditPreview:
         ImageOps.exif_transpose(image, in_place=True)
         image.thumbnail(limit, Image.Resampling.LANCZOS, reducing_gap=3.0)
         preview = image.convert("RGBA")
-        if image_stamp(path.stat()) != stamp:
+        if file_stamp(path.stat()) != stamp:
             raise OSError("The source photo changed while it was opening.")
         return EditPreview(preview, size, stamp)
 
@@ -261,11 +256,11 @@ def _capture_exif(image: Image.Image) -> Image.Exif:
 
 
 def _render_source(
-    source: Path, stamp: Stamp, edits: Edits, output_size: Size | None, *, keep_metadata: bool
+    source: Path, stamp: FileStamp, edits: Edits, output_size: Size | None, *, keep_metadata: bool
 ) -> tuple[Image.Image, dict]:
     register_heif()
     with source.open("rb") as stream, Image.open(stream) as image:
-        if image_stamp(os.fstat(stream.fileno())) != stamp:
+        if file_stamp(os.fstat(stream.fileno())) != stamp:
             raise OSError("The source photo changed. Reopen it before exporting.")
         ImageOps.exif_transpose(image, in_place=True)
         options = {}
@@ -292,11 +287,11 @@ def _render_source(
 
 
 def render_clipboard_image(
-    source: Path, stamp: Stamp, edits: Edits, output_size: Size | None
+    source: Path, stamp: FileStamp, edits: Edits, output_size: Size | None
 ) -> Image.Image:
     """Render the edited pixels for the clipboard, preserving transparency."""
     result, _ = _render_source(source, stamp, edits, output_size, keep_metadata=False)
-    if image_stamp(source.stat()) != stamp:
+    if file_stamp(source.stat()) != stamp:
         raise OSError("The source photo changed. Reopen it before copying.")
     return result
 
@@ -305,7 +300,7 @@ def save_edited_copy(
     source: Path,
     destination: Path,
     format_: str,
-    stamp: Stamp,
+    stamp: FileStamp,
     edits: Edits,
     cancelled: Event,
     *,
@@ -332,7 +327,7 @@ def save_edited_copy(
         partial = Path(temp.name)
     try:
         result.save(partial, format=format_.upper(), **options)
-        if image_stamp(source.stat()) != stamp:
+        if file_stamp(source.stat()) != stamp:
             raise OSError("The source photo changed. Reopen it before exporting.")
         if cancelled.is_set():
             return False
