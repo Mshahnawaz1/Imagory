@@ -261,7 +261,7 @@ tar -xzf Imagory-0.4.0-linux-x86_64.tar.gz
 - Needs a desktop with X11 or XWayland.
 - If it doesn't start, install Qt's system libraries:
   `sudo apt install libxcb-cursor0 libxkbcommon-x11-0 libegl1`
-- For video playback on Ubuntu, install `libva2` and `libva-drm2` if they are missing.
+- For video playback on Ubuntu, install `libpulse0`, `libva2`, and `libva-drm2` if they are missing.
 - Windows is the main platform. The Linux build has had less testing, and **Show in folder**
   opens the folder without selecting the photo.
 - To build it yourself, see [docs/setup.md](docs/setup.md).

@@ -2,6 +2,7 @@
 
 import os
 from datetime import UTC, datetime
+from pathlib import Path
 from shutil import copy2
 
 import pytest
@@ -270,7 +271,7 @@ def test_trash_sidebar_lists_files_and_reflects_manual_deletion(qtbot, monkeypat
     monkeypatch.setattr(info_panel, "is_wsl", lambda: False)
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))
     page.open_button.click()
-    assert opened == [str(folder)]
+    assert [Path(path) for path in opened] == [folder]
 
     commands = []
     windows_path = r"\\wsl.localhost\Ubuntu\Imagory data\trash"
