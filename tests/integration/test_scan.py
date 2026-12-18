@@ -58,6 +58,25 @@ def scan(conn, source, root, **kwargs):
     return scanner, scanner.run()
 
 
+def test_unicode_paths_survive_scan_and_rescan(tmp_path, lib):
+    root, conn = lib
+    folder = tmp_path / "旅行写真"
+    relative = "São Paulo/चाय ☕.jpg"
+    make_image(folder / relative)
+    before = snapshot(folder)
+    source = db.create_source(conn, str(folder), folder.name)
+
+    _, first = scan(conn, source, root)
+    assert first.counts.added == 1
+    assert thumb_of(conn, root, source, relative).is_file()
+    assert snapshot(folder) == before
+
+    _, second = scan(conn, source, root)
+    assert second.counts.unchanged == 1
+    assert [photo.relative_path for photo in db.grid_photos(conn)] == [relative]
+    assert snapshot(folder) == before
+
+
 def test_full_scan_rescan_modify_delete(source_dir, lib):
     root, conn = lib
     before = snapshot(source_dir)

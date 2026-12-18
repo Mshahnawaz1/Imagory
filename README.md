@@ -4,12 +4,14 @@
   <a href="https://imagory.mshahnawaz.me">Website</a> ·
   <a href="https://imagory.mshahnawaz.me/download">Download</a> ·
   <a href="https://imagory.mshahnawaz.me/changelog">Changelog</a> ·
-  <a href="https://github.com/Mshahnawaz1/Imagory/issues/new">Report a bug</a>
+  <a href="https://github.com/Mshahnawaz1/Imagory/issues/new/choose">Report a bug</a>
 </p>
 
 # Imagory
 
-
+[![Desktop app and face recognition tests](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml/badge.svg)](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml)
+[![Latest release](https://img.shields.io/github/v/release/Mshahnawaz1/Imagory)](https://github.com/Mshahnawaz1/Imagory/releases/latest)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **A fast, private photo library for the photos on your own computer, and the easiest way to
 leave Google Photos with your memories intact.**
@@ -245,7 +247,7 @@ The result is `dist\Imagory-<version>.exe`. Move it anywhere and double-click it
 - Build on real Windows, in a Windows folder. A WSL build makes a Linux program, not an `.exe`.
 - To update later: `git pull`, then repeat step 3.
 
-More detail and troubleshooting: [docs/setup.md](docs/setup.md).
+More detail and troubleshooting: [docs/building.md](docs/building.md).
 
 ### Linux
 
@@ -264,7 +266,7 @@ tar -xzf Imagory-1.0.0-linux-x86_64.tar.gz
 - For video playback on Ubuntu, install `libpulse0`, `libva2`, and `libva-drm2` if they are missing.
 - Windows is the main platform. The Linux build has had less testing, and **Show in folder**
   opens the folder without selecting the photo.
-- To build it yourself, see [docs/setup.md](docs/setup.md).
+- To build it yourself, see [docs/building.md](docs/building.md).
 
 ## Using Imagory
 
@@ -378,12 +380,12 @@ Requires [uv](https://docs.astral.sh/uv/).
 ```sh
 uv sync                                                 # install dependencies into .venv
 IMAGORY_LIBRARY=.dev-library uv run python -m imagory   # run with a scratch library
-uv run pytest -q                                        # all tests
+uv run --all-packages pytest -q                         # app and faces helper tests
 uv run ruff check . && uv run ruff format --check .     # lint and format check
 ```
 
 Always set `IMAGORY_LIBRARY` to a scratch folder so your real library is never touched.
-Release builds are described in [docs/setup.md](docs/setup.md).
+Release builds are described in [docs/building.md](docs/building.md).
 
 ## Documentation
 
@@ -392,8 +394,9 @@ Release builds are described in [docs/setup.md](docs/setup.md).
 - [docs/architecture.md](docs/architecture.md): a diagram of the components
 - [docs/takeout-cleanup.md](docs/takeout-cleanup.md): the Takeout cleanup design
 - [docs/face-recognition.md](docs/face-recognition.md): the face recognition design
-- [docs/setup.md](docs/setup.md): building on Windows and Linux
+- [docs/building.md](docs/building.md): building on Windows and Linux
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report bugs and contribute changes
+- [Security policy](SECURITY.md) and [community code of conduct](CODE_OF_CONDUCT.md)
 
 
 ## Licence

@@ -18,6 +18,7 @@ permissions:
 
 jobs:
   build:
+    name: Build and smoke-test the Windows desktop app
     runs-on: windows-latest
     env:
       QT_QPA_PLATFORM: offscreen
@@ -34,7 +35,7 @@ jobs:
         run: |
           uv run ruff check .
           uv run ruff format --check .
-      - name: Tests
+      - name: Run desktop unit, integration and Qt UI tests
         if: ${{ github.event_name == 'push' || inputs.run_tests }}
         run: uv run pytest -q tests  # the faces helper's tests run in faces-build.yml
       - name: Build Imagory-<version>.exe
@@ -47,9 +48,17 @@ jobs:
           Start-Sleep -Seconds 8
           if ($p.HasExited) { throw "$($exe.Name) exited early with code $($p.ExitCode)" }
           Stop-Process $p
+      - name: Calculate and verify executable checksum
+        shell: bash
+        working-directory: dist
+        run: |
+          sha256sum Imagory-*.exe | tee SHA256SUMS
+          sha256sum --check SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
           name: Imagory-windows-${{ github.sha }}
-          path: dist/Imagory-*.exe
+          path: |
+            dist/Imagory-*.exe
+            dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14

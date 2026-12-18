@@ -1,0 +1,30 @@
+name: Performance problem
+description: Report a slow scan, laggy browsing or high resource usage.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Remove names, paths, GPS data and other identifying details.
+        Use generated examples. Keep personal photos, Takeout archives and raw logs private.
+        [Report security issues privately](https://github.com/Mshahnawaz1/Imagory/security/advisories/new).
+  - type: textarea
+    id: field-0
+    attributes:
+      label: Environment
+      description: Include your Imagory version, OS version and whether you use the face extension.
+    validations:
+      required: true
+  - type: textarea
+    id: field-1
+    attributes:
+      label: Library and hardware
+      description: Estimate the file count and describe the disk type, CPU and memory.
+    validations:
+      required: true
+  - type: textarea
+    id: field-2
+    attributes:
+      label: Steps and timings
+      description: Describe the operation, elapsed time, first run or rescan, and any comparison with earlier versions.
+    validations:
+      required: true
