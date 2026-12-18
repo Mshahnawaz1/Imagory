@@ -11,7 +11,7 @@
 
 [![Desktop app and face recognition tests](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml/badge.svg)](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml)
 [![Latest release](https://img.shields.io/github/v/release/Mshahnawaz1/Imagory)](https://github.com/Mshahnawaz1/Imagory/releases/latest)
-[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![GPLv3 license](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 
 **A fast, private photo library for the photos on your own computer, and the easiest way to
 leave Google Photos with your memories intact.**
@@ -401,7 +401,10 @@ Release builds are described in [docs/building.md](docs/building.md).
 
 ## Licence
 
-Imagory is released under the [MIT licence](LICENSE).
+Copyright (c) 2026 Mshahnawaz1
+
+Starting with v1.0.0, Imagory is licensed under the [GNU General Public License version 3 only](LICENSE)
+(`GPL-3.0-only`). Earlier releases remain under the [MIT licence](LICENSE-MIT.txt).
 
 - Bundled third-party components keep their own licences, listed in
   [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

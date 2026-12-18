@@ -15,7 +15,7 @@ HEADER = """\
 Third-party components bundled in the Imagory executable
 =========================================================
 
-Imagory's own code is released under the MIT licence (see LICENSE). The executable also
+Imagory's own code is released under GPL-3.0-only (see LICENSE). The executable also
 contains the components below, which keep their own licences. Their licence texts follow.
 
 PySide6 / Qt is used under the LGPL v3. Imagory's source code and build instructions are

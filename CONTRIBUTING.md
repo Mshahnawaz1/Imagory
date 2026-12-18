@@ -29,7 +29,7 @@ A pull request that breaks one of these won't be merged.
    phone home.
 3. **Thumbnails are disposable.** They regenerate on demand; the database is the durable store.
 4. **Hide, never destroy.** Database rows are removed only by an action the user confirmed.
-5. **Permissive licences only.** The app is MIT. Dependencies must be MIT, BSD, Apache, or
+5. **Dependency licences.** Dependencies must be MIT, BSD, Apache, or
    LGPL. Don't copy code from GPL projects such as digiKam.
 
 [PRD.md](PRD.md) is the source of truth for scope and design. For anything bigger than a bug
@@ -139,4 +139,4 @@ are still responsible for understanding and testing what you submit.
 ## Licence
 
 By contributing, you agree that your contributions are licensed under the
-[MIT licence](LICENSE).
+[GNU General Public License version 3 only](LICENSE).

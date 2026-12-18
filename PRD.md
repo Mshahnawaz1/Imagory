@@ -50,7 +50,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 | Hashing | BLAKE2b from Python hashlib (built in, fast), read in 1 MB chunks |
 | Packaging | PyInstaller. Single-file .exe first, zipped folder build added later; a single-file Linux binary in a `.tar.gz` from the same spec (section 13) |
 | Tests | pytest |
-| License | MIT |
+| License | GPL-3.0-only |
 | Distribution | GitHub releases, no payment, no code signing |
 | Other platforms | macOS and Linux ARM are not in scope; avoid platform-only code where it costs nothing |
 
@@ -444,8 +444,8 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 - Published on GitHub releases. Free, unsigned at first. The README warns that Windows SmartScreen or antivirus may show warnings, and explains how to proceed.
 - **Size expectation:** roughly 30 to 60 MB, reducible to roughly 25 to 40 MB with a clean virtual environment, excluded modules, and unneeded Qt plugins removed. Measured on Windows 11 (V1, 2026-10-31): 49.4 MB.
 - **Face recognition extension (V2):** a separate archive per platform (`Imagory-Faces-<version>-windows-x64.zip`, `-linux-x86_64.tar.gz`) holding a PyInstaller `--onedir` helper, the YuNet and SFace ONNX files, `LICENSES/` and an `extension.json` with a SHA-256 per file. ONNX Runtime + NumPy, no OpenCV. About 99 MB with models on Linux (PyInstaller's library links are stored as copies, because the app refuses archives with links; Windows to measure). Built and released separately from the app under its own tags (`faces-v<version>`, the protocol range keeps app and extension compatible), by `.github/workflows/faces-build.yml` on Windows and Ubuntu 22.04, which smoke-tests the installed helper and publishes `SHA256SUMS` (`docs/face-recognition.md`).
-- **Licensing:** all Imagory code is released under the **MIT licence** (a `LICENSE` file in the repository root, and the licence shown in the app's About dialog).
-- **Third-party components** bundled in the .exe keep their own licences, which MIT does not replace. The release includes a `THIRD_PARTY_LICENSES.txt` with their licence texts. Main ones: PySide6/Qt (LGPL), Pillow (MIT-CMU), and pi-heif (BSD-3) with libheif and libde265 (LGPLv3; the Windows wheels add the MinGW runtime under the GCC Runtime Library Exception). Because Imagory's source and build instructions are public, users can rebuild with a different Qt or libheif, which is the usual way to meet the LGPL for a single-file build. HEIC is decoded with pi-heif, the decode-only build of pillow-heif; pillow-heif itself bundles the GPLv2 x265 encoder, so it is a dev-only dependency (it writes HEIC test fixtures) and the spec excludes it from the build. Only dependencies with permissive or LGPL licences ship, so the app can stay MIT.
+- **Licensing:** from v1.0.0 Imagory uses **GPL-3.0-only** (a `LICENSE` file in the repository root, and the licence shown in the app's About dialog).
+- **Third-party components** bundled in the .exe keep their own licences. The release includes a `THIRD_PARTY_LICENSES.txt` with their licence texts. Main ones: PySide6/Qt (LGPL), Pillow (MIT-CMU), and pi-heif (BSD-3) with libheif and libde265 (LGPLv3; the Windows wheels add the MinGW runtime under the GCC Runtime Library Exception). Because Imagory's source and build instructions are public, users can rebuild with a different Qt or libheif, which is the usual way to meet the LGPL for a single-file build. HEIC is decoded with pi-heif, the decode-only build of pillow-heif; pillow-heif itself bundles the GPLv2 x265 encoder, so it is a dev-only dependency (it writes HEIC test fixtures) and the spec excludes it from the build. Only dependencies with permissive or LGPL licences ship, so the app can stay MIT.
 
 ## 14. Proposed future work
 
@@ -465,7 +465,7 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 
 **Gap Imagory targets:** a simple Windows app with Takeout-aware import and no server setup. Test digiKam and Immich on a real Takeout sample to confirm the gap before investing heavily in V1.
 
-Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
+Do not copy digiKam code.
 
 ## 16. Decisions log
 
@@ -504,7 +504,7 @@ Do not copy digiKam code. It is GPL-licensed and Imagory is MIT.
 | Privacy | Fully offline in V0 and V1 |
 | Platform | Windows 10 and 11, Python 3.12, PySide6 |
 | Output | Single .exe first, zipped folder build later |
-| License | MIT for all Imagory code; bundled dependencies keep their own licences, listed in THIRD_PARTY_LICENSES.txt |
+| License | GPL-3.0-only for all Imagory code; bundled dependencies keep their own licences, listed in THIRD_PARTY_LICENSES.txt |
 | Name | Imagory |
 | Qt package | `pyside6-essentials` (LGPL) instead of the full `pyside6` meta-package, to keep the build small |
 | V0 unreadable files | Not stored in the database; counted as errors and retried on every scan, so a repaired file is picked up |

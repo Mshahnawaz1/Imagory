@@ -76,7 +76,7 @@ export const footer = [
     links: [
       { label: "GitHub", href: repo },
       { label: "Report a bug", href: links.newIssue },
-      { label: "Licence (MIT)", href: links.licence },
+      { label: "Licence (GPLv3 from v1.0.0)", href: links.licence },
       { label: "About", href: "/about" },
       { label: "Privacy", href: "/privacy" },
     ],

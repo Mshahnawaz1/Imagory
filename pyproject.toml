@@ -5,7 +5,7 @@ description = "Offline Windows photo browser for local folders and Google Takeou
 authors = [
     { name = "Mshahnawaz1", email = "shahnawaz919956@gmail.com" }
 ]
-license = "MIT"
+license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

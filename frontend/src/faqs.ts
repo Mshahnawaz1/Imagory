@@ -34,6 +34,6 @@ export const homeFaqs: { q: string; a: string }[] = [
   },
   {
     q: "Is it free?",
-    a: "Yes. Imagory is free and open source under the MIT licence. There is no account and nothing to buy.",
+    a: "Yes. Imagory is free and open source under GPLv3 only from v1.0.0. Earlier releases remain under MIT. There is no account and nothing to buy.",
   },
 ];

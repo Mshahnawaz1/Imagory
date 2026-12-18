@@ -29,7 +29,7 @@ Create new modules as the work needs them.
   - `__main__.py`: entry point. Calls `multiprocessing.freeze_support()` first.
 - `tests/`: pytest unit and integration tests. Fixtures are generated in code, not committed image files.
 - `scripts/`: dev tools such as the 100,000-photo fake library generator (PRD §10).
-- `pyproject.toml` + committed `uv.lock`. `LICENSE` (MIT) at the root.
+- `pyproject.toml` + committed `uv.lock`. `LICENSE` (GPL-3.0-only) at the root.
 
 ## Architecture rules
 - **Threads (PRD §6.2):** the main thread runs Qt UI only. One scan coordinator `QThread` is the **only database writer** during a scan, committing about 200 files per transaction. Worker processes (`ProcessPoolExecutor`, CPU count minus one) read metadata and make thumbnails in one pass, return plain picklable results, and **never touch the database**. Thumbnails for the grid load through a `QThreadPool` with a size-limited memory cache.
@@ -66,7 +66,7 @@ Create new modules as the work needs them.
 - `snake_case` for modules, functions, and variables, `PascalCase` for classes and Qt widgets.
 - Use type hints on public functions. Prefer small pure functions (walk filtering, diffing, date fallback) so they're unit-testable without Qt.
 - Use `pathlib` for filesystem paths and the `logging` module (rotating file in `logs/`) instead of `print`.
-- Only add dependencies with permissive or LGPL licences (the app is MIT). Don't copy code from GPL projects such as digiKam.
+- Only add dependencies with permissive or LGPL licences. Don't copy code from GPL projects such as digiKam.
 
 ## Testing
 - Use pytest. Write unit tests for walk rules, the scan diff, the date fallback, and migrations. Integration tests scan a generated fixture folder into a temp library (`tmp_path` + `IMAGORY_LIBRARY`).
