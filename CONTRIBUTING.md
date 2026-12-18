@@ -78,7 +78,9 @@ On headless Linux, set `QT_QPA_PLATFORM=offscreen` for the UI tests. Tests set
 `IMAGORY_LIBRARY` themselves.
 
 The Tests workflow runs on Windows and Linux for pushes and pull requests. Each job
-shows line coverage in the run summary and uploads a coverage XML report. Tests needing
+shows line coverage in the run summary and uploads a coverage XML report. To reproduce
+CI with a fresh Qt process for each UI module, run
+`uv run --all-packages python scripts/ci_tests.py --coverage --faces`. Tests needing
 local face models skip when those files are absent. For website changes, use Node 24
 in `frontend/` and run `npm ci`, `npm run check` and `npm run build`.
 

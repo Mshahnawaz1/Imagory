@@ -33,7 +33,7 @@ jobs:
       - name: Run unit, integration, UI and faces tests
         env:
           IMAGORY_LIBRARY: ${{ runner.temp }}/imagory-library
-        run: uv run --no-sync coverage run --source=imagory,extensions/faces/imagory_faces -m pytest -q -ra
+        run: uv run --no-sync python scripts/ci_tests.py --coverage --faces
       - name: Summarize coverage
         shell: bash
         run: |
