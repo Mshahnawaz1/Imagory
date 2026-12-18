@@ -1,6 +1,6 @@
 name: Tests
 
-on: push
+on: [push, pull_request]
 
 permissions:
   contents: read
@@ -33,7 +33,18 @@ jobs:
       - name: Run unit, integration, UI and faces tests
         env:
           IMAGORY_LIBRARY: ${{ runner.temp }}/imagory-library
-        run: uv run --no-sync pytest -q -ra
+        run: uv run --no-sync coverage run --source=imagory,extensions/faces/imagory_faces -m pytest -q -ra
+      - name: Summarize coverage
+        shell: bash
+        run: |
+          uv run --no-sync coverage report --format=markdown --skip-covered >> "$GITHUB_STEP_SUMMARY"
+          uv run --no-sync coverage xml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.os }}
+          path: coverage.xml
+          if-no-files-found: error
+          retention-days: 14
       - name: Lint and check formatting
         if: runner.os == 'Linux' && !cancelled()
         run: |

@@ -47,9 +47,17 @@ jobs:
           Start-Sleep -Seconds 8
           if ($p.HasExited) { throw "$($exe.Name) exited early with code $($p.ExitCode)" }
           Stop-Process $p
+      - name: Calculate and verify executable checksum
+        shell: bash
+        working-directory: dist
+        run: |
+          sha256sum Imagory-*.exe | tee SHA256SUMS
+          sha256sum --check SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
           name: Imagory-windows-${{ github.sha }}
-          path: dist/Imagory-*.exe
+          path: |
+            dist/Imagory-*.exe
+            dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14

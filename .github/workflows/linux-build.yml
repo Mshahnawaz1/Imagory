@@ -65,10 +65,14 @@ jobs:
           mkdir "$name"
           cp "dist/Imagory-${version}" LICENSE THIRD_PARTY_LICENSES.txt "$name/"
           tar -czf "$name.tar.gz" "$name"
+          sha256sum "$name.tar.gz" | tee SHA256SUMS
+          sha256sum --check SHA256SUMS
           echo "name=$name" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.package.outputs.name }}
-          path: ${{ steps.package.outputs.name }}.tar.gz
+          path: |
+            ${{ steps.package.outputs.name }}.tar.gz
+            SHA256SUMS
           if-no-files-found: error
           retention-days: 14

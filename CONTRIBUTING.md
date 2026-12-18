@@ -4,12 +4,15 @@ Bug reports, testing on real photo collections, and code are all welcome.
 
 ## Reporting a bug
 
-Open a [GitHub issue](https://github.com/Mshahnawaz1/Imagory/issues) with:
+Use the [private reporting process](SECURITY.md) for vulnerabilities. Follow our
+[code of conduct](CODE_OF_CONDUCT.md) in all discussions.
+
+Open a [GitHub issue](https://github.com/Mshahnawaz1/Imagory/issues/new/choose) with:
 
 - your Imagory version and OS (Windows 10/11, or Linux distro and version);
 - what you did, what you expected, and what happened;
-- the logs if you can (**Settings › About › Open log folder**). They never leave your computer unless you
-  attach them.
+- relevant log excerpts with names, paths and personal details removed
+  (**Settings › About › Open log folder**).
 
 **Don't attach your own photos or Takeout files.** Describe the file instead: format, camera
 or phone, size, and file name pattern. Reports from real Takeout exports (name quirks,
@@ -30,8 +33,7 @@ A pull request that breaks one of these won't be merged.
    LGPL. Don't copy code from GPL projects such as digiKam.
 
 [PRD.md](PRD.md) is the source of truth for scope and design. For anything bigger than a bug
-fix, **open an issue first**. Face recognition, Takeout zips, portable mode, and a settings
-screen are out of scope for now (PRD §3, §14). Open work is in [docs/tasks.md](docs/tasks.md).
+fix, **open an issue first**. Open work is in [docs/tasks.md](docs/tasks.md).
 
 ## Setup
 
@@ -59,7 +61,7 @@ uv run python scripts/make_fake_library.py .fake-library --count 1000
 uv run python scripts/make_fake_library.py .fake-library-takeout --takeout --count 500
 ```
 
-Building the `.exe` or the Linux binary is covered in [docs/setup.md](docs/setup.md). Windows
+Building the `.exe` or the Linux binary is covered in [docs/building.md](docs/building.md). Windows
 builds must be made on real Windows, not WSL.
 
 ## Checks
@@ -67,13 +69,18 @@ builds must be made on real Windows, not WSL.
 Run these before opening a pull request and include the results:
 
 ```sh
-uv run pytest -q                 # or scripts/test.sh unit|integration|ui
+uv run --all-packages pytest -q  # app and faces helper, or scripts/test.sh unit|integration|ui
 uv run ruff check .
 uv run ruff format --check .     # `uv run ruff format .` fixes formatting
 ```
 
 On headless Linux, set `QT_QPA_PLATFORM=offscreen` for the UI tests. Tests set
 `IMAGORY_LIBRARY` themselves.
+
+The Tests workflow runs on Windows and Linux for pushes and pull requests. Each job
+shows line coverage in the run summary and uploads a coverage XML report. Tests needing
+local face models skip when those files are absent. For website changes, use Node 24
+in `frontend/` and run `npm ci`, `npm run check` and `npm run build`.
 
 ### Benchmarks
 

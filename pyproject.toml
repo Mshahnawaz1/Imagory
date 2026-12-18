@@ -43,6 +43,7 @@ markers = ["face_model: needs the face model files (extensions/faces/build_model
 
 [dependency-groups]
 dev = [
+    "coverage>=7.18.0",
     "pillow-heif>=1.8.1",
     "pyinstaller>=6.22.3",
     "pytest>=9.2.0",

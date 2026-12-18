@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a crash, incorrect result or unexpected behavior.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Remove names, paths, GPS data and other identifying details.
+        Use generated examples. Keep personal photos, Takeout archives and raw logs private.
+        [Report security issues privately](https://github.com/Mshahnawaz1/Imagory/security/advisories/new).
+  - type: textarea
+    id: field-0
+    attributes:
+      label: Environment
+      description: Include your Imagory version, OS version and whether you use the face extension.
+    validations:
+      required: true
+  - type: textarea
+    id: field-1
+    attributes:
+      label: Steps to reproduce
+      description: List the steps and describe the file format or folder structure.
+    validations:
+      required: true
+  - type: textarea
+    id: field-2
+    attributes:
+      label: Expected and actual results
+      description: Explain what you expected and what happened. Include any redacted error message.
+    validations:
+      required: true
