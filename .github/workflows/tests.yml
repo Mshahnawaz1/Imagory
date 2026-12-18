@@ -1,0 +1,41 @@
+name: Tests
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 \
+            libpulse0 libva2 libva-drm2
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install app and faces helper dependencies
+        run: uv sync --locked --all-packages
+      - name: Run unit, integration, UI and faces tests
+        env:
+          IMAGORY_LIBRARY: ${{ runner.temp }}/imagory-library
+        run: uv run --no-sync pytest -q -ra
+      - name: Lint and check formatting
+        if: runner.os == 'Linux' && !cancelled()
+        run: |
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
