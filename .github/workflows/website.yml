@@ -1,4 +1,4 @@
-name: Website
+name: Website checks
 
 on: [push, pull_request]
 
@@ -7,7 +7,7 @@ permissions:
 
 jobs:
   website:
-    name: Astro check and build
+    name: Website type check and production build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -23,5 +23,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm run check
-      - run: npm run build
+      - name: Check Astro templates and TypeScript
+        run: npm run check
+      - name: Build the production website
+        run: npm run build

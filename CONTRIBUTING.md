@@ -77,7 +77,8 @@ uv run ruff format --check .     # `uv run ruff format .` fixes formatting
 On headless Linux, set `QT_QPA_PLATFORM=offscreen` for the UI tests. Tests set
 `IMAGORY_LIBRARY` themselves.
 
-The Tests workflow runs on Windows and Linux for pushes and pull requests. Each job
+The **Desktop app and face recognition tests** workflow runs on Windows and Linux for
+pushes and pull requests. Each job
 shows line coverage in the run summary and uploads a coverage XML report. Tests needing
 local face models skip when those files are absent. For website changes, use Node 24
 in `frontend/` and run `npm ci`, `npm run check` and `npm run build`.

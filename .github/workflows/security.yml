@@ -1,4 +1,4 @@
-name: Security
+name: CodeQL security scans
 
 on:
   push:
@@ -13,13 +13,19 @@ permissions:
 
 jobs:
   analyze:
-    name: CodeQL (${{ matrix.language }})
+    name: CodeQL security scan (${{ matrix.scope }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        language: [python, javascript-typescript, actions]
+        include:
+          - language: python
+            scope: Python
+          - language: javascript-typescript
+            scope: JavaScript and TypeScript
+          - language: actions
+            scope: GitHub Actions workflows
     steps:
       - uses: actions/checkout@v7
       - uses: github/codeql-action/init@v4

@@ -23,6 +23,7 @@ permissions:
 
 jobs:
   build:
+    name: Build and smoke-test the face recognition extension (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -36,7 +37,7 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --all-packages --frozen
-      - name: Helper tests
+      - name: Run face recognition helper tests
         # No pytest-qt: the helper has no Qt, and loading Qt needs system libraries the runner lacks.
         run: uv run --all-packages pytest -q -p no:pytest-qt extensions/faces/tests
       - name: Fetch and prepare the models

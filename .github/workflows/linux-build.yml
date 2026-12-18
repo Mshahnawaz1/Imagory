@@ -21,6 +21,7 @@ permissions:
 
 jobs:
   build:
+    name: Build and smoke-test the Linux desktop app
     runs-on: ubuntu-22.04
     env:
       QT_QPA_PLATFORM: offscreen
@@ -43,7 +44,7 @@ jobs:
         run: |
           uv run ruff check .
           uv run ruff format --check .
-      - name: Tests
+      - name: Run desktop unit, integration and Qt UI tests
         if: ${{ github.event_name == 'push' || inputs.run_tests }}
         run: uv run pytest -q tests  # the faces helper's tests run in faces-build.yml
       - name: Build the binary

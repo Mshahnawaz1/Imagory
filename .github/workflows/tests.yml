@@ -1,4 +1,4 @@
-name: Tests
+name: Desktop app and face recognition tests
 
 on: [push, pull_request]
 
@@ -7,10 +7,15 @@ permissions:
 
 jobs:
   test:
+    name: Desktop app and face recognition tests (${{ matrix.platform }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest]
+        include:
+          - os: ubuntu-22.04
+            platform: Linux
+          - os: windows-latest
+            platform: Windows
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -30,22 +35,23 @@ jobs:
           enable-cache: true
       - name: Install app and faces helper dependencies
         run: uv sync --locked --all-packages
-      - name: Run unit, integration, UI and faces tests
+      - name: Run unit, integration, Qt UI and face recognition tests
         env:
           IMAGORY_LIBRARY: ${{ runner.temp }}/imagory-library
         run: uv run --no-sync coverage run --source=imagory,extensions/faces/imagory_faces -m pytest -q -ra
-      - name: Summarize coverage
+      - name: Report Python line coverage
         shell: bash
         run: |
           uv run --no-sync coverage report --format=markdown --skip-covered >> "$GITHUB_STEP_SUMMARY"
           uv run --no-sync coverage xml
-      - uses: actions/upload-artifact@v7
+      - name: Upload XML coverage report
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.os }}
           path: coverage.xml
           if-no-files-found: error
           retention-days: 14
-      - name: Lint and check formatting
+      - name: Check Python lint and formatting with Ruff
         if: runner.os == 'Linux' && !cancelled()
         run: |
           uv run --no-sync ruff check .
