@@ -13,6 +13,7 @@ const fmt = (d: Date) => d.toLocaleDateString("en-GB", { year: "numeric", month:
   <div class="container wrap">
     <h1>Releases</h1>
     <p class="lead">What changed in each version of Imagory, newest first.</p>
+    <p><a href="/docs/version-1-preview">Preview the changes coming in Imagory 1.0.0</a></p>
     {rendered.map(({ e, Content }) => (
       <article id={`v${e.data.version}`} class="entry">
         <header>

@@ -1,7 +1,7 @@
-"""Capture marketing screenshots of Imagory over a synthetic library.
+"""Capture marketing screenshots of Imagory over a sample library.
 
 Usage: uv run python frontend/tools/screenshots/capture.py WORK_DIR
-WORK_DIR must hold ``data/`` made by make_scenes.py. A scratch library is created in
+WORK_DIR must hold ``data/`` made by the demo library tools. A scratch library is created in
 WORK_DIR/library (IMAGORY_LIBRARY), so the real library is never touched. The app only
 reads WORK_DIR/data.
 """
@@ -19,6 +19,7 @@ OUT = REPO / "frontend" / "src" / "assets" / "screenshots"
 DATA = WORK / "data"
 SIZE = (1600, 1000)
 FAKE_ROOTS = {
+    str(WORK / "cleaned"): r"C:\Users\Sam\Pictures\Cleaned Takeout",
     str(DATA / "Photos"): r"C:\Users\Sam\Pictures\Photos",
     str(DATA / "Takeout"): r"C:\Users\Sam\Downloads\Takeout",
 }
@@ -136,7 +137,7 @@ def main() -> None:
     idx = 0
     for i, p in enumerate(window.photos):
         info = db.photo_info(conn, p.photo_id)
-        if info and info.people and info.latitude is not None:
+        if info and info.people:
             idx = i
             break
     window.viewer.resize(*SIZE)
@@ -146,11 +147,22 @@ def main() -> None:
     hide_paths(window.viewer.info_panel)
     window.viewer.wake_overlay()  # the top bar has faded by now
     save(window.viewer, "viewer-dark.png")
+    window.viewer.wake_overlay()
+    window.viewer.edit_button.click()
+    wait_for(lambda: window.viewer._editor is not None, what="photo editor")
+    pump(1.0)
+    save(window.viewer, "editor-dark.png")
     window.viewer.close()
 
     # Sources and the wizard, light
     window.set_theme("light")
     pump(0.8)
+    window._on_page_requested("duplicates")
+    wait_for(lambda: window.grid_source.complete and len(window.photos) > 0, what="duplicates")
+    window.select_all_photos()
+    save(window, "duplicates-light.png")
+    window.show_people_page()
+    save(window, "people-light.png")
     window.show_sources()
     pump(0.5)
     for card in window.sources_page.cards.values():

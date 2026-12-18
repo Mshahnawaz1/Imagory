@@ -28,7 +28,7 @@ Windows 10 and 11 (64-bit) is the main target. A Linux x86_64 build for Ubuntu 2
 
 ## Which photo formats does it read?
 
-JPEG, PNG, GIF (first frame) and HEIC/HEIF. Videos and RAW files are skipped when browsing.
+JPEG, PNG, GIF (first frame) and HEIC/HEIF. The 1.0.0 preview also browses WebP and video files. RAW files are skipped.
 
 ## Can I use my Google Takeout zip files directly?
 
@@ -40,7 +40,7 @@ Yes, from version 1.0.0, with an optional extension of about 90 MB. You download
 
 ## What happens to duplicates?
 
-Identical files show once in the grid. The extra copies are hidden, never deleted.
+Identical files show once in the grid. In the 1.0.0 preview, open Duplicates to review the copies. Files move to Trash only after you confirm.
 
 ## Why does Windows warn me about the download?
 

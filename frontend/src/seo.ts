@@ -106,7 +106,7 @@ export const softwareSchema = {
   "@id": `${SITE}/#app`,
   name: "Imagory",
   description:
-    "An offline photo browser for local folders and Google Takeout exports. It makes no network connections and only reads your photos.",
+    "An offline photo browser for local folders and Google Takeout exports. It makes no network connections and reads your originals during scans and browsing.",
   url: `${SITE}/`,
   applicationCategory: "MultimediaApplication",
   operatingSystem: Object.values(osName).join(", "),

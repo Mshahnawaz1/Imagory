@@ -14,64 +14,65 @@ type Item = {
 
 const items: Item[] = [
   {
-    id: "offline",
-    icon: "offline",
-    title: "Fully offline",
-    text: "No network connections, no account, no telemetry.",
+    id: "people",
+    icon: "people",
+    title: "People",
+    text: "Open a person to browse their photos.",
     shot: {
-      name: "welcome-light",
+      name: "people-light",
       width: 1600,
       height: 1000,
-      alt: "Imagory's first-run screen: add a folder of photos or an extracted Google Takeout export.",
+      alt: "The People page with named people from the sample Takeout export.",
     },
-    caption: "The first-run screen. Nothing leaves your computer.",
+    caption: "People named in this Takeout export appear automatically. The optional face extension can find more people locally.",
   },
   {
-    id: "readonly",
-    icon: "shield",
-    title: "Reads your originals by default",
-    text: "Scans and browsing leave your photo folders as they are. Moving items to trash requires your confirmation.",
+    id: "duplicates",
+    icon: "duplicates",
+    title: "Review duplicates",
+    text: "Inspect copies and select the extras.",
     shot: {
-      name: "cleanup-light",
-      width: 640,
-      height: 460,
-      alt: "The Clean up Takeout preview, listing what will be copied and how much space it needs.",
+      name: "duplicates-light",
+      width: 1600,
+      height: 1000,
+      alt: "The Duplicates grid with extra copies selected for review.",
     },
-    caption: "Even Clean up Takeout only copies. It shows the plan first, and the export is left as it is.",
+    caption: "Select all duplicates leaves one visible copy per group. You can review the selection before moving files to Trash.",
   },
   {
     id: "fast",
     icon: "bolt",
-    title: "Fast",
-    text: "Smooth scrolling through 100,000 photos.",
+    title: "Photo timeline",
+    text: "Select a day or jump to a year.",
     shot: {
       name: "main-light",
       darkName: "main-dark",
       width: 1600,
       height: 1000,
-      alt: "The photo grid with month headers, and the sidebar with people, albums and sources.",
+      alt: "The photo grid with month and day headings, and the sidebar with people, albums and sources.",
     },
-    caption: "One grid for every source, newest first, with month headers. Rescans only look at what changed.",
+    caption: "One grid for every source, newest first, with month and day headings. Rescans only look at what changed.",
   },
   {
-    id: "takeout",
+    id: "editor",
     icon: "takeout",
-    title: "Made for Google Takeout",
-    text: "Dates, places and people from the JSON files.",
+    title: "Edit a copy",
+    text: "Crop, adjust and export a new image.",
     shot: {
-      name: "viewer-dark",
+      name: "editor-dark",
       width: 1600,
       height: 1000,
-      alt: "The photo viewer with the info panel: date from the Takeout JSON, location and the person tagged.",
+      alt: "The photo editor with a stock portrait open and editing tools beside it.",
     },
-    caption: "The viewer's info panel shows the date, place and people read from the Takeout export.",
+    caption: "Press E on a still photo to crop, adjust or add markup. Export a JPEG, PNG or WebP copy while keeping the original.",
   },
 ];
 const first = items[0]!.id;
 ---
 <section id="features" class="strip" aria-labelledby="features-title">
   <div class="container">
-    <h2 id="features-title" class="sr-only">Features</h2>
+    <h2 id="features-title">Explore the 1.0.0 preview</h2>
+    <p><a href="/docs/version-1-preview">What’s new in the desktop app</a></p>
     <div class="tabs" role="tablist" aria-label="Features" data-tabs>
       {items.map((it) => (
         <button
@@ -109,7 +110,6 @@ const first = items[0]!.id;
             height={it.shot.height}
             alt={it.shot.alt}
             sizes="(min-width: 720px) 680px, 100vw"
-            title={it.id === "readonly" ? "Clean up Takeout" : "Imagory"}
           />
           <figcaption>{it.caption}</figcaption>
         </figure>

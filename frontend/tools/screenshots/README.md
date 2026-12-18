@@ -1,19 +1,13 @@
 # Screenshot tools
 
-Makes the app screenshots in `src/assets/screenshots/` from a **synthetic** library
-(drawn scenes, fictional people). Never real photos.
+The website captures use downloaded [Pexels stock photos](https://www.pexels.com/license/) with fictional dates and names. The photo IDs in `make_stock_library.py` link to their source pages at `https://www.pexels.com/photo/<id>/`. Original downloads remain in the scratch directory. The website serves local captures.
+
+From the repository root, run the following with a new scratch directory.
 
 ```sh
-S=/path/to/scratch/shots            # any scratch folder outside the repo
-uv run python frontend/tools/screenshots/make_scenes.py $S/data   # ~40 s, ~250 JPEGs
-uv run python frontend/tools/screenshots/capture.py $S            # ~20 s
+S=$(mktemp -d)
+.venv/bin/python frontend/tools/screenshots/make_stock_library.py "$S"
+.venv/bin/python frontend/tools/screenshots/capture.py "$S"
 ```
 
-Run both from the repo root (they need the app's `.venv`; Pillow is already there).
-`make_scenes.py` writes `data/Photos` (a plain folder with a few duplicates) and
-`data/Takeout` (a fictional Google Takeout export with JSON sidecars, people, places, an album).
-`capture.py` sets `QT_QPA_PLATFORM=offscreen` and `IMAGORY_LIBRARY=$S/library`, so the real
-library is never touched, scans the two folders, and grabs each window. The app only reads `data/`.
-
-Scratch paths shown on the Sources page and the viewer's info panel are replaced by neutral
-`C:\Users\Sam\...` text in the capture only. Delete `$S/library` before re-running.
+The first step downloads the images and builds two sample sources, including exact duplicate files. The second launches the desktop UI offscreen with its library isolated in `$S/library`, scans both sources, and saves the screenshots under `frontend/src/assets/screenshots/`. For a drawn sample library instead, run `make_scenes.py "$S/data"` in place of the download step.

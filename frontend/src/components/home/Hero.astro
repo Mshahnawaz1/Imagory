@@ -7,10 +7,9 @@ import Screenshot from "../Screenshot.astro";
   <div class="dots-bg dots" aria-hidden="true"></div>
   <div class="container grid">
     <div class="copy">
-      <h1 id="hero-title">Your photo library, offline and organised.</h1>
+      <h1 id="hero-title" class="display-heading">Your photo library, <em>offline and organised.</em></h1>
       <p class="lead sub">
-        Browse your local photo folders and Google Takeout exports in one fast grid. Nothing is
-        uploaded, and your photos are only ever read.
+        Browse your local photo folders and Google Takeout exports together in one searchable timeline. Your photos stay on your computer.
       </p>
       <div class="ctas">
         <DownloadButton os="windows" size="md" />
@@ -25,9 +24,9 @@ import Screenshot from "../Screenshot.astro";
       <Screenshot
         name="main-light"
         darkName="main-dark"
-        alt="The Imagory main window: a sidebar with Library, People, Albums and Sources, and a grid of photo thumbnails grouped under month headers."
+        alt="The Imagory main window: the Photos page with search, filters and a photo grid grouped by month and day."
         loading="eager"
-        sizes="(min-width: 1200px) 960px, (min-width: 900px) 75vw, 110vw"
+        sizes="(max-width: 520px) 135vw, (max-width: 900px) 90vw, (min-width: 1280px) 690px, 54vw"
       />
     </div>
   </div>
@@ -42,7 +41,7 @@ import Screenshot from "../Screenshot.astro";
   }
   .grid {
     position: relative; display: grid; align-items: center;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 5vw, 64px);
+    --max: 1280px; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(32px, 5vw, 64px);
   }
   .tag { margin: 0 0 28px; color: var(--text); }
   .tag .dot { width: 7px; height: 7px; background: var(--selection); }
@@ -60,22 +59,21 @@ import Screenshot from "../Screenshot.astro";
   .all :global(svg) { width: 16px; height: 16px; }
   .trust { margin: 14px 0 0; font-size: .92rem; color: var(--muted); }
 
-  /* The screenshot runs past the right edge of the viewport, as in the reference. */
-  .visual {
-    margin-right: calc(-1 * (max(0px, (100vw - var(--max)) / 2) + var(--gutter)));
-    min-width: 0;
+  .visual { min-width: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .visual { animation: library-enter 220ms ease-out; }
+    @keyframes library-enter {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
   }
-  .visual :global(.shot) { width: max(118%, 640px); }
-  .visual :global(.frame) { border-right: 0; }
-  /* Cap the height so the hero fits a laptop screen; the window is cropped at the bottom. */
-  .visual :global(.shot) { max-height: min(500px, 68vh); overflow: hidden; }
-
   @media (max-width: 900px) {
     .grid { grid-template-columns: minmax(0, 1fr); }
     .dots-bg { inset: 0 0 40% 0; }
-    .visual :global(.shot) { width: 115%; }
   }
   @media (max-width: 520px) {
+    .visual { overflow: hidden; border: 1px solid var(--line); }
+    .visual :global(.shot) { width: 145%; }
     .ctas { flex-direction: column; }
     .ctas :global(.btn) { flex: none; width: 100%; max-width: 320px; min-height: 40px; }
   }

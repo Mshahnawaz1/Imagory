@@ -3,40 +3,40 @@ import HomeIcon, { type HomeIconName } from "./HomeIcon.astro";
 const items: { icon: HomeIconName; title: string; text: string }[] = [
   {
     icon: "duplicates",
-    title: "Exact duplicates shown once",
-    text: "Identical files appear once in the grid, wherever they are in your sources. Moved files are recognised.",
+    title: "Review duplicate copies",
+    text: "Open Duplicates and choose Select all duplicates to keep one copy per group. Confirm a move to Trash, or restore files to their source later.",
   },
   {
     icon: "calendar",
-    title: "The right dates",
-    text: "From Takeout, from EXIF (with its time zone when known) or from the filename, such as IMG_20190131_235959.",
+    title: "Photos and videos together",
+    text: "Browse by day or jump to a year. Open Videos to find clips, then press Play to watch one in a separate window.",
   },
   {
     icon: "search",
     title: "Search and filters",
-    text: "Narrow the grid down by what you're looking for, including by person.",
+    text: "Search by person, place, album or folder as you type. Add several people to find photos they appear in together.",
   },
   {
     icon: "album",
     title: "Albums",
-    text: "Group photos into albums. Albums from a cleaned Takeout come along too.",
+    text: "Select a day or month of photos and add them to an album. Browse albums by their cover photos.",
   },
   {
     icon: "people",
     title: "People",
-    text: "The names tagged in Google Photos, read from the export. An optional extension finds faces on your computer so you can name more.",
+    text: "Browse people named in your Takeout export. Install the optional local face extension to review unnamed groups, confirm suggestions or hide a face.",
   },
   {
     icon: "zoom",
     title: "Viewer with zoom",
-    text: "Open any photo, zoom in, and see its date, place, people and file in the info panel.",
+    text: "Zoom in and inspect the date, location and camera details. With face data, press F to show face boxes and review names.",
   },
 ];
 ---
 <section class="section band" aria-labelledby="grid-title">
   <div class="container">
     <div class="head">
-      <h2 id="grid-title">Everything in one place</h2>
+      <h2 id="grid-title" class="display-heading">Everything <em>in one place</em></h2>
     </div>
     <ul class="grid">
       {items.map((it) => (
@@ -53,9 +53,9 @@ const items: { icon: HomeIconName; title: string; text: string }[] = [
 <style>
   .head { margin-bottom: 24px; }
   .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .item { padding: 18px 20px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: start; }
+  .item { border-radius: 14px; padding: 24px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: start; }
   .item .icon-box { grid-row: span 2; width: 34px; height: 34px; }
-  h3 { margin: 6px 0 4px; font-size: .95rem; }
+  h3 { margin: 6px 0 4px; font-size: 1.1rem; }
   p { margin: 0; color: var(--muted); font-size: .875rem; line-height: 1.5; }
   @media (max-width: 960px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 600px) { .grid { grid-template-columns: minmax(0, 1fr); } .item { padding: 16px; } }
