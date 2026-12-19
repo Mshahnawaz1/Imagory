@@ -283,18 +283,25 @@ tar -xzf Imagory-1.0.0-linux-x86_64.tar.gz
    which shows items first indexed in the last 30 days, newest additions first. Media Types contains **Videos**.
    Utilities contains **Trash**, **Duplicates**, **Sources**, and **Clean up Takeout**.
    Sidebar badges show library-wide totals, including the exact copies in **Duplicates**.
-   **Places** groups photos by nearby name from the bundled offline location list. Each place
-   has a cover and photo count. Open a place to browse or search its photos.
+   **Places** groups photos by nearby name from the bundled offline location list. Its sidebar
+   badge counts places with matching photos in the library. Each place has a cover and photo
+   count. Open a place to browse or search its photos.
    Select photos to add them to an album or a person. Use an album's **⋯** menu to pin it to the sidebar.
 4. **View:** double-click a thumbnail or press Enter to open the preview in a separate
    window. **Left** and **Right** move between items. In a video preview, choose **Play** or press
    **Space** to open playback in a separate window. **Esc** closes playback or the preview.
    **Info** shows date, dimensions and location, and lets you add or remove a favourite.
    Your choice is saved in the library and takes precedence over imported favourites on rescans.
-   Use **More details** for paths and metadata. For a GPS match within 50 km of a listed Indian city
-   or town, the location shows **Near** the place name, the distance and the original coordinates.
-   Other GPS locations show the coordinates alone. The [bundled list](assets/india-places.json) uses
-   [Natural Earth Populated Places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/).
+   Use **More details** for paths and metadata. For a GPS match within 50 km of the nearest listed
+   place, the location shows **Near** the place name, the distance and the original coordinates.
+   Other GPS locations show the coordinates alone. The offline catalog contains 1,000 places,
+   with [500 in India](assets/india-places.json) and [500 elsewhere](assets/world-places.json).
+   It includes cities, towns, landmarks and national parks.
+   Coordinates come from [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/),
+   [GeoNames](https://www.geonames.org/export/), and UNESCO's maps of
+   [Bhimbetka](https://whc.unesco.org/en/list/925/maps/) and [Dholavira](https://whc.unesco.org/en/list/1645/maps/).
+   Additional landmark coordinates come from [Wikidata](https://www.wikidata.org/wiki/Q47672)
+   and the [Giza Plateau Mapping Project survey](https://www.giza-pyramids.com/documents/pdf/GPP_K-TheGPSLocationOfTheGreatPyramid.pdf).
 5. **Rescan all** (the Sources page, or F5): finds new, changed, and missing files in every source, and carries on
    where a cancelled scan stopped.
 

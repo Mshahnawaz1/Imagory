@@ -897,9 +897,7 @@ class MainWindow(QMainWindow):
         self._places_loading = False
         self._places = places
         self.filter_bar.set_places(place.name for place in (places or ()))
-        self.sidebar.set_count(
-            "places", None if places is None else sum(place.photo_count for place in places)
-        )
+        self.sidebar.set_count("places", None if places is None else len(places))
         if self.pages.currentIndex() == PAGE_PLACES:
             self._render_places()
             self._update_header()

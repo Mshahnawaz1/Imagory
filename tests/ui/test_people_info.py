@@ -30,7 +30,11 @@ def test_date_shown_to_the_second():
 
 
 def test_nearby_place_keeps_the_original_coordinates():
-    for lat, lon, place in ((27.18, 78.02, "Near Agra"), (48.86, 2.35, None)):
+    for lat, lon, place in (
+        (27.18, 78.02, "Near Agra"),
+        (35.68, 139.69, "Near Tokyo"),
+        (0.0, -140.0, None),
+    ):
         text = info_panel.describe(replace(info(), latitude=lat, longitude=lon), expanded=False)
         assert info_panel.format_coordinates(lat, lon) in text
         if place is None:
