@@ -519,6 +519,7 @@ def test_rescan_and_missing_thumbnail_regenerates(qtbot, photos, no_dialogs):
     window, conn = open_window(qtbot)
     window.source_actions.add_source(photos)
     wait_scan(qtbot, window)
+    window.thumbnails.wait()
     thumbs.clear_thumbs(window.thumbs_root)
     (photos / "old.jpg").unlink()
     window.scan.rescan()
