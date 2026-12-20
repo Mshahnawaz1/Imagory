@@ -242,7 +242,8 @@ def test_suggestions_refresh_and_match_search_words(qtbot, tmp_path):
     assert bar.completer.completionCount() == 0
 
     search.selectAll()
-    qtbot.keyClicks(search, "del  new")
+    with qtbot.waitSignal(bar.filterChanged, check_params_cb=lambda f: f.text == "del  new"):
+        qtbot.keyClicks(search, "del  new")
     assert not popup.isVisible()
     bar.set_places(["New Delhi"])
     qtbot.waitUntil(popup.isVisible)
