@@ -169,7 +169,10 @@ def dialog(qtbot, window):
     qtbot.addWidget(d)
     d.show()
     qtbot.waitUntil(lambda: not d.busy and d.counts.isVisible())
-    return d
+    yield d
+    # The last face run schedules another asynchronous count. Its finished slot
+    # reads the window connection, which the window fixture closes at teardown.
+    qtbot.waitUntil(lambda: not d.busy, timeout=WAIT)
 
 
 def test_find_faces_from_the_dialog_runs_to_the_end(window, dialog, qtbot):
