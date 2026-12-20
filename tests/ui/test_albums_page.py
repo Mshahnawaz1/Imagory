@@ -14,6 +14,7 @@ from imagory import db  # noqa: E402
 from imagory.ui import albums as dialogs  # noqa: E402
 from imagory.ui.albums_page import COVER_MIN, AlbumsPage  # noqa: E402
 from imagory.ui.photo_grid import ThumbnailProvider  # noqa: E402
+from imagory.ui.places_page import PlacesPage  # noqa: E402
 
 NOW = "2024-01-01T00:00:00Z"
 
@@ -98,6 +99,32 @@ def test_tiles_empty_state_and_layout(conn, page):
         assert tile.geometry().right() < page.grid.width()
     assert page.tiles()[0].y() == page.tiles()[1].y() < page.tiles()[-1].y()
     assert page.tiles()[0].accessibleName() == "Album 0, 0 photos"
+
+
+def test_places_tiles_resize_across_scrollbar_threshold(qtbot):
+    parent = QWidget()
+    provider = Covers(parent)
+    page = PlacesPage(provider, parent)
+    qtbot.addWidget(parent)
+    parent.resize(500, 1100)
+    parent.show()
+    page.resize(500, 1100)
+    page.show()
+    cover = db.GridPhoto(1, 1, "cover.jpg", 4, 3, "JPEG", None, None, None)
+    page.set_places([db.PlaceCollection(f"Place {n}", 1, cover) for n in range(9)])
+    scrollbar = page.verticalScrollBar()
+    qtbot.waitUntil(lambda: scrollbar.maximum() > 0)
+
+    for height in range(1170, 1240):
+        page.resize(500, height)
+        qtbot.waitUntil(lambda: page.grid.tiles[-1].geometry().bottom() < page.grid.height())
+    qtbot.waitUntil(lambda: scrollbar.maximum() == 0)
+
+    page.resize(500, 600)
+    qtbot.waitUntil(lambda: scrollbar.maximum() > 0)
+    last = page.grid.tiles[-1]
+    page.ensureWidgetVisible(last, 0, 0)
+    assert page.viewport().rect().contains(last.mapTo(page.viewport(), last.rect().bottomLeft()))
 
 
 def test_tile_opens_and_offers_rename_and_delete(conn, page, qtbot):

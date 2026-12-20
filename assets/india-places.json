@@ -2,6 +2,21 @@
   "source": "Natural Earth 1:10m Populated Places v5.1.2 (public domain); selected and normalized locations from GeoNames (CC BY 4.0); UNESCO World Heritage Centre maps for Bhimbetka and Dholavira",
   "places": [
     {
+      "name": "Abohar",
+      "latitude": 30.14453,
+      "longitude": 74.19552
+    },
+    {
+      "name": "Achalpur",
+      "latitude": 21.25665,
+      "longitude": 77.51006
+    },
+    {
+      "name": "Adilabad",
+      "latitude": 19.67203,
+      "longitude": 78.5359
+    },
+    {
       "name": "Adoni",
       "latitude": 15.62788,
       "longitude": 77.27495
@@ -52,6 +67,11 @@
       "longitude": 77.01002
     },
     {
+      "name": "Akot",
+      "latitude": 21.0963,
+      "longitude": 77.0588
+    },
+    {
       "name": "Alappuzha",
       "latitude": 9.50041,
       "longitude": 76.37001
@@ -67,9 +87,19 @@
       "longitude": 78.05984
     },
     {
+      "name": "Alipur Duar",
+      "latitude": 26.4835,
+      "longitude": 89.52286
+    },
+    {
       "name": "Allahabad",
       "latitude": 25.45694,
       "longitude": 81.83806
+    },
+    {
+      "name": "Allinagaram",
+      "latitude": 10.02737,
+      "longitude": 77.47815
     },
     {
       "name": "Almora",
@@ -77,9 +107,24 @@
       "longitude": 79.65911
     },
     {
+      "name": "Along",
+      "latitude": 28.16951,
+      "longitude": 94.8006
+    },
+    {
       "name": "Alwar",
       "latitude": 27.54536,
       "longitude": 76.60493
+    },
+    {
+      "name": "Amalapuram",
+      "latitude": 16.57868,
+      "longitude": 82.00609
+    },
+    {
+      "name": "Amalner",
+      "latitude": 21.03983,
+      "longitude": 75.05887
     },
     {
       "name": "Amaravati",
@@ -102,9 +147,24 @@
       "longitude": 76.82
     },
     {
+      "name": "Ambikapur",
+      "latitude": 23.11892,
+      "longitude": 83.19537
+    },
+    {
+      "name": "Ambur",
+      "latitude": 12.79163,
+      "longitude": 78.71644
+    },
+    {
       "name": "Amravati",
       "latitude": 20.94997,
       "longitude": 77.77002
+    },
+    {
+      "name": "Amreli",
+      "latitude": 21.59983,
+      "longitude": 71.21169
     },
     {
       "name": "Amritsar",
@@ -117,6 +177,16 @@
       "longitude": 78.46984
     },
     {
+      "name": "Amur",
+      "latitude": 18.79284,
+      "longitude": 78.27666
+    },
+    {
+      "name": "Anakapalle",
+      "latitude": 17.69134,
+      "longitude": 83.00395
+    },
+    {
       "name": "Anantapur",
       "latitude": 14.67784,
       "longitude": 77.60813
@@ -127,9 +197,24 @@
       "longitude": 75.15418
     },
     {
+      "name": "Andrott",
+      "latitude": 10.81186,
+      "longitude": 73.67408
+    },
+    {
+      "name": "Angul",
+      "latitude": 20.84089,
+      "longitude": 85.10192
+    },
+    {
       "name": "Anjuna",
       "latitude": 15.58005,
       "longitude": 73.74487
+    },
+    {
+      "name": "Arakkonam",
+      "latitude": 13.08449,
+      "longitude": 79.67053
     },
     {
       "name": "Araku Valley",
@@ -137,14 +222,44 @@
       "longitude": 82.87759
     },
     {
+      "name": "Arambagh",
+      "latitude": 22.88333,
+      "longitude": 87.78333
+    },
+    {
+      "name": "Araria",
+      "latitude": 26.14934,
+      "longitude": 87.51323
+    },
+    {
       "name": "Arrah",
       "latitude": 25.55629,
       "longitude": 84.66335
     },
     {
+      "name": "Arsikere",
+      "latitude": 13.31446,
+      "longitude": 76.25704
+    },
+    {
+      "name": "Aruppukkottai",
+      "latitude": 9.5096,
+      "longitude": 78.09588
+    },
+    {
+      "name": "Arwal",
+      "latitude": 25.24281,
+      "longitude": 84.66571
+    },
+    {
       "name": "Asansol",
       "latitude": 23.68528,
       "longitude": 86.98139
+    },
+    {
+      "name": "Ashoknagar",
+      "latitude": 24.57578,
+      "longitude": 77.73123
     },
     {
       "name": "Auli",
@@ -162,6 +277,11 @@
       "longitude": 82.2047
     },
     {
+      "name": "Azamgarh",
+      "latitude": 26.06832,
+      "longitude": 83.18358
+    },
+    {
       "name": "Badami",
       "latitude": 15.91495,
       "longitude": 75.67683
@@ -172,9 +292,24 @@
       "longitude": 79.49408
     },
     {
+      "name": "Badvel",
+      "latitude": 14.7451,
+      "longitude": 79.06288
+    },
+    {
       "name": "Baga",
       "latitude": 15.56517,
       "longitude": 73.75517
+    },
+    {
+      "name": "Bagaha",
+      "latitude": 27.09918,
+      "longitude": 84.09003
+    },
+    {
+      "name": "Bagalkot",
+      "latitude": 16.18673,
+      "longitude": 75.69614
     },
     {
       "name": "Bahadurgarh",
@@ -187,14 +322,44 @@
       "longitude": 88.25155
     },
     {
+      "name": "Baheri",
+      "latitude": 28.77416,
+      "longitude": 79.4974
+    },
+    {
       "name": "Bahraich",
       "latitude": 27.62042,
       "longitude": 81.66994
     },
     {
+      "name": "Balaghat",
+      "latitude": 21.8156,
+      "longitude": 80.18845
+    },
+    {
+      "name": "Balangir",
+      "latitude": 20.70419,
+      "longitude": 83.49029
+    },
+    {
+      "name": "Balasore",
+      "latitude": 21.49266,
+      "longitude": 86.93348
+    },
+    {
       "name": "Ballari",
       "latitude": 15.15004,
       "longitude": 76.91504
+    },
+    {
+      "name": "Balotra",
+      "latitude": 25.83242,
+      "longitude": 72.24
+    },
+    {
+      "name": "Balrampur",
+      "latitude": 27.42949,
+      "longitude": 82.18545
     },
     {
       "name": "Balurghat",
@@ -217,9 +382,44 @@
       "longitude": 76.62802
     },
     {
+      "name": "Bandipura",
+      "latitude": 34.41728,
+      "longitude": 74.64308
+    },
+    {
+      "name": "Bangaon",
+      "latitude": 23.04553,
+      "longitude": 88.83084
+    },
+    {
+      "name": "Bankura",
+      "latitude": 23.23241,
+      "longitude": 87.0716
+    },
+    {
+      "name": "Banswara",
+      "latitude": 23.54109,
+      "longitude": 74.4425
+    },
+    {
       "name": "Baramula",
       "latitude": 34.20043,
       "longitude": 74.35003
+    },
+    {
+      "name": "Baran",
+      "latitude": 25.1,
+      "longitude": 76.51667
+    },
+    {
+      "name": "Baraut",
+      "latitude": 29.10199,
+      "longitude": 77.26334
+    },
+    {
+      "name": "Barbil",
+      "latitude": 22.10194,
+      "longitude": 85.37752
     },
     {
       "name": "Barddhaman",
@@ -227,14 +427,89 @@
       "longitude": 87.86496
     },
     {
+      "name": "Bardoli",
+      "latitude": 21.12297,
+      "longitude": 73.11151
+    },
+    {
       "name": "Bareilly",
       "latitude": 28.34733,
       "longitude": 79.41805
     },
     {
+      "name": "Barh",
+      "latitude": 25.48339,
+      "longitude": 85.70928
+    },
+    {
+      "name": "Bari",
+      "latitude": 26.64661,
+      "longitude": 77.61634
+    },
+    {
+      "name": "Baripada",
+      "latitude": 21.93458,
+      "longitude": 86.72852
+    },
+    {
       "name": "Barkot",
       "latitude": 30.80861,
       "longitude": 78.20596
+    },
+    {
+      "name": "Barmer",
+      "latitude": 25.74572,
+      "longitude": 71.39211
+    },
+    {
+      "name": "Barnala",
+      "latitude": 30.37451,
+      "longitude": 75.5487
+    },
+    {
+      "name": "Barpeta",
+      "latitude": 26.32293,
+      "longitude": 91.00632
+    },
+    {
+      "name": "Barshi",
+      "latitude": 18.23454,
+      "longitude": 75.69275
+    },
+    {
+      "name": "Barwala",
+      "latitude": 29.36747,
+      "longitude": 75.90809
+    },
+    {
+      "name": "Barwani",
+      "latitude": 22.03232,
+      "longitude": 74.89982
+    },
+    {
+      "name": "Basavakalyan",
+      "latitude": 17.87445,
+      "longitude": 76.94972
+    },
+    {
+      "name": "Basirhat City",
+      "latitude": 22.66142,
+      "longitude": 88.85477
+    },
+    {
+      "name": "Basmat",
+      "latitude": 19.32872,
+      "longitude": 77.15746
+    },
+    {
+      "name": "Basoda",
+      "latitude": 23.85153,
+      "longitude": 77.93652
+    },
+    {
+      "name": "Basti",
+      "latitude": 26.78817,
+      "longitude": 82.71617
     },
     {
       "name": "Batala",
@@ -252,6 +527,11 @@
       "longitude": 74.32028
     },
     {
+      "name": "Beed",
+      "latitude": 18.98921,
+      "longitude": 75.75634
+    },
+    {
       "name": "Begusarai",
       "latitude": 25.41853,
       "longitude": 86.13389
@@ -262,9 +542,24 @@
       "longitude": 75.03508
     },
     {
+      "name": "Bela",
+      "latitude": 25.92058,
+      "longitude": 81.99629
+    },
+    {
       "name": "Belagavi",
       "latitude": 15.86501,
       "longitude": 74.505
+    },
+    {
+      "name": "Bellampalli",
+      "latitude": 19.05577,
+      "longitude": 79.493
+    },
+    {
+      "name": "Belonia",
+      "latitude": 23.25178,
+      "longitude": 91.45407
     },
     {
       "name": "Belur",
@@ -277,9 +572,54 @@
       "longitude": 77.55806
     },
     {
+      "name": "Benipur",
+      "latitude": 26.05509,
+      "longitude": 86.14557
+    },
+    {
+      "name": "Bettiah",
+      "latitude": 26.80229,
+      "longitude": 84.50311
+    },
+    {
+      "name": "Betul",
+      "latitude": 21.90056,
+      "longitude": 77.90229
+    },
+    {
+      "name": "Bhabhua",
+      "latitude": 25.04049,
+      "longitude": 83.60749
+    },
+    {
+      "name": "Bhadrachalam",
+      "latitude": 17.66846,
+      "longitude": 80.88887
+    },
+    {
+      "name": "Bhadrak",
+      "latitude": 21.05447,
+      "longitude": 86.5156
+    },
+    {
+      "name": "Bhadravati",
+      "latitude": 20.1001,
+      "longitude": 79.11442
+    },
+    {
       "name": "Bhagalpur",
       "latitude": 25.23,
       "longitude": 86.98
+    },
+    {
+      "name": "Bhaisa",
+      "latitude": 19.11285,
+      "longitude": 77.96336
+    },
+    {
+      "name": "Bhandara",
+      "latitude": 21.16817,
+      "longitude": 79.64885
     },
     {
       "name": "Bharatpur",
@@ -292,6 +632,11 @@
       "longitude": 72.9805
     },
     {
+      "name": "Bhatapara",
+      "latitude": 21.735,
+      "longitude": 81.94711
+    },
+    {
       "name": "Bhatpara",
       "latitude": 22.85043,
       "longitude": 88.52001
@@ -300,6 +645,11 @@
       "name": "Bhavnagar",
       "latitude": 21.77842,
       "longitude": 72.12995
+    },
+    {
+      "name": "Bhawanipatna",
+      "latitude": 19.90717,
+      "longitude": 83.16697
     },
     {
       "name": "Bhilai",
@@ -332,9 +682,24 @@
       "longitude": 79.56336
     },
     {
+      "name": "Bhimunipatnam",
+      "latitude": 17.89017,
+      "longitude": 83.45203
+    },
+    {
       "name": "Bhind",
       "latitude": 26.56671,
       "longitude": 78.78728
+    },
+    {
+      "name": "Bhinmal",
+      "latitude": 24.99944,
+      "longitude": 72.27141
+    },
+    {
+      "name": "Bhiwadi",
+      "latitude": 28.21024,
+      "longitude": 76.86056
     },
     {
       "name": "Bhiwandi",
@@ -345,6 +710,11 @@
       "name": "Bhiwani",
       "latitude": 28.81001,
       "longitude": 76.12501
+    },
+    {
+      "name": "Bhongir",
+      "latitude": 17.51544,
+      "longitude": 78.88563
     },
     {
       "name": "Bhopal",
@@ -362,6 +732,11 @@
       "longitude": 69.80999
     },
     {
+      "name": "Bhupalpally",
+      "latitude": 18.42866,
+      "longitude": 79.86385
+    },
+    {
       "name": "Bhusawal",
       "latitude": 21.02,
       "longitude": 75.83004
@@ -372,9 +747,19 @@
       "longitude": 77.51753
     },
     {
+      "name": "Bijnor",
+      "latitude": 29.373,
+      "longitude": 78.13636
+    },
+    {
       "name": "Bikaner",
       "latitude": 28.03039,
       "longitude": 73.32993
+    },
+    {
+      "name": "Bikramganj",
+      "latitude": 25.21073,
+      "longitude": 84.25508
     },
     {
       "name": "Bilaspur",
@@ -382,9 +767,34 @@
       "longitude": 82.15999
     },
     {
+      "name": "Bina",
+      "latitude": 24.17161,
+      "longitude": 78.18755
+    },
+    {
+      "name": "Bisalpur",
+      "latitude": 28.29253,
+      "longitude": 79.80472
+    },
+    {
+      "name": "Bishnupur",
+      "latitude": 23.0738,
+      "longitude": 87.31991
+    },
+    {
+      "name": "Bobbili",
+      "latitude": 18.57366,
+      "longitude": 83.35925
+    },
+    {
       "name": "Bodh Gaya",
       "latitude": 24.69808,
       "longitude": 84.9869
+    },
+    {
+      "name": "Bodhan",
+      "latitude": 18.66208,
+      "longitude": 77.88581
     },
     {
       "name": "Bokaro",
@@ -392,9 +802,29 @@
       "longitude": 86.15161
     },
     {
+      "name": "Bolpur",
+      "latitude": 23.66278,
+      "longitude": 87.69695
+    },
+    {
       "name": "Bomdila",
       "latitude": 27.26475,
       "longitude": 92.42472
+    },
+    {
+      "name": "Bongaigaon",
+      "latitude": 26.47703,
+      "longitude": 90.55815
+    },
+    {
+      "name": "Borsad",
+      "latitude": 22.40788,
+      "longitude": 72.89817
+    },
+    {
+      "name": "Botad",
+      "latitude": 22.16917,
+      "longitude": 71.66671
     },
     {
       "name": "Brahmapur",
@@ -412,6 +842,11 @@
       "longitude": 77.84842
     },
     {
+      "name": "Buldana",
+      "latitude": 20.52933,
+      "longitude": 76.18457
+    },
+    {
       "name": "Bundi",
       "latitude": 25.43855,
       "longitude": 75.63735
@@ -420,6 +855,16 @@
       "name": "Burhanpur",
       "latitude": 21.30039,
       "longitude": 76.13002
+    },
+    {
+      "name": "Buxar",
+      "latitude": 25.57548,
+      "longitude": 83.98043
+    },
+    {
+      "name": "Byasanagar",
+      "latitude": 20.95569,
+      "longitude": 86.12643
     },
     {
       "name": "Calangute",
@@ -437,9 +882,34 @@
       "longitude": 73.76259
     },
     {
+      "name": "Canning",
+      "latitude": 22.31399,
+      "longitude": 88.66508
+    },
+    {
+      "name": "Chaibasa",
+      "latitude": 22.55038,
+      "longitude": 85.80249
+    },
+    {
       "name": "Chail",
       "latitude": 30.97058,
       "longitude": 77.19914
+    },
+    {
+      "name": "Chakradharpur",
+      "latitude": 22.67611,
+      "longitude": 85.62892
+    },
+    {
+      "name": "Chalisgaon",
+      "latitude": 20.45781,
+      "longitude": 75.01596
+    },
+    {
+      "name": "Challakere",
+      "latitude": 14.318,
+      "longitude": 76.65165
     },
     {
       "name": "Chamba",
@@ -447,9 +917,19 @@
       "longitude": 76.12647
     },
     {
+      "name": "Champa",
+      "latitude": 22.03532,
+      "longitude": 82.64234
+    },
+    {
       "name": "Champaner",
       "latitude": 22.48333,
       "longitude": 73.55
+    },
+    {
+      "name": "Chamrajnagar",
+      "latitude": 11.92312,
+      "longitude": 76.93949
     },
     {
       "name": "Chandigarh",
@@ -462,9 +942,34 @@
       "longitude": 79.30001
     },
     {
+      "name": "Chanduasi",
+      "latitude": 28.45178,
+      "longitude": 78.78277
+    },
+    {
       "name": "Chapra",
       "latitude": 25.78031,
       "longitude": 84.74709
+    },
+    {
+      "name": "Charkhi Dadri",
+      "latitude": 28.59166,
+      "longitude": 76.27161
+    },
+    {
+      "name": "Chatra",
+      "latitude": 24.20645,
+      "longitude": 84.87085
+    },
+    {
+      "name": "Chaumu",
+      "latitude": 27.16955,
+      "longitude": 75.72226
+    },
+    {
+      "name": "Chengalpattu",
+      "latitude": 12.69184,
+      "longitude": 79.97661
     },
     {
       "name": "Chennai",
@@ -477,6 +982,16 @@
       "longitude": 91.69619
     },
     {
+      "name": "Chhatarpur",
+      "latitude": 24.9177,
+      "longitude": 79.58871
+    },
+    {
+      "name": "Chhibramau",
+      "latitude": 27.14872,
+      "longitude": 79.50078
+    },
+    {
       "name": "Chhindwara",
       "latitude": 22.05697,
       "longitude": 78.93958
@@ -485,6 +1000,11 @@
       "name": "Chidambaram",
       "latitude": 11.39933,
       "longitude": 79.69144
+    },
+    {
+      "name": "Chik Ballapur",
+      "latitude": 13.43512,
+      "longitude": 77.72787
     },
     {
       "name": "Chikmagalur",
@@ -497,9 +1017,24 @@
       "longitude": 85.33656
     },
     {
+      "name": "Chintamani",
+      "latitude": 13.40051,
+      "longitude": 78.05172
+    },
+    {
       "name": "Chirala",
       "latitude": 15.86041,
       "longitude": 80.34
+    },
+    {
+      "name": "Chirmiri",
+      "latitude": 23.19073,
+      "longitude": 82.35314
+    },
+    {
+      "name": "Chitradurga",
+      "latitude": 14.22262,
+      "longitude": 76.40038
     },
     {
       "name": "Chitrakoot",
@@ -515,6 +1050,26 @@
       "name": "Chittorgarh",
       "latitude": 24.88963,
       "longitude": 74.62403
+    },
+    {
+      "name": "Chopda",
+      "latitude": 21.24578,
+      "longitude": 75.29946
+    },
+    {
+      "name": "Churachandpur",
+      "latitude": 24.33353,
+      "longitude": 93.66999
+    },
+    {
+      "name": "Churu",
+      "latitude": 28.30415,
+      "longitude": 74.96718
+    },
+    {
+      "name": "Closepet",
+      "latitude": 12.72181,
+      "longitude": 77.28149
     },
     {
       "name": "Coimbatore",
@@ -542,14 +1097,39 @@
       "longitude": 85.88994
     },
     {
+      "name": "Dabhoi",
+      "latitude": 22.18333,
+      "longitude": 73.43333
+    },
+    {
+      "name": "Dabra",
+      "latitude": 25.88572,
+      "longitude": 78.33221
+    },
+    {
+      "name": "Dabwali",
+      "latitude": 29.94906,
+      "longitude": 74.73832
+    },
+    {
       "name": "Dalhousie",
       "latitude": 32.55219,
       "longitude": 75.94663
     },
     {
+      "name": "Dalli Rajhara",
+      "latitude": 20.58573,
+      "longitude": 81.07501
+    },
+    {
       "name": "Daman",
       "latitude": 20.41701,
       "longitude": 72.85001
+    },
+    {
+      "name": "Damoh",
+      "latitude": 23.83312,
+      "longitude": 79.4419
     },
     {
       "name": "Dandeli",
@@ -567,6 +1147,21 @@
       "longitude": 88.26667
     },
     {
+      "name": "Datia",
+      "latitude": 25.67312,
+      "longitude": 78.45908
+    },
+    {
+      "name": "Daudnagar",
+      "latitude": 25.03473,
+      "longitude": 84.40095
+    },
+    {
+      "name": "Dausa",
+      "latitude": 26.89,
+      "longitude": 76.33584
+    },
+    {
       "name": "Davangere",
       "latitude": 14.47001,
       "longitude": 75.92001
@@ -575,6 +1170,11 @@
       "name": "Dawki",
       "latitude": 25.18373,
       "longitude": 92.0244
+    },
+    {
+      "name": "Deesa",
+      "latitude": 24.25612,
+      "longitude": 72.17928
     },
     {
       "name": "Dehra Dun",
@@ -587,14 +1187,29 @@
       "longitude": 77.22806
     },
     {
+      "name": "Deoband",
+      "latitude": 29.69505,
+      "longitude": 77.67964
+    },
+    {
       "name": "Deoghar",
       "latitude": 24.48983,
       "longitude": 86.69902
     },
     {
+      "name": "Deoria",
+      "latitude": 26.50167,
+      "longitude": 83.77936
+    },
+    {
       "name": "Dewas",
       "latitude": 22.96585,
       "longitude": 76.05526
+    },
+    {
+      "name": "Dhamtari",
+      "latitude": 20.70718,
+      "longitude": 81.54874
     },
     {
       "name": "Dhanbad",
@@ -607,9 +1222,39 @@
       "longitude": 79.41012
     },
     {
+      "name": "Dhar",
+      "latitude": 22.59373,
+      "longitude": 75.29774
+    },
+    {
       "name": "Dharamshala",
       "latitude": 32.22006,
       "longitude": 76.32013
+    },
+    {
+      "name": "Dharashiv",
+      "latitude": 18.18158,
+      "longitude": 76.03889
+    },
+    {
+      "name": "Dharmanagar",
+      "latitude": 24.36667,
+      "longitude": 92.16667
+    },
+    {
+      "name": "Dharmavaram",
+      "latitude": 14.41435,
+      "longitude": 77.72035
+    },
+    {
+      "name": "Dhaulpur",
+      "latitude": 26.69286,
+      "longitude": 77.87968
+    },
+    {
+      "name": "Dhenkanal",
+      "latitude": 20.65744,
+      "longitude": 85.59693
     },
     {
       "name": "Dholavira",
@@ -617,14 +1262,49 @@
       "longitude": 70.2133
     },
     {
+      "name": "Dholka",
+      "latitude": 22.72732,
+      "longitude": 72.44128
+    },
+    {
+      "name": "Dhone",
+      "latitude": 15.3952,
+      "longitude": 77.8715
+    },
+    {
+      "name": "Dhrangadhra",
+      "latitude": 22.99167,
+      "longitude": 71.46793
+    },
+    {
+      "name": "Dhubri",
+      "latitude": 26.01856,
+      "longitude": 89.98564
+    },
+    {
       "name": "Dhule",
       "latitude": 20.89998,
       "longitude": 74.77
     },
     {
+      "name": "Dhulian",
+      "latitude": 24.68127,
+      "longitude": 87.9535
+    },
+    {
+      "name": "Diamond Harbour",
+      "latitude": 22.19268,
+      "longitude": 88.18951
+    },
+    {
       "name": "Dibrugarh",
       "latitude": 27.48332,
       "longitude": 94.89999
+    },
+    {
+      "name": "Didwana",
+      "latitude": 27.40096,
+      "longitude": 74.57537
     },
     {
       "name": "Digha",
@@ -637,9 +1317,24 @@
       "longitude": 93.0
     },
     {
+      "name": "Dimapur",
+      "latitude": 25.91174,
+      "longitude": 93.7217
+    },
+    {
       "name": "Dindigul",
       "latitude": 10.37997,
       "longitude": 78.00003
+    },
+    {
+      "name": "Dinhata",
+      "latitude": 26.13526,
+      "longitude": 89.46129
+    },
+    {
+      "name": "Diphu",
+      "latitude": 25.84341,
+      "longitude": 93.43116
     },
     {
       "name": "Dirang",
@@ -657,9 +1352,29 @@
       "longitude": 70.98224
     },
     {
+      "name": "Doddaballapura",
+      "latitude": 13.29452,
+      "longitude": 77.53777
+    },
+    {
+      "name": "Dohad",
+      "latitude": 22.83283,
+      "longitude": 74.25986
+    },
+    {
       "name": "Dudhsagar Falls",
       "latitude": 15.32907,
       "longitude": 74.31096
+    },
+    {
+      "name": "Dumka",
+      "latitude": 24.26778,
+      "longitude": 87.24855
+    },
+    {
+      "name": "Dungarpur",
+      "latitude": 23.84306,
+      "longitude": 73.71466
     },
     {
       "name": "Durgapur",
@@ -677,6 +1392,11 @@
       "longitude": 72.93402
     },
     {
+      "name": "Ellenabad",
+      "latitude": 29.45282,
+      "longitude": 74.66122
+    },
+    {
       "name": "Ellora Caves",
       "latitude": 20.02339,
       "longitude": 75.17757
@@ -687,9 +1407,19 @@
       "longitude": 81.10437
     },
     {
+      "name": "Emmiganur",
+      "latitude": 15.77203,
+      "longitude": 77.48345
+    },
+    {
       "name": "Erode",
       "latitude": 11.3428,
       "longitude": 77.72741
+    },
+    {
+      "name": "Etah",
+      "latitude": 27.55879,
+      "longitude": 78.65692
     },
     {
       "name": "Etawah",
@@ -712,6 +1442,16 @@
       "longitude": 79.5793
     },
     {
+      "name": "Farrukhnagar",
+      "latitude": 17.07787,
+      "longitude": 78.20339
+    },
+    {
+      "name": "Fatehabad",
+      "latitude": 29.51525,
+      "longitude": 75.45554
+    },
+    {
       "name": "Fatehpur",
       "latitude": 25.88037,
       "longitude": 80.80002
@@ -722,14 +1462,34 @@
       "longitude": 77.66003
     },
     {
+      "name": "Fazilka",
+      "latitude": 30.40207,
+      "longitude": 74.02836
+    },
+    {
       "name": "Firozabad",
       "latitude": 27.14998,
       "longitude": 78.39495
     },
     {
+      "name": "Firozpur",
+      "latitude": 30.92574,
+      "longitude": 74.61311
+    },
+    {
+      "name": "Forbesganj",
+      "latitude": 26.30253,
+      "longitude": 87.26556
+    },
+    {
       "name": "Gadag-Betageri",
       "latitude": 15.4167,
       "longitude": 75.6167
+    },
+    {
+      "name": "Gadwal",
+      "latitude": 16.23504,
+      "longitude": 77.79556
     },
     {
       "name": "Gandhidham",
@@ -747,6 +1507,21 @@
       "longitude": 78.28626
     },
     {
+      "name": "Gangapur",
+      "latitude": 26.47249,
+      "longitude": 76.71744
+    },
+    {
+      "name": "Gangarampur",
+      "latitude": 25.40138,
+      "longitude": 88.52978
+    },
+    {
+      "name": "Gangoh",
+      "latitude": 29.78004,
+      "longitude": 77.26346
+    },
+    {
       "name": "Gangotri",
       "latitude": 30.99589,
       "longitude": 78.94321
@@ -755,6 +1530,11 @@
       "name": "Gangtok",
       "latitude": 27.33333,
       "longitude": 88.61665
+    },
+    {
+      "name": "Garhwa",
+      "latitude": 24.16002,
+      "longitude": 83.80755
     },
     {
       "name": "Gauriganj",
@@ -767,9 +1547,59 @@
       "longitude": 85.00002
     },
     {
+      "name": "Ghatal",
+      "latitude": 22.66244,
+      "longitude": 87.73399
+    },
+    {
+      "name": "Ghatsila",
+      "latitude": 22.58531,
+      "longitude": 86.47682
+    },
+    {
       "name": "Ghaziabad",
       "latitude": 28.66233,
       "longitude": 77.40645
+    },
+    {
+      "name": "Ghazipur",
+      "latitude": 25.58333,
+      "longitude": 83.58526
+    },
+    {
+      "name": "Giridih",
+      "latitude": 24.18622,
+      "longitude": 86.30875
+    },
+    {
+      "name": "Goalpara",
+      "latitude": 26.17668,
+      "longitude": 90.62634
+    },
+    {
+      "name": "Godda",
+      "latitude": 24.827,
+      "longitude": 87.2125
+    },
+    {
+      "name": "Godhra",
+      "latitude": 22.77547,
+      "longitude": 73.61488
+    },
+    {
+      "name": "Gohad",
+      "latitude": 26.43278,
+      "longitude": 78.44205
+    },
+    {
+      "name": "Gohana",
+      "latitude": 29.13777,
+      "longitude": 76.70247
+    },
+    {
+      "name": "Gokak",
+      "latitude": 16.16901,
+      "longitude": 74.82393
     },
     {
       "name": "Gokarna",
@@ -777,9 +1607,44 @@
       "longitude": 74.31667
     },
     {
+      "name": "Gola Gokarannath",
+      "latitude": 28.07837,
+      "longitude": 80.47054
+    },
+    {
+      "name": "Golaghat",
+      "latitude": 26.51167,
+      "longitude": 93.95951
+    },
+    {
       "name": "Golden Temple",
       "latitude": 31.61991,
       "longitude": 74.87629
+    },
+    {
+      "name": "Gonda City",
+      "latitude": 27.13181,
+      "longitude": 81.95332
+    },
+    {
+      "name": "Gondal",
+      "latitude": 21.96074,
+      "longitude": 70.80255
+    },
+    {
+      "name": "Gondia",
+      "latitude": 21.46026,
+      "longitude": 80.19205
+    },
+    {
+      "name": "Gooty",
+      "latitude": 15.11836,
+      "longitude": 77.63776
+    },
+    {
+      "name": "Gopalganj",
+      "latitude": 26.46734,
+      "longitude": 84.44041
     },
     {
       "name": "Gopalpur",
@@ -792,9 +1657,29 @@
       "longitude": 83.38002
     },
     {
+      "name": "Goyerkata",
+      "latitude": 26.69984,
+      "longitude": 89.02565
+    },
+    {
       "name": "Greater Noida",
       "latitude": 28.49615,
       "longitude": 77.53601
+    },
+    {
+      "name": "Gudivada",
+      "latitude": 16.43547,
+      "longitude": 80.99555
+    },
+    {
+      "name": "Gudiyatham",
+      "latitude": 12.94601,
+      "longitude": 78.87377
+    },
+    {
+      "name": "Gudur",
+      "latitude": 14.15093,
+      "longitude": 79.8521
     },
     {
       "name": "Gulmarg",
@@ -802,14 +1687,34 @@
       "longitude": 74.38188
     },
     {
+      "name": "Gumia",
+      "latitude": 23.7975,
+      "longitude": 85.82523
+    },
+    {
+      "name": "Gumla",
+      "latitude": 23.04268,
+      "longitude": 84.54429
+    },
+    {
       "name": "Guna",
       "latitude": 24.64691,
       "longitude": 77.3113
     },
     {
+      "name": "Guntakal",
+      "latitude": 15.17112,
+      "longitude": 77.36244
+    },
+    {
       "name": "Guntur",
       "latitude": 16.33,
       "longitude": 80.45001
+    },
+    {
+      "name": "Gurdaspur",
+      "latitude": 32.03933,
+      "longitude": 75.40318
     },
     {
       "name": "Gurgaon",
@@ -837,6 +1742,11 @@
       "longitude": 82.46637
     },
     {
+      "name": "Haflong",
+      "latitude": 25.16478,
+      "longitude": 93.01744
+    },
+    {
       "name": "Haldia",
       "latitude": 22.02567,
       "longitude": 88.05833
@@ -850,6 +1760,11 @@
       "name": "Hampi",
       "latitude": 15.3352,
       "longitude": 76.4603
+    },
+    {
+      "name": "Hansi",
+      "latitude": 29.10239,
+      "longitude": 75.96253
     },
     {
       "name": "Hanumangarh",
@@ -867,9 +1782,24 @@
       "longitude": 77.76279
     },
     {
+      "name": "Harda",
+      "latitude": 22.34414,
+      "longitude": 77.09536
+    },
+    {
+      "name": "Hardoi",
+      "latitude": 27.39491,
+      "longitude": 80.13165
+    },
+    {
       "name": "Haridwar",
       "latitude": 29.94791,
       "longitude": 78.16025
+    },
+    {
+      "name": "Hasanpur",
+      "latitude": 28.72249,
+      "longitude": 78.28436
     },
     {
       "name": "Hassan",
@@ -877,9 +1807,19 @@
       "longitude": 76.0962
     },
     {
+      "name": "Hathras",
+      "latitude": 27.59551,
+      "longitude": 78.05201
+    },
+    {
       "name": "Havelock Island",
       "latitude": 11.96667,
       "longitude": 93.0
+    },
+    {
+      "name": "Haveri",
+      "latitude": 14.79354,
+      "longitude": 75.40448
     },
     {
       "name": "Hazaribagh",
@@ -892,9 +1832,34 @@
       "longitude": 77.69767
     },
     {
+      "name": "Hilsa",
+      "latitude": 25.31642,
+      "longitude": 85.28234
+    },
+    {
+      "name": "Hindaun",
+      "latitude": 26.73411,
+      "longitude": 77.03519
+    },
+    {
       "name": "Hindupur",
       "latitude": 13.78036,
       "longitude": 77.48999
+    },
+    {
+      "name": "Hinganghat",
+      "latitude": 20.54875,
+      "longitude": 78.83978
+    },
+    {
+      "name": "Hingoli",
+      "latitude": 19.71464,
+      "longitude": 77.14238
+    },
+    {
+      "name": "Hiriyur",
+      "latitude": 13.94455,
+      "longitude": 76.61723
     },
     {
       "name": "Hisar",
@@ -902,9 +1867,19 @@
       "longitude": 75.72503
     },
     {
+      "name": "Hodal",
+      "latitude": 27.89196,
+      "longitude": 77.36744
+    },
+    {
       "name": "Hogenakkal Falls",
       "latitude": 12.11805,
       "longitude": 77.77588
+    },
+    {
+      "name": "Hojai",
+      "latitude": 26.00281,
+      "longitude": 92.85605
     },
     {
       "name": "Hosapete",
@@ -917,6 +1892,11 @@
       "longitude": 75.98
     },
     {
+      "name": "Hoskote",
+      "latitude": 13.0707,
+      "longitude": 77.79814
+    },
+    {
       "name": "Hosur",
       "latitude": 12.73647,
       "longitude": 77.83264
@@ -925,6 +1905,11 @@
       "name": "Hubballi",
       "latitude": 15.36192,
       "longitude": 75.12307
+    },
+    {
+      "name": "Hunsur",
+      "latitude": 12.30359,
+      "longitude": 76.29275
     },
     {
       "name": "Hyderabad",
@@ -942,6 +1927,11 @@
       "longitude": 73.5626
     },
     {
+      "name": "Ilkal",
+      "latitude": 15.95923,
+      "longitude": 76.11351
+    },
+    {
       "name": "Imphal",
       "latitude": 24.79997,
       "longitude": 93.95002
@@ -952,6 +1942,11 @@
       "longitude": 75.86308
     },
     {
+      "name": "Islampur",
+      "latitude": 26.26541,
+      "longitude": 88.18982
+    },
+    {
       "name": "Itanagar",
       "latitude": 27.1004,
       "longitude": 93.6166
@@ -960,6 +1955,31 @@
       "name": "Jabalpur",
       "latitude": 23.177,
       "longitude": 79.95311
+    },
+    {
+      "name": "Jagdalpur",
+      "latitude": 19.08136,
+      "longitude": 82.02131
+    },
+    {
+      "name": "Jagraon",
+      "latitude": 30.78783,
+      "longitude": 75.47391
+    },
+    {
+      "name": "Jagtial",
+      "latitude": 18.79473,
+      "longitude": 78.91661
+    },
+    {
+      "name": "Jahanabad",
+      "latitude": 25.21368,
+      "longitude": 84.9871
+    },
+    {
+      "name": "Jahangirabad",
+      "latitude": 28.40549,
+      "longitude": 78.10588
     },
     {
       "name": "Jaigaon",
@@ -977,6 +1997,11 @@
       "longitude": 70.90387
     },
     {
+      "name": "Jajpur",
+      "latitude": 20.84852,
+      "longitude": 86.33729
+    },
+    {
       "name": "Jaldapara National Park",
       "latitude": 26.62675,
       "longitude": 89.30579
@@ -990,6 +2015,16 @@
       "name": "Jalna",
       "latitude": 19.84102,
       "longitude": 75.88636
+    },
+    {
+      "name": "Jalor",
+      "latitude": 25.34558,
+      "longitude": 72.61559
+    },
+    {
+      "name": "Jalpaiguri",
+      "latitude": 26.51667,
+      "longitude": 88.73333
     },
     {
       "name": "Jammu",
@@ -1007,6 +2042,26 @@
       "longitude": 86.19557
     },
     {
+      "name": "Jamui",
+      "latitude": 24.92606,
+      "longitude": 86.22531
+    },
+    {
+      "name": "Jangaon",
+      "latitude": 17.72602,
+      "longitude": 79.15236
+    },
+    {
+      "name": "Jangipur",
+      "latitude": 24.47001,
+      "longitude": 88.07659
+    },
+    {
+      "name": "Jaora",
+      "latitude": 23.63783,
+      "longitude": 75.12711
+    },
+    {
       "name": "Jaunpur",
       "latitude": 25.75356,
       "longitude": 82.68689
@@ -1017,9 +2072,44 @@
       "longitude": 73.22679
     },
     {
+      "name": "Jetpur",
+      "latitude": 21.75482,
+      "longitude": 70.62347
+    },
+    {
+      "name": "Jeypore",
+      "latitude": 18.8563,
+      "longitude": 82.5716
+    },
+    {
+      "name": "Jhajjar",
+      "latitude": 28.6063,
+      "longitude": 76.6565
+    },
+    {
+      "name": "Jhalawar",
+      "latitude": 24.59633,
+      "longitude": 76.16499
+    },
+    {
       "name": "Jhansi",
       "latitude": 25.45295,
       "longitude": 78.55747
+    },
+    {
+      "name": "Jharsuguda",
+      "latitude": 21.85531,
+      "longitude": 84.00698
+    },
+    {
+      "name": "Jhumri Telaiya",
+      "latitude": 24.4349,
+      "longitude": 85.52951
+    },
+    {
+      "name": "Jhunjhunun",
+      "latitude": 28.12559,
+      "longitude": 75.39797
     },
     {
       "name": "Jim Corbett National Park",
@@ -1072,6 +2162,36 @@
       "longitude": 78.82346
     },
     {
+      "name": "Kadayanallur",
+      "latitude": 9.07277,
+      "longitude": 77.34152
+    },
+    {
+      "name": "Kadi",
+      "latitude": 23.29908,
+      "longitude": 72.33362
+    },
+    {
+      "name": "Kadiri",
+      "latitude": 14.11168,
+      "longitude": 78.15982
+    },
+    {
+      "name": "Kagaznagar",
+      "latitude": 19.33159,
+      "longitude": 79.46605
+    },
+    {
+      "name": "Kaithal",
+      "latitude": 29.80153,
+      "longitude": 76.39959
+    },
+    {
+      "name": "Kakching",
+      "latitude": 24.4982,
+      "longitude": 93.98126
+    },
+    {
       "name": "Kakinada",
       "latitude": 16.96748,
       "longitude": 82.2375
@@ -1107,14 +2227,39 @@
       "longitude": 73.16017
     },
     {
+      "name": "Kamareddi",
+      "latitude": 18.32001,
+      "longitude": 78.34177
+    },
+    {
+      "name": "Kanakapura",
+      "latitude": 12.54654,
+      "longitude": 77.42005
+    },
+    {
       "name": "Kanchipuram",
       "latitude": 12.83372,
       "longitude": 79.71667
     },
     {
+      "name": "Kandi",
+      "latitude": 23.95946,
+      "longitude": 88.04018
+    },
+    {
+      "name": "Kandukur",
+      "latitude": 15.21542,
+      "longitude": 79.9039
+    },
+    {
       "name": "Kanha National Park",
       "latitude": 21.87998,
       "longitude": 80.56343
+    },
+    {
+      "name": "Kannauj",
+      "latitude": 27.05524,
+      "longitude": 79.9188
     },
     {
       "name": "Kanpur",
@@ -1132,9 +2277,24 @@
       "longitude": 78.76784
     },
     {
+      "name": "Karanja",
+      "latitude": 20.48273,
+      "longitude": 77.48857
+    },
+    {
+      "name": "Karauli",
+      "latitude": 26.49831,
+      "longitude": 77.02755
+    },
+    {
       "name": "Kargil",
       "latitude": 34.55765,
       "longitude": 76.12622
+    },
+    {
+      "name": "Karimganj",
+      "latitude": 24.86919,
+      "longitude": 92.35543
     },
     {
       "name": "Karimnagar",
@@ -1167,6 +2327,16 @@
       "longitude": 76.96587
     },
     {
+      "name": "Kasganj",
+      "latitude": 27.80882,
+      "longitude": 78.64579
+    },
+    {
+      "name": "Kashipur",
+      "latitude": 29.21399,
+      "longitude": 78.95693
+    },
+    {
       "name": "Kasol",
       "latitude": 32.00988,
       "longitude": 77.31421
@@ -1182,14 +2352,34 @@
       "longitude": 80.39405
     },
     {
+      "name": "Katoya",
+      "latitude": 23.64558,
+      "longitude": 88.13258
+    },
+    {
       "name": "Katra",
       "latitude": 32.99167,
       "longitude": 74.93195
     },
     {
+      "name": "Kavali",
+      "latitude": 14.9163,
+      "longitude": 79.99449
+    },
+    {
       "name": "Kavaratti",
       "latitude": 10.56257,
       "longitude": 72.63687
+    },
+    {
+      "name": "Kawardha",
+      "latitude": 22.00853,
+      "longitude": 81.23148
+    },
+    {
+      "name": "Kayamkulam",
+      "latitude": 9.18173,
+      "longitude": 76.50093
     },
     {
       "name": "Kaziranga National Park",
@@ -1202,9 +2392,24 @@
       "longitude": 79.06831
     },
     {
+      "name": "Kendraparha",
+      "latitude": 20.50166,
+      "longitude": 86.42227
+    },
+    {
       "name": "Keoladeo National Park",
       "latitude": 27.15889,
       "longitude": 77.50861
+    },
+    {
+      "name": "Keonjhargarh",
+      "latitude": 21.6318,
+      "longitude": 85.59686
+    },
+    {
+      "name": "Keshod",
+      "latitude": 21.30328,
+      "longitude": 70.24861
     },
     {
       "name": "Khajjiar",
@@ -1215,6 +2420,21 @@
       "name": "Khajuraho",
       "latitude": 24.79698,
       "longitude": 79.89002
+    },
+    {
+      "name": "Khambhaliya",
+      "latitude": 22.20685,
+      "longitude": 69.65031
+    },
+    {
+      "name": "Khambhat",
+      "latitude": 22.31744,
+      "longitude": 72.61916
+    },
+    {
+      "name": "Khamgaon",
+      "latitude": 20.70738,
+      "longitude": 76.56827
     },
     {
       "name": "Khammam",
@@ -1232,6 +2452,41 @@
       "longitude": 76.35086
     },
     {
+      "name": "Khanna",
+      "latitude": 30.70547,
+      "longitude": 76.22196
+    },
+    {
+      "name": "Khargone",
+      "latitude": 21.82292,
+      "longitude": 75.61394
+    },
+    {
+      "name": "Khatauli",
+      "latitude": 29.27844,
+      "longitude": 77.73302
+    },
+    {
+      "name": "Khordha",
+      "latitude": 20.18268,
+      "longitude": 85.61629
+    },
+    {
+      "name": "Khowai",
+      "latitude": 24.07964,
+      "longitude": 91.59972
+    },
+    {
+      "name": "Kiphire",
+      "latitude": 25.86785,
+      "longitude": 94.78572
+    },
+    {
+      "name": "Kishanganj",
+      "latitude": 26.10224,
+      "longitude": 87.95534
+    },
+    {
       "name": "Kishangarh",
       "latitude": 26.59006,
       "longitude": 74.85397
@@ -1247,9 +2502,29 @@
       "longitude": 77.48932
     },
     {
+      "name": "Kodar",
+      "latitude": 16.9985,
+      "longitude": 79.9656
+    },
+    {
+      "name": "Kodungallur",
+      "latitude": 10.23263,
+      "longitude": 76.19513
+    },
+    {
       "name": "Kohima",
       "latitude": 25.667,
       "longitude": 94.11657
+    },
+    {
+      "name": "Kolar",
+      "latitude": 13.13768,
+      "longitude": 78.12999
+    },
+    {
+      "name": "Kolasib",
+      "latitude": 24.22388,
+      "longitude": 92.67869
     },
     {
       "name": "Kolhapur",
@@ -1267,9 +2542,24 @@
       "longitude": 76.56999
     },
     {
+      "name": "Kollegal",
+      "latitude": 12.15449,
+      "longitude": 77.11051
+    },
+    {
       "name": "Konark Sun Temple",
       "latitude": 19.88756,
       "longitude": 86.09448
+    },
+    {
+      "name": "Kondagaon",
+      "latitude": 19.59083,
+      "longitude": 81.664
+    },
+    {
+      "name": "Koppal",
+      "latitude": 15.34522,
+      "longitude": 76.15478
     },
     {
       "name": "Korba",
@@ -1277,14 +2567,39 @@
       "longitude": 82.69633
     },
     {
+      "name": "Kot Kapura",
+      "latitude": 30.58061,
+      "longitude": 74.82609
+    },
+    {
       "name": "Kota",
       "latitude": 25.18194,
       "longitude": 75.83305
     },
     {
+      "name": "Kotputli",
+      "latitude": 27.70207,
+      "longitude": 76.19911
+    },
+    {
+      "name": "Kottagudem",
+      "latitude": 17.55106,
+      "longitude": 80.61779
+    },
+    {
       "name": "Kovalam",
       "latitude": 8.36667,
       "longitude": 76.99667
+    },
+    {
+      "name": "Kovilpatti",
+      "latitude": 9.17167,
+      "longitude": 77.86989
+    },
+    {
+      "name": "Koyilandy",
+      "latitude": 11.4381,
+      "longitude": 75.69306
     },
     {
       "name": "Kozhikode",
@@ -1352,6 +2667,16 @@
       "longitude": 88.74429
     },
     {
+      "name": "Lakhimpur",
+      "latitude": 27.94822,
+      "longitude": 80.77935
+    },
+    {
+      "name": "Lalitpur",
+      "latitude": 24.69007,
+      "longitude": 78.41915
+    },
+    {
       "name": "Lamayuru",
       "latitude": 34.28845,
       "longitude": 76.77327
@@ -1372,6 +2697,11 @@
       "longitude": 88.66173
     },
     {
+      "name": "Laxmangarh",
+      "latitude": 27.82294,
+      "longitude": 75.02754
+    },
+    {
       "name": "Leh",
       "latitude": 34.16156,
       "longitude": 77.57229
@@ -1380,6 +2710,11 @@
       "name": "Lepakshi",
       "latitude": 13.80306,
       "longitude": 77.60863
+    },
+    {
+      "name": "Lohardaga",
+      "latitude": 23.43305,
+      "longitude": 84.67992
     },
     {
       "name": "Lolegaon",
@@ -1402,6 +2737,11 @@
       "longitude": 72.4
     },
     {
+      "name": "Luckeesarai",
+      "latitude": 25.1765,
+      "longitude": 86.0947
+    },
+    {
       "name": "Lucknow",
       "latitude": 26.85699,
       "longitude": 80.91305
@@ -1412,6 +2752,16 @@
       "longitude": 75.87031
     },
     {
+      "name": "Lunglei",
+      "latitude": 22.89247,
+      "longitude": 92.74218
+    },
+    {
+      "name": "Macherla",
+      "latitude": 16.47635,
+      "longitude": 79.43533
+    },
+    {
       "name": "Machilipatnam",
       "latitude": 16.20042,
       "longitude": 81.18
@@ -1420,6 +2770,21 @@
       "name": "Madanapalle",
       "latitude": 13.5503,
       "longitude": 78.50288
+    },
+    {
+      "name": "Madayi",
+      "latitude": 12.03427,
+      "longitude": 75.23779
+    },
+    {
+      "name": "Madhubani",
+      "latitude": 26.35367,
+      "longitude": 86.07169
+    },
+    {
+      "name": "Madhupur",
+      "latitude": 24.27419,
+      "longitude": 86.63929
     },
     {
       "name": "Madikeri",
@@ -1442,6 +2807,16 @@
       "longitude": 80.19331
     },
     {
+      "name": "Mahasamund",
+      "latitude": 21.10743,
+      "longitude": 82.0948
+    },
+    {
+      "name": "Mahbubabad",
+      "latitude": 17.59728,
+      "longitude": 80.00207
+    },
+    {
       "name": "Mahbubnagar",
       "latitude": 16.74385,
       "longitude": 77.98597
@@ -1452,9 +2827,44 @@
       "longitude": 75.58715
     },
     {
+      "name": "Mahnar Bazar",
+      "latitude": 25.60962,
+      "longitude": 85.48076
+    },
+    {
+      "name": "Mahoba",
+      "latitude": 25.2905,
+      "longitude": 79.87533
+    },
+    {
+      "name": "Mahuva",
+      "latitude": 21.09007,
+      "longitude": 71.76904
+    },
+    {
+      "name": "Mainpuri",
+      "latitude": 27.22857,
+      "longitude": 79.02882
+    },
+    {
+      "name": "Mairang",
+      "latitude": 25.56165,
+      "longitude": 91.63602
+    },
+    {
       "name": "Majuli",
       "latitude": 26.95,
       "longitude": 94.16667
+    },
+    {
+      "name": "Makrana",
+      "latitude": 27.04361,
+      "longitude": 74.72445
+    },
+    {
+      "name": "Malappuram",
+      "latitude": 11.04199,
+      "longitude": 76.08154
     },
     {
       "name": "Malda",
@@ -1467,6 +2877,21 @@
       "longitude": 74.525
     },
     {
+      "name": "Maler Kotla",
+      "latitude": 30.5309,
+      "longitude": 75.87949
+    },
+    {
+      "name": "Malkapur",
+      "latitude": 20.88555,
+      "longitude": 76.19932
+    },
+    {
+      "name": "Malout",
+      "latitude": 30.21121,
+      "longitude": 74.4818
+    },
+    {
       "name": "Malvan",
       "latitude": 16.05981,
       "longitude": 73.4629
@@ -1477,14 +2902,39 @@
       "longitude": 77.17481
     },
     {
+      "name": "Mandapeta",
+      "latitude": 16.86254,
+      "longitude": 81.92921
+    },
+    {
       "name": "Mandarmani",
       "latitude": 21.66728,
       "longitude": 87.70248
     },
     {
+      "name": "Mandi",
+      "latitude": 31.71194,
+      "longitude": 76.93273
+    },
+    {
+      "name": "Mandla",
+      "latitude": 22.59879,
+      "longitude": 80.37115
+    },
+    {
+      "name": "Mandsaur",
+      "latitude": 24.07184,
+      "longitude": 75.06986
+    },
+    {
       "name": "Mandu",
       "latitude": 22.34125,
       "longitude": 75.4013
+    },
+    {
+      "name": "Mandvi",
+      "latitude": 22.83282,
+      "longitude": 69.35237
     },
     {
       "name": "Mandya",
@@ -1497,6 +2947,26 @@
       "longitude": 74.84999
     },
     {
+      "name": "Mangrol",
+      "latitude": 21.12268,
+      "longitude": 70.11484
+    },
+    {
+      "name": "Mankachar",
+      "latitude": 25.53347,
+      "longitude": 89.86373
+    },
+    {
+      "name": "Manmad",
+      "latitude": 20.25334,
+      "longitude": 74.43755
+    },
+    {
+      "name": "Mansa",
+      "latitude": 29.98844,
+      "longitude": 75.40167
+    },
+    {
       "name": "Mapusa",
       "latitude": 15.59154,
       "longitude": 73.80898
@@ -1505,6 +2975,11 @@
       "name": "Margao",
       "latitude": 15.27501,
       "longitude": 73.95786
+    },
+    {
+      "name": "Markapur",
+      "latitude": 15.73534,
+      "longitude": 79.26848
     },
     {
       "name": "Matheran",
@@ -1522,14 +2997,39 @@
       "longitude": 83.56111
     },
     {
+      "name": "Mawana",
+      "latitude": 29.10288,
+      "longitude": 77.92199
+    },
+    {
       "name": "Mawsynram",
       "latitude": 25.29847,
       "longitude": 91.58225
     },
     {
+      "name": "Mayabandar",
+      "latitude": 12.90954,
+      "longitude": 92.90348
+    },
+    {
+      "name": "Mayiladuthurai",
+      "latitude": 11.10354,
+      "longitude": 79.655
+    },
+    {
       "name": "McLeod Ganj",
       "latitude": 32.23963,
       "longitude": 76.32545
+    },
+    {
+      "name": "Medak",
+      "latitude": 18.04531,
+      "longitude": 78.26078
+    },
+    {
+      "name": "Medininagar",
+      "latitude": 24.03971,
+      "longitude": 84.0658
     },
     {
       "name": "Medinipur",
@@ -1547,14 +3047,34 @@
       "longitude": 72.38472
     },
     {
+      "name": "Memari",
+      "latitude": 23.17647,
+      "longitude": 88.09749
+    },
+    {
+      "name": "Metpalle",
+      "latitude": 18.84724,
+      "longitude": 78.62563
+    },
+    {
       "name": "Minicoy",
       "latitude": 8.28899,
       "longitude": 73.0617
     },
     {
+      "name": "Miryalaguda",
+      "latitude": 16.8722,
+      "longitude": 79.56247
+    },
+    {
       "name": "Mirzapur",
       "latitude": 25.14538,
       "longitude": 82.56999
+    },
+    {
+      "name": "Modasa",
+      "latitude": 23.46253,
+      "longitude": 73.29857
     },
     {
       "name": "Modinagar",
@@ -1565,6 +3085,16 @@
       "name": "Moga",
       "latitude": 30.81383,
       "longitude": 75.16878
+    },
+    {
+      "name": "Mokokchung",
+      "latitude": 26.3248,
+      "longitude": 94.51834
+    },
+    {
+      "name": "Mon",
+      "latitude": 26.73583,
+      "longitude": 95.05841
     },
     {
       "name": "Moradabad",
@@ -1587,9 +3117,29 @@
       "longitude": 73.73903
     },
     {
+      "name": "Mothihari",
+      "latitude": 26.64862,
+      "longitude": 84.91656
+    },
+    {
       "name": "Mount Abu",
       "latitude": 24.59365,
       "longitude": 72.71756
+    },
+    {
+      "name": "Mudhol",
+      "latitude": 16.33354,
+      "longitude": 75.28305
+    },
+    {
+      "name": "Muktsar",
+      "latitude": 30.47426,
+      "longitude": 74.5166
+    },
+    {
+      "name": "Mulbagal",
+      "latitude": 13.16352,
+      "longitude": 78.39346
     },
     {
       "name": "Mulugu",
@@ -1600,6 +3150,11 @@
       "name": "Mumbai",
       "latitude": 19.01894,
       "longitude": 72.85504
+    },
+    {
+      "name": "Mungeli",
+      "latitude": 22.06566,
+      "longitude": 81.68543
     },
     {
       "name": "Munger",
@@ -1642,9 +3197,19 @@
       "longitude": 82.54826
     },
     {
+      "name": "Nabha",
+      "latitude": 30.37577,
+      "longitude": 76.15292
+    },
+    {
       "name": "Nadiad",
       "latitude": 22.69385,
       "longitude": 72.86157
+    },
+    {
+      "name": "Nagaon",
+      "latitude": 26.35,
+      "longitude": 92.66667
     },
     {
       "name": "Nagapattinam",
@@ -1652,9 +3217,29 @@
       "longitude": 79.84313
     },
     {
+      "name": "Nagar Karnul",
+      "latitude": 16.4821,
+      "longitude": 78.32471
+    },
+    {
       "name": "Nagarhole National Park",
       "latitude": 12.04058,
       "longitude": 76.13371
+    },
+    {
+      "name": "Nagari",
+      "latitude": 13.32139,
+      "longitude": 79.58557
+    },
+    {
+      "name": "Nagaur",
+      "latitude": 27.20201,
+      "longitude": 73.73394
+    },
+    {
+      "name": "Nagda",
+      "latitude": 23.45834,
+      "longitude": 75.41759
     },
     {
       "name": "Nagercoil",
@@ -1672,14 +3257,29 @@
       "longitude": 79.08805
     },
     {
+      "name": "Nahan",
+      "latitude": 30.56029,
+      "longitude": 77.29426
+    },
+    {
       "name": "Nainital",
       "latitude": 29.39743,
       "longitude": 79.44686
     },
     {
+      "name": "Najibabad",
+      "latitude": 29.61194,
+      "longitude": 78.34274
+    },
+    {
       "name": "Nako",
       "latitude": 31.8888,
       "longitude": 78.61825
+    },
+    {
+      "name": "Naksalbari",
+      "latitude": 26.6827,
+      "longitude": 88.22001
     },
     {
       "name": "Nalanda",
@@ -1692,14 +3292,69 @@
       "longitude": 79.26707
     },
     {
+      "name": "Namsai",
+      "latitude": 27.66904,
+      "longitude": 95.86395
+    },
+    {
       "name": "Nanded",
       "latitude": 19.16998,
       "longitude": 77.30003
     },
     {
+      "name": "Nandikotkur",
+      "latitude": 15.85668,
+      "longitude": 78.26569
+    },
+    {
+      "name": "Nandurbar",
+      "latitude": 21.36671,
+      "longitude": 74.24051
+    },
+    {
       "name": "Nandyal",
       "latitude": 15.52038,
       "longitude": 78.47995
+    },
+    {
+      "name": "Nangal",
+      "latitude": 31.38966,
+      "longitude": 76.37574
+    },
+    {
+      "name": "Narasaraopet",
+      "latitude": 16.23488,
+      "longitude": 80.04927
+    },
+    {
+      "name": "Narayanpet",
+      "latitude": 16.74799,
+      "longitude": 77.4954
+    },
+    {
+      "name": "Narkatiaganj",
+      "latitude": 27.10383,
+      "longitude": 84.46185
+    },
+    {
+      "name": "Narmadapuram",
+      "latitude": 22.74747,
+      "longitude": 77.72736
+    },
+    {
+      "name": "Narnaul",
+      "latitude": 28.04444,
+      "longitude": 76.10833
+    },
+    {
+      "name": "Narsimhapur",
+      "latitude": 22.94936,
+      "longitude": 79.18357
+    },
+    {
+      "name": "Narwana",
+      "latitude": 29.59903,
+      "longitude": 76.11927
     },
     {
       "name": "Nasik",
@@ -1715,6 +3370,26 @@
       "name": "Navsari",
       "latitude": 20.85039,
       "longitude": 72.92003
+    },
+    {
+      "name": "Nawabganj",
+      "latitude": 26.93129,
+      "longitude": 81.19841
+    },
+    {
+      "name": "Nawalgarh",
+      "latitude": 27.85161,
+      "longitude": 75.27384
+    },
+    {
+      "name": "Nawanshahr",
+      "latitude": 31.1245,
+      "longitude": 76.11613
+    },
+    {
+      "name": "Nayudupet",
+      "latitude": 13.90742,
+      "longitude": 79.89465
     },
     {
       "name": "Neil Island",
@@ -1737,14 +3412,69 @@
       "longitude": 79.4994
     },
     {
+      "name": "Ngur",
+      "latitude": 23.53798,
+      "longitude": 93.3732
+    },
+    {
+      "name": "Nimach",
+      "latitude": 24.45949,
+      "longitude": 74.86625
+    },
+    {
+      "name": "Nimbahera",
+      "latitude": 24.62166,
+      "longitude": 74.67999
+    },
+    {
+      "name": "Nipani",
+      "latitude": 16.399,
+      "longitude": 74.38285
+    },
+    {
+      "name": "Nirmal",
+      "latitude": 19.09685,
+      "longitude": 78.34407
+    },
+    {
       "name": "Nizamabad",
       "latitude": 18.6704,
       "longitude": 78.10003
     },
     {
+      "name": "Nohar",
+      "latitude": 29.18292,
+      "longitude": 74.77064
+    },
+    {
+      "name": "Nokha",
+      "latitude": 27.56155,
+      "longitude": 73.47141
+    },
+    {
+      "name": "Nongpoh",
+      "latitude": 25.9023,
+      "longitude": 91.87694
+    },
+    {
+      "name": "Nongstoin",
+      "latitude": 25.51704,
+      "longitude": 91.26484
+    },
+    {
       "name": "Nubra Valley",
       "latitude": 34.75,
       "longitude": 77.41667
+    },
+    {
+      "name": "Nuzvid",
+      "latitude": 16.78854,
+      "longitude": 80.84593
+    },
+    {
+      "name": "Okha",
+      "latitude": 22.46756,
+      "longitude": 69.07002
     },
     {
       "name": "Omkareshwar",
@@ -1777,9 +3507,29 @@
       "longitude": 78.43312
     },
     {
+      "name": "Pachora",
+      "latitude": 20.66727,
+      "longitude": 75.35305
+    },
+    {
+      "name": "Padam",
+      "latitude": 33.46659,
+      "longitude": 76.88488
+    },
+    {
       "name": "Pahalgam",
       "latitude": 34.01592,
       "longitude": 75.31899
+    },
+    {
+      "name": "Palakkad",
+      "latitude": 10.77319,
+      "longitude": 76.65366
+    },
+    {
+      "name": "Palakollu",
+      "latitude": 16.5167,
+      "longitude": 81.73
     },
     {
       "name": "Palampur",
@@ -1787,14 +3537,44 @@
       "longitude": 76.55681
     },
     {
+      "name": "Palanpur",
+      "latitude": 24.17128,
+      "longitude": 72.43827
+    },
+    {
+      "name": "Palasa",
+      "latitude": 18.77257,
+      "longitude": 84.41012
+    },
+    {
+      "name": "Palghar",
+      "latitude": 19.69693,
+      "longitude": 72.76543
+    },
+    {
       "name": "Pali",
       "latitude": 25.79038,
       "longitude": 73.32993
     },
     {
+      "name": "Palitana",
+      "latitude": 21.52519,
+      "longitude": 71.82309
+    },
+    {
+      "name": "Palmaner",
+      "latitude": 13.2,
+      "longitude": 78.74725
+    },
+    {
       "name": "Palolem",
       "latitude": 15.01667,
       "longitude": 74.01667
+    },
+    {
+      "name": "Palwal",
+      "latitude": 28.14469,
+      "longitude": 77.32546
     },
     {
       "name": "Panaji",
@@ -1805,6 +3585,11 @@
       "name": "Panchgani",
       "latitude": 17.92449,
       "longitude": 73.8008
+    },
+    {
+      "name": "Pandharpur",
+      "latitude": 17.67924,
+      "longitude": 75.33098
     },
     {
       "name": "Pangong Lake",
@@ -1822,9 +3607,54 @@
       "longitude": 76.96997
     },
     {
+      "name": "Panna",
+      "latitude": 24.72094,
+      "longitude": 80.18772
+    },
+    {
+      "name": "Paonta Sahib",
+      "latitude": 30.43666,
+      "longitude": 77.62462
+    },
+    {
+      "name": "Paradip Garh",
+      "latitude": 20.31641,
+      "longitude": 86.6085
+    },
+    {
+      "name": "Paralakhemundi",
+      "latitude": 18.77619,
+      "longitude": 84.09504
+    },
+    {
+      "name": "Paramagudi",
+      "latitude": 9.54633,
+      "longitude": 78.5907
+    },
+    {
       "name": "Parbhani",
       "latitude": 19.27039,
       "longitude": 76.76001
+    },
+    {
+      "name": "Parli Vaijnath",
+      "latitude": 18.85057,
+      "longitude": 76.53163
+    },
+    {
+      "name": "Parvatipuram",
+      "latitude": 18.78392,
+      "longitude": 83.42569
+    },
+    {
+      "name": "Pasighat",
+      "latitude": 28.06631,
+      "longitude": 95.32678
+    },
+    {
+      "name": "Patan",
+      "latitude": 23.8507,
+      "longitude": 72.12963
     },
     {
       "name": "Pathankot",
@@ -1847,6 +3677,21 @@
       "longitude": 75.33402
     },
     {
+      "name": "Pauri",
+      "latitude": 30.15286,
+      "longitude": 78.7771
+    },
+    {
+      "name": "Peddapalli",
+      "latitude": 18.61357,
+      "longitude": 79.37442
+    },
+    {
+      "name": "Pehowa",
+      "latitude": 29.97897,
+      "longitude": 76.58249
+    },
+    {
       "name": "Pelling",
       "latitude": 27.30158,
       "longitude": 88.23266
@@ -1862,6 +3707,41 @@
       "longitude": 77.2
     },
     {
+      "name": "Phagwara",
+      "latitude": 31.22452,
+      "longitude": 75.77387
+    },
+    {
+      "name": "Phalodi",
+      "latitude": 27.13102,
+      "longitude": 72.36826
+    },
+    {
+      "name": "Piduguralla",
+      "latitude": 16.47926,
+      "longitude": 79.88632
+    },
+    {
+      "name": "Pilibhit",
+      "latitude": 28.63124,
+      "longitude": 79.80436
+    },
+    {
+      "name": "Pithoragarh",
+      "latitude": 29.58349,
+      "longitude": 80.20947
+    },
+    {
+      "name": "Polavaram",
+      "latitude": 17.24754,
+      "longitude": 81.64372
+    },
+    {
+      "name": "Pollachi",
+      "latitude": 10.65825,
+      "longitude": 77.0085
+    },
+    {
       "name": "Ponda",
       "latitude": 15.40341,
       "longitude": 74.01519
@@ -1870,6 +3750,11 @@
       "name": "Ponmudi",
       "latitude": 8.76557,
       "longitude": 77.10993
+    },
+    {
+      "name": "Ponnani",
+      "latitude": 10.76695,
+      "longitude": 75.92523
     },
     {
       "name": "Poovar",
@@ -1897,6 +3782,16 @@
       "longitude": 79.83
     },
     {
+      "name": "Pudukkottai",
+      "latitude": 10.38128,
+      "longitude": 78.82141
+    },
+    {
+      "name": "Pulivendla",
+      "latitude": 14.42139,
+      "longitude": 78.22502
+    },
+    {
       "name": "Punasa",
       "latitude": 22.23507,
       "longitude": 76.39335
@@ -1917,14 +3812,39 @@
       "longitude": 87.47997
     },
     {
+      "name": "Puruliya",
+      "latitude": 23.33062,
+      "longitude": 86.36303
+    },
+    {
+      "name": "Pusad",
+      "latitude": 19.91274,
+      "longitude": 77.57838
+    },
+    {
       "name": "Pushkar",
       "latitude": 26.49022,
       "longitude": 74.55211
     },
     {
+      "name": "Puttur",
+      "latitude": 12.75975,
+      "longitude": 75.20169
+    },
+    {
+      "name": "Rabkavi-Banhatti",
+      "latitude": 16.47,
+      "longitude": 75.12
+    },
+    {
       "name": "Raebareli",
       "latitude": 26.2309,
       "longitude": 81.23315
+    },
+    {
+      "name": "Raghogarh",
+      "latitude": 24.44318,
+      "longitude": 77.19768
     },
     {
       "name": "Raichur",
@@ -1962,6 +3882,16 @@
       "longitude": 77.58001
     },
     {
+      "name": "Rajgangpur",
+      "latitude": 22.2,
+      "longitude": 84.583
+    },
+    {
+      "name": "Rajgarh",
+      "latitude": 28.64201,
+      "longitude": 75.38612
+    },
+    {
       "name": "Rajgir",
       "latitude": 25.02828,
       "longitude": 85.42079
@@ -1972,9 +3902,19 @@
       "longitude": 70.79806
     },
     {
+      "name": "Rajpura",
+      "latitude": 30.47856,
+      "longitude": 76.59284
+    },
+    {
       "name": "Rameswaram",
       "latitude": 9.2885,
       "longitude": 79.31271
+    },
+    {
+      "name": "Ramgarh",
+      "latitude": 23.6303,
+      "longitude": 85.52156
     },
     {
       "name": "Ramgundam",
@@ -1982,9 +3922,29 @@
       "longitude": 79.45206
     },
     {
+      "name": "Ramnagar",
+      "latitude": 29.3925,
+      "longitude": 79.1283
+    },
+    {
       "name": "Rampur",
       "latitude": 28.81536,
       "longitude": 79.02499
+    },
+    {
+      "name": "Rampur Hat",
+      "latitude": 24.17737,
+      "longitude": 87.78275
+    },
+    {
+      "name": "Rampura Phul",
+      "latitude": 30.27563,
+      "longitude": 75.24253
+    },
+    {
+      "name": "Ranaghat",
+      "latitude": 23.17623,
+      "longitude": 88.56667
     },
     {
       "name": "Ranakpur",
@@ -1997,6 +3957,11 @@
       "longitude": 85.32808
     },
     {
+      "name": "Ranebennur",
+      "latitude": 14.62239,
+      "longitude": 75.62951
+    },
+    {
       "name": "Rangat",
       "latitude": 12.50595,
       "longitude": 92.9155
@@ -2005,6 +3970,21 @@
       "name": "Ranthambore National Park",
       "latitude": 26.01452,
       "longitude": 76.5033
+    },
+    {
+      "name": "Ratangarh",
+      "latitude": 28.08137,
+      "longitude": 74.61854
+    },
+    {
+      "name": "Rath",
+      "latitude": 25.59474,
+      "longitude": 79.5666
+    },
+    {
+      "name": "Ratia",
+      "latitude": 29.69029,
+      "longitude": 75.57688
     },
     {
       "name": "Ratlam",
@@ -2027,9 +4007,54 @@
       "longitude": 88.36355
     },
     {
+      "name": "Raxaul",
+      "latitude": 26.97982,
+      "longitude": 84.85065
+    },
+    {
+      "name": "Rayachoti",
+      "latitude": 14.05723,
+      "longitude": 78.75056
+    },
+    {
+      "name": "Rayadrug",
+      "latitude": 14.69971,
+      "longitude": 76.85241
+    },
+    {
+      "name": "Rayagada",
+      "latitude": 19.17132,
+      "longitude": 83.41428
+    },
+    {
+      "name": "Razampeta",
+      "latitude": 14.19544,
+      "longitude": 79.15896
+    },
+    {
+      "name": "Renukut",
+      "latitude": 24.21641,
+      "longitude": 83.0358
+    },
+    {
+      "name": "Repalle",
+      "latitude": 16.0184,
+      "longitude": 80.82958
+    },
+    {
+      "name": "Resubelpara",
+      "latitude": 25.90404,
+      "longitude": 90.60747
+    },
+    {
       "name": "Rewa",
       "latitude": 24.53256,
       "longitude": 81.29234
+    },
+    {
+      "name": "Rewari",
+      "latitude": 28.199,
+      "longitude": 76.6183
     },
     {
       "name": "Rishikesh",
@@ -2042,6 +4067,11 @@
       "longitude": 78.27539
     },
     {
+      "name": "Roha",
+      "latitude": 18.43687,
+      "longitude": 73.11964
+    },
+    {
       "name": "Rohtak",
       "latitude": 28.90001,
       "longitude": 76.58002
@@ -2050,6 +4080,16 @@
       "name": "Rohtang Pass",
       "latitude": 32.37155,
       "longitude": 77.24719
+    },
+    {
+      "name": "Roorkee",
+      "latitude": 29.86632,
+      "longitude": 77.89118
+    },
+    {
+      "name": "Ropar",
+      "latitude": 30.96896,
+      "longitude": 76.52695
     },
     {
       "name": "Rudrapur",
@@ -2072,9 +4112,39 @@
       "longitude": 86.59611
     },
     {
+      "name": "Sahaswan",
+      "latitude": 28.07227,
+      "longitude": 78.75082
+    },
+    {
+      "name": "Sahibganj",
+      "latitude": 25.24425,
+      "longitude": 87.63481
+    },
+    {
+      "name": "Saiha",
+      "latitude": 22.49183,
+      "longitude": 92.98143
+    },
+    {
+      "name": "Saitual",
+      "latitude": 23.68307,
+      "longitude": 92.96712
+    },
+    {
       "name": "Salem",
       "latitude": 11.67194,
       "longitude": 78.17813
+    },
+    {
+      "name": "Samana",
+      "latitude": 30.15395,
+      "longitude": 76.19851
+    },
+    {
+      "name": "Samastipur",
+      "latitude": 25.86222,
+      "longitude": 85.77953
     },
     {
       "name": "Sambalpur",
@@ -2092,6 +4162,16 @@
       "longitude": 77.7378
     },
     {
+      "name": "Sangamner",
+      "latitude": 19.56784,
+      "longitude": 74.21154
+    },
+    {
+      "name": "Sangareddi",
+      "latitude": 17.62477,
+      "longitude": 78.08669
+    },
+    {
       "name": "Sangla",
       "latitude": 31.42946,
       "longitude": 78.26573
@@ -2102,9 +4182,19 @@
       "longitude": 74.57502
     },
     {
+      "name": "Sangrur",
+      "latitude": 30.24506,
+      "longitude": 75.84488
+    },
+    {
       "name": "Saputara",
       "latitude": 20.57843,
       "longitude": 73.75066
+    },
+    {
+      "name": "Sardarshahr",
+      "latitude": 28.44062,
+      "longitude": 74.491
     },
     {
       "name": "Sariska Tiger Reserve",
@@ -2117,6 +4207,11 @@
       "longitude": 83.02452
     },
     {
+      "name": "Sarni",
+      "latitude": 22.10317,
+      "longitude": 78.17159
+    },
+    {
       "name": "Sasan Gir",
       "latitude": 21.17625,
       "longitude": 70.58922
@@ -2127,9 +4222,24 @@
       "longitude": 84.01645
     },
     {
+      "name": "Satara",
+      "latitude": 17.68589,
+      "longitude": 73.99333
+    },
+    {
+      "name": "Sathupalli",
+      "latitude": 17.24968,
+      "longitude": 80.86899
+    },
+    {
       "name": "Satna",
       "latitude": 24.57726,
       "longitude": 80.82719
+    },
+    {
+      "name": "Savarkundla",
+      "latitude": 21.33726,
+      "longitude": 71.3035
     },
     {
       "name": "Sawai Madhopur",
@@ -2137,9 +4247,49 @@
       "longitude": 76.34408
     },
     {
+      "name": "Sehore",
+      "latitude": 23.2,
+      "longitude": 77.08333
+    },
+    {
+      "name": "Sendhwa",
+      "latitude": 21.68562,
+      "longitude": 75.09622
+    },
+    {
+      "name": "Seoni",
+      "latitude": 22.08503,
+      "longitude": 79.55037
+    },
+    {
+      "name": "Seppa",
+      "latitude": 27.36173,
+      "longitude": 93.03991
+    },
+    {
+      "name": "Serchhip",
+      "latitude": 23.29312,
+      "longitude": 92.84679
+    },
+    {
       "name": "Serilingampalle",
       "latitude": 17.49313,
       "longitude": 78.30196
+    },
+    {
+      "name": "Shahabad",
+      "latitude": 17.1307,
+      "longitude": 76.94361
+    },
+    {
+      "name": "Shahada",
+      "latitude": 21.54538,
+      "longitude": 74.47106
+    },
+    {
+      "name": "Shahdol",
+      "latitude": 23.29356,
+      "longitude": 81.3619
     },
     {
       "name": "Shahjahanpur",
@@ -2147,9 +4297,34 @@
       "longitude": 79.90503
     },
     {
+      "name": "Shahpur",
+      "latitude": 16.69605,
+      "longitude": 76.8422
+    },
+    {
       "name": "Shahuwadi",
       "latitude": 16.90993,
       "longitude": 73.94654
+    },
+    {
+      "name": "Shajapur",
+      "latitude": 23.42637,
+      "longitude": 76.27775
+    },
+    {
+      "name": "Shamli",
+      "latitude": 29.4497,
+      "longitude": 77.30959
+    },
+    {
+      "name": "Sheikhpura",
+      "latitude": 25.13994,
+      "longitude": 85.84096
+    },
+    {
+      "name": "Sheopur",
+      "latitude": 25.66472,
+      "longitude": 76.69616
     },
     {
       "name": "Shillong",
@@ -2165,6 +4340,11 @@
       "name": "Shirdi",
       "latitude": 19.76616,
       "longitude": 74.47738
+    },
+    {
+      "name": "Shirpur",
+      "latitude": 21.34821,
+      "longitude": 74.88035
     },
     {
       "name": "Shivamogga",
@@ -2187,6 +4367,21 @@
       "longitude": 76.48886
     },
     {
+      "name": "Shrirampur",
+      "latitude": 19.62201,
+      "longitude": 74.65699
+    },
+    {
+      "name": "Siddhapur",
+      "latitude": 23.91783,
+      "longitude": 72.37212
+    },
+    {
+      "name": "Siddipet",
+      "latitude": 18.10483,
+      "longitude": 78.84858
+    },
+    {
       "name": "Sikar",
       "latitude": 27.61039,
       "longitude": 75.14
@@ -2202,9 +4397,24 @@
       "longitude": 88.455
     },
     {
+      "name": "Sillod",
+      "latitude": 20.30303,
+      "longitude": 75.65284
+    },
+    {
       "name": "Silvassa",
       "latitude": 20.26658,
       "longitude": 73.01662
+    },
+    {
+      "name": "Simdega",
+      "latitude": 22.61523,
+      "longitude": 84.50208
+    },
+    {
+      "name": "Sindhnur",
+      "latitude": 15.76983,
+      "longitude": 76.75581
     },
     {
       "name": "Singrauli",
@@ -2212,14 +4422,49 @@
       "longitude": 82.67535
     },
     {
+      "name": "Sinnar",
+      "latitude": 19.84505,
+      "longitude": 73.99866
+    },
+    {
+      "name": "Sira",
+      "latitude": 13.74155,
+      "longitude": 76.9043
+    },
+    {
       "name": "Sirsa",
       "latitude": 29.49038,
       "longitude": 75.02998
     },
     {
+      "name": "Sirsi",
+      "latitude": 14.62072,
+      "longitude": 74.83554
+    },
+    {
+      "name": "Sirsilla",
+      "latitude": 18.38865,
+      "longitude": 78.81048
+    },
+    {
+      "name": "Sitamarhi",
+      "latitude": 26.59357,
+      "longitude": 85.4906
+    },
+    {
       "name": "Sitapur",
       "latitude": 27.63001,
       "longitude": 80.75
+    },
+    {
+      "name": "Sitarganj",
+      "latitude": 28.9293,
+      "longitude": 79.70436
+    },
+    {
+      "name": "Siuri",
+      "latitude": 23.90806,
+      "longitude": 87.52773
     },
     {
       "name": "Sivakasi",
@@ -2230,6 +4475,11 @@
       "name": "Sivasagar",
       "latitude": 26.98427,
       "longitude": 94.63784
+    },
+    {
+      "name": "Siwan",
+      "latitude": 26.22096,
+      "longitude": 84.35609
     },
     {
       "name": "Somnath Temple",
@@ -2252,9 +4502,24 @@
       "longitude": 78.08333
     },
     {
+      "name": "Sri Dungargarh",
+      "latitude": 28.09617,
+      "longitude": 74.00868
+    },
+    {
       "name": "Sri Ganganagar",
       "latitude": 29.92009,
       "longitude": 73.87496
+    },
+    {
+      "name": "Srikakulam",
+      "latitude": 18.2989,
+      "longitude": 83.89751
+    },
+    {
+      "name": "Srikalahasti",
+      "latitude": 13.75514,
+      "longitude": 79.70143
     },
     {
       "name": "Srinagar",
@@ -2277,9 +4542,34 @@
       "longitude": 74.46667
     },
     {
+      "name": "Sultanganj",
+      "latitude": 25.23831,
+      "longitude": 86.73559
+    },
+    {
+      "name": "Sultanpur",
+      "latitude": 26.25788,
+      "longitude": 82.07269
+    },
+    {
+      "name": "Sunabeda",
+      "latitude": 18.7284,
+      "longitude": 82.82932
+    },
+    {
       "name": "Sundarbans National Park",
       "latitude": 21.89846,
       "longitude": 88.89587
+    },
+    {
+      "name": "Sundergarh",
+      "latitude": 22.11667,
+      "longitude": 84.03333
+    },
+    {
+      "name": "Supaul",
+      "latitude": 26.11527,
+      "longitude": 86.59509
     },
     {
       "name": "Surat",
@@ -2287,9 +4577,29 @@
       "longitude": 72.83809
     },
     {
+      "name": "Suratgarh",
+      "latitude": 29.3215,
+      "longitude": 73.89979
+    },
+    {
       "name": "Surendranagar",
       "latitude": 22.72706,
       "longitude": 71.64856
+    },
+    {
+      "name": "Suriapet",
+      "latitude": 17.14054,
+      "longitude": 79.62045
+    },
+    {
+      "name": "Tadepalligudem",
+      "latitude": 16.81467,
+      "longitude": 81.52717
+    },
+    {
+      "name": "Tadpatri",
+      "latitude": 14.90832,
+      "longitude": 78.01031
     },
     {
       "name": "Taj Mahal",
@@ -2302,9 +4612,44 @@
       "longitude": 80.12707
     },
     {
+      "name": "Tamenglong",
+      "latitude": 25.0164,
+      "longitude": 93.48545
+    },
+    {
+      "name": "Tamluk",
+      "latitude": 22.30083,
+      "longitude": 87.92593
+    },
+    {
+      "name": "Tanda",
+      "latitude": 26.54953,
+      "longitude": 82.65841
+    },
+    {
+      "name": "Tandur",
+      "latitude": 17.24849,
+      "longitude": 77.57698
+    },
+    {
       "name": "Tawang",
       "latitude": 27.57417,
       "longitude": 91.795
+    },
+    {
+      "name": "Tehri",
+      "latitude": 30.39086,
+      "longitude": 78.4803
+    },
+    {
+      "name": "Teliamura",
+      "latitude": 23.84174,
+      "longitude": 91.6303
+    },
+    {
+      "name": "Tellicherry",
+      "latitude": 11.74811,
+      "longitude": 75.4929
     },
     {
       "name": "Tenali",
@@ -2315,6 +4660,11 @@
       "name": "Tezpur",
       "latitude": 26.63333,
       "longitude": 92.8
+    },
+    {
+      "name": "Tezu",
+      "latitude": 27.91256,
+      "longitude": 96.12882
     },
     {
       "name": "Thane",
@@ -2342,6 +4692,21 @@
       "longitude": 76.21667
     },
     {
+      "name": "Tikamgarh",
+      "latitude": 24.74327,
+      "longitude": 78.83061
+    },
+    {
+      "name": "Tinsukia",
+      "latitude": 27.48905,
+      "longitude": 95.35992
+    },
+    {
+      "name": "Tiptur",
+      "latitude": 13.2563,
+      "longitude": 76.47768
+    },
+    {
       "name": "Tiruchirappalli",
       "latitude": 10.81194,
       "longitude": 78.68802
@@ -2357,9 +4722,24 @@
       "longitude": 79.42
     },
     {
+      "name": "Tirupattur",
+      "latitude": 12.49239,
+      "longitude": 78.56804
+    },
+    {
       "name": "Tiruppur",
       "latitude": 11.08042,
       "longitude": 77.33
+    },
+    {
+      "name": "Tiruvannamalai",
+      "latitude": 12.22662,
+      "longitude": 79.07461
+    },
+    {
+      "name": "Tohana",
+      "latitude": 29.71332,
+      "longitude": 75.90441
     },
     {
       "name": "Tonk",
@@ -2372,9 +4752,24 @@
       "longitude": 88.7667
     },
     {
+      "name": "Tuensang",
+      "latitude": 26.26704,
+      "longitude": 94.82415
+    },
+    {
       "name": "Tumakuru",
       "latitude": 13.32997,
       "longitude": 77.10004
+    },
+    {
+      "name": "Tuni",
+      "latitude": 17.35905,
+      "longitude": 82.54607
+    },
+    {
+      "name": "Tura",
+      "latitude": 25.51421,
+      "longitude": 90.20239
     },
     {
       "name": "Tuticorin",
@@ -2385,6 +4780,11 @@
       "name": "Udaipur",
       "latitude": 24.59998,
       "longitude": 73.73001
+    },
+    {
+      "name": "Udgir",
+      "latitude": 18.39258,
+      "longitude": 77.11756
     },
     {
       "name": "Udupi",
@@ -2407,6 +4807,16 @@
       "longitude": 88.09898
     },
     {
+      "name": "Upleta",
+      "latitude": 21.74015,
+      "longitude": 70.28256
+    },
+    {
+      "name": "Urun-Islampur",
+      "latitude": 17.05,
+      "longitude": 74.26667
+    },
+    {
       "name": "Uttarkashi",
       "latitude": 30.72986,
       "longitude": 78.44342
@@ -2420,6 +4830,16 @@
       "name": "Valley of Flowers National Park",
       "latitude": 30.71418,
       "longitude": 79.59222
+    },
+    {
+      "name": "Valparai",
+      "latitude": 10.32691,
+      "longitude": 76.95116
+    },
+    {
+      "name": "Valsad",
+      "latitude": 20.61013,
+      "longitude": 72.93428
     },
     {
       "name": "Varanasi",
@@ -2447,6 +4867,11 @@
       "longitude": 79.15004
     },
     {
+      "name": "Venkatagiri",
+      "latitude": 13.96005,
+      "longitude": 79.58032
+    },
+    {
       "name": "Vijayapura",
       "latitude": 16.83542,
       "longitude": 75.70999
@@ -2455,6 +4880,26 @@
       "name": "Vijayawada",
       "latitude": 16.52191,
       "longitude": 80.62806
+    },
+    {
+      "name": "Vikarabad",
+      "latitude": 17.3381,
+      "longitude": 77.90441
+    },
+    {
+      "name": "Villupuram",
+      "latitude": 11.93975,
+      "longitude": 79.49244
+    },
+    {
+      "name": "Vinukonda",
+      "latitude": 16.0531,
+      "longitude": 79.73964
+    },
+    {
+      "name": "Viramgam",
+      "latitude": 23.12564,
+      "longitude": 72.05014
     },
     {
       "name": "Virar",
@@ -2482,9 +4927,39 @@
       "longitude": 74.57328
     },
     {
+      "name": "Wanparti",
+      "latitude": 16.36738,
+      "longitude": 78.06889
+    },
+    {
       "name": "Warangal",
       "latitude": 18.01,
       "longitude": 79.57999
+    },
+    {
+      "name": "Wardha",
+      "latitude": 20.73933,
+      "longitude": 78.59784
+    },
+    {
+      "name": "Washim",
+      "latitude": 20.11128,
+      "longitude": 77.133
+    },
+    {
+      "name": "Williamnagar",
+      "latitude": 25.4955,
+      "longitude": 90.6168
+    },
+    {
+      "name": "Wokha",
+      "latitude": 26.09717,
+      "longitude": 94.25817
+    },
+    {
+      "name": "Yadgir",
+      "latitude": 16.77007,
+      "longitude": 77.13755
     },
     {
       "name": "Yamuna Nagar",
@@ -2492,14 +4967,39 @@
       "longitude": 77.28371
     },
     {
+      "name": "Yanam",
+      "latitude": 16.73308,
+      "longitude": 82.21364
+    },
+    {
+      "name": "Yavatmal",
+      "latitude": 20.39324,
+      "longitude": 78.13201
+    },
+    {
+      "name": "Yellandu",
+      "latitude": 17.59064,
+      "longitude": 80.32146
+    },
+    {
       "name": "Yercaud",
       "latitude": 11.77599,
       "longitude": 78.20927
     },
     {
+      "name": "Zahirabad",
+      "latitude": 17.68138,
+      "longitude": 77.60743
+    },
+    {
       "name": "Ziro",
       "latitude": 27.59497,
       "longitude": 93.83854
+    },
+    {
+      "name": "Zunheboto",
+      "latitude": 25.96667,
+      "longitude": 94.51667
     }
   ]
 }

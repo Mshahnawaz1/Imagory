@@ -294,8 +294,8 @@ tar -xzf Imagory-1.0.0-linux-x86_64.tar.gz
    Your choice is saved in the library and takes precedence over imported favourites on rescans.
    Use **More details** for paths and metadata. For a GPS match within 50 km of the nearest listed
    place, the location shows **Near** the place name, the distance and the original coordinates.
-   Other GPS locations show the coordinates alone. The offline catalog contains 1,000 places,
-   with [500 in India](assets/india-places.json) and [500 elsewhere](assets/world-places.json).
+   Other GPS locations show the coordinates alone. The offline catalog contains 2,000 places,
+   with [1,000 in India](assets/india-places.json) and [1,000 elsewhere](assets/world-places.json).
    It includes cities, towns, landmarks and national parks.
    Coordinates come from [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/),
    [GeoNames](https://www.geonames.org/export/), and UNESCO's maps of

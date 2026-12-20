@@ -112,6 +112,26 @@ def test_list_people_counts_visible_photos_only(conn):
     assert [(p.name, p.photo_count) for p in people] == [("Anna", 2), ("Bo", 1)]
 
 
+def test_person_photo_covers_match_the_first_visible_grid_rows(conn):
+    s = add_source(conn)
+    _, old = add_photo(conn, s, [("older.jpg", "ok")], "2024-01-01")
+    cover_id, cover = add_photo(conn, s, [("cover.jpg", "ok")], "2024-02-01")
+    _, missing = add_photo(conn, s, [("missing.jpg", "missing")], "2024-03-01")
+    db.set_photo_takeout_metadata(conn, old, ["Anna", "Bo"], None, False, None)
+    db.set_photo_takeout_metadata(conn, cover, ["Anna"], None, False, None)
+    db.set_photo_takeout_metadata(conn, missing, ["Anna", "Ghost"], None, False, None)
+    db.set_person_hidden(conn, person_id(conn, "Bo"), True)
+    db.add_photos_to_person(conn, person_id(conn, "Anna"), [cover_id])
+    conn.execute("UPDATE photos SET primary_file_id = NULL WHERE id = ?", (cover_id,))
+
+    assert db.person_photo_covers(conn) == {
+        person.id: db.filtered_grid_photos(conn, PhotoFilter(person_ids=frozenset({person.id})), 1)[
+            0
+        ]
+        for person in db.list_people(conn)
+    }
+
+
 def test_deleting_a_photo_removes_links_but_not_people(conn):
     s = add_source(conn)
     pid, f1 = add_photo(conn, s, [("a.jpg", "ok")])

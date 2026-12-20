@@ -4,7 +4,7 @@ while a group step writes its results (``window.people_locked``)."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -105,12 +105,9 @@ class PeopleController:
         ids = self.window.filter_bar.filter().person_ids
         return self.person(next(iter(ids))) if len(ids) == 1 else None
 
-    def cover(
-        self, person_id: int, faces: Mapping[int, db.FaceCrop] | None = None
-    ) -> db.FaceCrop | db.GridPhoto | None:
-        """The person's cover face, else their newest visible photo. ``faces`` is
-        ``face_groups.covers()``, passed in when many covers are wanted."""
-        faces = self.window.face_groups.covers() if faces is None else faces
+    def cover(self, person_id: int) -> db.FaceCrop | db.GridPhoto | None:
+        """The person's cover face, else their newest visible photo."""
+        faces = self.window.face_groups.covers()
         if person_id in faces:
             return faces[person_id]
         rows = db.filtered_grid_photos(
@@ -120,7 +117,13 @@ class PeopleController:
 
     def with_covers(self) -> list[tuple[db.Person, db.FaceCrop | db.GridPhoto | None]]:
         faces = self.window.face_groups.covers()
-        return [(p, self.cover(p.id, faces)) for p in db.list_people(self.window.conn)]
+        people = db.list_people(self.window.conn)
+        photos = (
+            db.person_photo_covers(self.window.conn)
+            if any(p.id not in faces for p in people)
+            else {}
+        )
+        return [(p, faces.get(p.id) or photos.get(p.id)) for p in people]
 
     def update_actions(self) -> None:
         idle = not self.window.people_locked

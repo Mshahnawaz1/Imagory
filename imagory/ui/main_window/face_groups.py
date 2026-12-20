@@ -20,6 +20,7 @@ from imagory.faces.suggest import suggest_person
 from imagory.ui.face_crops import FaceCrops
 from imagory.ui.face_groups_page import FaceGroupsPage, GroupTile
 from imagory.ui.faces_thread import ACTIVE_MODEL, SimilarThread
+from imagory.ui.people_page import GROUPS_TAB
 from imagory.ui.person_faces import FacesStrip, ReviewSuggestionsDialog
 
 if TYPE_CHECKING:
@@ -51,6 +52,7 @@ class FaceGroupsController:
         self.counting: SimilarThread | None = None  # the ranking behind the section's count
         self._suggestions: dict[int, int | None] = {}  # person id -> suggestions, until an edit
         self._edits = 0  # a count that started before the last edit is dropped
+        self._group_tiles_current = False
         window.faces.changed.connect(self.window.refresh_sidebar)
 
     # --- state --------------------------------------------------------------------------
@@ -98,14 +100,25 @@ class FaceGroupsController:
         self.refresh_strip()
         self.refresh_viewer_faces()
 
+    def on_tab_changed(self, tab: int) -> None:
+        if tab == GROUPS_TAB and not self._group_tiles_current:
+            self.show_page()
+
     def show_page(self) -> None:
-        """Fill the Unnamed groups tab."""
+        """Keep the group count current and build the review controls when shown."""
         model_id = self.model_id()
         groups = [] if model_id is None else db.list_face_groups(self.window.conn, model_id)
+        people = self.window.people_page
+        if people.tabs.currentIndex() != GROUPS_TAB:
+            self._group_tiles_current = False
+            people.set_group_count(sum(not group.hidden for group in groups))
+            self.window.faces.update_people_status()
+            return
         tiles = self.tiles(groups, model_id) if model_id else []
-        self.page.set_groups(tiles)
         names = sorted((p.name for p in db.list_people(self.window.conn)), key=str.casefold)
         self.page.set_people_names(names)
+        self.page.set_groups(tiles)
+        self._group_tiles_current = True
 
     def refresh_strip(self) -> None:
         """The faces of the person the grid shows; hidden when there are none."""

@@ -187,6 +187,7 @@ class MainWindow(QMainWindow):
         )
         self.people_page.personRequested.connect(self.show_person)
         self.people_page.menuRequested.connect(self._show_person_menu)
+        self.people_page.tabs.currentChanged.connect(self.face_groups.on_tab_changed)
         self.people_page.tabs.currentChanged.connect(self.faces.update_people_status)
         self.people_page.hintDismissed.connect(self.faces.update_people_status)
         self.face_groups.page.countChanged.connect(self.faces.update_people_status)
