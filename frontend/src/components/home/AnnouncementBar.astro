@@ -2,13 +2,12 @@
 import { release } from "../../site";
 import Icon from "../Icon.astro";
 const key = `announce-${release.version}`;
-const short = release.version.split(".").slice(0, 2).join(".");
 ---
 <div class="announce" data-announce data-key={key}>
   <div class="container inner">
     <span class="badge">New</span>
     <p>
-      Imagory {short} is out, now with a Linux build.{" "}
+      Imagory {release.version} adds local face recognition, video playback and a photo editor.{" "}
       <a href="/changelog">Changelog</a>
     </p>
     <button type="button" class="close" aria-label="Dismiss announcement" data-announce-close>

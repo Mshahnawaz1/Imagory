@@ -1,9 +1,9 @@
 <p align="center"><img src="assets/readme-banner.svg" alt="imagory" width="640"></p>
 
 <p align="center">
-  <a href="https://imagory.mshahnawaz.me">Website</a> ·
-  <a href="https://imagory.mshahnawaz.me/download">Download</a> ·
-  <a href="https://imagory.mshahnawaz.me/changelog">Changelog</a> ·
+  <a href="https://www.imagory.app">Website</a> ·
+  <a href="https://www.imagory.app/#download">Download</a> ·
+  <a href="https://www.imagory.app/changelog">Changelog</a> ·
   <a href="https://github.com/Mshahnawaz1/Imagory/issues/new/choose">Report a bug</a>
 </p>
 
@@ -13,12 +13,11 @@
 [![Latest release](https://img.shields.io/github/v/release/Mshahnawaz1/Imagory)](https://github.com/Mshahnawaz1/Imagory/releases/latest)
 [![GPLv3 license](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 
-**A fast, private photo library for the photos on your own computer, and the easiest way to
-leave Google Photos with your memories intact.**
+Imagory is a free, open-source **offline photo organizer for Windows and Linux**.
+Browse local folders and extracted Google Photos exports in a single timeline. Find
+family photos by date, album, place or person without an account or uploads.
 
-Imagory is a free, open source desktop app for Windows (and Linux). Point it at your photo
-folders and your Google Takeout export, and get one fast, browsable library: newest first,
-with dates, places, albums, and people, all without an internet connection.
+[Download Imagory](https://www.imagory.app/#download) · [Open a Google Takeout export offline](https://www.imagory.app/docs/view-google-takeout-photos-offline) · [Install the optional face recognition extension](https://www.imagory.app/docs/face-recognition)
 
 <p align="center">
   <picture>
@@ -36,9 +35,17 @@ with dates, places, albums, and people, all without an internet connection.
 >   folder you choose the first time you start Imagory.
 > - **Face recognition is optional and local:** the extension runs on your computer, and no
 >   photo, face or name is ever uploaded.
-> - **Clean up Takeout:** writes copies into a folder inside your Imagory folder (or one you pick), removing duplicates and creating cleaner alternative of google photos takeout. Original folders deletion is left to users preferences.
+> - **Clean up Takeout:** writes one copy of each exact file into a separate organized folder. The original export stays in place.
 
-Website and user guide: [imagory.mshahnawaz.me](https://imagory.mshahnawaz.me)
+Website and user guide: [www.imagory.app](https://www.imagory.app)
+
+## Quick start
+
+1. **Download Imagory** for your operating system. On Windows, open the executable. On Linux, extract the archive and run the executable inside.
+2. Click **Add source** and pick a photo folder or an **extracted** Google Takeout folder.
+   Imagory detects which kind it is. Photos and videos appear while the scan runs.
+3. Browse. Double-click a thumbnail to open it in a separate window. Use **Left** and **Right**
+   to move between items and **Esc** to close the preview.
 
 ## What is Imagory for?
 
@@ -65,9 +72,9 @@ each photo was actually taken.
 
 ### 2. Moving away from Google Photos
 
-Google Takeout gives you your photos, but the details live in a separate JSON file next to
-each one. Most photo apps ignore those files, so your dates, albums, and people are lost.
-Imagory reads them, so a Takeout export opens the way it looked in Google Photos:
+A Google Photos export can include JSON files beside the photos. Imagory reads the
+available metadata when you add the extracted folder. Choose **Clean up first** to
+rebuild albums from the exported album folders.
 
 - **Dates taken**, even when the file's own date is just the time you unzipped the export.
 - **Locations** (the GPS position saved in Google Photos), shown in the photo's info panel.
@@ -115,31 +122,14 @@ can name them. It is an **optional extension**: Imagory works fully without it.
   detection and resume where it stopped.
 - **Antivirus may complain.** Like Imagory itself, the extension is not code-signed, so
   Windows SmartScreen or an antivirus tool may flag it. See the
-  [Windows warnings](https://imagory.mshahnawaz.me/docs/windows-warnings) page.
+  [Windows warnings](https://www.imagory.app/docs/windows-warnings) page.
 
-Step-by-step guide: [Face recognition](https://imagory.mshahnawaz.me/docs/face-recognition)
+Step-by-step guide: [Face recognition](https://www.imagory.app/docs/face-recognition)
 on the website.
-
-### It's fast
-
-Imagory is built for big libraries. Measured on a library of 100,000 photos:
-
-| | Time |
-|---|---|
-| First full scan (Windows 11) | about 10 minutes, and you can browse while it runs |
-| Rescan when nothing changed | about 5 seconds |
-| First screen of thumbnails after opening the app | under 1 second |
-
-Scrolling stays smooth through all 100,000 photos. Scans run in the background, can be
-cancelled at any time, and carry on where they stopped.
 
 ## Get started in three steps
 
-1. **Install** Imagory (below). There is no installer: it's a single file you double-click.
-2. Click **Add source** and pick a photo folder or an **extracted** Google Takeout folder.
-   Imagory detects which kind it is. Photos and videos appear while the scan runs.
-3. Browse. Double-click a thumbnail to open it in a separate window. Use **Left** and **Right**
-   to move between items and **Esc** to close the preview.
+See the [quick start](#quick-start) for installation and your first scan.
 
 Use **Select all** in the selection bar or the Photos **More** menu to select the current
 view. The header keeps the active library, album, or person scope in view as you select.
@@ -335,7 +325,7 @@ restore the wizard.
 
 Your original export is never changed, moved, or deleted.
 
-Step-by-step guide: [Takeout cleanup](https://imagory.mshahnawaz.me/docs/takeout-cleanup) on
+Step-by-step guide: [Takeout cleanup](https://www.imagory.app/docs/takeout-cleanup) on
 the website.
 
 ### Settings
@@ -347,8 +337,8 @@ Ctrl+B collapses the sidebar.
 ### Where Imagory keeps its data
 
 The first time you start Imagory it asks you to choose one folder (it suggests
-`Documents\Imagory`). Everything Imagory stores lives there, so one folder is all you need to
-back up:
+`Documents\Imagory`). Back up that folder to keep your library. Back up your source photos and any
+external cleanup destinations separately:
 
 - `imagory.db`: the database
 - `thumbs\`: a thumbnail cache you can delete or leave out of a backup at any time

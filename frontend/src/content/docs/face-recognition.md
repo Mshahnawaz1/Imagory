@@ -6,7 +6,7 @@ group: Using Imagory
 order: 4
 ---
 
-Face recognition is an **optional extension** that comes with Imagory 1.0.0. It finds the faces in your photos and groups the ones that look alike, so you can give each group a name. Imagory works fully without it.
+Face recognition is an **optional extension** for Imagory 1.0.0 that you download separately. It finds the faces in your photos and groups the ones that look alike, so you can give each group a name. Imagory works fully without it.
 
 Everything happens on your computer. No photo, face or name ever leaves it, and Imagory still makes no network connections.
 

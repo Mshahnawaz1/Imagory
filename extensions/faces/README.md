@@ -1,6 +1,8 @@
-# Imagory faces helper
+# Offline face recognition for Imagory
 
-A separate program that Imagory starts for face recognition (plan: `docs/face-recognition.md`).
+Install the package for your platform in **Settings › Face recognition**, choose a source and start **Find faces**. Review the suggested groups in People and name the ones you recognize. [Installation and user guide](https://www.imagory.app/docs/face-recognition).
+
+Imagory starts this helper locally when face recognition is needed.
 It speaks JSON lines on stdin and stdout, using the app's own `imagory/faces/protocol.py`
 (one copy; the build bundles that module only, no Qt). It never opens the database or the network.
 

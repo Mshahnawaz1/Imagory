@@ -1,4 +1,4 @@
-# Interface fonts
+# Interface fonts bundled with Imagory
 
 The four families offered in Settings, each under the SIL Open Font License 1.1 (see the
 `OFL.txt` in each folder). The files are used unmodified. Total size of the font files:

@@ -19,7 +19,7 @@ const path = cleanPath(Astro.url.pathname);
 const fullTitle = path === "/" ? title : `${title} · Imagory`;
 const canonical = canonicalUrl(path);
 const ogImage = new URL(image, Astro.site);
-const ogImageAlt = "Imagory: your photo library, offline and organised.";
+const ogImageAlt = "Imagory: Offline photo organizer for folders and Google Takeout.";
 ---
 <!doctype html>
 <html lang="en">

@@ -18,5 +18,29 @@
       "source": "/google1e24adb1266cf4fc.html",
       "destination": "/google1e24adb1266cf4fc.txt"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "imagory.mshahnawaz.me"
+        }
+      ],
+      "destination": "https://www.imagory.app/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "imagory.app"
+        }
+      ],
+      "destination": "https://www.imagory.app/:path*",
+      "permanent": true
+    }
   ]
 }

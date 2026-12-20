@@ -15,10 +15,13 @@ How to keep it up to date:
 - At release, date the version, and copy the version file without hashes to the site
   entry `frontend/src/content/changelog/<version>.md`.
 
-## 1.0.0 (unreleased, branch `release/v1.0.0`)
+## 1.0.0 (2026-12-20)
 
 - A redesigned window: sidebar pages, a Settings page, a justified photo grid with day groups, new colours, icons and fonts.
 - Optional on-device face recognition: find faces, name face groups, Takeout name suggestions, round face avatars.
+
+- WebP and video browsing, copy-based image editing, duplicate review and Trash restore.
+- Imagory 1.0.0 is licensed under GPL-3.0-only. Earlier releases remain MIT.
 
 [Details](changelog/v1.0.0.md)
 

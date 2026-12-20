@@ -1,6 +1,6 @@
 ---
 title: Getting started
-seoTitle: "Getting started with Imagory: download, first run"
+seoTitle: "Install Imagory on Windows or Linux"
 description: Download Imagory, start it for the first time and add your first photo folder.
 group: Getting started
 order: 1
@@ -20,15 +20,15 @@ All files are also on the GitHub releases page.
 ## Windows
 
 1. Double-click `Imagory-<version>.exe`. There is nothing to install.
-2. Windows may show a blue "Windows protected your PC" box, because Imagory is not code-signed. This is expected. See [Windows warnings](/docs/windows-warnings) for the two clicks that get past it.
+2. Windows may show a blue "Windows protected your PC" box, because Imagory is not code-signed. This is expected. See [Windows warnings](/docs/windows-warnings) for the official download and checksum instructions.
 
 ## Linux
 
 Imagory runs on Ubuntu 22.04 or newer, and other distributions of the same age, on a desktop with X11 or XWayland. The Linux build has had less testing than the Windows one.
 
 ```sh
-tar -xzf Imagory-0.3.0-linux-x86_64.tar.gz
-./Imagory-0.3.0-linux-x86_64/Imagory-0.3.0
+tar -xzf Imagory-1.0.0-linux-x86_64.tar.gz
+./Imagory-1.0.0-linux-x86_64/Imagory-1.0.0
 ```
 
 If it does not start, install Qt's system libraries. On Ubuntu or Debian:
@@ -42,7 +42,7 @@ sudo apt install libxcb-cursor0 libxkbcommon-x11-0 libegl1
 1. Start Imagory. The first time, it asks where to keep its data folder (see below). Pick a folder you back up, then click **Continue**. On an empty library you see **Add source**. Click it and choose a folder of photos, or an extracted Google Takeout export.
 2. Give the folder a name, such as "Phone backup". Imagory checks whether it looks like a Google Takeout export and lets you change the type.
 3. Imagory scans the folder and its subfolders in the background. Photos appear in the grid as they are processed. You can cancel at any time.
-4. Double-click a photo (or press Enter) to open it. Use the **Left** and **Right** arrow keys to move between photos, and **Back to photos** (or Esc) to return.
+4. Double-click a photo (or press Enter) to open it. Use the **Left** and **Right** arrow keys to move between photos, and **Esc** to close the preview.
 
 Read on in [Sources](/docs/sources) to add more folders. Want to name the people in your photos? Imagory 1.0.0 has an optional extension for that: see [Face recognition](/docs/face-recognition).
 

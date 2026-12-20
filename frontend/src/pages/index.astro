@@ -2,12 +2,9 @@
 import Base from "../layouts/Base.astro";
 import AnnouncementBar from "../components/home/AnnouncementBar.astro";
 import Hero from "../components/home/Hero.astro";
-import FeatureStrip from "../components/home/FeatureStrip.astro";
 import Showcase from "../components/home/Showcase.astro";
-import Fast from "../components/home/Fast.astro";
 import Cleanup from "../components/home/Cleanup.astro";
 import FeatureGrid from "../components/home/FeatureGrid.astro";
-import Compare from "../components/home/Compare.astro";
 import DownloadBand from "../components/home/DownloadBand.astro";
 import Faq from "../components/home/Faq.astro";
 import About from "../components/home/About.astro";
@@ -15,19 +12,16 @@ import { homeFaqs } from "../faqs";
 import { faqSchema, projectSchema, softwareSchema, websiteSchema } from "../seo";
 ---
 <Base
-  title="Imagory: offline photo browser for folders & Google Takeout"
-  description="A free, open source photo browser for Windows and Linux. Browse local folders and Google Takeout exports offline, with no account and no telemetry."
+  title="Imagory – Offline Photo Organizer for Windows and Linux"
+  description="Browse local photos and Google Takeout exports offline. Organize albums, review exact duplicates and find family photos by person on your own computer."
   jsonld={[websiteSchema, projectSchema, softwareSchema, faqSchema(homeFaqs)]}
 >
   <AnnouncementBar slot="top" />
   <Hero />
-  <About />
-  <FeatureStrip />
   <Showcase />
-  <Fast />
+  <About />
   <Cleanup />
   <FeatureGrid />
-  <Compare />
   <DownloadBand />
   <Faq />
 </Base>
