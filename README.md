@@ -4,12 +4,14 @@
   <a href="https://imagory.mshahnawaz.me">Website</a> ·
   <a href="https://imagory.mshahnawaz.me/download">Download</a> ·
   <a href="https://imagory.mshahnawaz.me/changelog">Changelog</a> ·
-  <a href="https://github.com/Mshahnawaz1/Imagory/issues/new">Report a bug</a>
+  <a href="https://github.com/Mshahnawaz1/Imagory/issues/new/choose">Report a bug</a>
 </p>
 
 # Imagory
 
-
+[![Desktop app and face recognition tests](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml/badge.svg)](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml)
+[![Latest release](https://img.shields.io/github/v/release/Mshahnawaz1/Imagory)](https://github.com/Mshahnawaz1/Imagory/releases/latest)
+[![GPLv3 license](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 
 **A fast, private photo library for the photos on your own computer, and the easiest way to
 leave Google Photos with your memories intact.**
@@ -245,7 +247,7 @@ The result is `dist\Imagory-<version>.exe`. Move it anywhere and double-click it
 - Build on real Windows, in a Windows folder. A WSL build makes a Linux program, not an `.exe`.
 - To update later: `git pull`, then repeat step 3.
 
-More detail and troubleshooting: [docs/setup.md](docs/setup.md).
+More detail and troubleshooting: [docs/building.md](docs/building.md).
 
 ### Linux
 
@@ -264,7 +266,7 @@ tar -xzf Imagory-1.0.0-linux-x86_64.tar.gz
 - For video playback on Ubuntu, install `libpulse0`, `libva2`, and `libva-drm2` if they are missing.
 - Windows is the main platform. The Linux build has had less testing, and **Show in folder**
   opens the folder without selecting the photo.
-- To build it yourself, see [docs/setup.md](docs/setup.md).
+- To build it yourself, see [docs/building.md](docs/building.md).
 
 ## Using Imagory
 
@@ -281,18 +283,25 @@ tar -xzf Imagory-1.0.0-linux-x86_64.tar.gz
    which shows items first indexed in the last 30 days, newest additions first. Media Types contains **Videos**.
    Utilities contains **Trash**, **Duplicates**, **Sources**, and **Clean up Takeout**.
    Sidebar badges show library-wide totals, including the exact copies in **Duplicates**.
-   **Places** groups photos by nearby name from the bundled offline location list. Each place
-   has a cover and photo count. Open a place to browse or search its photos.
+   **Places** groups photos by nearby name from the bundled offline location list. Its sidebar
+   badge counts places with matching photos in the library. Each place has a cover and photo
+   count. Open a place to browse or search its photos.
    Select photos to add them to an album or a person. Use an album's **⋯** menu to pin it to the sidebar.
 4. **View:** double-click a thumbnail or press Enter to open the preview in a separate
    window. **Left** and **Right** move between items. In a video preview, choose **Play** or press
    **Space** to open playback in a separate window. **Esc** closes playback or the preview.
    **Info** shows date, dimensions and location, and lets you add or remove a favourite.
    Your choice is saved in the library and takes precedence over imported favourites on rescans.
-   Use **More details** for paths and metadata. For a GPS match within 50 km of a listed Indian city
-   or town, the location shows **Near** the place name, the distance and the original coordinates.
-   Other GPS locations show the coordinates alone. The [bundled list](assets/india-places.json) uses
-   [Natural Earth Populated Places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/).
+   Use **More details** for paths and metadata. For a GPS match within 50 km of the nearest listed
+   place, the location shows **Near** the place name, the distance and the original coordinates.
+   Other GPS locations show the coordinates alone. The offline catalog contains 2,000 places,
+   with [1,000 in India](assets/india-places.json) and [1,000 elsewhere](assets/world-places.json).
+   It includes cities, towns, landmarks and national parks.
+   Coordinates come from [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/),
+   [GeoNames](https://www.geonames.org/export/), and UNESCO's maps of
+   [Bhimbetka](https://whc.unesco.org/en/list/925/maps/) and [Dholavira](https://whc.unesco.org/en/list/1645/maps/).
+   Additional landmark coordinates come from [Wikidata](https://www.wikidata.org/wiki/Q47672)
+   and the [Giza Plateau Mapping Project survey](https://www.giza-pyramids.com/documents/pdf/GPP_K-TheGPSLocationOfTheGreatPyramid.pdf).
 5. **Rescan all** (the Sources page, or F5): finds new, changed, and missing files in every source, and carries on
    where a cancelled scan stopped.
 
@@ -378,12 +387,12 @@ Requires [uv](https://docs.astral.sh/uv/).
 ```sh
 uv sync                                                 # install dependencies into .venv
 IMAGORY_LIBRARY=.dev-library uv run python -m imagory   # run with a scratch library
-uv run pytest -q                                        # all tests
+uv run --all-packages pytest -q                         # app and faces helper tests
 uv run ruff check . && uv run ruff format --check .     # lint and format check
 ```
 
 Always set `IMAGORY_LIBRARY` to a scratch folder so your real library is never touched.
-Release builds are described in [docs/setup.md](docs/setup.md).
+Release builds are described in [docs/building.md](docs/building.md).
 
 ## Documentation
 
@@ -392,13 +401,17 @@ Release builds are described in [docs/setup.md](docs/setup.md).
 - [docs/architecture.md](docs/architecture.md): a diagram of the components
 - [docs/takeout-cleanup.md](docs/takeout-cleanup.md): the Takeout cleanup design
 - [docs/face-recognition.md](docs/face-recognition.md): the face recognition design
-- [docs/setup.md](docs/setup.md): building on Windows and Linux
+- [docs/building.md](docs/building.md): building on Windows and Linux
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report bugs and contribute changes
+- [Security policy](SECURITY.md) and [community code of conduct](CODE_OF_CONDUCT.md)
 
 
 ## Licence
 
-Imagory is released under the [MIT licence](LICENSE).
+Copyright (c) 2026 Mshahnawaz1
+
+Starting with v1.0.0, Imagory is licensed under the [GNU General Public License version 3 only](LICENSE)
+(`GPL-3.0-only`). Earlier releases remain under the [MIT licence](LICENSE-MIT.txt).
 
 - Bundled third-party components keep their own licences, listed in
   [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

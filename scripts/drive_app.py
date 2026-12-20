@@ -471,14 +471,18 @@ def albums_scenario(window, takeout: Path) -> Iterator[int]:
     page = window.albums.page
     check(len(page.tiles()) == len(db.list_albums(window.conn)), "a tile for every album")
     tile = next(t for t in page.tiles() if t.album.id == trip.id)
-    check(page.cover_pixmap(tile.cover) is not None, "the cover has loaded")
+    pixmap = tile.thumbnails.thumbnail(0, tile.cover) if tile.cover else None
+    check(pixmap is not None and not pixmap.isNull(), "the cover has loaded")
     window.activateWindow()
     tile.setFocus()
     yield 300
     check(tile.more_button.isVisible(), "⋯ shows on the focused tile")
     shot("03-albums")
     menu = tile.menu()
-    check([a.text() for a in menu.actions()] == ["Rename…", "Delete…"], "the tile's menu")
+    check(
+        [a.text() for a in menu.actions()] == ["Rename…", "Pin to sidebar", "Delete…"],
+        "the tile's menu",
+    )
     page.albumRequested.emit(tile.album)
     yield from until(lambda: window.grid_source.complete)
     yield 800

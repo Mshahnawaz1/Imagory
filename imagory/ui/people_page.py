@@ -378,7 +378,7 @@ class PeoplePage(QWidget):
         self.stack.addWidget(hidden)
         self.tabs.currentChanged.connect(self._on_tab)
         if groups is not None:
-            groups.countChanged.connect(self._set_group_count)
+            groups.countChanged.connect(self.set_group_count)
 
         tab_row = QHBoxLayout()
         tab_row.setContentsMargins(16, 8, 16, 0)
@@ -441,6 +441,8 @@ class PeoplePage(QWidget):
 
     def set_people(self, people: Sequence[PersonCover]) -> None:
         """``(person, cover)`` pairs, most photos first."""
+        if people == self._people:
+            return
         self._people = people
         self._fill()
 
@@ -450,6 +452,11 @@ class PeoplePage(QWidget):
 
     def group_count(self) -> int:
         return self._group_count
+
+    def set_group_count(self, count: int) -> None:
+        if self._group_count != count:
+            self._group_count = count
+            self._label_tabs()
 
     def set_face_setup(self, ready: bool) -> None:
         """Without face recognition set up, the hint shows until it is dismissed for good."""
@@ -507,10 +514,6 @@ class PeoplePage(QWidget):
         counts = (shown, self._group_count, len(self._people) - shown)
         for tab, (name, count) in enumerate(zip(TAB_NAMES, counts, strict=True)):
             self.tabs.setTabText(tab, f"{name}  {count:,}")
-
-    def _set_group_count(self, count: int) -> None:
-        self._group_count = count
-        self._label_tabs()
 
     def _on_tab(self, tab: int) -> None:
         self.stack.setCurrentIndex(tab)

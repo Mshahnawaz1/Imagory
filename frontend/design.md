@@ -175,7 +175,7 @@ no newsletter.
    - **Windows:** `Imagory.exe`, Windows 10 and 11, 64-bit, about 50 MB, no install.
    - **Linux:** `Imagory-<version>-linux-x86_64.tar.gz`, Ubuntu 22.04+ or similar, X11 or
      XWayland.
-   - Trust row: "MIT licence · No account · Works offline · Source on GitHub".
+   - Trust row: "GPLv3 from v1.0.0 · No account · Works offline · Source on GitHub".
    - A note: "Windows may warn about an unsigned app → How to run it" (links to
      `/docs/windows-warnings`).
 10. **FAQ** (6 to 8 `<details>` items): Is it really offline? Does it change my photos?
@@ -184,7 +184,7 @@ no newsletter.
     FAQ".
 11. **Footer:** logo and tagline, columns **Product** (Download, Features, Changelog),
     **Docs** (Getting started, Takeout cleanup, Troubleshooting), **Project** (GitHub,
-    Report a bug, Licence, Privacy). "© 2026 Imagory · MIT licence".
+    Report a bug, Licence, Privacy). "© 2026 Imagory · GPLv3 from v1.0.0".
 12. **Sticky bottom bar** (desktop only, can be closed): "v0.2.0 → Changelog · Windows 10/11 ·
     Linux".
 

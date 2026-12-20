@@ -44,7 +44,7 @@ Outside the package:
 - `extensions/faces/`: the optional faces helper program (built separately, run by `faces/client.py`), its model build and licences.
 - `scripts/`: dev tools, such as the fake library generator `make_fake_library.py` (PRD §10), `test.sh`, and `drive_app.py` (the real-app check, see the `run-app` skill).
 - `frontend/`: the project website (static Astro, deployed on Vercel to `imagory.mshahnawaz.me`). Separate from the app, with its own `package.json` and no Python. Plan and design in `frontend/design.md`.
-- `pyproject.toml`, the committed `uv.lock`, and `LICENSE` (MIT).
+- `pyproject.toml`, the committed `uv.lock`, and `LICENSE` (GPL-3.0-only).
 
 ## Architecture rules
 - **Threads (PRD §6.2):** the main thread runs the Qt UI only. One scan coordinator `QThread` is the **only database writer** during a scan, committing about 200 files per transaction. Worker processes (`ProcessPoolExecutor`, CPU count minus one) read metadata and make thumbnails in one pass, return plain picklable results, and **never touch the database**. Grid thumbnails load through a `QThreadPool` with a size-limited memory cache.
@@ -100,7 +100,7 @@ The codebase must stay small enough for one person to maintain. Every change sho
 - Python 3.12, PEP 8, 4-space indent, formatted with ruff (config in `pyproject.toml`).
 - `snake_case` for modules, functions and variables; `PascalCase` for classes and Qt widgets. Type hints on public functions.
 - `pathlib` for filesystem paths. The `logging` module instead of `print`.
-- Dependencies must have permissive or LGPL licences (the app is MIT). Never copy code from GPL projects such as digiKam.
+- Dependencies must have permissive or LGPL licences. Never copy code from GPL projects such as digiKam.
 
 ## Testing
 - Use pytest. Cover behaviour, not implementation details, and reuse the shared helpers in `tests/` instead of copying setup code.

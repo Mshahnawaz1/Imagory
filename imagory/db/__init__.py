@@ -161,6 +161,7 @@ from imagory.db.grid import (
     grid_photos,
     grid_photos_for_files,
     month_counts,
+    person_photo_covers,
     place_collections,
     sidebar_collection_counts,
 )
@@ -280,6 +281,7 @@ __all__ = [
     "grid_photos",
     "day_counts",
     "month_counts",
+    "person_photo_covers",
     "place_collections",
     "grid_photos_for_files",
     "PhotoFilter",

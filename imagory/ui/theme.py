@@ -445,8 +445,10 @@ def apply_theme(app: QApplication, mode: str | None = None) -> None:
     the colours for the chosen mode (System follows the OS). Without ``mode`` the mode
     applied last is kept."""
     mode = current_mode(app) if mode is None else normalize_mode(mode)
+    # Install Fusion once at startup. Replacing it deletes the style used by live widgets.
+    if app.property(_MODE_PROPERTY) is None:
+        app.setStyle(PopupStyle())
     app.setProperty(_MODE_PROPERTY, mode)
-    app.setStyle(PopupStyle())
     global _active
     _active = DARK if is_dark(app, mode) else LIGHT
     app.setPalette(make_palette(_active))

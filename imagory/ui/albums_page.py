@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -244,9 +245,15 @@ class AlbumTile(CoverTile):
 class CoverTiles(QWidget):
     """Tiles in rows that fill the width, as many per row as fit."""
 
+    column_gap = COLUMN_GAP - 2 * RING
+    row_gap = ROW_GAP - 2 * RING
+
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self.tiles: list[CoverTile] = []
+        policy = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
 
     def set_tiles(self, tiles: Sequence[CoverTile]) -> None:
         for tile in self.tiles:
@@ -257,6 +264,7 @@ class CoverTiles(QWidget):
             tile.setParent(self)
             tile.show()
         self._place()
+        self.updateGeometry()
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         self._place()
@@ -267,19 +275,34 @@ class CoverTiles(QWidget):
             tile.update()
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(COVER_MIN + 2 * RING, self.minimumHeight())
+        return QSize(COVER_MIN + 2 * RING, 0)
+
+    def sizeHint(self) -> QSize:
+        width = COVER_MIN + 2 * RING
+        return QSize(width, self.heightForWidth(width))
+
+    def heightForWidth(self, width: int) -> int:
+        # Let the scroll area negotiate the scrollbar before resizing the tiles.
+        columns, _, height = self._tile_geometry(width)
+        rows = -(-len(self.tiles) // columns)
+        return max(0, rows * (height + self.row_gap) - self.row_gap)
+
+    def _tile_geometry(self, available_width: int) -> tuple[int, int, int]:
+        columns = max(
+            1,
+            (available_width + self.column_gap) // (COVER_MIN + 2 * RING + self.column_gap),
+        )
+        width = (available_width - self.column_gap * (columns - 1)) // columns
+        height = (width - 2 * RING) * 3 // 4 + 2 * RING + TEXT_HEIGHT
+        return columns, width, height
 
     def _place(self) -> None:
-        # A tile is its cover plus the outline's room, which eats into the gaps.
-        column_gap, row_gap = COLUMN_GAP - 2 * RING, ROW_GAP - 2 * RING
-        columns = max(1, (self.width() + column_gap) // (COVER_MIN + 2 * RING + column_gap))
-        width = (self.width() - column_gap * (columns - 1)) // columns
-        height = (width - 2 * RING) * 3 // 4 + 2 * RING + TEXT_HEIGHT
+        columns, width, height = self._tile_geometry(self.width())
         for i, tile in enumerate(self.tiles):
             row, column = divmod(i, columns)
-            tile.setGeometry(column * (width + column_gap), row * (height + row_gap), width, height)
-        rows = -(-len(self.tiles) // columns)
-        self.setMinimumHeight(max(0, rows * (height + row_gap) - row_gap))
+            tile.setGeometry(
+                column * (width + self.column_gap), row * (height + self.row_gap), width, height
+            )
 
 
 class AlbumsPage(QScrollArea):

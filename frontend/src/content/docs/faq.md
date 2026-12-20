@@ -20,7 +20,7 @@ In the data folder you choose the first time you start it, `Documents\Imagory` o
 
 ## Is it free?
 
-Yes. Imagory is free and open source under the MIT licence.
+Yes. Imagory is free and open source under GPLv3 only from v1.0.0. Earlier releases remain under MIT.
 
 ## Which systems does it run on?
 

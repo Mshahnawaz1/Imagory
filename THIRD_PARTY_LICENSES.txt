@@ -1,7 +1,7 @@
 Third-party components bundled in the Imagory executable
 =========================================================
 
-Imagory's own code is released under the MIT licence (see LICENSE). The executable also
+Imagory's own code is released under GPL-3.0-only (see LICENSE). The executable also
 contains the components below, which keep their own licences. Their licence texts follow.
 
 PySide6 / Qt is used under the LGPL v3. Imagory's source code and build instructions are
@@ -18,6 +18,13 @@ bundle libheif and libde265 (LGPLv3) and no encoders. On Windows they also bundl
 MinGW runtime: libgcc and libstdc++ (GPLv3 with the GCC Runtime Library Exception, which
 allows use in programs under any licence) and libwinpthread (MIT). Imagory's source code
 and build instructions are public, so you can rebuild it against your own libheif.
+
+The offline place catalogs include selected names and coordinates from GeoNames,
+with display names adapted for Imagory.
+GeoNames, https://www.geonames.org/
+Source, https://download.geonames.org/export/dump/ (country and cities5000 extracts)
+Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+GeoNames provides the data as is, without a warranty of accuracy, timeliness, or completeness.
 
 ==============================================================================
 PySide6_Essentials and PySide6_Addons 6.12.1  (LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only)

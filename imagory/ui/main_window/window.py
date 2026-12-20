@@ -187,6 +187,7 @@ class MainWindow(QMainWindow):
         )
         self.people_page.personRequested.connect(self.show_person)
         self.people_page.menuRequested.connect(self._show_person_menu)
+        self.people_page.tabs.currentChanged.connect(self.face_groups.on_tab_changed)
         self.people_page.tabs.currentChanged.connect(self.faces.update_people_status)
         self.people_page.hintDismissed.connect(self.faces.update_people_status)
         self.face_groups.page.countChanged.connect(self.faces.update_people_status)
@@ -897,9 +898,7 @@ class MainWindow(QMainWindow):
         self._places_loading = False
         self._places = places
         self.filter_bar.set_places(place.name for place in (places or ()))
-        self.sidebar.set_count(
-            "places", None if places is None else sum(place.photo_count for place in places)
-        )
+        self.sidebar.set_count("places", None if places is None else len(places))
         if self.pages.currentIndex() == PAGE_PLACES:
             self._render_places()
             self._update_header()

@@ -1,4 +1,4 @@
-"""Offline proximity lookup for the bundled Indian cities and towns."""
+"""Offline proximity lookup for the bundled places."""
 
 from __future__ import annotations
 
@@ -16,19 +16,23 @@ log = logging.getLogger(__name__)
 PLACE_RADIUS_KM = 50.0
 EARTH_RADIUS_KM = 6371.0
 PLACES_PATH = Path(__file__).resolve().parents[1] / "assets" / "india-places.json"
+WORLD_PLACES_PATH = PLACES_PATH.with_name("world-places.json")
 
 
 @cache
 def _places() -> tuple[tuple[str, float, float], ...]:
-    try:
-        data = json.loads(PLACES_PATH.read_text(encoding="utf-8"))
-        positions = (
-            (p["name"], radians(p["latitude"]), radians(p["longitude"])) for p in data["places"]
-        )
-        return tuple(sorted(positions, key=itemgetter(1)))
-    except (OSError, ValueError, KeyError, TypeError):
-        log.warning("Could not load the bundled places", exc_info=True)
-        return ()
+    positions = []
+    for path in (PLACES_PATH, WORLD_PLACES_PATH):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            catalog = [
+                (p["name"], radians(p["latitude"]), radians(p["longitude"])) for p in data["places"]
+            ]
+        except (OSError, ValueError, KeyError, TypeError):
+            log.warning("Could not load the bundled places from %s", path, exc_info=True)
+            continue
+        positions.extend(catalog)
+    return tuple(sorted(positions, key=itemgetter(1)))
 
 
 def nearest_place(

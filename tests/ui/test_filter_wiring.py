@@ -443,7 +443,7 @@ def test_search_matches_nearby_place_names(qtbot, tmp_path, monkeypatch, backgro
         ("Market.jpg", (28.60002, 77.19998)),
         ("Park.jpg", (28.60002, 77.19998)),
         ("Fort.jpg", (27.18, 78.02)),
-        ("Market-copy.jpg", (48.86, 2.35)),
+        ("Market-copy.jpg", (0.0, -140.0)),
         ("Unknown.jpg", (None, None)),
         ("Clip.avi", (28.60002, 77.19998)),
     ):
@@ -466,7 +466,7 @@ def test_search_matches_nearby_place_names(qtbot, tmp_path, monkeypatch, backgro
     assert [p.relative_path for p in window.photos] == ["Market.jpg"]
 
     places = window.sidebar.rows["places"]
-    qtbot.waitUntil(lambda: places.count.text() == "3")
+    qtbot.waitUntil(lambda: places.count.text() == "2")
     places.click()
     assert window.pages.currentIndex() == mw.PAGE_PLACES
     assert places.isChecked() and window.header.title.text() == "Places"
@@ -485,7 +485,7 @@ def test_search_matches_nearby_place_names(qtbot, tmp_path, monkeypatch, backgro
     assert {p.relative_path for p in window.photos} == {"Market.jpg", "Park.jpg"}
     search.setText("market")
     qtbot.waitUntil(lambda: window.header.count.text() == "1 of 2 photos")
-    assert places.count.text() == "3"
+    assert places.count.text() == "2"
     assert [p.relative_path for p in window.photos] == ["Market.jpg"]
     window.header.breadcrumb.click()
     assert window.pages.currentIndex() == mw.PAGE_PLACES

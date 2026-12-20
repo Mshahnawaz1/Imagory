@@ -392,6 +392,25 @@ def sidebar_collection_counts(conn: sqlite3.Connection, added_since: str) -> tup
     return row[0], row[1], row[2]
 
 
+def person_photo_covers(conn: sqlite3.Connection) -> dict[int, GridPhoto]:
+    """The first visible grid photo for each person, fetched together."""
+    cur = conn.cursor()
+    cur.row_factory = None
+    cur.execute(
+        "WITH members AS (SELECT DISTINCT person_id, photo_id FROM photo_people), "
+        "ranked AS (SELECT m.person_id, p.id, f.source_id, f.relative_path, p.width, p.height, "
+        "p.format, p.taken_at_local, p.date_source, p.content_hash, "
+        "ROW_NUMBER() OVER (PARTITION BY m.person_id "
+        "ORDER BY p.taken_at_local DESC, f.relative_path, f.source_id) AS rank "
+        "FROM members m JOIN photos p ON p.id = m.photo_id "
+        f"JOIN files f ON {_ROW_FILE} "
+        "WHERE EXISTS (SELECT 1 FROM files k WHERE k.photo_id = p.id AND k.status = 'ok')) "
+        "SELECT person_id, id, source_id, relative_path, width, height, format, taken_at_local, "
+        "date_source, content_hash FROM ranked WHERE rank = 1"
+    )
+    return {person_id: GridPhoto(*photo) for person_id, *photo in cur}
+
+
 def place_collections(conn: sqlite3.Connection) -> list[PlaceCollection]:
     """Each matched place, its visible photo count, and its newest photo as the cover."""
     _register_place_lookup(conn)

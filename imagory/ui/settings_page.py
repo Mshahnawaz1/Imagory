@@ -264,7 +264,7 @@ class SettingsPage(QWidget):
         version = QLabel(f"Imagory {__version__}")
         version.setObjectName("card-subheading")
         body.addWidget(version)
-        for text in (PRIVACY_PROMISE, "Released under the MIT licence."):
+        for text in (PRIVACY_PROMISE, "Released under GNU GPLv3 only."):
             line = QLabel(text)
             line.setWordWrap(True)
             body.addWidget(line)

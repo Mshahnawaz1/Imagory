@@ -257,8 +257,15 @@ def test_viewer_edit_workflow(qtbot, tmp_path, monkeypatch):
     qtbot.waitUntil(lambda: "Copy saved · phone-edited (2).png" in editor.status.text())
     assert (destination.parent / "phone-edited (2).png").is_file()
     assert destination.read_bytes() == first_version and source.read_bytes() == original
-    viewer._go(1 - row)
-    qtbot.waitUntil(lambda: not viewer.canvas._image.isNull())
+    # Wait for the GIF decode queued on the editor's worker, not a previous preview.
+    with qtbot.waitSignal(viewer._signals.loaded, timeout=15000) as loaded:
+        viewer._go(1 - row)
+        assert viewer.row == 1 - row
+    token, image, error, full, animated = loaded.args
+    assert token == viewer._token
+    assert not error and not image.isNull(), error
+    assert animated and not full
+    assert viewer.canvas._image.size() == image.size()
     assert viewer._editor is None and viewer.edit_button.isHidden()
     viewer._go(row)
     qtbot.waitUntil(viewer.edit_button.isVisible)

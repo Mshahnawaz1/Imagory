@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: E402
 from imagory import db  # noqa: E402
 from imagory.faces import extension  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
-from imagory.ui.people_page import GROUPS_TAB  # noqa: E402
+from imagory.ui.people_page import GROUPS_TAB, PEOPLE_TAB  # noqa: E402
 from imagory.ui.person_faces import ReviewSuggestionsDialog  # noqa: E402
 from tests.fake_faces_helper import FAKE_MODEL, command  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
@@ -113,6 +113,22 @@ def test_the_unnamed_groups_tab_counts_and_lists_the_groups(window, qtbot):
     assert window.sidebar.rows["people"].isChecked()
     window.sidebar.rows["photos"].click()  # leaving the page shows the grid again
     assert window.pages.currentWidget() is window.grid_page
+
+
+def test_people_opens_without_building_group_tiles(faced):
+    faced.sidebar.rows["people"].click()
+    page = faced.people_page
+    groups_page = faced.face_groups.page
+    assert faced.pages.currentIndex() == mw.PAGE_PEOPLE
+    assert page.tabs.tabText(GROUPS_TAB) == "Unnamed groups  2"
+    assert not groups_page.tiles()
+
+    page.show_tab(GROUPS_TAB)
+    tiles = groups_page.tiles()
+    assert len(tiles) == 2
+    page.show_tab(PEOPLE_TAB)
+    page.show_tab(GROUPS_TAB)
+    assert groups_page.tiles() == tiles
 
 
 def test_naming_a_group_with_a_new_name(faced, boxes):
