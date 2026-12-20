@@ -22,7 +22,7 @@ const panels: Panel[] = [
   {
     name: "sources-light",
     label: "Folders and Takeout sources",
-    alt: "The Sources dialog listing a photo folder and a Google Takeout export with their photo counts.",
+    alt: "The Sources page with cards for a local photo folder and an extracted Google Takeout export.",
     pos: "left top",
     window: { title: "Sources", width: 1000, height: 300, show: 620 },
   },
@@ -35,13 +35,13 @@ const panels: Panel[] = [
   },
 ];
 ---
-<section class="showcase" aria-labelledby="showcase-title">
+<section id="features" class="showcase" aria-labelledby="showcase-title">
   <div class="container">
     <div class="head">
-      <h2 id="showcase-title">All your folders, one library</h2>
+      <h2 id="showcase-title">Browse the folders you already have</h2>
       <p class="lead">
         Add photo folders and extracted Takeout exports as sources. Imagory scans them in the
-        background and shows everything in one grid, newest first.
+        background. Browse by month or filter by folder, album or person. <a href="/docs/sources">Add a photo folder</a>.
       </p>
     </div>
     <ol class="panels">

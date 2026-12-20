@@ -1,5 +1,4 @@
 ---
-import { links } from "../../site";
 import DownloadButton from "../DownloadButton.astro";
 import Screenshot from "../Screenshot.astro";
 ---
@@ -7,17 +6,18 @@ import Screenshot from "../Screenshot.astro";
   <div class="dots-bg dots" aria-hidden="true"></div>
   <div class="container grid">
     <div class="copy">
-      <h1 id="hero-title">Your photo library, offline and organised.</h1>
+      <h1 id="hero-title">Organize local photos and Google Takeout exports offline</h1>
       <p class="lead sub">
-        Browse your local photo folders and Google Takeout exports in one fast grid. Nothing is
-        uploaded, and your photos are only ever read.
+        Imagory is a free photo organizer for Windows and Linux. Add a folder or an extracted
+        Google Photos export to browse photos and videos by date. Your library stays on your
+        computer, with no account or uploads.
       </p>
       <div class="ctas">
         <DownloadButton os="windows" size="md" />
         <DownloadButton os="linux" variant="secondary" size="md" />
       </div>
-      <a class="all" href={links.releases} rel="noopener">
-        All releases
+      <a class="all" href="/docs/view-google-takeout-photos-offline">
+        How to open a Google Takeout export
       </a>
       <p class="trust">Windows 10 &amp; 11 · Linux x86_64 · Free and open source · No account</p>
     </div>

@@ -1,45 +1,42 @@
 // Single source of truth for release data and site links.
 // To ship a release: bump `release`, add src/content/changelog/<version>.md, push.
 
+export const SITE = "https://www.imagory.app";
 export const repo = "https://github.com/Mshahnawaz1/imagory";
 
 export const release = {
-  version: "0.3.0",
-  tag: "v0.3.0", // must match the GitHub release tag
-  date: "2026-11-28",
+  version: "1.0.0",
+  tag: "v1.0.0", // must match the GitHub release tag
+  date: "2026-12-20",
 };
 
 export type Os = "windows" | "linux";
 
 export const downloads: Record<
   Os,
-  { label: string; file: string; requirements: string; size: string }
+  { label: string; file: string; requirements: string }
 > = {
   windows: {
     label: "Windows",
     file: `Imagory-${release.version}.exe`,
     requirements: "Windows 10 and 11, 64-bit",
-    size: "about 50 MB",
   },
   linux: {
     label: "Linux",
     file: `Imagory-${release.version}-linux-x86_64.tar.gz`,
     requirements: "x86_64, Ubuntu 22.04 or newer, X11 or XWayland",
-    size: "about 70 MB",
   },
 };
 
-/** The latest published (non-pre-release) GitHub release, where every download goes. */
-export const latestRelease = `${repo}/releases/latest`;
+export const releaseUrl = `${repo}/releases/tag/${release.tag}`;
 
-/** The site's own download page, which counts the download and then starts it. */
 export const downloadPage = (os: Os) => `/download/${os}`;
 
 export const links = {
   releases: `${repo}/releases`,
   issues: `${repo}/issues`,
   newIssue: `${repo}/issues/new`,
-  licence: `${repo}/blob/main/LICENSE`,
+  licence: `${repo}/blob/${release.tag}/LICENSE`,
   editDocs: `${repo}/edit/main/frontend/src/content/docs`,
 };
 
@@ -76,7 +73,7 @@ export const footer = [
     links: [
       { label: "GitHub", href: repo },
       { label: "Report a bug", href: links.newIssue },
-      { label: "Licence (GPLv3 from v1.0.0)", href: links.licence },
+      { label: "Licence (GPL-3.0-only)", href: links.licence },
       { label: "About", href: "/about" },
       { label: "Privacy", href: "/privacy" },
     ],

@@ -1,4 +1,4 @@
-# Icons
+# Icons used by the Imagory desktop app
 
 Most icons without an `editor-`, `media-`, or `action-` prefix come from Lucide 1.87.0 (ISC licence, see `LICENSE`).
 Source: https://github.com/lucide-icons/lucide/releases/tag/1.87.0 (`lucide-icons-1.87.0.zip`,

@@ -3,7 +3,7 @@
 The plan for the Imagory website, a small static site that shows what the app does, hosts the
 user docs and links to the downloads. Status: **phase 2 (build)**, tracked in `todo.md`.
 
-- **Domain:** `https://imagory.mshahnawaz.me` (a Vercel subdomain)
+- **Domain:** `https://www.imagory.app` (the production domain)
 - **Repo:** this repo, in `frontend/` (see https://github.com/Mshahnawaz1/imagory)
 - **Reference:** https://themia.app. We follow its structure and feel, but use Imagory's own
   content, colours and assets. We copy none of its text, images or code.
@@ -259,11 +259,8 @@ frontend/
 2. **Ignored Build Step:** `git diff HEAD^ HEAD --quiet -- .`, so commits that only touch
    the Python app don't rebuild the site.
 3. Turn on Web Analytics in the project settings.
-4. Domain: add `imagory.mshahnawaz.me` in Vercel, then add a DNS record at the provider for
-   `mshahnawaz.me`: `CNAME imagory → cname.vercel-dns.com`. Vercel issues the HTTPS
-   certificate.
-5. Set `site: "https://imagory.mshahnawaz.me"` in `astro.config.mjs` (for the sitemap and
-   canonical URLs).
+4. Connect the production domain and aliases in Vercel. Use the DNS targets supplied for each host.
+5. The shared origin in `src/site.ts` drives Astro and canonical URLs. See the [deployment instructions](README.md#domain).
 6. Pull requests get Vercel preview URLs automatically.
 
 ## 10. Phases

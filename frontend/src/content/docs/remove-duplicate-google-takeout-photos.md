@@ -12,6 +12,10 @@ A Takeout export repeats photos: the same picture appears in a year folder and a
 
 When you add a Takeout export (or any folder), identical files appear **once** in the grid, wherever they are in your sources. The info panel lists every place a photo was found. Nothing is deleted.
 
+## Review individual copies in Imagory 1.0.0
+
+Open **Duplicates** in the sidebar, then choose **Select all duplicates** from the Photos **More** menu to select extra copies in the current view. Review the selection before you confirm **Move to trash**. Imagory keeps one visible copy per photo. To undo a move, open **Trash**, select the files and choose **Restore to source**. If the original path is occupied, free that path before retrying.
+
 ## Making a smaller copy
 
 1. Extract your Takeout zip files into one folder.

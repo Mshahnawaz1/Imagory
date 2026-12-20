@@ -6,7 +6,7 @@ group: Guides
 order: 5
 ---
 
-If you have more than one Google account, or you exported your photos more than once, you end up with several Takeout folders that repeat many of the same photos. Imagory can combine them into one library and keep a single copy of each photo.
+Extract each Google Photos export, then run Takeout cleanup on each one with the same output folder. Imagory checks the destination for exact duplicates as it adds photos from another account or export.
 
 ## Option 1: one tidy merged folder
 

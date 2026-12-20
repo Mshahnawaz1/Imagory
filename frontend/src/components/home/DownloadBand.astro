@@ -5,13 +5,13 @@ import Icon from "../Icon.astro";
 
 const cards: { os: Os; note: string }[] = [
   { os: "windows", note: "A single file. Double-click to run, nothing to install." },
-  { os: "linux", note: "Unpack it, then run ./Imagory. Best effort: less tested than Windows." },
+  { os: "linux", note: "Extract the archive and run the versioned executable inside. Linux has had less testing than Windows." },
 ];
 ---
 <section id="download" class="section download" aria-labelledby="download-title">
   <div class="container">
     <div class="head">
-      <h2 id="download-title">Free and open source</h2>
+      <h2 id="download-title">Download Imagory for Windows or Linux</h2>
       <p class="lead">Version {release.version}. No account, no sign-up, nothing to pay.</p>
     </div>
     <div class="cards">
@@ -26,7 +26,6 @@ const cards: { os: Os; note: string }[] = [
           </div>
           <dl>
             <div><dt>Runs on</dt><dd>{downloads[os].requirements}</dd></div>
-            <div><dt>Size</dt><dd>{downloads[os].size}</dd></div>
           </dl>
           <p class="note">{note}</p>
           <DownloadButton os={os} variant={i === 0 ? "primary" : "secondary"} class="full" />

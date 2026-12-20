@@ -1,4 +1,4 @@
-# Screenshot tools
+# Capture Imagory screenshots from a synthetic library
 
 Makes the app screenshots in `src/assets/screenshots/` from a **synthetic** library
 (drawn scenes, fictional people). Never real photos.

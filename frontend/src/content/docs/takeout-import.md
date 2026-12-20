@@ -6,7 +6,7 @@ group: Using Imagory
 order: 2
 ---
 
-Google Takeout lets you download your Google Photos. Imagory can browse the export and use the extra information Google includes.
+Imagory reads Google Photos JSON sidecars from an extracted Takeout folder. A matched sidecar can supply the capture date, caption, location and people names shown in the library.
 
 ## Get your export
 

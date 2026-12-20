@@ -12,7 +12,7 @@ No. The app makes no network connections: no telemetry, no accounts and no updat
 
 ## Does it change my photos?
 
-Scans and browsing read your photos. **Clean up Takeout** writes copies to an output folder you pick. If you confirm **Move to trash**, Imagory moves every indexed copy of the selected items into `trash` in your Imagory data folder. The files gain a `.trash-` prefix and disappear from the library. You can delete them yourself from that folder.
+Scans and browsing read your photos. **Clean up Takeout** writes copies to an output folder you pick. If you confirm **Move to trash**, Imagory moves every indexed copy of the selected items into `trash` in your Imagory data folder. Open **Trash › Restore to source** to return files with a saved location. If you edit a still photo, the editor saves a new copy.
 
 ## Where does Imagory keep its data?
 
@@ -28,7 +28,7 @@ Windows 10 and 11 (64-bit) is the main target. A Linux x86_64 build for Ubuntu 2
 
 ## Which photo formats does it read?
 
-JPEG, PNG, GIF (first frame) and HEIC/HEIF. Videos and RAW files are skipped when browsing.
+JPEG, PNG, GIF (first frame), HEIC/HEIF and WebP. Supported videos appear alongside photos. Open the preview and choose **Play**. Playback depends on the codec and system media backend.
 
 ## Can I use my Google Takeout zip files directly?
 
@@ -40,7 +40,7 @@ Yes, from version 1.0.0, with an optional extension of about 90 MB. You download
 
 ## What happens to duplicates?
 
-Identical files show once in the grid. The extra copies are hidden, never deleted.
+Identical files show once in the grid. Open **Duplicates** to review the individual copies. You can explicitly select extras and move them to Trash.
 
 ## Why does Windows warn me about the download?
 

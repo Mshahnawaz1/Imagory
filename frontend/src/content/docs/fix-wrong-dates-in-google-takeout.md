@@ -6,7 +6,7 @@ group: Guides
 order: 2
 ---
 
-After unzipping a Takeout export, many photos seem to be from the day you unzipped it. The files' modified times are the unzip time, not the day the photo was taken. The real date is in the small JSON file Google puts next to each photo, and most photo apps ignore those files.
+A file manager may show the day you extracted a ZIP. Imagory can display the capture date from a matched Google Photos sidecar. For example, if `IMG_1234.jpg.json` records a 2019 capture for `IMG_1234.jpg`, the library can show it under 2019 even if you extracted it today.
 
 ## How Imagory chooses a date
 
@@ -17,7 +17,7 @@ For a Takeout source, Imagory uses the first date it finds, in this order:
 3. a date in the **file name**, such as `IMG_20190131_235959`;
 4. the file's **modified time**.
 
-Photos with no real date go into an **Unknown date** section at the end of the grid. Imagory does not give them the unzip time.
+The final fallback can be the extraction date. Takeout videos with no capture date go under **Unknown date**.
 
 ## Steps
 
@@ -27,7 +27,7 @@ Photos with no real date go into an **Unknown date** section at the end of the g
 
 ## Good to know
 
-- Imagory **never edits your photos**. It does not write the date into a file. It keeps the date in its own database, and the cleanup output keeps dates and other details in a `metadata.json` next to the copies.
+- Scanning does not rewrite embedded EXIF dates. It keeps the date in its own database, and the cleanup output keeps dates and other details in a `metadata.json` next to the copies.
 - Edited photos (`-edited`) are shown as photos of their own, with the date of the original.
 - If a photo is in the wrong place, check whether its JSON file was extracted into the same folder. See [Troubleshooting](/docs/troubleshooting).
 
