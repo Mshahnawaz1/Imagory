@@ -1,4 +1,4 @@
-/* White page background and warm surfaces with interaction colours from imagory/ui/theme.py. Light is the default; dark follows the
+/* Warm off-white page background and interaction colours from imagory/ui/theme.py. Light is the default; dark follows the
    system unless the visitor picked light, and is forced by data-theme="dark". */
 :root {
   --forest: #526c30;
@@ -7,11 +7,12 @@
   --action-hover: #455d27;
   --action-pressed: #394d21;
   --control-border: #818b7d;
-  --bg: #ffffff;
+  --bg: #fbfaf6;
   --paper: #efede6;
   --surface: #fffefd;
   --surface-alt: #f3f1ea;
   --line: #e1dfda;
+  --outline: #929989;
   --text: #202027;
   --muted: #626575;
   --selection: #526c30; /* links, focus, highlighted headline words */
@@ -47,6 +48,7 @@
     --surface: #191d1a;
     --surface-alt: #232824;
     --line: #343b35;
+    --outline: #798578;
     --text: #e3e7e1;
     --muted: #929c92;
     --selection: #a8c66c;
@@ -68,6 +70,7 @@
   --surface: #191d1a;
   --surface-alt: #232824;
   --line: #343b35;
+  --outline: #798578;
   --text: #e3e7e1;
   --muted: #929c92;
   --selection: #a8c66c;

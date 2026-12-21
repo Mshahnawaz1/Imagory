@@ -65,7 +65,7 @@ main, .site-footer { --max: 1080px; --gutter: clamp(20px, 6vw, 72px); }
 .btn svg { width: 16px; height: 16px; flex: none; }
 
 /* Cards: thin border, square, flat */
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.card { background: var(--surface); border: 1px solid var(--outline); border-radius: var(--radius); padding: 20px; }
 .icon-box {
   display: grid; place-items: center; width: 38px; height: 38px; flex: none;
   border: 1px solid var(--line); background: var(--surface-alt); color: var(--text);
@@ -76,7 +76,7 @@ main, .site-footer { --max: 1080px; --gutter: clamp(20px, 6vw, 72px); }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--line); background: var(--surface); font-size: .8125rem; color: var(--muted); }
 
 /* App screenshot frame */
-.frame { border: 1px solid var(--line); background: var(--viewer); box-shadow: var(--shadow); overflow: hidden; }
+.frame { border: 1px solid var(--outline); background: var(--viewer); overflow: hidden; }
 
 
 /* Prose (docs, changelog, privacy) */
@@ -93,4 +93,4 @@ main, .site-footer { --max: 1080px; --gutter: clamp(20px, 6vw, 72px); }
 .prose th { background: var(--surface-alt); }
 .prose blockquote { margin: 1.5em 0; padding: 12px 20px; border-left: 3px solid var(--accent); background: var(--surface-alt); }
 .prose blockquote p:last-child { margin: 0; }
-.prose img { border: 1px solid var(--line); }
+.prose img { border: 1px solid var(--outline); }

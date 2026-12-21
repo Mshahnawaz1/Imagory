@@ -268,9 +268,15 @@ const first = items[0]!.id;
     padding: clamp(12px, 2.25vw, 26px);
   }
   .explore-panel .lead { max-width: 72ch; margin-bottom: 5px; }
-  .explore-visual { position: relative; }
+  .explore-visual {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--outline);
+    border-radius: 10px;
+  }
+  .explore-visual :global(.frame) { border: 0; border-radius: 0; }
   @media (prefers-reduced-motion: no-preference) {
-    .explore-visual[data-fading] { background: var(--viewer); border-radius: 10px; }
+    .explore-visual[data-fading] { background: var(--viewer); }
     .explore-visual[data-fading] :global(.workflow-shot) { opacity: 0; }
   }
   .explore-visual :global(.explore-outgoing) {
@@ -280,7 +286,6 @@ const first = items[0]!.id;
     height: 100%;
     object-fit: cover;
     object-position: left top;
-    border-radius: 10px;
     pointer-events: none;
   }
   .tabs {
@@ -291,7 +296,7 @@ const first = items[0]!.id;
     width: fit-content;
     margin: 0 auto 16px;
     padding: 4px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--outline);
     border-radius: 12px;
     background: var(--surface-alt);
   }

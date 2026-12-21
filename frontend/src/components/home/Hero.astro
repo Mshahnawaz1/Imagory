@@ -73,8 +73,9 @@ import Screenshot from "../Screenshot.astro";
     .dots-bg { inset: 0 0 40% 0; }
   }
   @media (max-width: 520px) {
-    .visual { overflow: hidden; border: 1px solid var(--line); }
+    .visual { overflow: hidden; border: 1px solid var(--outline); }
     .visual :global(.shot) { width: 145%; }
+    .visual :global(.frame) { border: 0; }
     .ctas { flex-direction: column; }
     .ctas :global(.btn) { flex: none; width: 100%; max-width: 320px; min-height: 40px; }
   }
