@@ -61,7 +61,7 @@ export const footer = [
     ],
   },
   {
-    title: "Docs",
+    title: "Guides",
     links: [
       { label: "Getting started", href: "/docs/getting-started" },
       { label: "Takeout cleanup", href: "/docs/takeout-cleanup" },
@@ -72,11 +72,15 @@ export const footer = [
   {
     title: "Project",
     links: [
-      { label: "GitHub", href: repo },
-      { label: "Report a bug", href: links.newIssue },
-      { label: `Licence (${release.licence})`, href: links.licence },
       { label: "About", href: "/about" },
+      { label: "Report a bug", href: links.newIssue },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
       { label: "Privacy", href: "/privacy" },
+      { label: `Licence (${release.licence})`, href: links.licence },
     ],
   },
 ];

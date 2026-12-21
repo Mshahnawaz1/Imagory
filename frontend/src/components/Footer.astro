@@ -1,49 +1,144 @@
 ---
 import { Image } from "astro:assets";
+import waterfront from "../assets/footer-waterfront.webp";
 import logo from "../assets/logo.svg";
 import logoDark from "../assets/logo-dark.svg";
-import { footer, release } from "../site";
+import { footer, release, repo } from "../site";
+import Icon from "./Icon.astro";
 const year = new Date().getFullYear();
 ---
 <footer class="site-footer">
+  <div class="art" aria-hidden="true">
+    <Image
+      src={waterfront}
+      class="landscape"
+      alt=""
+      widths={[480, 800, 1200, 1600, 1942]}
+      sizes="(max-width: 560px) 1200px, (max-width: 950px) 1600px, 100vw"
+      format="webp"
+      quality={82}
+      loading="lazy"
+      decoding="async"
+    />
+  </div>
   <div class="container grid">
     <div class="about">
-      <a href="/" aria-label="Imagory home">
-        <Image src={logo} alt="" class="logo logo-light" height={28} width={107} />
-        <Image src={logoDark} alt="" class="logo logo-dark" height={28} width={107} />
+      <a class="brand" href="/" aria-label="Imagory home">
+        <Image src={logo} alt="" class="logo logo-light" height={42} width={161} />
+        <Image src={logoDark} alt="" class="logo logo-dark" height={42} width={161} />
       </a>
-      <p class="muted">An offline photo browser for local folders and Google Takeout exports.</p>
-      <p class="muted small">The app makes no network connections. Your photos never leave your computer.</p>
+      <p>An offline photo organizer for local folders and Google Takeout exports.</p>
+      <p class="small">The app makes no network connections. Your photos never leave your computer.</p>
+      <a class="github" href={repo} aria-label="Imagory on GitHub" title="Imagory on GitHub" rel="noopener">
+        <Icon name="github" />
+      </a>
     </div>
-    {footer.map((col) => (
-      <div>
-        <h2 class="col-title">{col.title}</h2>
-        <ul>
-          {col.links.map((l) => (
-            <li><a href={l.href} {...(l.href.startsWith("http") ? { rel: "noopener" } : {})}>{l.label}</a></li>
-          ))}
-        </ul>
-      </div>
-    ))}
+    <nav class="link-grid" aria-label="Footer">
+      {footer.map((col) => (
+        <div>
+          <h2 class="col-title">{col.title}</h2>
+          <ul>
+            {col.links.map((l) => (
+              <li><a href={l.href} {...(l.href.startsWith("http") ? { rel: "noopener" } : {})}>{l.label}</a></li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
   </div>
-  <div class="container legal muted">
-    <span>© {year} Imagory · Free and open source under {release.licence}</span>
+  <div class="container">
+    <div class="legal">
+      <span>© {year} Imagory</span>
+      <span>Free and open source under {release.licence}</span>
+    </div>
   </div>
 </footer>
 <style>
-  .site-footer { border-top: 1px solid var(--line); background: var(--bg); padding-top: 64px; }
-  .grid { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 32px; }
-  .about p { max-width: 36ch; margin-top: 16px; }
-  .small { font-size: .9rem; }
-  .logo { height: 28px; width: auto; }
+  .site-footer {
+    --max: 1440px;
+    --gutter: clamp(24px, 5.8vw, 84px);
+    --footer-paper: #f8f0de;
+    --footer-ink: #33443b;
+    --footer-heading: #203b2c;
+    --footer-rule: #cec5ae;
+    --art-reveal: clamp(132px, 17vw, 230px);
+    position: relative;
+    isolation: isolate;
+    border-top: 1px solid var(--footer-rule);
+    background: var(--footer-paper);
+    color: var(--footer-ink);
+    padding-top: clamp(29px, 3.5vw, 50px);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(0, 2.1fr);
+    gap: clamp(36px, 6vw, 88px);
+  }
+  .brand { display: inline-block; margin-bottom: 10px; }
+  .logo { height: clamp(34px, 4vw, 42px); width: auto; }
   .logo-dark { display: none; }
+  .about p { max-width: 31ch; margin-bottom: 6px; }
+  .small { font-size: .875rem; }
+  .github {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin-top: 5px;
+    border: 1px solid var(--footer-rule);
+    border-radius: 8px;
+    color: var(--footer-heading);
+  }
+  .github:hover { background: var(--surface-alt); }
+  .link-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(18px, 2.5vw, 36px); }
+  .col-title { font-size: 1rem; color: var(--footer-heading); font-weight: 650; margin: 4px 0 9px; }
+  ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 5px; font-size: .925rem; }
+  ul a { color: inherit; text-decoration: none; }
+  ul a:hover { color: var(--footer-heading); text-decoration: underline; }
+  .legal {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 20px;
+    margin-top: calc(var(--art-reveal) + clamp(18px, 2vw, 28px));
+    padding-block: 9px;
+    color: #fff9ee;
+    font: .8125rem/1.6 var(--font-mono);
+  }
+  .art { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .landscape {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: calc(100% + clamp(56px, 7vw, 104px));
+    object-fit: cover;
+    object-position: 46% bottom;
+  }
+  .art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(to top, rgb(12 26 35 / .82), transparent 92px),
+      linear-gradient(to bottom,
+        color-mix(in srgb, var(--footer-paper) 74%, transparent) 0 calc(100% - var(--art-reveal) - 32px),
+        color-mix(in srgb, var(--footer-paper) 62%, transparent) calc(100% - var(--art-reveal)),
+        transparent calc(100% - var(--art-reveal) + clamp(56px, 6vw, 92px)));
+  }
+  :global(:root[data-theme-resolved="dark"]) .site-footer {
+    --footer-paper: #1a201b;
+    --footer-ink: #bfcbbf;
+    --footer-heading: #e5ece0;
+    --footer-rule: #3d483f;
+  }
   :global(:root[data-theme-resolved="dark"]) .logo-light { display: none; }
   :global(:root[data-theme-resolved="dark"]) .logo-dark { display: block; }
-  .col-title { font-size: .875rem; color: var(--text); font-weight: 600; margin-bottom: 14px; }
-  ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: .9rem; }
-  a { color: var(--muted); text-decoration: none; }
-  ul a:hover { color: var(--text); }
-  ul a:hover { color: var(--selection); text-decoration: underline; }
-  .legal { border-top: 1px solid var(--line); margin-top: 48px; padding-block: 24px; font-size: .9rem; }
-  @media (max-width: 820px) { .grid { grid-template-columns: 1fr 1fr; } .about { grid-column: 1 / -1; } }
+  :global(:root[data-theme-resolved="dark"]) .landscape { filter: brightness(.58) saturate(.8); }
+  @media (max-width: 950px) {
+    .grid { grid-template-columns: 1fr; gap: 23px; }
+  }
+  @media (max-width: 560px) {
+    .link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
+  }
 </style>

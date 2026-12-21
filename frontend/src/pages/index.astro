@@ -40,25 +40,18 @@ import "../styles/home-workflows.css";
   const canAnimate = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
 
   if (landing) {
-    const background = landing;
+    const surface = landing;
     let pointer: { x: number; y: number } | undefined;
 
     function updateGlow() {
-      if (!pointer || !canAnimate.matches) {
-        background.removeAttribute("data-background-glow");
-        return;
-      }
+      const target = pointer && canAnimate.matches ? document.elementFromPoint(pointer.x, pointer.y) : null;
+      const showGlow = target !== null && surface.contains(target) && !target.closest(".shot, .explore-visual");
+      surface.toggleAttribute("data-background-glow", showGlow);
+      if (!pointer || !showGlow) return;
 
-      const { x, y } = pointer;
-      const target = document.elementFromPoint(x, y);
-      const onBackground = target === background ||
-        !!target?.matches(".landing > section, .landing > section > .container");
-      background.toggleAttribute("data-background-glow", onBackground);
-      if (!onBackground) return;
-
-      const bounds = background.getBoundingClientRect();
-      background.style.setProperty("--glow-x", `${x - bounds.left}px`);
-      background.style.setProperty("--glow-y", `${y - bounds.top}px`);
+      const bounds = surface.getBoundingClientRect();
+      surface.style.setProperty("--glow-x", `${pointer.x - bounds.left}px`);
+      surface.style.setProperty("--glow-y", `${pointer.y - bounds.top}px`);
     }
 
     function clearPointer() {
@@ -95,14 +88,22 @@ import "../styles/home-workflows.css";
       content: "";
       position: absolute;
       inset: 0;
-      z-index: -1;
+      z-index: 1;
       pointer-events: none;
       background: radial-gradient(circle, color-mix(in srgb, var(--selection) 55%, transparent) 1.3px, transparent 1.75px)
         0 0 / 16px 16px;
       mask-image: radial-gradient(circle 180px at var(--glow-x, 0px) var(--glow-y, 0px), black 10%, transparent 100%);
+      mix-blend-mode: multiply;
       opacity: 0;
       transition: opacity 180ms ease;
     }
+    :global(:root[data-theme-resolved="dark"]) .landing::before { mix-blend-mode: screen; }
     .landing[data-background-glow]::before { opacity: 1; }
+
+    /* Keep screenshot pixels above the glow, including while Explore crossfades. */
+    .landing :global(:is(.shot, .explore-visual, .hero .visual)) {
+      position: relative;
+      z-index: 2;
+    }
   }
 </style>

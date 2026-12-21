@@ -1,4 +1,4 @@
-/* Cream website surfaces with interaction colours from imagory/ui/theme.py. Light is the default; dark follows the
+/* White page background and warm surfaces with interaction colours from imagory/ui/theme.py. Light is the default; dark follows the
    system unless the visitor picked light, and is forced by data-theme="dark". */
 :root {
   --forest: #526c30;
@@ -7,7 +7,7 @@
   --action-hover: #455d27;
   --action-pressed: #394d21;
   --control-border: #818b7d;
-  --bg: #fbfaf6;
+  --bg: #ffffff;
   --paper: #efede6;
   --surface: #fffefd;
   --surface-alt: #f3f1ea;
