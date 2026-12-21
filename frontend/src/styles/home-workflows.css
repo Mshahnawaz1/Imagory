@@ -1,0 +1,20 @@
+.workflow-card {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  align-items: center;
+  gap: clamp(16px, 3vw, 36px);
+  padding: clamp(16px, 3vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.workflow-card[hidden] { display: none; }
+.workflow-copy > :last-child { margin-bottom: 0; }
+.workflow-copy a { font-weight: 550; }
+.workflow-shot { min-width: 0; }
+.workflow-shot .frame { border-radius: 10px; box-shadow: none; }
+
+@media (max-width: 760px) {
+  .workflow-card { grid-template-columns: minmax(0, 1fr); }
+}

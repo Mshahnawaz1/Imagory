@@ -4,30 +4,105 @@ import AnnouncementBar from "../components/home/AnnouncementBar.astro";
 import Hero from "../components/home/Hero.astro";
 import FeatureStrip from "../components/home/FeatureStrip.astro";
 import Showcase from "../components/home/Showcase.astro";
+import People from "../components/home/People.astro";
 import Fast from "../components/home/Fast.astro";
 import Cleanup from "../components/home/Cleanup.astro";
-import FeatureGrid from "../components/home/FeatureGrid.astro";
 import Compare from "../components/home/Compare.astro";
 import DownloadBand from "../components/home/DownloadBand.astro";
 import Faq from "../components/home/Faq.astro";
 import About from "../components/home/About.astro";
 import { homeFaqs } from "../faqs";
 import { faqSchema, projectSchema, softwareSchema, websiteSchema } from "../seo";
+import "../styles/home-workflows.css";
 ---
 <Base
   title="Imagory – Offline Photo Organizer for Windows and Linux"
-  description="Browse local photos and Google Takeout exports offline. Organize albums, review exact duplicates and find family photos by person on your own computer."
+  description="Browse local photos and Google Takeout exports offline. Find photos by place or person, browse albums and favorites, and filter for videos."
   jsonld={[websiteSchema, projectSchema, softwareSchema, faqSchema(homeFaqs)]}
 >
   <AnnouncementBar slot="top" />
-  <Hero />
-  <Showcase />
-  <About />
-  <FeatureStrip />
-  <Fast />
-  <Cleanup />
-  <FeatureGrid />
-  <Compare />
-  <DownloadBand />
-  <Faq />
+  <div class="landing" data-landing>
+    <Hero />
+    <Showcase />
+    <People />
+    <Cleanup />
+    <FeatureStrip />
+    <About />
+    <Fast />
+    <Compare />
+    <DownloadBand />
+    <Faq />
+  </div>
 </Base>
+
+<script>
+  const landing = document.querySelector<HTMLElement>("[data-landing]");
+  const canAnimate = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+
+  if (landing) {
+    const background = landing;
+    let pointer: { x: number; y: number } | undefined;
+
+    function updateGlow() {
+      if (!pointer || !canAnimate.matches) {
+        background.removeAttribute("data-background-glow");
+        return;
+      }
+
+      const { x, y } = pointer;
+      const target = document.elementFromPoint(x, y);
+      const onBackground = target === background ||
+        !!target?.matches(".landing > section, .landing > section > .container");
+      background.toggleAttribute("data-background-glow", onBackground);
+      if (!onBackground) return;
+
+      const bounds = background.getBoundingClientRect();
+      background.style.setProperty("--glow-x", `${x - bounds.left}px`);
+      background.style.setProperty("--glow-y", `${y - bounds.top}px`);
+    }
+
+    function clearPointer() {
+      pointer = undefined;
+      updateGlow();
+    }
+
+    landing.addEventListener("pointermove", (event) => {
+      if (event.pointerType !== "mouse" || !canAnimate.matches) return;
+      pointer = { x: event.clientX, y: event.clientY };
+      updateGlow();
+    });
+    landing.addEventListener("pointerleave", clearPointer);
+    landing.addEventListener("pointercancel", clearPointer);
+    window.addEventListener("scroll", updateGlow, { passive: true });
+    canAnimate.addEventListener("change", clearPointer);
+  }
+</script>
+
+<style>
+  .landing :global(.section-title) {
+    margin: 0 auto clamp(14px, 2.4vw, 24px);
+    font-size: min(4.9vw, 3.125rem);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .landing {
+      position: relative;
+      isolation: isolate;
+    }
+    .landing::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: radial-gradient(circle, color-mix(in srgb, var(--selection) 55%, transparent) 1.3px, transparent 1.75px)
+        0 0 / 16px 16px;
+      mask-image: radial-gradient(circle 180px at var(--glow-x, 0px) var(--glow-y, 0px), black 10%, transparent 100%);
+      opacity: 0;
+      transition: opacity 180ms ease;
+    }
+    .landing[data-background-glow]::before { opacity: 1; }
+  }
+</style>

@@ -1,0 +1,21 @@
+---
+import Screenshot from "../Screenshot.astro";
+---
+<section class="section" aria-labelledby="people-title">
+  <div class="container">
+    <h2 id="people-title" class="display-heading section-title">Organize your photos <em>by person</em></h2>
+    <div class="workflow-card">
+      <div class="workflow-copy">
+        <p class="lead">
+          Imagory’s optional face recognition extension groups similar faces on your computer.
+          Review the suggestions, give a group a name, and open People to see their photos together.
+        </p>
+        <p>Names from Google Takeout appear in People when your export includes them.</p>
+        <a href="/docs/face-recognition">Set up offline face recognition</a>
+      </div>
+      <Screenshot class="workflow-shot" name="people-light" chrome={false}
+        alt="The Imagory People page showing named groups with portrait thumbnails and photo counts."
+        sizes="(min-width: 1080px) 520px, (min-width: 761px) 50vw, 92vw" />
+    </div>
+  </div>
+</section>

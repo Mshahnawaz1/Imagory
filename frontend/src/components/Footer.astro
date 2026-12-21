@@ -2,7 +2,7 @@
 import { Image } from "astro:assets";
 import logo from "../assets/logo.svg";
 import logoDark from "../assets/logo-dark.svg";
-import { footer } from "../site";
+import { footer, release } from "../site";
 const year = new Date().getFullYear();
 ---
 <footer class="site-footer">
@@ -27,7 +27,7 @@ const year = new Date().getFullYear();
     ))}
   </div>
   <div class="container legal muted">
-    <span>© {year} Imagory · Free and open source, MIT licence</span>
+    <span>© {year} Imagory · Free and open source under {release.licence}</span>
   </div>
 </footer>
 <style>

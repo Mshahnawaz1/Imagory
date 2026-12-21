@@ -1,3 +1,5 @@
+import { release } from "./site";
+
 // Home page FAQ. Used by the page and by its FAQPage JSON-LD, so both always match.
 export const homeFaqs: { q: string; a: string }[] = [
   {
@@ -34,6 +36,6 @@ export const homeFaqs: { q: string; a: string }[] = [
   },
   {
     q: "Is it free?",
-    a: "Yes. Imagory is free and open source under GPLv3 only from v1.0.0. Earlier releases remain under MIT. There is no account and nothing to buy.",
+    a: `Yes. Since v1.0.0, Imagory is free and open source under ${release.licence}. Earlier releases retain their MIT licence. There is no account and nothing to buy.`,
   },
 ];

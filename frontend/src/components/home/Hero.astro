@@ -7,9 +7,10 @@ import Screenshot from "../Screenshot.astro";
   <div class="dots-bg dots" aria-hidden="true"></div>
   <div class="container grid">
     <div class="copy">
-      <h1 id="hero-title" class="display-heading">Your photo library, <em>offline and organised.</em></h1>
+      <h1 id="hero-title" class="display-heading">Your gallery, <em>offline and organized.</em></h1>
       <p class="lead sub">
-        Browse your local photo folders and Google Takeout exports together in one searchable timeline. Your photos stay on your computer.
+        Browse local folders and Google Takeout exports in one offline timeline. Find photos by place
+        or person, browse albums and favorites, or filter for videos.
       </p>
       <div class="ctas">
         <DownloadButton os="windows" size="md" />
@@ -35,7 +36,7 @@ import Screenshot from "../Screenshot.astro";
 <style>
   .hero { position: relative; overflow-x: clip; padding-block: clamp(32px, 4.5vw, 64px); }
   .dots-bg {
-    position: absolute; inset: 0 50% 0 0;
+    position: absolute; inset: 0 50% 0 0; pointer-events: none;
     mask-image: linear-gradient(to right, #000 40%, transparent);
     -webkit-mask-image: linear-gradient(to right, #000 40%, transparent);
   }

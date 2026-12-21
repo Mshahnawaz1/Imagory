@@ -11,7 +11,7 @@
 
 [![Desktop app and face recognition tests](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml/badge.svg)](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml)
 [![Latest release](https://img.shields.io/github/v/release/Mshahnawaz1/Imagory)](https://github.com/Mshahnawaz1/Imagory/releases/latest)
-[![GPLv3 license](https://img.shields.io/badge/license-GPLv3-blue)](https://github.com/Mshahnawaz1/Imagory/blob/v1.0.0/LICENSE)
+[![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](https://github.com/Mshahnawaz1/Imagory/blob/v1.0.0/LICENSE)
 
 Imagory is a free, open-source **offline photo organizer for Windows and Linux**.
 Browse local folders and extracted Google Photos exports in a single timeline. Find
@@ -401,7 +401,8 @@ Release builds are described in [docs/building.md](docs/building.md).
 Copyright (c) 2026 Mshahnawaz1
 
 Starting with v1.0.0, Imagory is licensed under the [GNU General Public License version 3 only](https://github.com/Mshahnawaz1/Imagory/blob/v1.0.0/LICENSE)
-(`GPL-3.0-only`). Earlier releases remain under the [MIT licence](https://github.com/Mshahnawaz1/Imagory/blob/v1.0.0/LICENSE-MIT.txt). This website development branch retains its own [source license](LICENSE).
+(`GPL-3.0-only`). Earlier releases remain under the [MIT licence](https://github.com/Mshahnawaz1/Imagory/blob/v1.0.0/LICENSE-MIT.txt).
+For development checkouts, see the [LICENSE in the checked-out revision](LICENSE).
 
 - Bundled third-party components keep their own licences, listed in
   [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

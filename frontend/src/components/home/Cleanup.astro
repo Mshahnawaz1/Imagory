@@ -1,5 +1,5 @@
 ---
-import Icon from "../Icon.astro";
+import Screenshot from "../Screenshot.astro";
 import Tree, { type TreeNode } from "./FileTree.astro";
 
 const before: TreeNode[] = [
@@ -34,72 +34,63 @@ const after: TreeNode[] = [
   ] },
 ];
 
-const points = [
-  { title: "Copies only", text: "It writes into an output folder you pick." },
-  { title: "Every copy verified", text: "Checked against the original before it counts." },
-  { title: "Metadata kept", text: "Dates, places and people go into metadata.json." },
-  { title: "Original untouched", text: "The export is never changed. Deleting it is up to you." },
-];
 ---
-<section class="section cleanup" aria-labelledby="cleanup-title">
+<section id="takeout" class="section" aria-labelledby="cleanup-title">
   <div class="container">
-    <div class="head">
-      <h2 id="cleanup-title">Make an organized copy of your Takeout</h2>
-      <p class="lead">
-        A photo can appear in a year folder and again in a Takeout album. Cleanup keeps one
-        copy of each exact file in a separate <code>YYYY/MM</code> folder and records its albums.
-        Your export stays in place. <a href="/docs/takeout-cleanup">Preview a cleanup</a> or
-        <a href="/docs/merge-multiple-google-takeouts">combine several exports</a>.
-      </p>
-    </div>
+    <h2 id="cleanup-title" class="display-heading section-title">Clean and organize <em>your Google Photos Takeout</em></h2>
+    <div class="workflow-card">
+      <div class="workflow-copy">
+        <p class="lead">
+          Choose <strong>Clean up first</strong> when you add a Google Takeout folder to Imagory.
+          Preview the files and space needed, then save a separate copy sorted by year and month.
+          Imagory keeps one copy of each exact file and leaves your original export in place.
+        </p>
+        <ul class="guides">
+          <li><a href="/docs/view-google-takeout-photos-offline">Open a Google Takeout export</a></li>
+          <li><a href="/docs/takeout-cleanup">Follow the cleanup walkthrough</a></li>
+          <li><a href="/docs/merge-multiple-google-takeouts">Combine several exports</a></li>
+        </ul>
+      </div>
+      <Screenshot class="workflow-shot" name="cleanup-result-light" darkName="cleanup-result-dark"
+        title="Takeout cleanup results" chrome={false}
+        alt="The Takeout cleanup result confirms the files were copied and verified, with buttons to open the report or destination and add the output to the library."
+        sizes="(min-width: 1080px) 520px, (min-width: 761px) 50vw, 92vw" />
 
-    <div class="compare">
-      <figure class="pane card">
-        <figcaption><span class="label">Before</span> Extracted Takeout export</figcaption>
-        <Tree nodes={before} />
-      </figure>
-      <div class="arrow" aria-hidden="true"><Icon name="arrow-right" /></div>
-      <figure class="pane card after">
-        <figcaption><span class="label">After</span> Your output folder</figcaption>
-        <Tree nodes={after} />
-      </figure>
-    </div>
-
-    <div class="bottom">
-      <ul class="points">
-        {points.map((p) => (
-          <li>
-            <div><h3>{p.title}</h3><p>{p.text}</p></div>
-          </li>
-        ))}
-      </ul>
+      <div class="compare">
+        <figure class="pane">
+          <figcaption>Before cleanup <span>Photos repeated across Takeout folders</span></figcaption>
+          <Tree nodes={before} />
+        </figure>
+        <figure class="pane">
+          <figcaption>After cleanup <span>One copy per exact file, sorted by date</span></figcaption>
+          <Tree nodes={after} />
+        </figure>
+      </div>
     </div>
   </div>
 </section>
 
 <style>
-  .head { max-width: 760px; margin-bottom: 16px; }
-  .head code { font-size: .85em; padding: .1em .35em; background: var(--surface-alt); border: 1px solid var(--line); color: var(--text); }
-  .compare { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; align-items: stretch; }
-  .pane { margin: 0; padding: 12px 16px; }
-  .pane.after { border-color: var(--selection); }
-  figcaption { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-weight: 600; font-size: .875rem; }
-  .label { padding: 2px 8px; font: 500 .75rem/1.6 var(--font-sans); border: 1px solid var(--line); color: var(--muted); }
-  .after .label { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .arrow { display: grid; place-items: center; color: var(--muted); }
-  .arrow :global(svg) { width: 22px; height: 22px; }
-
-  .bottom { margin-top: 16px; }
-  .points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-  .points li { border-top: 2px solid var(--forest); padding-top: 10px; }
-  .points h3 { font-size: .875rem; margin: 0 0 2px; }
-  .points p { margin: 0; font-size: .8125rem; color: var(--muted); line-height: 1.5; }
-
-  @media (max-width: 1000px) { .points { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 900px) { .compare { max-width: 560px; margin-inline: auto; } }
-  @media (max-width: 900px) {
-    .compare { grid-template-columns: minmax(0, 1fr); }
-    .arrow :global(svg) { transform: rotate(90deg); }
+  #cleanup-title { font-size: min(4.3vw, 2.65rem); }
+  .guides { display: grid; gap: 6px; padding: 0; list-style: none; }
+  .compare {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    border-top: 1px solid var(--line);
+    padding-top: clamp(16px, 3vw, 28px);
   }
-  @media (max-width: 520px) { .points { grid-template-columns: minmax(0, 1fr); } .pane { padding: 16px 12px; } }
+  .pane {
+    min-width: 0;
+    margin: 0;
+    padding: clamp(10px, 2vw, 18px);
+    border-radius: 10px;
+    background: var(--surface-alt);
+  }
+  figcaption { margin-bottom: 12px; font-weight: 600; }
+  figcaption span { display: block; color: var(--muted); font-size: .875rem; font-weight: 400; }
+  @media (max-width: 760px) {
+    .compare { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

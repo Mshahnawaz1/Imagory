@@ -29,6 +29,7 @@ os.environ["IMAGORY_LIBRARY"] = str(WORK / "library")
 sys.path.insert(0, str(REPO))
 
 from PySide6.QtCore import QCoreApplication  # noqa: E402
+from PySide6.QtGui import QPixmap  # noqa: E402
 from PySide6.QtWidgets import QApplication, QLabel, QMessageBox  # noqa: E402
 
 from imagory import db, paths, preferences  # noqa: E402
@@ -54,12 +55,19 @@ def wait_for(cond, timeout=180.0, what="condition") -> None:
         pump(0.1)
 
 
-def save(widget, name: str) -> None:
+def save(widget, name: str, scale: int = 1) -> None:
     from PIL import Image
 
     pump(0.5)
     tmp = WORK / name
-    widget.grab().save(str(tmp))
+    if scale == 1:
+        pixmap = widget.grab()
+    else:
+        pixmap = QPixmap(widget.size() * scale)
+        pixmap.setDevicePixelRatio(scale)
+        widget.render(pixmap)
+    if not pixmap.save(str(tmp)):
+        raise OSError(f"Could not save screenshot: {tmp}")
     img = Image.open(tmp).convert("RGB")
     OUT.mkdir(parents=True, exist_ok=True)
     img.save(OUT / name, optimize=True)
@@ -133,13 +141,13 @@ def main() -> None:
     pump(1.0)
     save(window, "main-dark.png")
 
-    # Viewer on a nice photo, dark, info panel open (prefer a Takeout photo: it has people)
-    idx = 0
+    # Prefer a Takeout photo whose sidecar includes both a person and a location.
+    named = []
     for i, p in enumerate(window.photos):
         info = db.photo_info(conn, p.photo_id)
         if info and info.people:
-            idx = i
-            break
+            named.append((info.latitude is not None and info.longitude is not None, i))
+    idx = min(named, key=lambda item: (not item[0], item[1]))[1] if named else 0
     window.viewer.resize(*SIZE)
     window.open_viewer(idx)
     window.viewer.set_info_visible(True)
@@ -147,6 +155,10 @@ def main() -> None:
     hide_paths(window.viewer.info_panel)
     window.viewer.wake_overlay()  # the top bar has faded by now
     save(window.viewer, "viewer-dark.png")
+    window.set_theme("light")
+    window.viewer.wake_overlay()
+    save(window.viewer, "viewer-light.png")
+    window.set_theme("dark")
     window.viewer.wake_overlay()
     window.viewer.edit_button.click()
     wait_for(lambda: window.viewer._editor is not None, what="photo editor")
@@ -163,12 +175,6 @@ def main() -> None:
     save(window, "duplicates-light.png")
     window.show_people_page()
     save(window, "people-light.png")
-    window.show_sources()
-    pump(0.5)
-    for card in window.sources_page.cards.values():
-        real = card.path.full_text
-        card.path.set_full_text(FAKE_ROOTS.get(real, real))
-    save(window, "sources-light.png")
 
     # Cleanup wizard on a real analysis of the synthetic Takeout
     window.cleanup.open_wizard()
@@ -177,16 +183,34 @@ def main() -> None:
     wiz.set_input(DATA / "Takeout")
     wiz.set_output(out)
     wiz._start_analyse()
-    from imagory.ui.cleanup_wizard import PAGE_PREVIEW
+    from imagory.ui.cleanup_wizard import PAGE_DONE, PAGE_PREVIEW
 
     wait_for(lambda: wiz.page == PAGE_PREVIEW, 120, "analysis")
-    wiz.resize(640, 460)
+    wiz.resize(800, 500)
     pump(0.5)
     hide_paths(wiz)
-    save(wiz, "cleanup-light.png")
-    wiz._failed = True  # let it close without the cancel question
+    save(wiz, "cleanup-light.png", scale=2)
+    wiz.preview_start.click()
+    wait_for(lambda: wiz.page == PAGE_DONE and window.cleanup.thread is None, what="cleanup result")
+    if not wiz._done or not wiz._done.safe_to_delete:
+        raise RuntimeError("Demo Takeout cleanup did not verify")
+    hide_paths(wiz)
+    save(wiz, "cleanup-result-light.png", scale=2)
+    window.set_theme("dark")
+    save(wiz, "cleanup-result-dark.png", scale=2)
     wiz.close()
-    pump(0.3)
+    if window.cleanup.add_cleaned_output(out, None, None, "Cleaned Takeout") is None:
+        raise RuntimeError("Could not add the verified demo output")
+    wait_for(lambda: window.scan.thread is None, what="scan cleaned source")
+
+    window.show_sources()
+    pump(0.5)
+    for card in window.sources_page.cards.values():
+        real = card.path.full_text
+        card.path.set_full_text(FAKE_ROOTS.get(real, real))
+    save(window, "sources-dark.png")
+    window.set_theme("light")
+    save(window, "sources-light.png")
 
     window.closing = True
     window.close()

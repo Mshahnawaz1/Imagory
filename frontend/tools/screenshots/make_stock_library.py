@@ -40,6 +40,9 @@ def main(work: Path) -> None:
     year = export / "Google Photos" / "Photos from 2025"
     photos.mkdir(parents=True, exist_ok=True)
     year.mkdir(parents=True, exist_ok=True)
+    album = year.parent / "Mountain trip"
+    album.mkdir(exist_ok=True)
+    (album / "metadata.json").write_text(json.dumps({"title": album.name}))
     (export / "archive_browser.html").write_text("<title>Takeout</title>")
     cache = work / "stock"
     cache.mkdir(exist_ok=True)
@@ -66,7 +69,14 @@ def main(work: Path) -> None:
             sidecar = {"title": dest.name, "photoTakenTime": ts(taken)}
             if photo_id in PORTRAITS:
                 sidecar["people"] = [{"name": PORTRAITS[photo_id]}]
-            dest.with_suffix(".jpg.supplemental-metadata.json").write_text(json.dumps(sidecar))
+            if photo_id == 220453:
+                # A sample location for the Photo details capture.
+                sidecar["geoData"] = {"latitude": 12.9716, "longitude": 77.5946}
+            sidecar_path = dest.with_suffix(".jpg.supplemental-metadata.json")
+            sidecar_path.write_text(json.dumps(sidecar))
+            if index < 8:
+                shutil.copyfile(dest, album / dest.name)
+                shutil.copyfile(sidecar_path, album / sidecar_path.name)
         if index % 5 == 0:
             backup = photos / "Trip backup"
             backup.mkdir(exist_ok=True)

@@ -11,7 +11,7 @@ const rows: { what: string; cells: string[] }[] = [
 <section class="section compare" aria-labelledby="compare-title">
   <div class="container">
     <div class="head">
-      <h2 id="compare-title">How Imagory compares</h2>
+      <h2 id="compare-title" class="display-heading section-title">How Imagory <em>compares</em></h2>
       <p class="lead">
         A simple desktop app for people who want their photos on their own computer, without
         running a server. Other tools do more, such as phone access and smart search.
@@ -34,7 +34,8 @@ const rows: { what: string; cells: string[] }[] = [
 </section>
 
 <style>
-  .head { max-width: 62ch; margin-bottom: 24px; }
+  .head { margin: 0 auto 24px; text-align: center; }
+  .head .lead { margin-inline: auto; }
   .wrap { overflow-x: auto; border: 1px solid var(--line); background: var(--surface); }
   table { width: 100%; border-collapse: collapse; min-width: 640px; }
   th, td { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); font-size: .92rem; }

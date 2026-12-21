@@ -85,14 +85,17 @@ const isActive = (href: string) => href.startsWith("/") && !href.includes("#") &
       --glass-edge: rgb(255 255 255 / .16);
     }
   }
-  .brand { display: flex; align-items: center; flex: none; }
+  .brand { display: flex; align-items: center; flex: none; border-radius: 6px; }
+  .brand:hover { background: var(--surface-alt); box-shadow: 0 0 0 4px var(--surface-alt); }
   .logo { height: 24px; width: auto; }
   .logo-dark { display: none; }
   :global(:root[data-theme-resolved="dark"]) .logo-light { display: none; }
   :global(:root[data-theme-resolved="dark"]) .logo-dark { display: block; }
   .nav { display: flex; gap: 4px; margin-inline: auto; }
   .nav a { color: var(--text); text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: .9rem; font-weight: 500; }
-  .nav a:hover, .nav a[aria-current="page"] { background: var(--surface-alt); }
+  .nav a[aria-current="page"] { background: var(--surface-alt); }
+  .nav a:hover { background: var(--surface-alt); color: var(--selection); }
+  .nav a[aria-current="page"]:hover { background: var(--selected); }
   .actions { display: flex; align-items: center; gap: 8px; }
   .dl { min-height: 36px; padding: 8px 14px; border-radius: 10px; font-size: .875rem; }
   .github, .menu-btn {
@@ -107,6 +110,13 @@ const isActive = (href: string) => href.startsWith("/") && !href.includes("#") &
   .github:hover, .menu-btn:hover, .actions :global(.theme-toggle:hover) {
     background: var(--surface-alt);
     border-color: transparent;
+    color: var(--selection);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .brand { transition: background-color 160ms ease, box-shadow 160ms ease; }
+    .nav a, .github, .menu-btn, .actions :global(.theme-toggle) {
+      transition: background-color 160ms ease, color 160ms ease;
+    }
   }
   .menu-btn { display: none; }
   @media (max-width: 860px) {

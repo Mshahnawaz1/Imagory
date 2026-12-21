@@ -8,6 +8,7 @@ export const release = {
   version: "1.0.0",
   tag: "v1.0.0", // must match the GitHub release tag
   date: "2026-12-21",
+  licence: "GPL-3.0-only",
 };
 
 export type Os = "windows" | "linux";
@@ -73,7 +74,7 @@ export const footer = [
     links: [
       { label: "GitHub", href: repo },
       { label: "Report a bug", href: links.newIssue },
-      { label: "Licence (GPL-3.0-only)", href: links.licence },
+      { label: `Licence (${release.licence})`, href: links.licence },
       { label: "About", href: "/about" },
       { label: "Privacy", href: "/privacy" },
     ],

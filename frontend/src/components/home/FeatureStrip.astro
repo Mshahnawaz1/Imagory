@@ -1,49 +1,52 @@
 ---
-// Four feature tabs. Each one shows a different app screenshot in the stage below.
+// Each feature tab pairs an Imagory screenshot with a short explanation.
 import HomeIcon, { type HomeIconName } from "./HomeIcon.astro";
 import Screenshot from "../Screenshot.astro";
 
 type Item = {
   id: string;
   icon: HomeIconName;
+  label: string;
   title: string;
-  text: string;
   shot: { name: string; darkName?: string; width: number; height: number; alt: string };
   caption: string;
+  guide?: { href: string; label: string };
 };
 
 const items: Item[] = [
   {
     id: "people",
     icon: "people",
-    title: "People",
-    text: "Open a person to browse their photos.",
+    label: "People",
+    title: "Find photos by person",
     shot: {
       name: "people-light",
       width: 1600,
       height: 1000,
       alt: "The People page with named people from the sample Takeout export.",
     },
-    caption: "People named in this Takeout export appear automatically. The optional face extension can find more people locally.",
+    caption: "Browse people named in Takeout, or use the optional local extension to group and name faces.",
+    guide: { href: "/docs/face-recognition", label: "Set up offline face recognition" },
   },
   {
     id: "duplicates",
     icon: "duplicates",
+    label: "Duplicates",
     title: "Review duplicates",
-    text: "Inspect copies and select the extras.",
     shot: {
       name: "duplicates-light",
       width: 1600,
       height: 1000,
       alt: "The Duplicates grid with extra copies selected for review.",
     },
-    caption: "Select all duplicates leaves one visible copy per group. You can review the selection before moving files to Trash.",
+    caption: "Review extra copies before moving them to Trash. Select all duplicates leaves one visible copy per group.",
+    guide: { href: "/docs/remove-duplicate-google-takeout-photos", label: "Review duplicate files" },
   },
   {
     id: "fast",
     icon: "bolt",
+    label: "Timeline",
     title: "Photo timeline",
-    text: "Select a day or jump to a year.",
     shot: {
       name: "main-light",
       darkName: "main-dark",
@@ -51,68 +54,116 @@ const items: Item[] = [
       height: 1000,
       alt: "The photo grid with month and day headings, and the sidebar with people, albums and sources.",
     },
-    caption: "One grid for every source, newest first, with month and day headings. Rescans only look at what changed.",
+    caption: "Find photos by place or person, filter for videos, and browse albums or favorites in one timeline.",
+    guide: { href: "/docs/sources", label: "Add a folder to your timeline" },
   },
   {
     id: "editor",
     icon: "takeout",
+    label: "Editor",
     title: "Edit a copy",
-    text: "Crop, adjust and export a new image.",
     shot: {
       name: "editor-dark",
       width: 1600,
       height: 1000,
       alt: "The photo editor with a stock portrait open and editing tools beside it.",
     },
-    caption: "Press E on a still photo to crop, adjust or add markup. Export a JPEG, PNG or WebP copy while keeping the original.",
+    caption: "Crop, adjust, or annotate a photo and export a JPEG, PNG, or WebP copy.",
+  },
+  {
+    id: "sources",
+    icon: "folder",
+    label: "Sources",
+    title: "Bring your photo folders together",
+    shot: {
+      name: "sources-light",
+      darkName: "sources-dark",
+      width: 1600,
+      height: 1000,
+      alt: "The Sources page lists a local photo folder, a Google Takeout export, and a verified cleaned output.",
+    },
+    caption: "Add local folders and extracted Google Takeout exports to the same library.",
+    guide: { href: "/docs/sources", label: "Add or manage sources" },
+  },
+  {
+    id: "details",
+    icon: "file",
+    label: "Photo details",
+    title: "See where your photo details came from",
+    shot: {
+      name: "viewer-light",
+      darkName: "viewer-dark",
+      width: 1600,
+      height: 1000,
+      alt: "The viewer’s Info panel shows a date from Takeout JSON, image dimensions, a location and coordinates, a person, the filename, and the source folder.",
+    },
+    caption: "Open Info to see the capture date and where it came from, the photo’s dimensions and format, and any saved location or people. See which folder holds the file and use Show in folder to open it.",
+    guide: { href: "/docs/fix-wrong-dates-in-google-takeout", label: "Understand photo dates" },
+  },
+  {
+    id: "takeout",
+    icon: "takeout",
+    label: "Takeout cleanup",
+    title: "Preview an organized copy of your Takeout",
+    shot: {
+      name: "cleanup-light",
+      width: 1600,
+      height: 1000,
+      alt: "The Takeout cleanup preview with the selected destination, file counts, and required space.",
+    },
+    caption: "See what Imagory will copy and how much space it needs before writing the organized export.",
+    guide: { href: "/docs/takeout-cleanup", label: "Tour Takeout cleanup" },
   },
 ];
 const first = items[0]!.id;
 ---
 <section id="features" class="strip" aria-labelledby="features-title">
   <div class="container">
-    <h2 id="features-title">Explore Imagory 1.0.0</h2>
-    <p><a href="/changelog#v1.0.0">What’s new in the desktop app</a></p>
+    <h2 id="features-title" class="display-heading section-title">Everything <em>in one place</em></h2>
     <div class="tabs" role="tablist" aria-label="Features" data-tabs>
       {items.map((it) => (
         <button
           type="button"
           role="tab"
-          class="card tab"
+          class="tab"
           id={`tab-${it.id}`}
           aria-controls={`panel-${it.id}`}
           aria-selected={it.id === first ? "true" : "false"}
           tabindex={it.id === first ? 0 : -1}
         >
-          <span class="icon-box"><HomeIcon name={it.icon} /></span>
-          <span class="txt">
-            <span class="t">{it.title}</span>
-            <span class="d">{it.text}</span>
-          </span>
+          <HomeIcon name={it.icon} />
+          <span>{it.label}</span>
         </button>
       ))}
     </div>
 
     <div class="stage">
       {items.map((it) => (
-        <figure
-          class:list={["panel", { small: it.shot.width < 1200 }]}
+        <div
+          class="workflow-card explore-panel"
           role="tabpanel"
           id={`panel-${it.id}`}
           aria-labelledby={`tab-${it.id}`}
           hidden={it.id !== first}
-          style={`--w: ${it.shot.width}px`}
         >
-          <Screenshot
-            name={it.shot.name}
-            darkName={it.shot.darkName}
-            width={it.shot.width}
-            height={it.shot.height}
-            alt={it.shot.alt}
-            sizes="(min-width: 720px) 680px, 100vw"
-          />
-          <figcaption>{it.caption}</figcaption>
-        </figure>
+          <div class="workflow-copy">
+            <h3>{it.title}</h3>
+            <p class="lead">{it.caption}</p>
+            {it.guide && <a href={it.guide.href}>{it.guide.label}</a>}
+          </div>
+          <div class="explore-visual">
+            <Screenshot
+              class="workflow-shot"
+              chrome={false}
+              name={it.shot.name}
+              darkName={it.shot.darkName}
+              width={it.shot.width}
+              height={it.shot.height}
+              alt={it.shot.alt}
+              sizes="(min-width: 1200px) 880px, 82vw"
+            />
+          </div>
+        </div>
       ))}
     </div>
   </div>
@@ -121,15 +172,78 @@ const first = items[0]!.id;
 <script>
   document.querySelectorAll<HTMLElement>("[data-tabs]").forEach((list) => {
     const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+    const panelFor = (tab: HTMLButtonElement) => document.getElementById(tab.getAttribute("aria-controls")!);
+    const visibleImage = (panel: HTMLElement | null) =>
+      [...(panel?.querySelectorAll<HTMLImageElement>(".workflow-shot img") ?? [])]
+        .find((img) => img.getClientRects().length);
+    let outgoingSrc: string | undefined;
+    let stopTransition: (() => void) | undefined;
+
     const select = (tab: HTMLButtonElement, focus = false) => {
+      if (focus) tab.focus();
+      const previous = tabs.find((t) => t.getAttribute("aria-selected") === "true");
+      if (tab === previous) return;
+
+      const current = motion.matches && previous ? visibleImage(panelFor(previous)) : undefined;
+      const previousSrc = current?.naturalWidth ? current.currentSrc : outgoingSrc;
+      stopTransition?.();
+
       for (const t of tabs) {
         const on = t === tab;
         t.setAttribute("aria-selected", String(on));
         t.tabIndex = on ? 0 : -1;
-        const panel = document.getElementById(t.getAttribute("aria-controls")!);
+        const panel = panelFor(t);
         if (panel) panel.hidden = !on;
       }
-      if (focus) tab.focus();
+
+      const panel = panelFor(tab);
+      const visual = panel?.querySelector(".explore-visual");
+      const shot = visual?.querySelector(".workflow-shot");
+      const next = visibleImage(panel);
+      if (!motion.matches || !previousSrc || !visual || !shot || !next) return;
+
+      const overlay = new Image();
+      overlay.className = "explore-outgoing";
+      overlay.alt = "";
+      overlay.setAttribute("aria-hidden", "true");
+      overlay.src = previousSrc;
+      visual.setAttribute("data-fading", "");
+      visual.append(overlay);
+      outgoingSrc = previousSrc;
+
+      const animations: Animation[] = [];
+      const finish = () => {
+        if (stopTransition !== finish) return;
+        overlay.remove();
+        visual.removeAttribute("data-fading");
+        for (const animation of animations) animation.cancel();
+        outgoingSrc = undefined;
+        stopTransition = undefined;
+      };
+      stopTransition = finish;
+
+      // Keep the previous image visible while the newly selected screenshot decodes.
+      void next.decode().then(() => {
+        if (stopTransition !== finish || !motion.matches) return;
+
+        const timing = { duration: 520, fill: "both" } as const;
+        animations.push(
+          overlay.animate([
+            { opacity: 1, easing: "ease-in" },
+            { opacity: 0, offset: 0.38 },
+            { opacity: 0 },
+          ], timing),
+          shot.animate([
+            { opacity: 0 },
+            { opacity: 0, offset: 0.42, easing: "ease-out" },
+            { opacity: 1 },
+          ], timing),
+        );
+        return Promise.all(animations.map((animation) => animation.finished));
+      }).catch(() => {
+        // Reveal the selected image if decoding fails or the transition is interrupted.
+      }).finally(finish);
     };
     tabs.forEach((tab, i) => {
       tab.addEventListener("click", () => select(tab));
@@ -146,50 +260,71 @@ const first = items[0]!.id;
 </script>
 
 <style>
-  .strip { padding-block: 0 clamp(32px, 4vw, 48px); }
-
+  .strip { padding-block: var(--section); }
+  h3 { font-size: clamp(1.3rem, 2.6vw, 1.8rem); margin-bottom: 6px; }
+  .explore-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(12px, 2vw, 20px);
+    padding: clamp(12px, 2.25vw, 26px);
+  }
+  .explore-panel .lead { max-width: 72ch; margin-bottom: 5px; }
+  .explore-visual { position: relative; }
+  @media (prefers-reduced-motion: no-preference) {
+    .explore-visual[data-fading] { background: var(--viewer); border-radius: 10px; }
+    .explore-visual[data-fading] :global(.workflow-shot) { opacity: 0; }
+  }
+  .explore-visual :global(.explore-outgoing) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: left top;
+    border-radius: 10px;
+    pointer-events: none;
+  }
   .tabs {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 256px));
-    justify-content: center; gap: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    width: fit-content;
+    margin: 0 auto 16px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-alt);
   }
   .tab {
-    display: flex; gap: 12px; align-items: flex-start; text-align: left;
-    min-height: 0; padding: 14px 14px; font: inherit; color: var(--text); cursor: pointer;
-    transition: border-color .15s, background-color .15s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font: 550 .9rem var(--font-sans);
+    cursor: pointer;
   }
-  .tab:hover { border-color: var(--muted); }
-  .tab .icon-box { width: 32px; height: 32px; }
-  .tab .icon-box :global(svg) { width: 16px; height: 16px; }
-  .txt { display: grid; gap: 2px; min-width: 0; }
-  .t { font-weight: 600; font-size: .9rem; line-height: 1.3; }
-  .d { color: var(--muted); font-size: .8125rem; line-height: 1.45; }
-  .tab[aria-selected="true"] { border-color: var(--selection); box-shadow: inset 0 0 0 1px var(--selection); }
-  .tab[aria-selected="true"] .icon-box {
-    border-color: var(--selection); color: var(--forest);
-    background: color-mix(in srgb, var(--accent) 35%, var(--surface));
+  .tab :global(svg) { width: 17px; height: 17px; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] {
+    background: var(--selected);
+    color: var(--text);
   }
-  :global(:root[data-theme-resolved="dark"]) .tab[aria-selected="true"] .icon-box {
-    background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--accent);
+  @media (prefers-reduced-motion: reduce) {
+    .explore-visual :global(.explore-outgoing) { display: none; }
   }
-
-  .stage { max-width: 640px; margin: 16px auto 0; }
-  .panel { margin: 0; }
-  .panel[hidden], .panel.small[hidden] { display: none; }
-  .panel.small {
-    display: grid; justify-items: center; padding: clamp(16px, 3vw, 32px) 16px;
-    border: 1px solid var(--line); background-color: var(--paper);
-    background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 18px 18px;
-  }
-  .panel.small > :global(*:first-child) { width: min(100%, var(--w), 460px); }
-  figcaption { margin-top: 10px; text-align: center; color: var(--muted); font-size: .875rem; }
-  .panel.small figcaption { margin-top: 16px; }
-
-  @media (max-width: 1100px) { .tabs { grid-template-columns: repeat(2, minmax(0, 256px)); } }
-  @media (max-width: 560px) {
-    .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .tab { padding: 10px; gap: 8px; align-items: center; min-height: 56px; }
-    .tab .icon-box { width: 28px; height: 28px; }
-    .d { display: none; }
-    .t { font-size: .8125rem; }
+  @media (max-width: 760px) {
+    .tabs {
+      max-width: 100%;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      overflow-x: auto;
+    }
+    .tab { flex: none; }
   }
 </style>

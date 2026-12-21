@@ -35,7 +35,6 @@ main, .site-footer { --max: 1080px; --gutter: clamp(20px, 6vw, 72px); }
 .container.docs { --max: 1200px; --gutter: clamp(16px, 4vw, 32px); }
 .container { width: 100%; max-width: var(--max); margin-inline: auto; padding-inline: var(--gutter); }
 .section { padding-block: var(--section); }
-.band { background: var(--paper); }
 .eyebrow { font-size: 0.875rem; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
 .lead { font-size: clamp(1rem, 1.3vw, 1.075rem); color: var(--muted); max-width: 58ch; text-wrap: pretty; }
 .hl { color: var(--selection); } /* highlighted headline words */

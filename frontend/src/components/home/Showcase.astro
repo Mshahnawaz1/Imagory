@@ -1,58 +1,35 @@
 ---
 import Screenshot from "../Screenshot.astro";
-// Full-window shots fill their panel; small dialogs sit in it as a framed window.
-type Panel = {
-  name: string; darkName?: string; label: string; alt: string; pos: string;
-  window?: { title: string; width: number; height: number; show: number };
-};
-const panels: Panel[] = [
+const panels = [
   {
-    name: "main-light",
-    darkName: "main-dark",
-    label: "Browse by month and day",
-    alt: "The photo grid, grouped by day with a month heading and page navigation.",
-    pos: "left top",
-  },
-  {
-    name: "viewer-dark",
-    label: "Viewer and info panel",
-    alt: "The photo viewer with the info panel open, showing date, place, people and file.",
-    pos: "center",
+    name: "viewer-light",
+    darkName: "viewer-dark",
+    label: "See a photo’s date, place, and file details",
+    alt: "The Info panel shows a photo’s date from Takeout JSON, dimensions, location, people, filename, and source folder.",
   },
   {
     name: "sources-light",
-    label: "Folders and Takeout sources",
+    darkName: "sources-dark",
+    label: "Bring local folders and Takeout exports together",
     alt: "The Sources page listing a photo folder and a Google Takeout export with their photo counts.",
-    pos: "left top",
-  },
-  {
-    name: "cleanup-light",
-    label: "Clean up Takeout",
-    alt: "The Clean up Takeout wizard showing what it will copy and how much space it needs.",
-    pos: "left top",
-    window: { title: "Clean up Takeout", width: 640, height: 460, show: 440 },
   },
 ];
 ---
 <section class="showcase" aria-labelledby="showcase-title">
   <div class="container">
     <div class="head">
-      <h2 id="showcase-title" class="display-heading">All your folders, <em>one library</em></h2>
+      <h2 id="showcase-title" class="display-heading section-title">All your folders, <em>one library</em></h2>
       <p class="lead">
-        A tour of Imagory 1.0.0, captured with stock photography and a sample Google Takeout export.
+        Bring Google Photos exports from multiple accounts and photos from local folders into one
+        library. Organize photos by person on your computer, then search by place, person, or folder.
       </p>
     </div>
     <ol class="panels">
       {panels.map((p) => (
-        <li class:list={["panel", { win: p.window }]} style={`--pos: ${p.pos}; --ww: ${p.window?.show ?? 0}px`}>
-          {p.window ? (
-            <Screenshot name={p.name} alt={p.alt} title={p.window.title}
-              width={p.window.width} height={p.window.height} sizes="600px" />
-          ) : (
-            <Screenshot name={p.name} darkName={p.darkName} alt={p.alt} chrome={false}
-              sizes="(min-width: 760px) 50vw, 100vw" />
-          )}
-          <span class="cap">{p.label}</span>
+        <li class="panel">
+          <Screenshot name={p.name} darkName={p.darkName} alt={p.alt} chrome={false}
+            sizes="(min-width: 1080px) 470px, (min-width: 661px) 44vw, 90vw" />
+          <p class="cap">{p.label}</p>
         </li>
       ))}
     </ol>
@@ -65,7 +42,7 @@ const panels: Panel[] = [
   .head .lead { margin-inline: auto; }
   .panels {
     list-style: none; margin: 0; padding: 0; display: grid;
-    grid-template-columns: 3fr 2fr; gap: clamp(14px, 2vw, 24px);
+    grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 2vw, 24px);
   }
   .panel {
     display: flex; flex-direction: column; justify-content: center; min-width: 0;
@@ -73,11 +50,9 @@ const panels: Panel[] = [
     background: var(--surface); border: 1px solid var(--line);
   }
   .panel :global(.shot) { margin-block: auto; width: 100%; }
-  .panel :global(.frame) { box-shadow: none; }
-  .panel:not(.win) :global(.frame) { border: 0; }
-  .panel.win :global(.shot) { width: min(calc(100% - 32px), var(--ww)); margin: 20px auto; }
+  .panel :global(.frame) { border: 0; box-shadow: none; }
   .cap {
-    margin-top: auto; padding: 10px 14px; background: var(--surface);
+    margin: auto 0 0; padding: 10px 14px; background: var(--surface);
     border-top: 1px solid var(--line); color: var(--text); font-weight: 500;
   }
   @media (max-width: 660px) {
