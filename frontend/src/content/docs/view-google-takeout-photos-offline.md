@@ -6,7 +6,7 @@ group: Guides
 order: 1
 ---
 
-A Google Takeout export is a pile of zip files full of photos and small JSON files. Opened in a file manager, it has no useful order: the file dates are the day you unzipped it, and the albums, places and people are hidden in the JSON. Imagory reads the JSON and shows the export the way it looked in Google Photos, without an internet connection.
+To view a Google Photos export offline, extract the ZIP files together, open Imagory and add the folder as a source. You can browse the photos in place with dates and names from matching JSON files, or make a separate organized copy.
 
 ## Steps
 

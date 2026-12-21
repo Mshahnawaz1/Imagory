@@ -1,24 +1,24 @@
 // Home page FAQ. Used by the page and by its FAQPage JSON-LD, so both always match.
 export const homeFaqs: { q: string; a: string }[] = [
   {
-    q: "Is it really offline?",
+    q: "Can I organize photos offline with Imagory?",
     a: "Yes. The app makes no network connections: no telemetry, no accounts, no update checks. Your photos, the database, the thumbnails and the logs all stay on your computer.",
   },
   {
     q: "Does Imagory change my photos?",
-    a: "Scans and browsing read your originals. Clean up Takeout writes copies into an output folder you pick. If you confirm Move to trash, the selected items move to the trash folder in your Imagory data folder.",
+    a: "Browsing reads your folders. Editing saves a new copy. Takeout cleanup writes a separate organized folder. Move to trash moves the selected files after confirmation. Open Trash to restore files with a saved source path.",
   },
   {
     q: "Does it work with Takeout zips?",
-    a: "Not yet. Extract the zip files first, then add the extracted folder as a source. Zip support is planned.",
+    a: "Extract all Takeout ZIP files into one folder, then add that folder as a source. Imagory reads the photos and their matching JSON files locally.",
   },
   {
     q: "Why does Windows warn me about it?",
-    a: "Imagory releases are not code-signed, so Windows SmartScreen may say “Windows protected your PC”. Click More info, then Run anyway. Some antivirus tools also flag unsigned single-file programs. You can build it yourself from source instead.",
+    a: "Imagory releases are not code-signed, so Windows SmartScreen may say “Windows protected your PC”. Check the release source and compare the file checksum before running it. Some antivirus tools also flag unsigned single-file programs. You can build it yourself from source instead.",
   },
   {
     q: "Where is my library stored?",
-    a: "In %LOCALAPPDATA%\\Imagory on Windows and ~/.local/share/imagory on Linux. It holds the database, a thumbnail cache you can delete at any time, and the logs.",
+    a: "Choose your data folder at first launch. Imagory suggests Documents\\Imagory on Windows and ~/Imagory on Linux. Back up that folder and your source photos separately.",
   },
   {
     q: "Does it find faces?",
@@ -26,7 +26,7 @@ export const homeFaqs: { q: string; a: string }[] = [
   },
   {
     q: "How is Imagory different from Immich, PhotoPrism or digiKam?",
-    a: "Imagory is a simple desktop app: no server, no Docker and no account, and it reads Google Takeout metadata when you add an export. Those tools do more, such as phone access and smart search, but they need more setup. See the comparison page for details.",
+    a: "Imagory is a simple desktop app: no server, no Docker and no account, and it reads Google Takeout metadata when you add an export. Immich and PhotoPrism run on a server. digiKam also works as a desktop application. See the comparison page for details.",
   },
   {
     q: "Can I combine several Google Takeout exports?",
@@ -34,6 +34,6 @@ export const homeFaqs: { q: string; a: string }[] = [
   },
   {
     q: "Is it free?",
-    a: "Yes. Imagory is free and open source under the MIT licence. There is no account and nothing to buy.",
+    a: "Yes. Imagory is free and open source under GPLv3 only from v1.0.0. Earlier releases remain under MIT. There is no account and nothing to buy.",
   },
 ];

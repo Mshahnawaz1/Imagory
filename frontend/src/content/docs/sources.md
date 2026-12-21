@@ -10,7 +10,7 @@ A **source** is a folder you add to Imagory and give a name, such as "Phone back
 
 ## Add a source
 
-Open **Sources** in the sidebar and click **Add source**, or press **Ctrl+O** (an empty library has the same button). Pick the folder and give it a name. Imagory scans it and its subfolders for JPEG, PNG, GIF and HEIC photos. The 1.0.0 preview also indexes WebP and videos such as MP4 and MOV. Rescan an existing source to include them.
+Open **Sources** in the sidebar and click **Add source**, or press **Ctrl+O** (an empty library has the same button). Pick the folder and give it a name. Imagory scans its subfolders for supported photos and videos, including JPEG, PNG, GIF, HEIC/HEIF, WebP, MP4 and MOV. Video playback depends on the codec available on your system.
 
 You can add ordinary photo folders and **extracted** Google Takeout exports. Zip files from Google must be extracted first (see [Takeout import](/docs/takeout-import)).
 

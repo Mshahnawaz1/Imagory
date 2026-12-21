@@ -1,6 +1,6 @@
 # Imagory website
 
-The public site for [Imagory](https://github.com/Mshahnawaz1/imagory), built with Astro 7 as a
+The public site at [www.imagory.app](https://www.imagory.app/) for [Imagory](https://github.com/Mshahnawaz1/imagory), built with Astro 7 as a
 static site. It has the home page, docs, changelog, privacy notice, download pages and a 404
 page. It lives in `frontend/` of the main repository and has no server code.
 
@@ -39,13 +39,10 @@ design.md, todo.md       plan and work tracker
 
 ## Releasing a version
 
-1. Edit `release` in `src/site.ts`: `version`, `tag` (for example `v0.3.0`) and `date`.
-   If the file names change, update `downloads` too.
-2. Add `src/content/changelog/<version>.md`.
-3. Publish the GitHub release with the same tag. The asset names must match exactly:
-   `Imagory.exe` and `Imagory-<version>-linux-x86_64.tar.gz`. The download buttons link to
-   these files directly, so a mismatch gives a 404.
-4. Push. Vercel rebuilds the site.
+1. Build the app and optional face packages for both systems from the release commit. Verify the assets and checksums.
+2. Set the matching version, tag and publication date in `src/site.ts`. Add release notes in `src/content/changelog/`.
+3. Publish the GitHub release with the versioned Windows executable and Linux x86_64 archive. Test both download links anonymously.
+4. Deploy the checked production build. Check the homepage, changelog, a guide and both download pages.
 
 ## Screenshots
 
@@ -62,7 +59,6 @@ Never use real photos, and never commit them.
 
 ### Domain
 
-1. In Vercel, add `imagory.mshahnawaz.me` to the project.
-2. At the DNS provider for `mshahnawaz.me`, add a record:
-   `CNAME imagory → cname.vercel-dns.com`.
-3. Vercel issues the HTTPS certificate once DNS resolves.
+1. Set `www.imagory.app` as the production domain and retain both the apex and legacy domain in Vercel.
+2. Point DNS at the targets Vercel provides for each host. The host redirects in `vercel.json` preserve deep links.
+3. Verify HTTPS and redirects. Submit https://www.imagory.app/sitemap-index.xml in Google Search Console and Bing Webmaster Tools. See the [release and search plan](../docs/plan/imagory-1.0.0-search-and-release.md) for ownership and measurement.

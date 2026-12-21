@@ -1,13 +1,14 @@
 ---
+import { release } from "../../site";
 import Icon from "../Icon.astro";
-const key = "announce-1.0.0-preview";
+const key = `announce-${release.version}`;
 ---
 <div class="announce" data-announce data-key={key}>
   <div class="container inner">
-    <span class="badge">Preview</span>
+    <span class="badge">New</span>
     <p>
-      Explore the Imagory 1.0.0 desktop preview.{" "}
-      <a href="/#features">See the demo</a>
+      Imagory {release.version} adds local face recognition, video playback and a photo editor.{" "}
+      <a href="/changelog">Changelog</a>
     </p>
     <button type="button" class="close" aria-label="Dismiss announcement" data-announce-close>
       <Icon name="close" />

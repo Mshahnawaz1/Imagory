@@ -33,4 +33,4 @@ Back up your source folders separately. The library backup includes the items yo
 ## Good to know
 
 - Do not keep the library folder in OneDrive, Dropbox or Google Drive while Imagory runs. Syncing a live database can damage it. Copy it when Imagory is closed instead.
-- Imagory never writes into your photo folders.
+- Save a separate copy of any edited images or cleanup output you keep outside the library folder.

@@ -1,9 +1,8 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
-import { release } from "./src/site.ts";
+import { release, SITE } from "./src/site.ts";
 
-const SITE = "https://imagory.mshahnawaz.me";
 // Pages that change with each release. Other pages get no lastmod rather than a made-up one.
 const releaseDated = new Set([`${SITE}/`, `${SITE}/changelog`]);
 
