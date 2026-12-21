@@ -30,7 +30,7 @@
   --max: 1200px;
   --gutter: clamp(16px, 4vw, 32px);
   --section: clamp(40px, 5.5vw, 72px);
-  --header-h: 56px;
+  --header-h: 50px;
   color-scheme: light;
 }
 
