@@ -20,16 +20,65 @@ Implemented and tested on WSL (unit, integration, offscreen UI and an end-to-end
 - [x] Takeout cleanup default output (`takeout-cleanup\`) on a long path, and a pick on another drive
 - [x] Website docs (`frontend/`) updated after the version is complete, on request only
 
-## Release 0.3.0
+## Face recognition (V2, `docs/face-recognition.md`)
 
-Steps in order, on `release/v0.3.0`. Notes: `docs/changelog/v0.3.0.md`.
+Ships in 1.0.0 (decided 2026-11-28). Built on branch `feat/faces`, merged into `release/v1.0.0` on 2026-12-03. Agent breakdown and status: `docs/face-recognition-todo.md`.
 
-- [x] All Windows checks above done, or listed as known limits in the notes (2026-11-28: marked done by the author)
-- [x] Bump the version to 0.3.0 in `pyproject.toml` and `imagory/__init__.py`
-- [x] Check every bullet in `docs/changelog/v0.3.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
-- [x] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/0.3.0.md` entry (the notes without hashes), and the site docs
-- [x] Push the branch, run **Windows build** and **Linux build** in Actions, smoke test both (2026-11-28, both run)
-- [ ] Merge into `main`, tag `v0.3.0`, push, publish the GitHub release with both files
+- [x] Phase 0: spikes (runtime, clustering, licences). Thresholds and detection size still wait for the author's labelled photos (`docs/archive/face-spike-eval.md`)
+- [x] Phase 2: extension format and install (manifest, install from file, Face recognition dialog, helper skeleton). Windows run still open
+- [x] Phase 3: detection runs (migration 8, real helper detect, pipeline, face thread, Find faces, Pause, Low impact, Delete all face data). Windows run and real-model run on a real library still open
+- [x] Phase 4: groups, naming and suggestions (helper `cluster`/`similar`, assignment rules, migration 9, Unnamed groups page, Takeout name chips, person Faces strip, Review suggestions, round face avatars, Re-group, people-edit lock while results are applied). Thresholds wait for the author's eval run; Windows run still open
+- [x] Phase 5: viewer face boxes (`F`), info panel origins, phase 4 polish, performance pass (grouping 200k faces in 90 s, `docs/archive/face-bench.md`), theme check by eye. Hover tooltips and the viewer on real Windows still open
+- [x] Phase 6: extension build in CI for Windows and Linux (`.github/workflows/faces-build.yml`, smoke test, offline check, `SHA256SUMS`), user docs (README, site, architecture), release steps below. Never run on GitHub yet; the Windows checks and the release are below
+
+Before faces ship, by the author:
+
+- [ ] Run the eval script (branch `spike/faces-eval`, `docs/archive/face-spike-eval.md`) on your own labelled photos and confirm the detection size and the grouping thresholds (1,024 px; 0.55, 0.50, 0.36, set from weak Takeout labels on 2026-12-03)
+- [ ] SFace training data and its terms (`docs/face-recognition.md` open question 2): ask upstream, record the answer in PRD §17
+
+### Face recognition: Windows checks
+
+On real Windows, not WSL, with the `.exe` and the Windows extension archive from **Faces build**:
+
+- [ ] Install from file: the confirmation shows the archive's SHA-256; Verify; antivirus or SmartScreen behaviour with the unsigned helper (note what appears)
+- [ ] A full Find faces run on a real library: speed with and without Low impact, the machine stays usable, Pause and resume, closing the app mid-run and starting again
+- [ ] A scan during a run pauses it and the run resumes after
+- [ ] Unnamed groups, naming, Takeout suggestions, the Faces strip, Review suggestions and the viewer boxes (F and the Faces button), in light and dark theme by eye
+- [ ] The info panel's hover on a name shows where it came from
+- [ ] Re-group, Delete all face data, then Uninstall: the extension folder is gone and the photos are untouched
+
+### Release faces-v0.1.0 (with 1.0.0)
+
+The extension is released apart from the app, under its own tag, and must be published before or with 1.0.0.
+
+- [ ] Versions match in `extensions/faces/pyproject.toml` and `imagory_faces/__init__.py` (a test checks)
+- [ ] Push the branch (this runs **Faces extension build** in Actions, Windows and Linux); both smoke tests pass
+- [ ] Tag `faces-v0.1.0`, publish a GitHub release with both archives and `SHA256SUMS` in its notes (mark it not latest, so the app's release stays the latest)
+- [ ] Install each published archive once (Windows and Linux) and check the SHA-256 the dialog shows matches `SHA256SUMS`
+
+## UI revamp (1.0.0, `docs/ui-revamp.md`)
+
+Redesign of the window, navigation, grid and pages (decided with the author on 2026-12-03). All waves were built on `feat/ui-revamp` and merged into `release/v1.0.0` on 2026-12-05. The agent breakdown is in `docs/archive/ui-revamp-todo.md`.
+
+- [x] Plan and HTML mock-up reviewed by the author (2026-12-03)
+- [x] Waves 1–5 merged into `feat/ui-revamp`, docs updated (2026-12-04)
+- [x] Merged into `release/v1.0.0` at the author's request (2026-12-05, `991d046`); todo moved to `docs/archive/`
+- [ ] Windows checks (real display): rendering in both themes, display scaling at 125–200 % with each interface size, bundled fonts and icons in the packaged `.exe`
+- [ ] Windows checks: Tab through every page (dashed ring on primary buttons), the Filter popover by keyboard and mouse, the Review suggestions dialog
+- [ ] Windows: re-measure the grid at 100,000 photos (scroll, resize with large thumbnails, a running scan)
+
+## Release 1.0.0
+
+Steps in order, on `release/v1.0.0`. Notes: `docs/changelog/v1.0.0.md`.
+
+- [ ] All Windows checks above done, or listed as known limits in the notes
+- [x] `feat/faces` merged into `release/v1.0.0` (after phase 6), full tests pass
+- [ ] `faces-v0.1.0` published (see above)
+- [x] Bump the version to 1.0.0 in `pyproject.toml` and `imagory/__init__.py` (`76b9038`)
+- [ ] Check every bullet in `docs/changelog/v1.0.0.md` has its commit hash; date it and update its summary in `docs/CHANGELOG.md`
+- [ ] Site: `release` in `frontend/src/site.ts`, a `frontend/src/content/changelog/1.0.0.md` entry (the notes without hashes), and the site docs
+- [ ] Push the branch (this runs **Windows build** and **Linux build** in Actions), smoke test both
+- [ ] Merge into `main`, tag `v1.0.0`, push, publish the GitHub release with both files
 - [ ] Start the next release branch and point CLAUDE.md at it
 
 ## Takeout cleanup: Windows checks
@@ -90,6 +139,7 @@ The feature is merged (see Completed). Still to check on real Windows, not WSL:
 
 ### Releases
 - [x] 0.2.0 (2026-11-12) and 0.2.1 (2026-11-13) published on GitHub
+- [ ] 0.3.0 (2026-11-28): merged into `main` and tagged `v0.3.0`; publish the GitHub release with `Imagory-0.3.0.exe` and `Imagory-0.3.0-linux-x86_64.tar.gz`
 
 ### Maintenance
 - [x] Refactor (2026-11-09): one baseline schema instead of development migrations, dead code removed, `db/`, `cleanup/` and `ui/main_window/` packages, `GLOSSARY.md`, docs reorganised (`docs/setup.md`, `docs/takeout-cleanup.md`, `docs/archive/`)

@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a change to Imagory.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Remove names, paths, GPS data and other identifying details.
+        Use generated examples. Keep personal photos, Takeout archives and raw logs private.
+        [Report security issues privately](https://github.com/Mshahnawaz1/Imagory/security/advisories/new).
+  - type: textarea
+    id: field-0
+    attributes:
+      label: Problem
+      description: What are you trying to do and what makes it difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: field-1
+    attributes:
+      label: Proposed behavior
+      description: Describe how the feature would work in an offline photo library.
+    validations:
+      required: true

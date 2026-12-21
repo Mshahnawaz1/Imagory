@@ -26,13 +26,26 @@ def test_extensions_case_insensitive_and_skips_counted(tmp_path):
         "f.heif",
         "g.mp4",
         "h.MP4",
+        "i.HEVC",
+        "j.WebP",
         "i.txt",
         "noext",
     ]:
         _touch(tmp_path / name)
     result = walk_source(tmp_path)
-    assert _paths(result) == ["a.jpg", "b.JPEG", "c.Png", "d.gif", "e.HEIC", "f.heif"]
-    assert result.skipped_by_ext == {".mp4": 2, ".txt": 1, "(none)": 1}
+    assert _paths(result) == [
+        "a.jpg",
+        "b.JPEG",
+        "c.Png",
+        "d.gif",
+        "e.HEIC",
+        "f.heif",
+        "g.mp4",
+        "h.MP4",
+        "i.HEVC",
+        "j.WebP",
+    ]
+    assert result.skipped_by_ext == {".txt": 1, "(none)": 1}
 
 
 def test_recursive_with_forward_slash_paths(tmp_path):

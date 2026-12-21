@@ -1,4 +1,5 @@
-"""The database-backed grid: month counts, data source, thumbnail provider, main window."""
+"""The database-backed grid: day and month counts, data source, thumbnail provider, main
+window."""
 
 import os
 import random
@@ -11,13 +12,15 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from imagory import db, paths, thumbs  # noqa: E402
+from imagory.media import VIDEO_FORMAT  # noqa: E402
 from imagory.ui import grid  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
 from imagory.ui.grid import PhotoDataSource, PhotoThumbnails, sorts_before  # noqa: E402
-from imagory.ui.grid_layout import build_sections  # noqa: E402
+from imagory.ui.grid_layout import day_key, month_label  # noqa: E402
 from imagory.ui.photo_grid import PhotoGrid  # noqa: E402
 from tests.db_helpers import count  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
+from tests.video import make_video  # noqa: E402
 
 NOW = "2026-01-01T00:00:00Z"
 
@@ -83,11 +86,23 @@ def test_month_counts_match_grid_rows_and_unknown_is_last(library_db):
     assert dict(counts) == expected
     assert [m for m, _ in counts] == ["2024-07", "2020-01", "2019-12", "2019-03", None]
     assert sum(n for _, n in counts) == len(rows)
-    # The flat grid order of the rows matches the section order of the counts.
-    sections = build_sections(grid.parse_month_counts(counts).items())
-    for section in sections:
-        for p in rows[section.first : section.first + section.count]:
-            assert grid.month_key(p.taken_at_local) == section.key
+
+
+def test_day_counts_follow_grid_order(library_db):
+    conn, _ = library_db
+    a, _ = fill(conn, 200)
+    missing = add_photo(conn, a.id, "gone.jpg", "2030-01-01T00:00:00")
+    db.mark_missing(conn, [missing])
+    counts = db.day_counts(conn)
+    rows = db.grid_photos(conn)
+    assert sum(n for _, n in counts) == len(rows) and counts[-1][0] is None
+    # The flat grid order of the rows matches the day order of the counts.
+    first = 0
+    for day, n in counts:
+        for p in rows[first : first + n]:
+            assert (p.taken_at_local[:10] if p.taken_at_local else None) == day
+        first += n
+    assert day_key(counts[0][0]) is not None  # the data source turns these into day keys
 
 
 def test_month_counts_without_unknown_or_photos(library_db):
@@ -132,7 +147,7 @@ def make_source(conn, db_file, qtbot, first_page=None, **kwargs):
 
 
 def section_keys(source):
-    return [s.key for s in build_sections(source.month_counts())]
+    return [key for key, _ in source.day_counts()]
 
 
 def test_data_source_first_page_then_rest(library_db, qtbot):
@@ -179,13 +194,14 @@ def test_data_source_inserts_scan_rows_in_order_and_updates_counts(library_db, q
     assert source.photos == everything
     assert source.insert(everything[:5]) == []  # already shown: ignored
     assert source.count() == len(everything)
-    assert sum(n for _, n in source.month_counts()) == len(everything)
+    assert sum(n for _, n in source.day_counts()) == len(everything)
     assert section_keys(source)[-1] is None
     for a, b in zip(source.photos, source.photos[1:], strict=False):
         assert not sorts_before(b, a)
 
 
-def test_data_source_scan_rows_before_the_rest_arrives(library_db, qtbot):
+@pytest.mark.parametrize("background", [False, True])
+def test_data_source_scan_rows_during_a_background_query(library_db, qtbot, background):
     conn, db_file = library_db
     fill(conn, 60)
     everything = db.grid_photos(conn)
@@ -194,13 +210,17 @@ def test_data_source_scan_rows_before_the_rest_arrives(library_db, qtbot):
     source = PhotoDataSource(
         conn, db_file, first_page=10, rows=lambda c, limit, offset: present[offset:][:limit]
     )
-    source.load()
-    assert source.count() == len(everything)  # the DB counts already include them
-    positions = source.insert(late)
-    assert positions == [2]  # the others belong past the loaded rows: held back
+    if background:
+        source.load_in_background(())
+        assert source.loading and source.count() == 0
+    else:
+        source.load()
+        assert source.count() == len(everything)  # the DB counts already include them
+    assert source.insert(late[2:]) == []
+    assert source.insert(late[:2]) == ([] if background else [2])
     with qtbot.waitSignal(source.completed, timeout=10_000) as blocker:
         pass
-    assert blocker.args == [[40, 59]]  # where the held-back photos went
+    assert blocker.args == [[2, 40, 59] if background else [40, 59]]
     assert source.photos == everything
     assert source.count() == len(everything)  # recounted from the rows
     source.wait()
@@ -216,12 +236,13 @@ def test_data_source_takes_the_filtered_queries(library_db, qtbot, f):
         qtbot,
         first_page=10,
         rows=lambda c, limit, offset: db.filtered_grid_photos(c, f, limit, offset),
-        counts=lambda c: db.filtered_month_counts(c, f),
+        counts=lambda c: db.filtered_day_counts(c, f),
     )
     assert source.photos == db.filtered_grid_photos(conn, f)
     assert source.count() == count(conn, f) == len(source.photos)
     if f == db.PhotoFilter():
         assert db.filtered_month_counts(conn, f) == db.month_counts(conn)
+        assert db.filtered_day_counts(conn, f) == db.day_counts(conn)
     source.wait()
 
 
@@ -248,7 +269,7 @@ def test_data_source_accepts_filters_scan_rows(library_db, qtbot):
 def test_thumbnails_cache_is_limited_and_regenerates_missing(tmp_path, qtbot):
     src = tmp_path / "photos"
     for i in range(6):
-        make_image(src / f"{i}.jpg", (200, 100), taken=f"2020:01:0{i + 1} 00:00:00")
+        make_image(src / f"{i}.jpg", (400, 300), taken=f"2020:01:0{i + 1} 00:00:00")
     before = snapshot(src)
     thumbs_root = tmp_path / "thumbs"
     source = db.Source(1, "A", str(src), "plain", False, NOW, None)
@@ -257,8 +278,8 @@ def test_thumbnails_cache_is_limited_and_regenerates_missing(tmp_path, qtbot):
             i,
             1,
             f"{i}.jpg",
-            200,
-            100,
+            400,
+            300,
             "JPEG",
             "2020-01-01T00:00:00",
             "exif",
@@ -272,7 +293,7 @@ def test_thumbnails_cache_is_limited_and_regenerates_missing(tmp_path, qtbot):
         with qtbot.waitSignal(provider.ready, timeout=10_000):
             assert provider.thumbnail(i, photo) is None
         pix = provider.thumbnail(i, photo)
-        assert pix is not None and max(pix.width(), pix.height()) == mw_icon_size()
+        assert pix is not None and pix.height() == mw_icon_size()  # decoded at row height
     assert provider.cached_count() == 3
     assert [provider.cached(i) is not None for i in range(6)] == [False] * 3 + [True] * 3
     assert all(thumbs.thumb_path(thumbs_root, p.content_hash).exists() for p in photos)
@@ -295,6 +316,36 @@ def mw_icon_size():
     return ICON_SIZE
 
 
+@pytest.mark.parametrize("file_id", [None, 12], ids=["photo", "duplicate-copy"])
+def test_video_poster_is_generated_once_and_reused_offline(tmp_path, qtbot, file_id):
+    src = tmp_path / "originals"
+    clip = make_video(src / "clip.avi")
+    digest = thumbs.hash_file(clip)
+    photo = db.GridPhoto(1, 1, clip.name, 16, 16, VIDEO_FORMAT, None, None, digest, file_id)
+    source = db.Source(1, "A", str(src), "plain", False, NOW, None)
+    provider = PhotoThumbnails(tmp_path / "thumbs", {1: source})
+    generated = []
+    provider.posters.ready.connect(lambda path, success: generated.append((path, success)))
+    try:
+        assert provider.thumbnail(0, photo) is None
+        qtbot.waitUntil(lambda: provider.posters._active is not None)
+        provider.cancel_pending()
+        assert provider.thumbnail(1, photo) is None
+        qtbot.waitUntil(lambda: provider.cached(photo.grid_key) is not None, timeout=15_000)
+        expected = thumbs.video_thumb_path(provider.thumbs_root, digest)
+        assert generated == [(expected, True)]
+
+        clip.rename(src / "offline.avi")
+        provider.reset()
+        with qtbot.waitSignal(provider.ready):
+            assert provider.thumbnail(0, photo) is None
+        assert provider.cached(photo.grid_key) is not None
+        assert generated == [(expected, True)]
+    finally:
+        provider.posters.stop()
+        provider.wait()
+
+
 # --- PhotoGrid.items_inserted ------------------------------------------------------------
 
 
@@ -302,8 +353,11 @@ class ListSource:
     def __init__(self, n):
         self.n = n
 
-    def month_counts(self):
-        return [((2020, 1), self.n)]
+    def day_counts(self):
+        return [((2020, 1, 1), self.n)]
+
+    def aspects(self):
+        return [None] * self.n  # all 4:3, so every full row holds the same number
 
     def item(self, index):
         return index
@@ -319,16 +373,19 @@ def test_items_inserted_keeps_selection_current_and_top_item(qtbot):
     widget.show()
     source = ListSource(500)
     widget.set_data_source(source)
-    widget.click(10, Qt.KeyboardModifier.NoModifier)
+    widget.click(10, Qt.KeyboardModifier.ControlModifier)
     widget.click(300, Qt.KeyboardModifier.ControlModifier)
     widget.scroll_to(200, at_top=True)
     top = widget.visible_range()[0]
-    assert top == 200 - 200 % widget.grid_layout.columns
+    columns = [widget.grid_layout.row_of(i) for i in range(50)].count(0)  # in a full row
+    assert top == 200 - 200 % columns
     source.n = 503
     widget.items_inserted([0, 5, 250])  # two before item 10, three before 300
     assert widget.selected_indexes() == [12, 303]
     assert widget.current_index() == 303
-    assert widget.visible_range()[0] == top + 3 - (top + 3) % widget.grid_layout.columns
+    # The photo that was at the top (two inserted before it) is still in the top row.
+    first = widget.visible_range()[0]
+    assert widget.grid_layout.row_of(first) == widget.grid_layout.row_of(top + 2)
     source.n = 504
     widget.items_inserted([])  # only the counts changed
     assert widget.selected_indexes() == [12, 303] and widget.count() == 504
@@ -373,9 +430,9 @@ def test_window_shows_month_sections_selection_and_viewer(qtbot, many, no_dialog
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
     assert window.pages.currentIndex() == mw.PAGE_GRID
     assert window.photos == db.grid_photos(conn)
-    labels = [s.label for s in window.grid.grid_layout.sections]
+    labels = [month_label(k) for k in window.grid.grid_layout.month_keys]
     assert labels == ["March 2020", "February 2020", "January 2020"]
-    assert "40 photos in 1 source" in window.status_label.text()
+    assert window.header.count.text() == "40 photos"
 
     # The visible thumbnails load from the cache.
     window.grid.viewport().repaint()
@@ -384,13 +441,14 @@ def test_window_shows_month_sections_selection_and_viewer(qtbot, many, no_dialog
         lambda: all(window.thumbnails.cached(p.photo_id) for p in window.photos[first:end])
     )
 
-    # Selection: click, Ctrl-click, Shift-click, Ctrl+A; the status bar counts it.
+    # Selection: click, Ctrl-click, Shift-click, Ctrl+A; the header counts it.
     window.grid.setFocus()
-    window.grid.click(2, Qt.KeyboardModifier.NoModifier)
+    window.grid.click(2, Qt.KeyboardModifier.NoModifier)  # focus: the range starts here
     window.grid.click(4, Qt.KeyboardModifier.ShiftModifier)
     window.grid.click(9, Qt.KeyboardModifier.ControlModifier)
     assert window.grid.selected_indexes() == [2, 3, 4, 9]
-    assert "4 selected" in window.status_label.text()
+    assert window.header.in_selection_mode()
+    assert window.header.selected_label.text() == "4 selected"
     qtbot.keyClick(window.grid, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
     assert window.grid.selected_count() == 40
 
@@ -404,17 +462,18 @@ def test_window_shows_month_sections_selection_and_viewer(qtbot, many, no_dialog
         Qt.MouseButton.LeftButton,
         pos=window.grid.visual_rect(7).center(),
     )
-    assert window.pages.currentIndex() == mw.PAGE_VIEWER
+    assert window.viewer.isVisible()
+    assert window.pages.currentIndex() == mw.PAGE_GRID
     assert window.viewer.row == 7
     qtbot.keyClick(window.viewer, Qt.Key.Key_Right)
     qtbot.keyClick(window.viewer, Qt.Key.Key_Escape)
     assert window.pages.currentIndex() == mw.PAGE_GRID
     assert window.grid.current_index() == 8
-    assert window.grid.selected_indexes() == [8]
+    assert window.grid.selected_count() == 40  # kept through the viewer
 
     # Enter opens the current photo.
     qtbot.keyClick(window.grid, Qt.Key.Key_Return)
-    assert window.pages.currentIndex() == mw.PAGE_VIEWER and window.viewer.row == 8
+    assert window.viewer.isVisible() and window.viewer.row == 8
     window.close()
     conn.close()
     assert snapshot(many) == before
@@ -451,6 +510,6 @@ def test_empty_source_shows_empty_text(qtbot, tmp_path, no_dialogs):
     qtbot.waitUntil(lambda: not window.scanning, timeout=60_000)
     assert window.pages.currentIndex() == mw.PAGE_GRID
     assert window.grid.count() == 0 and "No photos" in window.grid._empty_text
-    assert "0 photos in 1 source" in window.status_label.text()
+    assert window.header.count.text() == "0 photos"
     window.close()
     conn.close()

@@ -3,7 +3,7 @@
 The plan for the Imagory website, a small static site that shows what the app does, hosts the
 user docs and links to the downloads. Status: **phase 2 (build)**, tracked in `todo.md`.
 
-- **Domain:** `https://imagory.mshahnawaz.me` (a Vercel subdomain)
+- **Domain:** `https://www.imagory.app` (the production domain)
 - **Repo:** this repo, in `frontend/` (see https://github.com/Mshahnawaz1/imagory)
 - **Reference:** https://themia.app. We follow its structure and feel, but use Imagory's own
   content, colours and assets. We copy none of its text, images or code.
@@ -46,6 +46,7 @@ framework (no Starlight).
 | `/docs/sources` | Adding, renaming, relocating, rescanning and removing sources; missing files |
 | `/docs/takeout-import` | Using an extracted Takeout export: dates, places, people, Trash skipped |
 | `/docs/takeout-cleanup` | Clean up Takeout: what it makes, what it never touches, the report |
+| `/docs/face-recognition` | The optional face recognition extension: install, find faces, name people, privacy |
 | `/docs/windows-warnings` | SmartScreen and antivirus warnings on the unsigned `.exe`, and how to proceed |
 | `/docs/troubleshooting` | Common problems, including Linux `libxcb-cursor0`, where logs and the library live |
 | `/docs/faq` | Full FAQ (the home page shows a shorter version) |
@@ -61,7 +62,7 @@ Docs layout: a left sidebar with the groups below, the content in the middle, an
 page" list on wide screens. Each page has previous/next links and an "Edit on GitHub" link.
 
 - **Getting started:** Getting started, Windows warnings
-- **Using Imagory:** Sources, Takeout import, Takeout cleanup
+- **Using Imagory:** Sources, Takeout import, Takeout cleanup, Face recognition
 - **Guides:** View Takeout photos offline, Fix wrong dates, Remove duplicates, Back up your library, Merge several Takeouts
 - **Help:** Troubleshooting, FAQ, Privacy
 
@@ -174,16 +175,16 @@ no newsletter.
    - **Windows:** `Imagory.exe`, Windows 10 and 11, 64-bit, about 50 MB, no install.
    - **Linux:** `Imagory-<version>-linux-x86_64.tar.gz`, Ubuntu 22.04+ or similar, X11 or
      XWayland.
-   - Trust row: "MIT licence · No account · Works offline · Source on GitHub".
+   - Trust row: "GPLv3 from v1.0.0 · No account · Works offline · Source on GitHub".
    - A note: "Windows may warn about an unsigned app → How to run it" (links to
      `/docs/windows-warnings`).
 10. **FAQ** (6 to 8 `<details>` items): Is it really offline? Does it change my photos?
     Does it work with Takeout zips? (Not yet: extract them first.) Why does Windows warn me?
-    Where is my library stored? Does it find faces? (No.) Is it free? Then "More in the
+    Where is my library stored? Does it find faces? (Yes, with an optional extension.) Is it free? Then "More in the
     FAQ".
 11. **Footer:** logo and tagline, columns **Product** (Download, Features, Changelog),
     **Docs** (Getting started, Takeout cleanup, Troubleshooting), **Project** (GitHub,
-    Report a bug, Licence, Privacy). "© 2026 Imagory · MIT licence".
+    Report a bug, Licence, Privacy). "© 2026 Imagory · GPLv3 from v1.0.0".
 12. **Sticky bottom bar** (desktop only, can be closed): "v0.2.0 → Changelog · Windows 10/11 ·
     Linux".
 
@@ -258,11 +259,8 @@ frontend/
 2. **Ignored Build Step:** `git diff HEAD^ HEAD --quiet -- .`, so commits that only touch
    the Python app don't rebuild the site.
 3. Turn on Web Analytics in the project settings.
-4. Domain: add `imagory.mshahnawaz.me` in Vercel, then add a DNS record at the provider for
-   `mshahnawaz.me`: `CNAME imagory → cname.vercel-dns.com`. Vercel issues the HTTPS
-   certificate.
-5. Set `site: "https://imagory.mshahnawaz.me"` in `astro.config.mjs` (for the sitemap and
-   canonical URLs).
+4. Connect the production domain and aliases in Vercel. Use the DNS targets supplied for each host.
+5. The shared origin in `src/site.ts` drives Astro and canonical URLs. See the [deployment instructions](README.md#domain).
 6. Pull requests get Vercel preview URLs automatically.
 
 ## 10. Phases
@@ -300,8 +298,9 @@ site is plain static pages with clear text. What is in place, and where:
 
 Rules when changing the site:
 
-- Never claim a feature the app lacks. Faces: the app uses names from Google Photos metadata
-  and says face recognition is planned, not present. The schema text in `seo.ts` is public, so
+- Never claim a feature the app lacks. Faces: they ship in 1.0.0 as an optional extension
+  (about 90 MB, installed from a file, runs offline). Say "optional extension", never that
+  faces are built in or still planned. The app also uses names from Google Photos metadata. The schema text in `seo.ts` is public, so
   keep it in step with the PRD.
 - New page: pass a `description` of about 150 characters, add `jsonld`, and add the page to
   `public/llms.txt`.

@@ -1,8 +1,8 @@
 name: Linux build
 
 # Builds the single-file Linux binary with PyInstaller and uploads it as a downloadable
-# artifact (a .tar.gz, so the file keeps its executable bit). Run it by hand: Actions >
-# Linux build > Run workflow, then pick the branch, or push a branch named build/<anything>.
+# artifact (a .tar.gz, so the file keeps its executable bit). Runs on every push to main or a
+# release/** branch; for any other branch: Actions > Linux build > Run workflow.
 #
 # Built on the oldest supported Ubuntu runner on purpose: a PyInstaller binary runs only on
 # systems with the same or a newer glibc than the one it was built on (PRD section 13).
@@ -14,18 +14,19 @@ on:
         type: boolean
         default: false
   push:
-    branches: ["build/**"]
+    branches: [main, "release/**"]
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Build and smoke-test the Linux desktop app
     runs-on: ubuntu-22.04
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Use a scratch library, never a real one
         run: echo "IMAGORY_LIBRARY=$RUNNER_TEMP/imagory-library" >> "$GITHUB_ENV"
       - name: Qt runtime libraries
@@ -33,8 +34,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 \
-            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0
-      - uses: astral-sh/setup-uv@v5
+            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 \
+            libpulse0 libva2 libva-drm2
+      - uses: astral-sh/setup-uv@v10.4.2  # no short tags since v8: bump by hand
         with:
           enable-cache: true
       - run: uv sync --frozen
@@ -42,9 +44,9 @@ jobs:
         run: |
           uv run ruff check .
           uv run ruff format --check .
-      - name: Tests
+      - name: Run desktop unit, integration and Qt UI tests
         if: ${{ github.event_name == 'push' || inputs.run_tests }}
-        run: uv run pytest -q
+        run: uv run pytest -q tests  # the faces helper's tests run in faces-build.yml
       - name: Build the binary
         run: uv run pyinstaller --noconfirm --clean imagory.spec
       - name: Smoke test (the binary starts and stays up)
@@ -64,10 +66,14 @@ jobs:
           mkdir "$name"
           cp "dist/Imagory-${version}" LICENSE THIRD_PARTY_LICENSES.txt "$name/"
           tar -czf "$name.tar.gz" "$name"
+          sha256sum "$name.tar.gz" | tee SHA256SUMS
+          sha256sum --check SHA256SUMS
           echo "name=$name" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.package.outputs.name }}
-          path: ${{ steps.package.outputs.name }}.tar.gz
+          path: |
+            ${{ steps.package.outputs.name }}.tar.gz
+            SHA256SUMS
           if-no-files-found: error
           retention-days: 14

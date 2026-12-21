@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from imagory.dates import SOURCE_RANK, DateResult, best_photo_date
+from imagory.db.connection import transaction
 
 if TYPE_CHECKING:
     from imagory.db.files import FileRecord
@@ -23,6 +24,16 @@ _PRIMARY_SQL = (
     "JOIN sources s ON s.id = f.source_id WHERE f.photo_id = photos.id "
     "ORDER BY f.status <> 'ok', s.added_at, s.id, f.first_seen_at, f.id LIMIT 1) WHERE id = ?"
 )
+
+EFFECTIVE_FAVORITE = "COALESCE(p.favorite_override, p.favorite)"
+
+
+def set_photo_favorite(conn: sqlite3.Connection, photo_id: int, favorite: bool) -> None:
+    """Store a user choice independent of imported metadata."""
+    with transaction(conn):
+        conn.execute(
+            "UPDATE photos SET favorite_override = ? WHERE id = ?", (int(favorite), photo_id)
+        )
 
 
 def _photo_for_hash(conn: sqlite3.Connection, content_hash: str | None) -> int | None:

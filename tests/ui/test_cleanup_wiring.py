@@ -10,11 +10,13 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from imagory import db, paths, sources  # noqa: E402
 from imagory.ui import cleanup_wizard as cw  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
+from imagory.ui.dialogs import ResultPanel  # noqa: E402
+from imagory.ui.main_window import cleanup as cleanup_controller  # noqa: E402
 from tests.fs_snapshot import assert_unchanged, snapshot  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "make_fake_library.py"
@@ -50,6 +52,12 @@ def dialogs(monkeypatch):
 
     for kind in seen:
         monkeypatch.setattr(QMessageBox, kind, staticmethod(recorder(kind)))
+
+    def destructive(parent, title, text, action):
+        seen["question"].append((title, text))
+        return answers["question"] == QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(cleanup_controller, "confirm_destructive", destructive)
     return seen, answers
 
 
@@ -92,14 +100,13 @@ def wait_scan(win, qtbot):
 def test_actions_follow_scan_and_cleanup(window, takeout, qtbot, tmp_path):
     win = window
     assert win.cleanup_action.isEnabled()
-    assert win.cleanup_action in win.toolbar.actions()
-    file_menu = next(a.menu() for a in win.menuBar().actions() if a.text() == "&File")
-    assert win.cleanup_action in file_menu.actions()
+    row = win.sidebar.rows["cleanup"]  # the sidebar's "Clean up Takeout" (was File, toolbar)
+    assert row.isEnabled()
 
     before = snapshot(takeout)
     win.source_actions.add_source(takeout)  # a scan: cleanup is disabled until it ends
     assert win.scanning
-    assert not win.cleanup_action.isEnabled()
+    assert not win.cleanup_action.isEnabled() and not row.isEnabled()
     wait_scan(win, qtbot)
     assert win.cleanup_action.isEnabled()
     assert win.add_action.isEnabled()
@@ -113,7 +120,7 @@ def test_actions_follow_scan_and_cleanup(window, takeout, qtbot, tmp_path):
     assert win.cleaning
     assert not win.add_action.isEnabled()
     assert not win.rescan_action.isEnabled()
-    assert not win.manage_albums_action.isEnabled()
+    assert not win.albums.new_button.isEnabled()
     win.scan.rescan()
     assert not win.scanning
     qtbot.waitUntil(lambda: wiz.page == cw.PAGE_PREVIEW, timeout=WAIT)
@@ -131,6 +138,47 @@ def test_second_wizard_raises_the_first(window, qtbot):
     assert window.cleanup.wizard is first
 
 
+def test_minimized_wizard_keeps_working_and_can_be_restored(window, takeout, qtbot, tmp_path):
+    cleanup = window.cleanup
+    cleanup.open_wizard()
+    wizard = cleanup.wizard
+    assert wizard.windowHandle().transientParent() is None
+    assert cleanup.compact_bar.isHidden()
+    wizard.set_input(takeout)
+    wizard.set_output(tmp_path / "out")
+    wizard.output_next.click()
+    assert window.cleaning
+
+    wizard.showMinimized()
+    assert wizard.isMinimized() and not window.isMinimized()
+    assert cleanup.compact_bar.isVisible()
+    assert cleanup.compact_status.text() == "Analysing Takeout"
+    assert cleanup.compact_progress.isVisible() and cleanup.compact_progress.maximum() == 0
+    wizard.set_progress("Analysing", 3, 12)
+    assert (cleanup.compact_progress.value(), cleanup.compact_progress.maximum()) == (3, 12)
+    qtbot.waitUntil(lambda: not window.cleaning, timeout=WAIT)
+    assert wizard.page == cw.PAGE_PREVIEW and wizard.isMinimized()
+    assert cleanup.compact_status.text() == "Takeout preview ready"
+    assert cleanup.compact_progress.isHidden()
+
+    cleanup.compact_restore.click()
+    assert cleanup.wizard is wizard and not wizard.isMinimized()
+    assert cleanup.compact_bar.isHidden()
+    assert wizard.page == cw.PAGE_PREVIEW
+
+    wizard.showMinimized()
+    wizard.close()
+    qtbot.waitUntil(lambda: cleanup.wizard is None)
+    assert cleanup.compact_bar.isHidden()
+
+
+def test_closing_main_window_dismisses_a_minimized_wizard(window, qtbot):
+    window.cleanup.open_wizard()
+    window.cleanup.wizard.showMinimized()
+    window.close()
+    qtbot.waitUntil(lambda: window.cleanup.wizard is None)
+
+
 def test_full_run_and_add_to_library(window, takeout, qtbot, tmp_path, dialogs):
     win = window
     out = tmp_path / "out"
@@ -144,7 +192,10 @@ def test_full_run_and_add_to_library(window, takeout, qtbot, tmp_path, dialogs):
 
     wiz.add_button.click()
     assert win.scanning
+    wiz.showMinimized()
     wait_scan(win, qtbot)
+    assert wiz.isMinimized() and wiz.add_bar.format().startswith("Added ")
+    assert win.cleanup.compact_status.text() == wiz.add_bar.format()
     cleaned = [s for s in win.sources if s.type == "cleaned"]
     assert len(cleaned) == 1
     assert len(win.photos) > 0
@@ -188,7 +239,7 @@ def test_default_output_is_inside_the_data_folder_and_can_be_added(
     assert_unchanged(takeout, before)
 
 
-def test_add_result_is_a_message_box_when_the_wizard_was_closed(window, takeout, qtbot, dialogs):
+def test_add_result_opens_a_summary_when_the_wizard_was_closed(window, takeout, qtbot):
     win = window
     win.cleanup.open_wizard()
     wiz = win.cleanup.wizard
@@ -202,8 +253,11 @@ def test_add_result_is_a_message_box_when_the_wizard_was_closed(window, takeout,
     wiz.close()
     qtbot.waitUntil(lambda: win.cleanup.wizard is None, timeout=WAIT)
     wait_scan(win, qtbot)
-    added = [text for title, text in dialogs[0]["information"] if title == "Add to library"]
-    assert len(added) == 1 and added[0].startswith("Added ")
+    dialog = QApplication.activeModalWidget()
+    assert dialog is not None and dialog.windowTitle() == "Takeout added to library"
+    panel = dialog.findChild(ResultPanel)
+    assert panel.details.text().startswith("Added ")
+    dialog.close()
 
 
 def test_wizard_keeps_a_browsed_output_when_the_input_changes(window, takeout, tmp_path):
@@ -220,7 +274,7 @@ def test_add_source_clean_up_first_adds_the_output(window, takeout, qtbot, tmp_p
     as input, and the finished output is added as a cleaned source with its albums."""
     from PySide6.QtWidgets import QDialog
 
-    from imagory.ui import sources_dialog
+    from imagory.ui import sources_page
 
     win = window
     out = tmp_path / "out"
@@ -234,7 +288,7 @@ def test_add_source_clean_up_first_adds_the_output(window, takeout, qtbot, tmp_p
         return QDialog.DialogCode.Accepted
 
     monkey = pytest.MonkeyPatch()
-    monkey.setattr(sources_dialog.AddSourceDialog, "exec", accept)
+    monkey.setattr(sources_page.AddSourceDialog, "exec", accept)
     try:
         win.source_actions.add_source_interactive()
     finally:
@@ -264,7 +318,7 @@ def test_add_source_clean_up_first_adds_the_output(window, takeout, qtbot, tmp_p
 def test_add_source_as_is_scans_the_takeout(window, takeout, qtbot):
     from PySide6.QtWidgets import QDialog
 
-    from imagory.ui import sources_dialog
+    from imagory.ui import sources_page
 
     win = window
     win.source_actions._pick_folder = lambda *a, **k: takeout
@@ -275,7 +329,7 @@ def test_add_source_as_is_scans_the_takeout(window, takeout, qtbot):
         return QDialog.DialogCode.Accepted
 
     monkey = pytest.MonkeyPatch()
-    monkey.setattr(sources_dialog.AddSourceDialog, "exec", accept)
+    monkey.setattr(sources_page.AddSourceDialog, "exec", accept)
     try:
         win.source_actions.add_source_interactive()
     finally:

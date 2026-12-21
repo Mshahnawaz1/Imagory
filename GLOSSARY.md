@@ -1,6 +1,6 @@
 # Imagory
 
-Imagory is an offline photo browser over folders the user already has, including Google Takeout exports. It reads photos and never changes them.
+Imagory is an offline photo and video browser over folders the user already has, including Google Takeout exports. It reads original files without changing them.
 
 ## Library and sources
 
@@ -30,22 +30,25 @@ A Source that is the Output of a Cleanup. Its metadata comes from the Output's o
 One pass over a Source that brings the Library up to date with what is on disk.
 _Avoid_: Index, import, sync
 
-## Photos and files
+## Photos, videos, and files
 
 **File**:
-One image file on disk inside a Source, recorded by its path relative to the Source.
+One image or video file on disk inside a Source, recorded by its path relative to the Source.
 _Avoid_: Copy, item, image
 
 **Photo**:
 One unique image, identified by its content hash. A Photo has one or more Files, possibly in different Sources.
 _Avoid_: Picture, image, item
 
+**Video**:
+One unique clip, identified by its content hash. A Video has one or more Files, possibly in different Sources.
+
 **Primary file**:
-The File shown for a Photo: the first File that isn't missing, ordered by Source added date, then by first-seen date.
+The File shown for a Photo or Video. Imagory uses the first available File in Source-added order, then by first-seen date.
 _Avoid_: Primary copy, main file
 
 **Duplicate**:
-A Photo with more than one File. Its extra Files are hidden, never deleted.
+A Photo or Video with more than one File. Its extra Files are hidden, never deleted.
 
 **Missing**:
 A File no longer found on disk in its Source. A Photo is missing only when all of its Files are missing.
@@ -62,7 +65,7 @@ The folder tree Google Takeout produces for Google Photos, with a Sidecar next t
 _Avoid_: Takeout zip (zips are out of scope)
 
 **Sidecar**:
-The JSON file Google Takeout writes next to an image, holding its metadata.
+The JSON file Google Takeout writes next to an image or video, holding its metadata.
 _Avoid_: JSON, metadata file
 
 **Edited file**:
@@ -72,14 +75,31 @@ _Avoid_: Edited copy
 ## Organising
 
 **Album**:
-A named set of Photos made by the user. It references Photos, not Files, so moves and renames never break it.
+A named set of Photos and Videos. It references each unique item so moves and renames preserve membership.
 
 **Person**:
-Someone attached to Photos: from a name in Takeout Sidecars, or added by the user. A Photo has the union of the people on all its Files. The user can rename, merge, hide and delete people; a renamed or merged Takeout name keeps finding its Person.
-_Avoid_: Face, tag
+Someone attached to Photos: from a name in Takeout Sidecars, added by the user, or through their Faces. A Photo has the union of the people on all its Files. The user can rename, merge, hide and delete people; a renamed or merged Takeout name keeps finding its Person.
+_Avoid_: tag (and Face, which is one appearance, not the Person)
 
 **Takeout name**:
 A person's name exactly as a Takeout Sidecar gives it for a Photo. Never edited, so the user's people edits can be reset to it.
+
+## Faces (V2)
+
+**Extension**:
+The optional face recognition program the user installs from a file into the data folder. Imagory works fully without it; uninstalling it keeps face data and names.
+
+**Face model**:
+One face detector and one recognizer used together, with its own thresholds. Faces found by different Face models are never compared.
+
+**Face**:
+One person's face found in a Photo by a Face model: where it is, and a fingerprint used to compare it with other Faces. A Face may belong to a Person, confirmed by the user or joined automatically.
+
+**Face group**:
+Faces with no Person yet that look like the same someone. The user names a Face group to make or join a Person, or hides it.
+
+**Face run**:
+One pass of the Extension over the Photos it hasn't looked at yet, followed by grouping their Faces. It can be paused and resumed at any time.
 
 ## Takeout cleanup
 

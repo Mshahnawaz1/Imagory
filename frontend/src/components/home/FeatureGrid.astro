@@ -9,7 +9,7 @@ const items: { icon: HomeIconName; title: string; text: string }[] = [
   {
     icon: "calendar",
     title: "The right dates",
-    text: "From Takeout, from EXIF (with its time zone when known) or from the filename, such as IMG_20190131_235959.",
+    text: "See the capture date from Takeout JSON, EXIF or a dated filename. The info panel shows where the date came from.",
   },
   {
     icon: "search",
@@ -23,20 +23,20 @@ const items: { icon: HomeIconName; title: string; text: string }[] = [
   },
   {
     icon: "people",
-    title: "People from Takeout",
-    text: "The names tagged in Google Photos, read from the export. Face recognition is planned for a future version.",
+    title: "People",
+    text: "Browse names from Google Photos or install the optional local face recognition extension. Start Find faces, review each group and give it a name.",
   },
   {
     icon: "zoom",
-    title: "Viewer with zoom",
-    text: "Open any photo, zoom in, and see its date, place, people and file in the info panel.",
+    title: "Edit a photo copy",
+    text: "Crop, straighten, adjust or annotate a still photo. Save the result as JPEG, PNG or WebP and keep the original.",
   },
 ];
 ---
 <section class="section band" aria-labelledby="grid-title">
   <div class="container">
     <div class="head">
-      <h2 id="grid-title">Everything in one place</h2>
+      <h2 id="grid-title">Find people, review duplicates and edit copies</h2>
     </div>
     <ul class="grid">
       {items.map((it) => (
@@ -47,6 +47,9 @@ const items: { icon: HomeIconName; title: string; text: string }[] = [
         </li>
       ))}
     </ul>
+    <p><a href="/docs/fix-wrong-dates-in-google-takeout">Understand Takeout photo dates</a> ·
+      <a href="/docs/face-recognition">Set up offline face recognition</a> ·
+      <a href="/docs/remove-duplicate-google-takeout-photos">Review duplicate files and restore from Trash</a></p>
   </div>
 </section>
 

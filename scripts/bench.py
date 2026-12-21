@@ -1,8 +1,9 @@
 """Measure performance against a (fake) library (PRD §7.5 item 6, §10).
 
 Runs a full scan and an unchanged rescan with a fresh library, then opens the main window
-offscreen to time the month counts, the first screen of thumbnails, scrolling the
-virtualized grid, and inserting a scan batch, with the real database and thumbnail cache.
+offscreen to time the day counts, the first screen of thumbnails, scrolling the
+virtualized grid, resizing it, and inserting a scan batch, with the real database and
+thumbnail cache.
 
 Usage:
     IMAGORY_LIBRARY=.bench-library uv run python scripts/bench.py SOURCE_DIR [--skip-scan]
@@ -59,6 +60,7 @@ def bench_ui(root: Path) -> None:
     from PySide6.QtWidgets import QApplication
 
     from imagory.ui.main_window import MainWindow
+    from imagory.ui.photo_grid import GAP
 
     app = QApplication.instance() or QApplication([])
     print(f"Qt and UI imports: {time.perf_counter() - t0:.3f}s")
@@ -67,9 +69,9 @@ def bench_ui(root: Path) -> None:
     timings = []
     for _ in range(5):
         t = time.perf_counter()
-        db.month_counts(conn)
+        db.day_counts(conn)
         timings.append(time.perf_counter() - t)
-    print(f"db.month_counts: median {statistics.median(timings) * 1000:.1f} ms")
+    print(f"db.day_counts: median {statistics.median(timings) * 1000:.1f} ms")
 
     started = time.perf_counter()
     window = MainWindow(root, conn)
@@ -83,7 +85,7 @@ def bench_ui(root: Path) -> None:
     wait_until(lambda: all(window.thumbnails.cached(p.photo_id) for p in photos[first:end]))
     first_screen = time.perf_counter() - started
     print(
-        f"Grid layout ({grid.count():,} photos, {len(grid.grid_layout.sections)} months, "
+        f"Grid layout ({grid.count():,} photos, {len(grid.grid_layout.month_keys)} months, "
         f"{len(photos):,} rows loaded) in {layout_ready:.3f}s"
     )
     print(f"First screen ({end - first} thumbnails) visible in {first_screen:.3f}s")
@@ -98,7 +100,7 @@ def bench_ui(root: Path) -> None:
     # Offscreen Qt does not paint on its own, so smoothness must still be judged by eye on
     # a real display. 16 ms per frame is 60 fps.
     bar = grid.verticalScrollBar()
-    step = grid.cell_size + grid.spacing
+    step = grid.row_height + GAP
     patterns = (
         ("wheel (1/3 row per frame)", lambda i: i * step // 3, 300),
         ("wheel again (thumbnails in memory)", lambda i: i * step // 3, 300),
@@ -124,6 +126,26 @@ def bench_ui(root: Path) -> None:
     wait_until(lambda: all(window.thumbnails.cached(p.photo_id) for p in photos[first:end]))
     print(f"Thumbnails after a jump ({end - first}) ready in {time.perf_counter() - t0:.3f}s")
 
+    # Resizing: the reflow and a full repaint per frame, as while dragging the window edge.
+    for label, widths in (
+        ("narrower by 8 px per frame", range(1280, 1024, -8)),
+        ("wider by 8 px per frame", range(1024, 1920, 8)),
+    ):
+        frames = []
+        for width in widths:
+            t0 = time.perf_counter()
+            window.resize(width, 800)
+            app.processEvents()
+            grid.viewport().repaint()
+            frames.append((time.perf_counter() - t0) * 1000)
+        frames.sort()
+        print(
+            f"Resize {label}: median {statistics.median(frames):.1f} ms, "
+            f"p95 {frames[int(len(frames) * 0.95)]:.1f} ms, max {frames[-1]:.1f} ms"
+        )
+    window.resize(1280, 800)
+    app.processEvents()
+
     # A scan batch: 200 photos arriving in sorted order on the full grid.
     import random
 
@@ -143,6 +165,11 @@ def bench_ui(root: Path) -> None:
         f"Scan batch of 200 inserted into {len(window.photos) - 200:,} rows: "
         f"{(time.perf_counter() - t0) * 1000:.1f} ms"
     )
+    if sys.platform != "win32":
+        import resource
+
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024  # KB on Linux
+        print(f"Peak memory of the process: {peak:.0f} MB")
     window.close()
     conn.close()
 

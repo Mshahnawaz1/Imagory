@@ -191,6 +191,21 @@ def resolve_date(
     return DateResult(local, None, "mtime")
 
 
+def resolve_video_date(
+    source_type: SourceType,
+    *,
+    mtime_ns: int,
+    takeout_timestamp: int | None,
+    filename: str,
+) -> DateResult | None:
+    """Resolve a video's date, leaving undated Takeout clips under Unknown date."""
+    date = resolve_date(
+        source_type, mtime_ns=mtime_ns, takeout_timestamp=takeout_timestamp, filename=filename
+    )
+    # An extracted file's mtime records when it was unpacked, not when it was filmed.
+    return None if source_type == "takeout" and date.date_source == "mtime" else date
+
+
 def best_photo_date(candidates: Iterable[DateResult | None]) -> DateResult | None:
     """Choose a photo's date from its files' dates (PRD §8.4, "across copies").
 

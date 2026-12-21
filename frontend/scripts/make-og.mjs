@@ -24,7 +24,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" v
   <path d="M${at(11, 17)} h${(6 * S).toFixed(2)} v${(8 * S).toFixed(2)} h${(-6 * S).toFixed(2)} z" fill="#F7F5EF"/>
   <text x="270" y="330" font-family="Inter, Helvetica, Arial, sans-serif" font-size="128" font-weight="700" letter-spacing="-4" fill="#F7F5EF">Imagory</text>
   <rect x="270" y="368" width="120" height="8" fill="#BFE24B"/>
-  <text x="270" y="430" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="400" fill="#F7F5EF">Your photo library, offline and organised.</text>
+  <text x="270" y="430" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="400" fill="#F7F5EF">Offline photo organizer for folders and Google Takeout.</text>
   <text x="143" y="560" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" fill="#BFE24B">Windows · Linux · Free and open source</text>
 </svg>`;
 

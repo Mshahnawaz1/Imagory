@@ -81,7 +81,7 @@ def test_merge_moves_photos_and_names(conn, lib):
 def test_hidden_people_are_listed_but_not_shown_on_photos_or_found(conn, lib):
     db.set_person_hidden(conn, person_id(conn, "Bo"), True)
     assert [(p.name, p.hidden) for p in db.list_people(conn)] == [("Anna", False), ("Bo", True)]
-    assert db.people_for_photo(conn, lib["a"]) == ["Anna"]
+    assert [p.name for p in db.people_for_photo(conn, lib["a"])] == ["Anna"]
     found = {g.photo_id for g in db.filtered_grid_photos(conn, db.PhotoFilter(text="bo"))}
     assert found == set()
 

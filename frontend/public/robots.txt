@@ -25,4 +25,4 @@ Allow: /
 User-agent: Google-Extended
 Allow: /
 
-Sitemap: https://imagory.mshahnawaz.me/sitemap-index.xml
+Sitemap: https://www.imagory.app/sitemap-index.xml

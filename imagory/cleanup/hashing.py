@@ -2,21 +2,9 @@
 
 from __future__ import annotations
 
-import hashlib
 import os
 
-from imagory.thumbs import HASH_BYTES
-
-HASH_CHUNK = 1024 * 1024
-
-
-def hash_file(path: str) -> str:
-    """BLAKE2b (16 bytes, as ``thumbs.hash_bytes``) of a file, streamed. Opens it ``rb``."""
-    hasher = hashlib.blake2b(digest_size=HASH_BYTES)
-    with open(path, "rb") as fh:
-        while chunk := fh.read(HASH_CHUNK):
-            hasher.update(chunk)
-    return hasher.hexdigest()
+from imagory.thumbs import hash_file
 
 
 def hash_batch(root: str, rels: list[str]) -> list[tuple[str, str | None, str | None]]:

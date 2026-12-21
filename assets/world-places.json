@@ -1,0 +1,5005 @@
+{
+  "source": "Selected names and locations from GeoNames country and cities5000 extracts (CC BY 4.0), Wikidata (Terracotta Army), and the Giza Plateau Mapping Project survey (Great Pyramid).",
+  "places": [
+    {
+      "name": "Aarhus",
+      "latitude": 56.15674,
+      "longitude": 10.21076
+    },
+    {
+      "name": "Aba",
+      "latitude": 5.10658,
+      "longitude": 7.36667
+    },
+    {
+      "name": "Abeokuta",
+      "latitude": 7.15571,
+      "longitude": 3.34509
+    },
+    {
+      "name": "Abidjan",
+      "latitude": 5.35444,
+      "longitude": -4.00167
+    },
+    {
+      "name": "Abu Dhabi",
+      "latitude": 24.45118,
+      "longitude": 54.39696
+    },
+    {
+      "name": "Abu Simbel Temples",
+      "latitude": 24.4,
+      "longitude": 33.01667
+    },
+    {
+      "name": "Abuja",
+      "latitude": 9.05785,
+      "longitude": 7.49508
+    },
+    {
+      "name": "Accra",
+      "latitude": 5.55602,
+      "longitude": -0.1969
+    },
+    {
+      "name": "Acropolis of Athens",
+      "latitude": 37.97172,
+      "longitude": 23.72564
+    },
+    {
+      "name": "Adana",
+      "latitude": 36.98615,
+      "longitude": 35.32531
+    },
+    {
+      "name": "Addis Ababa",
+      "latitude": 9.02497,
+      "longitude": 38.74689
+    },
+    {
+      "name": "Adelaide",
+      "latitude": -34.92866,
+      "longitude": 138.59863
+    },
+    {
+      "name": "Aden",
+      "latitude": 12.77957,
+      "longitude": 45.03852
+    },
+    {
+      "name": "Agadir",
+      "latitude": 30.42018,
+      "longitude": -9.59815
+    },
+    {
+      "name": "Ahvaz",
+      "latitude": 31.31901,
+      "longitude": 48.6842
+    },
+    {
+      "name": "Aktobe",
+      "latitude": 50.27969,
+      "longitude": 57.20718
+    },
+    {
+      "name": "Akure",
+      "latitude": 7.25256,
+      "longitude": 5.19312
+    },
+    {
+      "name": "Akureyri",
+      "latitude": 65.68353,
+      "longitude": -18.0878
+    },
+    {
+      "name": "Al Ain City",
+      "latitude": 24.19167,
+      "longitude": 55.76056
+    },
+    {
+      "name": "Al Fayyum",
+      "latitude": 29.30995,
+      "longitude": 30.8418
+    },
+    {
+      "name": "Al Hillah",
+      "latitude": 32.46367,
+      "longitude": 44.41963
+    },
+    {
+      "name": "Al Mansurah",
+      "latitude": 31.03637,
+      "longitude": 31.38069
+    },
+    {
+      "name": "Al Qadarif",
+      "latitude": 14.03493,
+      "longitude": 35.38344
+    },
+    {
+      "name": "Al Ḩasakah",
+      "latitude": 36.50237,
+      "longitude": 40.74772
+    },
+    {
+      "name": "Al Ḩudaydah",
+      "latitude": 14.79781,
+      "longitude": 42.95452
+    },
+    {
+      "name": "Aleppo",
+      "latitude": 36.20124,
+      "longitude": 37.16117
+    },
+    {
+      "name": "Alexandria, Egypt",
+      "latitude": 31.20176,
+      "longitude": 29.91582
+    },
+    {
+      "name": "Algiers",
+      "latitude": 36.73225,
+      "longitude": 3.08746
+    },
+    {
+      "name": "Alhambra",
+      "latitude": 37.17689,
+      "longitude": -3.58999
+    },
+    {
+      "name": "Alicante",
+      "latitude": 38.34517,
+      "longitude": -0.48149
+    },
+    {
+      "name": "Alice Springs",
+      "latitude": -23.69748,
+      "longitude": 133.88362
+    },
+    {
+      "name": "Almaty",
+      "latitude": 43.25249,
+      "longitude": 76.9115
+    },
+    {
+      "name": "AlUla",
+      "latitude": 26.60853,
+      "longitude": 37.92316
+    },
+    {
+      "name": "Ambato",
+      "latitude": -1.24908,
+      "longitude": -78.61675
+    },
+    {
+      "name": "Amman",
+      "latitude": 31.95522,
+      "longitude": 35.94503
+    },
+    {
+      "name": "Amsterdam",
+      "latitude": 52.37403,
+      "longitude": 4.88969
+    },
+    {
+      "name": "Anchorage",
+      "latitude": 61.21806,
+      "longitude": -149.90028
+    },
+    {
+      "name": "Andijon",
+      "latitude": 40.78338,
+      "longitude": 72.35067
+    },
+    {
+      "name": "Andorra la Vella",
+      "latitude": 42.50779,
+      "longitude": 1.52109
+    },
+    {
+      "name": "Angkor Wat",
+      "latitude": 13.41237,
+      "longitude": 103.86661
+    },
+    {
+      "name": "Ankara",
+      "latitude": 39.91987,
+      "longitude": 32.85427
+    },
+    {
+      "name": "Annecy",
+      "latitude": 45.90878,
+      "longitude": 6.12565
+    },
+    {
+      "name": "Anshan",
+      "latitude": 41.12361,
+      "longitude": 122.99
+    },
+    {
+      "name": "Antalya",
+      "latitude": 36.90812,
+      "longitude": 30.69556
+    },
+    {
+      "name": "Antananarivo",
+      "latitude": -18.91368,
+      "longitude": 47.53613
+    },
+    {
+      "name": "Antigua Guatemala",
+      "latitude": 14.55636,
+      "longitude": -90.7332
+    },
+    {
+      "name": "Antwerp",
+      "latitude": 51.22047,
+      "longitude": 4.40026
+    },
+    {
+      "name": "Aoraki / Mount Cook",
+      "latitude": -43.59513,
+      "longitude": 170.14216
+    },
+    {
+      "name": "Apia",
+      "latitude": -13.83333,
+      "longitude": -171.76666
+    },
+    {
+      "name": "Aqaba",
+      "latitude": 29.52667,
+      "longitude": 35.00778
+    },
+    {
+      "name": "Ar Raqqah",
+      "latitude": 35.95283,
+      "longitude": 39.00788
+    },
+    {
+      "name": "Arequipa",
+      "latitude": -16.39899,
+      "longitude": -71.53747
+    },
+    {
+      "name": "Arusha",
+      "latitude": -3.36667,
+      "longitude": 36.68333
+    },
+    {
+      "name": "Ashgabat",
+      "latitude": 37.95,
+      "longitude": 58.38333
+    },
+    {
+      "name": "Asmara",
+      "latitude": 15.33805,
+      "longitude": 38.93184
+    },
+    {
+      "name": "Assiut",
+      "latitude": 27.18096,
+      "longitude": 31.18368
+    },
+    {
+      "name": "Astana",
+      "latitude": 51.1801,
+      "longitude": 71.44598
+    },
+    {
+      "name": "Asunción",
+      "latitude": -25.28646,
+      "longitude": -57.647
+    },
+    {
+      "name": "Aswan",
+      "latitude": 24.09082,
+      "longitude": 32.89942
+    },
+    {
+      "name": "Athens",
+      "latitude": 37.98376,
+      "longitude": 23.72784
+    },
+    {
+      "name": "Atlanta",
+      "latitude": 33.749,
+      "longitude": -84.38798
+    },
+    {
+      "name": "Auckland",
+      "latitude": -36.84853,
+      "longitude": 174.76349
+    },
+    {
+      "name": "Austin",
+      "latitude": 30.26715,
+      "longitude": -97.74306
+    },
+    {
+      "name": "Avignon",
+      "latitude": 43.94834,
+      "longitude": 4.80892
+    },
+    {
+      "name": "Ayutthaya",
+      "latitude": 14.35167,
+      "longitude": 100.57739
+    },
+    {
+      "name": "Baden-Baden",
+      "latitude": 48.7606,
+      "longitude": 8.23975
+    },
+    {
+      "name": "Bafoussam",
+      "latitude": 5.47775,
+      "longitude": 10.41759
+    },
+    {
+      "name": "Bagan",
+      "latitude": 21.17264,
+      "longitude": 94.86154
+    },
+    {
+      "name": "Baghdad",
+      "latitude": 33.34058,
+      "longitude": 44.40088
+    },
+    {
+      "name": "Baguio",
+      "latitude": 16.41639,
+      "longitude": 120.59306
+    },
+    {
+      "name": "Bahawalpur",
+      "latitude": 29.39779,
+      "longitude": 71.6752
+    },
+    {
+      "name": "Baku",
+      "latitude": 40.37767,
+      "longitude": 49.89201
+    },
+    {
+      "name": "Bamako",
+      "latitude": 12.60915,
+      "longitude": -7.97522
+    },
+    {
+      "name": "Bamenda",
+      "latitude": 5.9597,
+      "longitude": 10.14597
+    },
+    {
+      "name": "Bandar Lampung",
+      "latitude": -5.42917,
+      "longitude": 105.26111
+    },
+    {
+      "name": "Bandar Seri Begawan",
+      "latitude": 4.89035,
+      "longitude": 114.94006
+    },
+    {
+      "name": "Bandung",
+      "latitude": -6.92222,
+      "longitude": 107.60694
+    },
+    {
+      "name": "Banff",
+      "latitude": 51.17622,
+      "longitude": -115.56982
+    },
+    {
+      "name": "Banff National Park",
+      "latitude": 51.6,
+      "longitude": -116.0522
+    },
+    {
+      "name": "Bangkok",
+      "latitude": 13.75398,
+      "longitude": 100.50144
+    },
+    {
+      "name": "Bangui",
+      "latitude": 4.36122,
+      "longitude": 18.55496
+    },
+    {
+      "name": "Bannu",
+      "latitude": 32.98527,
+      "longitude": 70.60403
+    },
+    {
+      "name": "Baoding",
+      "latitude": 38.87288,
+      "longitude": 115.46246
+    },
+    {
+      "name": "Baotou",
+      "latitude": 40.6516,
+      "longitude": 109.84389
+    },
+    {
+      "name": "Barcelona",
+      "latitude": 41.38879,
+      "longitude": 2.15899
+    },
+    {
+      "name": "Bariloche",
+      "latitude": -41.14557,
+      "longitude": -71.30822
+    },
+    {
+      "name": "Barquisimeto",
+      "latitude": 10.0647,
+      "longitude": -69.35703
+    },
+    {
+      "name": "Barranquilla",
+      "latitude": 10.96854,
+      "longitude": -74.78132
+    },
+    {
+      "name": "Basrah",
+      "latitude": 30.50852,
+      "longitude": 47.7804
+    },
+    {
+      "name": "Basseterre",
+      "latitude": 17.2955,
+      "longitude": -62.72499
+    },
+    {
+      "name": "Bata",
+      "latitude": 1.86391,
+      "longitude": 9.76582
+    },
+    {
+      "name": "Bath",
+      "latitude": 51.3751,
+      "longitude": -2.36172
+    },
+    {
+      "name": "Batumi",
+      "latitude": 41.64077,
+      "longitude": 41.6306
+    },
+    {
+      "name": "Bauchi",
+      "latitude": 10.31032,
+      "longitude": 9.84388
+    },
+    {
+      "name": "Bayon Temple",
+      "latitude": 13.44146,
+      "longitude": 103.85894
+    },
+    {
+      "name": "Bazhong",
+      "latitude": 31.8694,
+      "longitude": 106.74432
+    },
+    {
+      "name": "Beijing",
+      "latitude": 39.9075,
+      "longitude": 116.39723
+    },
+    {
+      "name": "Beira",
+      "latitude": -19.84361,
+      "longitude": 34.83889
+    },
+    {
+      "name": "Beirut",
+      "latitude": 33.89332,
+      "longitude": 35.50157
+    },
+    {
+      "name": "Belfast",
+      "latitude": 54.59682,
+      "longitude": -5.92541
+    },
+    {
+      "name": "Belgrade",
+      "latitude": 44.80401,
+      "longitude": 20.46513
+    },
+    {
+      "name": "Belo Horizonte",
+      "latitude": -19.92083,
+      "longitude": -43.93778
+    },
+    {
+      "name": "Benghazi",
+      "latitude": 32.11486,
+      "longitude": 20.06859
+    },
+    {
+      "name": "Benguela",
+      "latitude": -12.57674,
+      "longitude": 13.40268
+    },
+    {
+      "name": "Benin City",
+      "latitude": 6.33815,
+      "longitude": 5.62575
+    },
+    {
+      "name": "Berat",
+      "latitude": 40.70583,
+      "longitude": 19.95222
+    },
+    {
+      "name": "Bergen",
+      "latitude": 60.39299,
+      "longitude": 5.32415
+    },
+    {
+      "name": "Berlin",
+      "latitude": 52.52437,
+      "longitude": 13.41053
+    },
+    {
+      "name": "Bern",
+      "latitude": 46.94809,
+      "longitude": 7.44744
+    },
+    {
+      "name": "Bethlehem",
+      "latitude": 31.70487,
+      "longitude": 35.20376
+    },
+    {
+      "name": "Big Ben",
+      "latitude": 51.5006,
+      "longitude": -0.12465
+    },
+    {
+      "name": "Bilbao",
+      "latitude": 43.26271,
+      "longitude": -2.92528
+    },
+    {
+      "name": "Bishkek",
+      "latitude": 42.87,
+      "longitude": 74.59
+    },
+    {
+      "name": "Bissau",
+      "latitude": 11.86357,
+      "longitude": -15.59767
+    },
+    {
+      "name": "Blantyre",
+      "latitude": -15.78499,
+      "longitude": 35.00854
+    },
+    {
+      "name": "Bled",
+      "latitude": 46.36859,
+      "longitude": 14.11652
+    },
+    {
+      "name": "Bo",
+      "latitude": 7.96472,
+      "longitude": -11.73833
+    },
+    {
+      "name": "Bobo-Dioulasso",
+      "latitude": 11.18064,
+      "longitude": -4.29489
+    },
+    {
+      "name": "Bocas del Toro",
+      "latitude": 9.34031,
+      "longitude": -82.24204
+    },
+    {
+      "name": "Bodrum",
+      "latitude": 37.03833,
+      "longitude": 27.42917
+    },
+    {
+      "name": "Bogor",
+      "latitude": -6.59444,
+      "longitude": 106.78917
+    },
+    {
+      "name": "Bogotá",
+      "latitude": 4.60971,
+      "longitude": -74.08175
+    },
+    {
+      "name": "Bologna",
+      "latitude": 44.49381,
+      "longitude": 11.33875
+    },
+    {
+      "name": "Borama",
+      "latitude": 9.93611,
+      "longitude": 43.18278
+    },
+    {
+      "name": "Bordeaux",
+      "latitude": 44.84124,
+      "longitude": -0.58046
+    },
+    {
+      "name": "Borobudur",
+      "latitude": -7.60778,
+      "longitude": 110.20389
+    },
+    {
+      "name": "Boston",
+      "latitude": 42.35843,
+      "longitude": -71.05977
+    },
+    {
+      "name": "Bouaké",
+      "latitude": 7.69385,
+      "longitude": -5.03031
+    },
+    {
+      "name": "Brasília",
+      "latitude": -15.77972,
+      "longitude": -47.92972
+    },
+    {
+      "name": "Bratislava",
+      "latitude": 48.14816,
+      "longitude": 17.10674
+    },
+    {
+      "name": "Brașov",
+      "latitude": 45.64861,
+      "longitude": 25.60613
+    },
+    {
+      "name": "Bridgetown",
+      "latitude": 13.10732,
+      "longitude": -59.62021
+    },
+    {
+      "name": "Brighton",
+      "latitude": 50.82838,
+      "longitude": -0.13947
+    },
+    {
+      "name": "Brisbane",
+      "latitude": -27.46794,
+      "longitude": 153.02809
+    },
+    {
+      "name": "Brno",
+      "latitude": 49.19522,
+      "longitude": 16.60796
+    },
+    {
+      "name": "Broome",
+      "latitude": -17.95538,
+      "longitude": 122.23922
+    },
+    {
+      "name": "Bruges",
+      "latitude": 51.20892,
+      "longitude": 3.22424
+    },
+    {
+      "name": "Brussels",
+      "latitude": 50.85045,
+      "longitude": 4.34878
+    },
+    {
+      "name": "Bryce Canyon National Park",
+      "latitude": 37.5839,
+      "longitude": -112.18271
+    },
+    {
+      "name": "Bucharest",
+      "latitude": 44.43225,
+      "longitude": 26.10626
+    },
+    {
+      "name": "Budapest",
+      "latitude": 47.49835,
+      "longitude": 19.04045
+    },
+    {
+      "name": "Budva",
+      "latitude": 42.28721,
+      "longitude": 18.83922
+    },
+    {
+      "name": "Buenos Aires",
+      "latitude": -34.61315,
+      "longitude": -58.37723
+    },
+    {
+      "name": "Bujumbura",
+      "latitude": -3.38193,
+      "longitude": 29.36142
+    },
+    {
+      "name": "Bukavu",
+      "latitude": -2.49077,
+      "longitude": 28.84281
+    },
+    {
+      "name": "Bukhara",
+      "latitude": 39.77026,
+      "longitude": 64.43069
+    },
+    {
+      "name": "Bulawayo",
+      "latitude": -20.15,
+      "longitude": 28.58333
+    },
+    {
+      "name": "Bunia",
+      "latitude": 1.55941,
+      "longitude": 30.25224
+    },
+    {
+      "name": "Buraydah",
+      "latitude": 26.32599,
+      "longitude": 43.97497
+    },
+    {
+      "name": "Burj Khalifa",
+      "latitude": 25.19733,
+      "longitude": 55.27429
+    },
+    {
+      "name": "Bursa",
+      "latitude": 40.19559,
+      "longitude": 29.06013
+    },
+    {
+      "name": "Busan",
+      "latitude": 35.10168,
+      "longitude": 129.03004
+    },
+    {
+      "name": "Byblos",
+      "latitude": 34.12111,
+      "longitude": 35.64806
+    },
+    {
+      "name": "Byron Bay",
+      "latitude": -28.64989,
+      "longitude": 153.61246
+    },
+    {
+      "name": "Cabinda",
+      "latitude": -5.56198,
+      "longitude": 12.19476
+    },
+    {
+      "name": "Cabo San Lucas",
+      "latitude": 22.89088,
+      "longitude": -109.91238
+    },
+    {
+      "name": "Cairns",
+      "latitude": -16.92366,
+      "longitude": 145.76613
+    },
+    {
+      "name": "Cairo",
+      "latitude": 30.06263,
+      "longitude": 31.24967
+    },
+    {
+      "name": "Calgary",
+      "latitude": 51.05011,
+      "longitude": -114.08529
+    },
+    {
+      "name": "Cali",
+      "latitude": 3.43054,
+      "longitude": -76.5199
+    },
+    {
+      "name": "Calumbo",
+      "latitude": -9.14692,
+      "longitude": 13.41936
+    },
+    {
+      "name": "Cambridge",
+      "latitude": 52.2,
+      "longitude": 0.11667
+    },
+    {
+      "name": "Canberra",
+      "latitude": -35.28346,
+      "longitude": 149.12807
+    },
+    {
+      "name": "Cancún",
+      "latitude": 21.17429,
+      "longitude": -86.84656
+    },
+    {
+      "name": "Cannes",
+      "latitude": 43.55135,
+      "longitude": 7.01275
+    },
+    {
+      "name": "Canterbury",
+      "latitude": 51.27904,
+      "longitude": 1.07992
+    },
+    {
+      "name": "Cap-Haïtien",
+      "latitude": 19.75938,
+      "longitude": -72.19815
+    },
+    {
+      "name": "Cape Coast",
+      "latitude": 5.10535,
+      "longitude": -1.2466
+    },
+    {
+      "name": "Cape of Good Hope",
+      "latitude": -34.35027,
+      "longitude": 18.47909
+    },
+    {
+      "name": "Cape Town",
+      "latitude": -33.92584,
+      "longitude": 18.42322
+    },
+    {
+      "name": "Caracas",
+      "latitude": 10.48801,
+      "longitude": -66.87919
+    },
+    {
+      "name": "Carcassonne",
+      "latitude": 43.21649,
+      "longitude": 2.34863
+    },
+    {
+      "name": "Cardiff",
+      "latitude": 51.48,
+      "longitude": -3.18
+    },
+    {
+      "name": "Cartagena, Colombia",
+      "latitude": 10.39817,
+      "longitude": -75.49328
+    },
+    {
+      "name": "Casablanca",
+      "latitude": 33.58831,
+      "longitude": -7.61138
+    },
+    {
+      "name": "Castries",
+      "latitude": 13.9957,
+      "longitude": -61.00614
+    },
+    {
+      "name": "Cayenne",
+      "latitude": 4.9381,
+      "longitude": -52.33455
+    },
+    {
+      "name": "Cebu City",
+      "latitude": 10.31672,
+      "longitude": 123.89071
+    },
+    {
+      "name": "Chamonix",
+      "latitude": 45.92375,
+      "longitude": 6.86933
+    },
+    {
+      "name": "Changsha",
+      "latitude": 28.19874,
+      "longitude": 112.97087
+    },
+    {
+      "name": "Changzhou",
+      "latitude": 31.77359,
+      "longitude": 119.95401
+    },
+    {
+      "name": "Chania",
+      "latitude": 35.51124,
+      "longitude": 24.02921
+    },
+    {
+      "name": "Charleston",
+      "latitude": 32.77632,
+      "longitude": -79.93275
+    },
+    {
+      "name": "Chefchaouen",
+      "latitude": 35.16878,
+      "longitude": -5.2636
+    },
+    {
+      "name": "Chengdu",
+      "latitude": 30.66667,
+      "longitude": 104.06667
+    },
+    {
+      "name": "Cheonan",
+      "latitude": 36.8065,
+      "longitude": 127.1522
+    },
+    {
+      "name": "Chiang Mai",
+      "latitude": 18.79038,
+      "longitude": 98.98468
+    },
+    {
+      "name": "Chiang Rai",
+      "latitude": 19.90858,
+      "longitude": 99.8325
+    },
+    {
+      "name": "Chicago",
+      "latitude": 41.85003,
+      "longitude": -87.65005
+    },
+    {
+      "name": "Chichén Itzá",
+      "latitude": 20.68312,
+      "longitude": -88.56903
+    },
+    {
+      "name": "Chiclayo",
+      "latitude": -6.77008,
+      "longitude": -79.85495
+    },
+    {
+      "name": "Chimoio",
+      "latitude": -19.11639,
+      "longitude": 33.48333
+    },
+    {
+      "name": "Chipata",
+      "latitude": -13.63333,
+      "longitude": 32.65
+    },
+    {
+      "name": "Chisinau",
+      "latitude": 47.00902,
+      "longitude": 28.85938
+    },
+    {
+      "name": "Chongqing",
+      "latitude": 29.56026,
+      "longitude": 106.55771
+    },
+    {
+      "name": "Christ the Redeemer",
+      "latitude": -22.95166,
+      "longitude": -43.21083
+    },
+    {
+      "name": "Christchurch",
+      "latitude": -43.53333,
+      "longitude": 172.63333
+    },
+    {
+      "name": "Ciudad Guayana",
+      "latitude": 8.35122,
+      "longitude": -62.64102
+    },
+    {
+      "name": "Ciudad Juárez",
+      "latitude": 31.72024,
+      "longitude": -106.46084
+    },
+    {
+      "name": "CN Tower",
+      "latitude": 43.64213,
+      "longitude": -79.38704
+    },
+    {
+      "name": "Cochabamba",
+      "latitude": -17.38195,
+      "longitude": -66.15995
+    },
+    {
+      "name": "Coimbra",
+      "latitude": 40.20686,
+      "longitude": -8.41996
+    },
+    {
+      "name": "Colmar",
+      "latitude": 48.08078,
+      "longitude": 7.35584
+    },
+    {
+      "name": "Cologne",
+      "latitude": 50.93333,
+      "longitude": 6.95
+    },
+    {
+      "name": "Colombo",
+      "latitude": 6.93548,
+      "longitude": 79.84868
+    },
+    {
+      "name": "Colonia del Sacramento",
+      "latitude": -34.46262,
+      "longitude": -57.83976
+    },
+    {
+      "name": "Colosseum",
+      "latitude": 41.89018,
+      "longitude": 12.49231
+    },
+    {
+      "name": "Como",
+      "latitude": 45.80819,
+      "longitude": 9.0832
+    },
+    {
+      "name": "Conakry",
+      "latitude": 9.53795,
+      "longitude": -13.67729
+    },
+    {
+      "name": "Copenhagen",
+      "latitude": 55.67594,
+      "longitude": 12.56553
+    },
+    {
+      "name": "Copán Ruinas",
+      "latitude": 14.83936,
+      "longitude": -89.15583
+    },
+    {
+      "name": "Corfu",
+      "latitude": 39.62441,
+      "longitude": 19.92016
+    },
+    {
+      "name": "Cork",
+      "latitude": 51.89797,
+      "longitude": -8.47061
+    },
+    {
+      "name": "Cox’s Bazar",
+      "latitude": 21.43973,
+      "longitude": 92.00955
+    },
+    {
+      "name": "Cozumel",
+      "latitude": 20.50038,
+      "longitude": -86.94272
+    },
+    {
+      "name": "Cuenca, Ecuador",
+      "latitude": -2.8953,
+      "longitude": -78.9963
+    },
+    {
+      "name": "Curitiba",
+      "latitude": -25.42778,
+      "longitude": -49.27306
+    },
+    {
+      "name": "Cusco",
+      "latitude": -13.53188,
+      "longitude": -71.96701
+    },
+    {
+      "name": "Córdoba",
+      "latitude": -31.40648,
+      "longitude": -64.18853
+    },
+    {
+      "name": "Córdoba, Spain",
+      "latitude": 37.89155,
+      "longitude": -4.77275
+    },
+    {
+      "name": "Cúcuta",
+      "latitude": 7.90745,
+      "longitude": -72.5049
+    },
+    {
+      "name": "Cần Thơ",
+      "latitude": 10.03711,
+      "longitude": 105.78825
+    },
+    {
+      "name": "Da Nang",
+      "latitude": 16.06778,
+      "longitude": 108.22083
+    },
+    {
+      "name": "Daegu",
+      "latitude": 35.87102,
+      "longitude": 128.60121
+    },
+    {
+      "name": "Daejeon",
+      "latitude": 36.35022,
+      "longitude": 127.3848
+    },
+    {
+      "name": "Dakar",
+      "latitude": 14.6937,
+      "longitude": -17.44406
+    },
+    {
+      "name": "Dalian",
+      "latitude": 38.91222,
+      "longitude": 121.60222
+    },
+    {
+      "name": "Damascus",
+      "latitude": 33.5102,
+      "longitude": 36.29128
+    },
+    {
+      "name": "Dar es Salaam",
+      "latitude": -6.82349,
+      "longitude": 39.26951
+    },
+    {
+      "name": "Darwin",
+      "latitude": -12.46113,
+      "longitude": 130.84185
+    },
+    {
+      "name": "Datong",
+      "latitude": 40.09361,
+      "longitude": 113.29139
+    },
+    {
+      "name": "Davao",
+      "latitude": 7.07306,
+      "longitude": 125.61278
+    },
+    {
+      "name": "Delft",
+      "latitude": 52.00667,
+      "longitude": 4.35556
+    },
+    {
+      "name": "Delphi",
+      "latitude": 38.48222,
+      "longitude": 22.50158
+    },
+    {
+      "name": "Denpasar",
+      "latitude": -8.65,
+      "longitude": 115.21667
+    },
+    {
+      "name": "Denver",
+      "latitude": 39.73915,
+      "longitude": -104.9847
+    },
+    {
+      "name": "Dhaka",
+      "latitude": 23.7104,
+      "longitude": 90.40744
+    },
+    {
+      "name": "Dihok",
+      "latitude": 36.86608,
+      "longitude": 42.9879
+    },
+    {
+      "name": "Dili",
+      "latitude": -8.55861,
+      "longitude": 125.57361
+    },
+    {
+      "name": "Diyarbakır",
+      "latitude": 37.91363,
+      "longitude": 40.21721
+    },
+    {
+      "name": "Djerba",
+      "latitude": 33.87576,
+      "longitude": 10.85745
+    },
+    {
+      "name": "Djibouti",
+      "latitude": 11.58901,
+      "longitude": 43.14503
+    },
+    {
+      "name": "Dnipro",
+      "latitude": 48.46664,
+      "longitude": 35.04066
+    },
+    {
+      "name": "Dodoma",
+      "latitude": -6.17221,
+      "longitude": 35.73947
+    },
+    {
+      "name": "Doha",
+      "latitude": 25.28545,
+      "longitude": 51.53096
+    },
+    {
+      "name": "Donetsk",
+      "latitude": 48.023,
+      "longitude": 37.80224
+    },
+    {
+      "name": "Dongguan",
+      "latitude": 23.01797,
+      "longitude": 113.74866
+    },
+    {
+      "name": "Douala",
+      "latitude": 4.04827,
+      "longitude": 9.70428
+    },
+    {
+      "name": "Dover Castle",
+      "latitude": 51.12958,
+      "longitude": 1.32142
+    },
+    {
+      "name": "Dresden",
+      "latitude": 51.05089,
+      "longitude": 13.73832
+    },
+    {
+      "name": "Dubai",
+      "latitude": 25.07725,
+      "longitude": 55.30927
+    },
+    {
+      "name": "Dublin",
+      "latitude": 53.33306,
+      "longitude": -6.24889
+    },
+    {
+      "name": "Dubrovnik",
+      "latitude": 42.64125,
+      "longitude": 18.10909
+    },
+    {
+      "name": "Dunedin",
+      "latitude": -45.87416,
+      "longitude": 170.50361
+    },
+    {
+      "name": "Durban",
+      "latitude": -29.8579,
+      "longitude": 31.0292
+    },
+    {
+      "name": "Dushanbe",
+      "latitude": 38.53575,
+      "longitude": 68.77905
+    },
+    {
+      "name": "Edinburgh",
+      "latitude": 55.95206,
+      "longitude": -3.19648
+    },
+    {
+      "name": "Edmonton",
+      "latitude": 53.55014,
+      "longitude": -113.46871
+    },
+    {
+      "name": "Eiffel Tower",
+      "latitude": 48.85832,
+      "longitude": 2.29452
+    },
+    {
+      "name": "El Calafate",
+      "latitude": -50.34075,
+      "longitude": -72.27682
+    },
+    {
+      "name": "El Nido",
+      "latitude": 11.18583,
+      "longitude": 119.39556
+    },
+    {
+      "name": "El Obeid",
+      "latitude": 13.18421,
+      "longitude": 30.21669
+    },
+    {
+      "name": "Eldoret",
+      "latitude": 0.52036,
+      "longitude": 35.26993
+    },
+    {
+      "name": "Entebbe",
+      "latitude": 0.05621,
+      "longitude": 32.47949
+    },
+    {
+      "name": "Enugu",
+      "latitude": 6.44132,
+      "longitude": 7.49883
+    },
+    {
+      "name": "Ephesus",
+      "latitude": 37.93972,
+      "longitude": 27.34083
+    },
+    {
+      "name": "Erbil",
+      "latitude": 36.19117,
+      "longitude": 44.00943
+    },
+    {
+      "name": "Erzurum",
+      "latitude": 39.90861,
+      "longitude": 41.27694
+    },
+    {
+      "name": "Eskişehir",
+      "latitude": 39.77667,
+      "longitude": 30.52056
+    },
+    {
+      "name": "Essaouira",
+      "latitude": 31.5125,
+      "longitude": -9.77
+    },
+    {
+      "name": "Faisalabad",
+      "latitude": 31.41554,
+      "longitude": 73.08969
+    },
+    {
+      "name": "Faro",
+      "latitude": 37.01869,
+      "longitude": -7.92716
+    },
+    {
+      "name": "Fethiye",
+      "latitude": 36.64038,
+      "longitude": 29.12758
+    },
+    {
+      "name": "Fez",
+      "latitude": 34.03313,
+      "longitude": -5.00028
+    },
+    {
+      "name": "Florence",
+      "latitude": 43.77925,
+      "longitude": 11.24626
+    },
+    {
+      "name": "Flores, Guatemala",
+      "latitude": 16.92258,
+      "longitude": -89.89941
+    },
+    {
+      "name": "Florianópolis",
+      "latitude": -27.59667,
+      "longitude": -48.54917
+    },
+    {
+      "name": "Forbidden City",
+      "latitude": 39.91659,
+      "longitude": 116.39078
+    },
+    {
+      "name": "Fort William",
+      "latitude": 56.81648,
+      "longitude": -5.11208
+    },
+    {
+      "name": "Fort-de-France",
+      "latitude": 14.60365,
+      "longitude": -61.07418
+    },
+    {
+      "name": "Fortaleza",
+      "latitude": -3.71722,
+      "longitude": -38.54306
+    },
+    {
+      "name": "Frankfurt",
+      "latitude": 50.11552,
+      "longitude": 8.68417
+    },
+    {
+      "name": "Freetown",
+      "latitude": 8.48714,
+      "longitude": -13.2356
+    },
+    {
+      "name": "Freiburg",
+      "latitude": 47.9959,
+      "longitude": 7.85222
+    },
+    {
+      "name": "Fukuoka",
+      "latitude": 33.6,
+      "longitude": 130.41667
+    },
+    {
+      "name": "Funchal",
+      "latitude": 32.66568,
+      "longitude": -16.92547
+    },
+    {
+      "name": "Fushimi Inari Shrine",
+      "latitude": 34.96704,
+      "longitude": 135.7734
+    },
+    {
+      "name": "Fuyang",
+      "latitude": 32.9,
+      "longitude": 115.81667
+    },
+    {
+      "name": "Fuzhou",
+      "latitude": 26.06139,
+      "longitude": 119.30611
+    },
+    {
+      "name": "Gaborone",
+      "latitude": -24.65451,
+      "longitude": 25.90859
+    },
+    {
+      "name": "Galle",
+      "latitude": 6.0461,
+      "longitude": 80.2103
+    },
+    {
+      "name": "Galway",
+      "latitude": 53.27245,
+      "longitude": -9.05095
+    },
+    {
+      "name": "Ganzhou",
+      "latitude": 25.84664,
+      "longitude": 114.9326
+    },
+    {
+      "name": "Gaza",
+      "latitude": 31.50161,
+      "longitude": 34.46672
+    },
+    {
+      "name": "Gaziantep",
+      "latitude": 37.05944,
+      "longitude": 37.3825
+    },
+    {
+      "name": "Gdańsk",
+      "latitude": 54.35227,
+      "longitude": 18.64912
+    },
+    {
+      "name": "Geneva",
+      "latitude": 46.20222,
+      "longitude": 6.14569
+    },
+    {
+      "name": "Genoa",
+      "latitude": 44.40478,
+      "longitude": 8.94439
+    },
+    {
+      "name": "George Town, Penang",
+      "latitude": 5.41123,
+      "longitude": 100.33543
+    },
+    {
+      "name": "Georgetown, Guyana",
+      "latitude": 6.80448,
+      "longitude": -58.15527
+    },
+    {
+      "name": "Ghent",
+      "latitude": 51.05,
+      "longitude": 3.71667
+    },
+    {
+      "name": "Gilgit",
+      "latitude": 35.91869,
+      "longitude": 74.31245
+    },
+    {
+      "name": "Girona",
+      "latitude": 41.98311,
+      "longitude": 2.82493
+    },
+    {
+      "name": "Glasgow",
+      "latitude": 55.86515,
+      "longitude": -4.25763
+    },
+    {
+      "name": "Goiânia",
+      "latitude": -16.67861,
+      "longitude": -49.25389
+    },
+    {
+      "name": "Golden Gate Bridge",
+      "latitude": 37.81966,
+      "longitude": -122.47854
+    },
+    {
+      "name": "Gondar",
+      "latitude": 12.6,
+      "longitude": 37.46667
+    },
+    {
+      "name": "Gothenburg",
+      "latitude": 57.70716,
+      "longitude": 11.96679
+    },
+    {
+      "name": "Gqeberha",
+      "latitude": -33.96109,
+      "longitude": 25.61494
+    },
+    {
+      "name": "Granada",
+      "latitude": 37.18817,
+      "longitude": -3.60667
+    },
+    {
+      "name": "Granada, Nicaragua",
+      "latitude": 11.93062,
+      "longitude": -85.95368
+    },
+    {
+      "name": "Grand Canyon National Park",
+      "latitude": 36.10697,
+      "longitude": -112.113
+    },
+    {
+      "name": "Graz",
+      "latitude": 47.06733,
+      "longitude": 15.44197
+    },
+    {
+      "name": "Great Pyramid of Giza",
+      "latitude": 29.97918,
+      "longitude": 31.1342
+    },
+    {
+      "name": "Great Wall at Badaling",
+      "latitude": 40.36397,
+      "longitude": 115.98511
+    },
+    {
+      "name": "Guadalajara",
+      "latitude": 20.67738,
+      "longitude": -103.34749
+    },
+    {
+      "name": "Guanajuato",
+      "latitude": 21.01858,
+      "longitude": -101.2591
+    },
+    {
+      "name": "Guangzhou",
+      "latitude": 23.11667,
+      "longitude": 113.25
+    },
+    {
+      "name": "Guayaquil",
+      "latitude": -2.19616,
+      "longitude": -79.88621
+    },
+    {
+      "name": "Guilin",
+      "latitude": 25.28022,
+      "longitude": 110.29639
+    },
+    {
+      "name": "Guiyang",
+      "latitude": 26.58333,
+      "longitude": 106.71667
+    },
+    {
+      "name": "Gujranwala",
+      "latitude": 32.15567,
+      "longitude": 74.18705
+    },
+    {
+      "name": "Gullfoss",
+      "latitude": 64.32779,
+      "longitude": -20.12133
+    },
+    {
+      "name": "Gyeongju",
+      "latitude": 35.84278,
+      "longitude": 129.21167
+    },
+    {
+      "name": "Göreme",
+      "latitude": 38.64284,
+      "longitude": 34.82885
+    },
+    {
+      "name": "Ha'il",
+      "latitude": 27.52188,
+      "longitude": 41.69073
+    },
+    {
+      "name": "Hagia Sophia",
+      "latitude": 41.0086,
+      "longitude": 28.98
+    },
+    {
+      "name": "Haifa",
+      "latitude": 32.81303,
+      "longitude": 34.99928
+    },
+    {
+      "name": "Haikou",
+      "latitude": 20.03421,
+      "longitude": 110.34651
+    },
+    {
+      "name": "Haiphong",
+      "latitude": 20.86481,
+      "longitude": 106.68345
+    },
+    {
+      "name": "Hakone",
+      "latitude": 35.18945,
+      "longitude": 139.02649
+    },
+    {
+      "name": "Halifax",
+      "latitude": 44.64269,
+      "longitude": -63.57688
+    },
+    {
+      "name": "Hamburg",
+      "latitude": 53.55073,
+      "longitude": 9.99302
+    },
+    {
+      "name": "Hamhŭng",
+      "latitude": 39.91833,
+      "longitude": 127.53639
+    },
+    {
+      "name": "Hangzhou",
+      "latitude": 30.29365,
+      "longitude": 120.16142
+    },
+    {
+      "name": "Hanoi",
+      "latitude": 21.0245,
+      "longitude": 105.84117
+    },
+    {
+      "name": "Harare",
+      "latitude": -17.82772,
+      "longitude": 31.05337
+    },
+    {
+      "name": "Harbin",
+      "latitude": 45.75,
+      "longitude": 126.65
+    },
+    {
+      "name": "Hargeysa",
+      "latitude": 9.56,
+      "longitude": 44.065
+    },
+    {
+      "name": "Havana",
+      "latitude": 23.13302,
+      "longitude": -82.38304
+    },
+    {
+      "name": "Hefei",
+      "latitude": 31.86389,
+      "longitude": 117.28083
+    },
+    {
+      "name": "Heidelberg",
+      "latitude": 49.40768,
+      "longitude": 8.69079
+    },
+    {
+      "name": "Helsinki",
+      "latitude": 60.16952,
+      "longitude": 24.93545
+    },
+    {
+      "name": "Heraklion",
+      "latitude": 35.32787,
+      "longitude": 25.14341
+    },
+    {
+      "name": "Herāt",
+      "latitude": 34.34817,
+      "longitude": 62.19967
+    },
+    {
+      "name": "Hilo",
+      "latitude": 19.72991,
+      "longitude": -155.09073
+    },
+    {
+      "name": "Himeji Castle",
+      "latitude": 34.83943,
+      "longitude": 134.69401
+    },
+    {
+      "name": "Hiroshima",
+      "latitude": 34.4,
+      "longitude": 132.45
+    },
+    {
+      "name": "Ho Chi Minh City",
+      "latitude": 10.82302,
+      "longitude": 106.62965
+    },
+    {
+      "name": "Hobart",
+      "latitude": -42.87936,
+      "longitude": 147.32941
+    },
+    {
+      "name": "Hohhot",
+      "latitude": 40.81056,
+      "longitude": 111.65222
+    },
+    {
+      "name": "Homs",
+      "latitude": 34.72405,
+      "longitude": 36.72559
+    },
+    {
+      "name": "Homyel'",
+      "latitude": 52.4345,
+      "longitude": 30.9754
+    },
+    {
+      "name": "Hong Kong",
+      "latitude": 22.27832,
+      "longitude": 114.17469
+    },
+    {
+      "name": "Honiara",
+      "latitude": -9.43333,
+      "longitude": 159.95
+    },
+    {
+      "name": "Honolulu",
+      "latitude": 21.30694,
+      "longitude": -157.85833
+    },
+    {
+      "name": "Hrodna",
+      "latitude": 53.6758,
+      "longitude": 23.82887
+    },
+    {
+      "name": "Hsinchu",
+      "latitude": 24.80361,
+      "longitude": 120.96861
+    },
+    {
+      "name": "Hua Hin",
+      "latitude": 12.57065,
+      "longitude": 99.95876
+    },
+    {
+      "name": "Huai'an",
+      "latitude": 33.58861,
+      "longitude": 119.01917
+    },
+    {
+      "name": "Huainan",
+      "latitude": 32.62639,
+      "longitude": 116.99694
+    },
+    {
+      "name": "Hualien",
+      "latitude": 23.97694,
+      "longitude": 121.60444
+    },
+    {
+      "name": "Huambo",
+      "latitude": -12.77611,
+      "longitude": 15.73917
+    },
+    {
+      "name": "Huizhou",
+      "latitude": 23.11147,
+      "longitude": 114.41523
+    },
+    {
+      "name": "Hurghada",
+      "latitude": 27.25738,
+      "longitude": 33.81291
+    },
+    {
+      "name": "Huế",
+      "latitude": 16.4619,
+      "longitude": 107.59546
+    },
+    {
+      "name": "Hạ Long Bay",
+      "latitude": 20.90611,
+      "longitude": 107.10446
+    },
+    {
+      "name": "Hội An",
+      "latitude": 15.87944,
+      "longitude": 108.335
+    },
+    {
+      "name": "Ibadan",
+      "latitude": 7.37756,
+      "longitude": 3.90591
+    },
+    {
+      "name": "Ibb",
+      "latitude": 13.96667,
+      "longitude": 44.18333
+    },
+    {
+      "name": "Ibiza Town",
+      "latitude": 38.90883,
+      "longitude": 1.43296
+    },
+    {
+      "name": "Ilorin",
+      "latitude": 8.49664,
+      "longitude": 4.54214
+    },
+    {
+      "name": "Innsbruck",
+      "latitude": 47.26266,
+      "longitude": 11.39454
+    },
+    {
+      "name": "Interlaken",
+      "latitude": 46.68387,
+      "longitude": 7.86638
+    },
+    {
+      "name": "Inverness",
+      "latitude": 57.47908,
+      "longitude": -4.22398
+    },
+    {
+      "name": "Ipoh",
+      "latitude": 4.5841,
+      "longitude": 101.0829
+    },
+    {
+      "name": "Irbid",
+      "latitude": 32.55556,
+      "longitude": 35.85
+    },
+    {
+      "name": "Isfahan",
+      "latitude": 32.65246,
+      "longitude": 51.67462
+    },
+    {
+      "name": "Islamabad",
+      "latitude": 33.72148,
+      "longitude": 73.04329
+    },
+    {
+      "name": "Istanbul",
+      "latitude": 41.01384,
+      "longitude": 28.94966
+    },
+    {
+      "name": "Itsukushima Shrine",
+      "latitude": 34.29726,
+      "longitude": 132.31823
+    },
+    {
+      "name": "İzmir",
+      "latitude": 38.41273,
+      "longitude": 27.13838
+    },
+    {
+      "name": "Jackson Hole",
+      "latitude": 43.47993,
+      "longitude": -110.76243
+    },
+    {
+      "name": "Jakarta",
+      "latitude": -6.21462,
+      "longitude": 106.84513
+    },
+    {
+      "name": "Jambi City",
+      "latitude": -1.6,
+      "longitude": 103.61667
+    },
+    {
+      "name": "Jasper National Park",
+      "latitude": 52.98333,
+      "longitude": -118.10238
+    },
+    {
+      "name": "Jeddah",
+      "latitude": 21.49012,
+      "longitude": 39.18624
+    },
+    {
+      "name": "Jeju City",
+      "latitude": 33.50972,
+      "longitude": 126.52194
+    },
+    {
+      "name": "Jeonju",
+      "latitude": 35.82483,
+      "longitude": 127.14796
+    },
+    {
+      "name": "Jepara",
+      "latitude": -6.5924,
+      "longitude": 110.671
+    },
+    {
+      "name": "Jerusalem",
+      "latitude": 31.76904,
+      "longitude": 35.21633
+    },
+    {
+      "name": "Jieyang",
+      "latitude": 23.5418,
+      "longitude": 116.36581
+    },
+    {
+      "name": "Jijiga",
+      "latitude": 9.35,
+      "longitude": 42.8
+    },
+    {
+      "name": "Jilin",
+      "latitude": 43.84652,
+      "longitude": 126.5608
+    },
+    {
+      "name": "Jinan",
+      "latitude": 36.66833,
+      "longitude": 116.99722
+    },
+    {
+      "name": "Johannesburg",
+      "latitude": -26.20227,
+      "longitude": 28.04363
+    },
+    {
+      "name": "Jos",
+      "latitude": 9.92849,
+      "longitude": 8.89212
+    },
+    {
+      "name": "Juba",
+      "latitude": 4.85165,
+      "longitude": 31.58247
+    },
+    {
+      "name": "Juneau",
+      "latitude": 58.30194,
+      "longitude": -134.41972
+    },
+    {
+      "name": "Jungfrau",
+      "latitude": 46.53678,
+      "longitude": 7.96259
+    },
+    {
+      "name": "Jökulsárlón",
+      "latitude": 64.05088,
+      "longitude": -16.36448
+    },
+    {
+      "name": "Kabul",
+      "latitude": 34.52813,
+      "longitude": 69.17233
+    },
+    {
+      "name": "Kaduna",
+      "latitude": 10.52641,
+      "longitude": 7.43879
+    },
+    {
+      "name": "Kaesŏng",
+      "latitude": 37.97083,
+      "longitude": 126.55444
+    },
+    {
+      "name": "Kakadu National Park",
+      "latitude": -13.03639,
+      "longitude": 132.43972
+    },
+    {
+      "name": "Kakamega",
+      "latitude": 0.28422,
+      "longitude": 34.75229
+    },
+    {
+      "name": "Kamakura",
+      "latitude": 35.31085,
+      "longitude": 139.54698
+    },
+    {
+      "name": "Kampala",
+      "latitude": 0.31628,
+      "longitude": 32.58219
+    },
+    {
+      "name": "Kananga",
+      "latitude": -5.89624,
+      "longitude": 22.41659
+    },
+    {
+      "name": "Kanazawa",
+      "latitude": 36.6,
+      "longitude": 136.61667
+    },
+    {
+      "name": "Kandahār",
+      "latitude": 31.61332,
+      "longitude": 65.71013
+    },
+    {
+      "name": "Kandy",
+      "latitude": 7.2906,
+      "longitude": 80.6336
+    },
+    {
+      "name": "Kano",
+      "latitude": 12.00012,
+      "longitude": 8.51672
+    },
+    {
+      "name": "Kaohsiung",
+      "latitude": 22.61626,
+      "longitude": 120.31333
+    },
+    {
+      "name": "Karachi",
+      "latitude": 24.8608,
+      "longitude": 67.0104
+    },
+    {
+      "name": "Karagandy",
+      "latitude": 49.80187,
+      "longitude": 73.10211
+    },
+    {
+      "name": "Karaj",
+      "latitude": 35.83266,
+      "longitude": 50.99155
+    },
+    {
+      "name": "Karakol",
+      "latitude": 42.49047,
+      "longitude": 78.39197
+    },
+    {
+      "name": "Karbala",
+      "latitude": 32.61603,
+      "longitude": 44.02488
+    },
+    {
+      "name": "Karlovy Vary",
+      "latitude": 50.23271,
+      "longitude": 12.87117
+    },
+    {
+      "name": "Karnak Temple",
+      "latitude": 25.71771,
+      "longitude": 32.65393
+    },
+    {
+      "name": "Kassala",
+      "latitude": 15.45099,
+      "longitude": 36.39998
+    },
+    {
+      "name": "Kathmandu",
+      "latitude": 27.70169,
+      "longitude": 85.3206
+    },
+    {
+      "name": "Katsina",
+      "latitude": 12.99082,
+      "longitude": 7.60177
+    },
+    {
+      "name": "Kaunas",
+      "latitude": 54.90156,
+      "longitude": 23.90909
+    },
+    {
+      "name": "Kayseri",
+      "latitude": 38.73222,
+      "longitude": 35.48528
+    },
+    {
+      "name": "Kazan",
+      "latitude": 55.78874,
+      "longitude": 49.12214
+    },
+    {
+      "name": "Kenema",
+      "latitude": 7.87687,
+      "longitude": -11.19025
+    },
+    {
+      "name": "Key West",
+      "latitude": 24.55524,
+      "longitude": -81.78163
+    },
+    {
+      "name": "Kharkiv",
+      "latitude": 49.98177,
+      "longitude": 36.25475
+    },
+    {
+      "name": "Khartoum",
+      "latitude": 15.55177,
+      "longitude": 32.53241
+    },
+    {
+      "name": "Khiva",
+      "latitude": 41.38555,
+      "longitude": 60.36408
+    },
+    {
+      "name": "Khulna",
+      "latitude": 22.80979,
+      "longitude": 89.56439
+    },
+    {
+      "name": "Kigali",
+      "latitude": -1.94995,
+      "longitude": 30.05885
+    },
+    {
+      "name": "Killarney",
+      "latitude": 52.0598,
+      "longitude": -9.50858
+    },
+    {
+      "name": "Kingston",
+      "latitude": 17.99702,
+      "longitude": -76.79358
+    },
+    {
+      "name": "Kingstown",
+      "latitude": 13.15527,
+      "longitude": -61.22742
+    },
+    {
+      "name": "Kinshasa",
+      "latitude": -4.32758,
+      "longitude": 15.31357
+    },
+    {
+      "name": "Kirkuk",
+      "latitude": 35.46806,
+      "longitude": 44.39222
+    },
+    {
+      "name": "Kisangani",
+      "latitude": 0.51528,
+      "longitude": 25.19099
+    },
+    {
+      "name": "Kitwe",
+      "latitude": -12.80243,
+      "longitude": 28.21323
+    },
+    {
+      "name": "Knysna",
+      "latitude": -34.03627,
+      "longitude": 23.04713
+    },
+    {
+      "name": "Kobe",
+      "latitude": 34.6913,
+      "longitude": 135.183
+    },
+    {
+      "name": "Kolwezi",
+      "latitude": -10.71484,
+      "longitude": 25.46674
+    },
+    {
+      "name": "Komodo Island",
+      "latitude": -8.575,
+      "longitude": 119.45
+    },
+    {
+      "name": "Konya",
+      "latitude": 37.87135,
+      "longitude": 32.48464
+    },
+    {
+      "name": "Kota Kinabalu",
+      "latitude": 5.9749,
+      "longitude": 116.0724
+    },
+    {
+      "name": "Kotor",
+      "latitude": 42.42067,
+      "longitude": 18.76825
+    },
+    {
+      "name": "Krabi",
+      "latitude": 8.07257,
+      "longitude": 98.91052
+    },
+    {
+      "name": "Kraków",
+      "latitude": 50.06143,
+      "longitude": 19.93658
+    },
+    {
+      "name": "Kruger National Park",
+      "latitude": -23.95606,
+      "longitude": 31.44158
+    },
+    {
+      "name": "Kuala Lumpur",
+      "latitude": 3.1412,
+      "longitude": 101.68653
+    },
+    {
+      "name": "Kuching",
+      "latitude": 1.55,
+      "longitude": 110.33333
+    },
+    {
+      "name": "Kumasi",
+      "latitude": 6.68848,
+      "longitude": -1.62443
+    },
+    {
+      "name": "Kunming",
+      "latitude": 25.03889,
+      "longitude": 102.71833
+    },
+    {
+      "name": "Kutaisi",
+      "latitude": 42.26791,
+      "longitude": 42.69459
+    },
+    {
+      "name": "Kuwait City",
+      "latitude": 29.367,
+      "longitude": 47.97429
+    },
+    {
+      "name": "Kyiv",
+      "latitude": 50.45466,
+      "longitude": 30.5238
+    },
+    {
+      "name": "Kyoto",
+      "latitude": 35.02107,
+      "longitude": 135.75385
+    },
+    {
+      "name": "La Paz",
+      "latitude": -16.5,
+      "longitude": -68.15
+    },
+    {
+      "name": "Laayoune",
+      "latitude": 27.1418,
+      "longitude": -13.18797
+    },
+    {
+      "name": "Labuan Bajo",
+      "latitude": -8.4964,
+      "longitude": 119.8877
+    },
+    {
+      "name": "Lagos",
+      "latitude": 6.45407,
+      "longitude": 3.39467
+    },
+    {
+      "name": "Lagos, Portugal",
+      "latitude": 37.10202,
+      "longitude": -8.67422
+    },
+    {
+      "name": "Lahore",
+      "latitude": 31.558,
+      "longitude": 74.35071
+    },
+    {
+      "name": "Lake Louise",
+      "latitude": 51.41167,
+      "longitude": -116.22806
+    },
+    {
+      "name": "Lalibela",
+      "latitude": 12.03219,
+      "longitude": 39.04756
+    },
+    {
+      "name": "Lamu",
+      "latitude": -2.27169,
+      "longitude": 40.90201
+    },
+    {
+      "name": "Lanzhou",
+      "latitude": 36.05701,
+      "longitude": 103.83987
+    },
+    {
+      "name": "Las Vegas",
+      "latitude": 36.17497,
+      "longitude": -115.13722
+    },
+    {
+      "name": "Latakia",
+      "latitude": 35.53125,
+      "longitude": 35.79088
+    },
+    {
+      "name": "Lausanne",
+      "latitude": 46.516,
+      "longitude": 6.63282
+    },
+    {
+      "name": "Leaning Tower of Pisa",
+      "latitude": 43.72301,
+      "longitude": 10.39645
+    },
+    {
+      "name": "Leipzig",
+      "latitude": 51.33962,
+      "longitude": 12.37129
+    },
+    {
+      "name": "Leuven",
+      "latitude": 50.87959,
+      "longitude": 4.70093
+    },
+    {
+      "name": "León de los Aldama",
+      "latitude": 21.12183,
+      "longitude": -101.68253
+    },
+    {
+      "name": "Lianyungang",
+      "latitude": 34.59845,
+      "longitude": 119.21556
+    },
+    {
+      "name": "Libreville",
+      "latitude": 0.39241,
+      "longitude": 9.45356
+    },
+    {
+      "name": "Lijiang",
+      "latitude": 26.86879,
+      "longitude": 100.22072
+    },
+    {
+      "name": "Likasi",
+      "latitude": -10.98303,
+      "longitude": 26.7384
+    },
+    {
+      "name": "Lilongwe",
+      "latitude": -13.96692,
+      "longitude": 33.78725
+    },
+    {
+      "name": "Lima",
+      "latitude": -12.04318,
+      "longitude": -77.02824
+    },
+    {
+      "name": "Limassol",
+      "latitude": 34.68406,
+      "longitude": 33.03794
+    },
+    {
+      "name": "Linyi",
+      "latitude": 35.06306,
+      "longitude": 118.34278
+    },
+    {
+      "name": "Lisbon",
+      "latitude": 38.72509,
+      "longitude": -9.1498
+    },
+    {
+      "name": "Liverpool",
+      "latitude": 53.41058,
+      "longitude": -2.97794
+    },
+    {
+      "name": "Livingstone",
+      "latitude": -17.84194,
+      "longitude": 25.85425
+    },
+    {
+      "name": "Ljubljana",
+      "latitude": 46.05108,
+      "longitude": 14.50513
+    },
+    {
+      "name": "Loch Ness",
+      "latitude": 57.3,
+      "longitude": -4.45
+    },
+    {
+      "name": "Lomé",
+      "latitude": 6.12874,
+      "longitude": 1.22154
+    },
+    {
+      "name": "London",
+      "latitude": 51.50853,
+      "longitude": -0.12574
+    },
+    {
+      "name": "Los Angeles",
+      "latitude": 34.05223,
+      "longitude": -118.24368
+    },
+    {
+      "name": "Louvre Museum",
+      "latitude": 48.86102,
+      "longitude": 2.33587
+    },
+    {
+      "name": "Luanda",
+      "latitude": -8.83682,
+      "longitude": 13.23432
+    },
+    {
+      "name": "Luang Prabang",
+      "latitude": 19.8933,
+      "longitude": 102.1525
+    },
+    {
+      "name": "Lubango",
+      "latitude": -14.91717,
+      "longitude": 13.4925
+    },
+    {
+      "name": "Lubumbashi",
+      "latitude": -11.66089,
+      "longitude": 27.47938
+    },
+    {
+      "name": "Lucerne",
+      "latitude": 47.05048,
+      "longitude": 8.30635
+    },
+    {
+      "name": "Lugano",
+      "latitude": 46.01008,
+      "longitude": 8.96004
+    },
+    {
+      "name": "Lumbini",
+      "latitude": 27.48619,
+      "longitude": 83.27714
+    },
+    {
+      "name": "Luoyang",
+      "latitude": 34.67345,
+      "longitude": 112.43684
+    },
+    {
+      "name": "Lusaka",
+      "latitude": -15.40669,
+      "longitude": 28.28713
+    },
+    {
+      "name": "Luxembourg City",
+      "latitude": 49.60982,
+      "longitude": 6.13268
+    },
+    {
+      "name": "Luxor",
+      "latitude": 25.69893,
+      "longitude": 32.6421
+    },
+    {
+      "name": "Lviv",
+      "latitude": 49.83826,
+      "longitude": 24.02324
+    },
+    {
+      "name": "Lyon",
+      "latitude": 45.74906,
+      "longitude": 4.84789
+    },
+    {
+      "name": "Lüliang",
+      "latitude": 37.5192,
+      "longitude": 111.14436
+    },
+    {
+      "name": "Maasai Mara National Reserve",
+      "latitude": -1.41667,
+      "longitude": 34.91667
+    },
+    {
+      "name": "Maastricht",
+      "latitude": 50.84833,
+      "longitude": 5.68889
+    },
+    {
+      "name": "Macau",
+      "latitude": 22.20056,
+      "longitude": 113.54611
+    },
+    {
+      "name": "Machu Picchu",
+      "latitude": -13.16357,
+      "longitude": -72.54574
+    },
+    {
+      "name": "Madrid",
+      "latitude": 40.4165,
+      "longitude": -3.70256
+    },
+    {
+      "name": "Maiduguri",
+      "latitude": 11.84692,
+      "longitude": 13.15712
+    },
+    {
+      "name": "Makassar",
+      "latitude": -5.14861,
+      "longitude": 119.43194
+    },
+    {
+      "name": "Malabo",
+      "latitude": 3.75578,
+      "longitude": 8.78166
+    },
+    {
+      "name": "Malacca",
+      "latitude": 2.196,
+      "longitude": 102.2405
+    },
+    {
+      "name": "Malanje",
+      "latitude": -9.54015,
+      "longitude": 16.34096
+    },
+    {
+      "name": "Malatya",
+      "latitude": 38.35018,
+      "longitude": 38.31667
+    },
+    {
+      "name": "Malmö",
+      "latitude": 55.60587,
+      "longitude": 13.00073
+    },
+    {
+      "name": "Malé",
+      "latitude": 4.17521,
+      "longitude": 73.50916
+    },
+    {
+      "name": "Managua",
+      "latitude": 12.13282,
+      "longitude": -86.2504
+    },
+    {
+      "name": "Manama",
+      "latitude": 26.22787,
+      "longitude": 50.58565
+    },
+    {
+      "name": "Manaus",
+      "latitude": -3.10194,
+      "longitude": -60.025
+    },
+    {
+      "name": "Manchester",
+      "latitude": 53.48095,
+      "longitude": -2.23743
+    },
+    {
+      "name": "Mandalay",
+      "latitude": 21.97473,
+      "longitude": 96.08359
+    },
+    {
+      "name": "Manila",
+      "latitude": 14.6042,
+      "longitude": 120.9822
+    },
+    {
+      "name": "Maputo",
+      "latitude": -25.96553,
+      "longitude": 32.58322
+    },
+    {
+      "name": "Maracaibo",
+      "latitude": 10.64232,
+      "longitude": -71.61089
+    },
+    {
+      "name": "Maracay",
+      "latitude": 10.24972,
+      "longitude": -67.59475
+    },
+    {
+      "name": "Maradi",
+      "latitude": 13.5,
+      "longitude": 7.10174
+    },
+    {
+      "name": "Marrakesh",
+      "latitude": 31.63416,
+      "longitude": -7.99994
+    },
+    {
+      "name": "Marseille",
+      "latitude": 43.29695,
+      "longitude": 5.38107
+    },
+    {
+      "name": "Maseru",
+      "latitude": -29.31667,
+      "longitude": 27.48333
+    },
+    {
+      "name": "Mashhad",
+      "latitude": 36.29807,
+      "longitude": 59.60567
+    },
+    {
+      "name": "Matadi",
+      "latitude": -5.83861,
+      "longitude": 13.46306
+    },
+    {
+      "name": "Matera",
+      "latitude": 40.66599,
+      "longitude": 16.60463
+    },
+    {
+      "name": "Matterhorn",
+      "latitude": 45.97641,
+      "longitude": 7.65861
+    },
+    {
+      "name": "Maturín",
+      "latitude": 9.74569,
+      "longitude": -63.18323
+    },
+    {
+      "name": "Maun",
+      "latitude": -19.98333,
+      "longitude": 23.41667
+    },
+    {
+      "name": "Mawlamyine",
+      "latitude": 16.49051,
+      "longitude": 97.62825
+    },
+    {
+      "name": "Mazār-e Sharīf",
+      "latitude": 36.70904,
+      "longitude": 67.11087
+    },
+    {
+      "name": "Mbabane",
+      "latitude": -26.31667,
+      "longitude": 31.13333
+    },
+    {
+      "name": "Mbandaka",
+      "latitude": 0.04865,
+      "longitude": 18.26034
+    },
+    {
+      "name": "Mbeya",
+      "latitude": -8.9,
+      "longitude": 33.45
+    },
+    {
+      "name": "Mbuji-Mayi",
+      "latitude": -6.13603,
+      "longitude": 23.58979
+    },
+    {
+      "name": "Mecca",
+      "latitude": 21.42664,
+      "longitude": 39.82563
+    },
+    {
+      "name": "Medan",
+      "latitude": 3.58333,
+      "longitude": 98.66667
+    },
+    {
+      "name": "Medellín",
+      "latitude": 6.245,
+      "longitude": -75.57151
+    },
+    {
+      "name": "Medina",
+      "latitude": 24.46861,
+      "longitude": 39.61417
+    },
+    {
+      "name": "Mek'ele",
+      "latitude": 13.49667,
+      "longitude": 39.47528
+    },
+    {
+      "name": "Melbourne",
+      "latitude": -37.814,
+      "longitude": 144.96332
+    },
+    {
+      "name": "Memphis",
+      "latitude": 35.14953,
+      "longitude": -90.04898
+    },
+    {
+      "name": "Mendoza",
+      "latitude": -32.88946,
+      "longitude": -68.84582
+    },
+    {
+      "name": "Meteora",
+      "latitude": 39.71417,
+      "longitude": 21.63111
+    },
+    {
+      "name": "Mexicali",
+      "latitude": 32.62781,
+      "longitude": -115.45446
+    },
+    {
+      "name": "Mexico City",
+      "latitude": 19.42847,
+      "longitude": -99.12766
+    },
+    {
+      "name": "Miami",
+      "latitude": 25.77427,
+      "longitude": -80.19366
+    },
+    {
+      "name": "Milan",
+      "latitude": 45.46427,
+      "longitude": 9.18951
+    },
+    {
+      "name": "Milford Sound",
+      "latitude": -44.65449,
+      "longitude": 167.90577
+    },
+    {
+      "name": "Mindelo",
+      "latitude": 16.89014,
+      "longitude": -24.98042
+    },
+    {
+      "name": "Minsk",
+      "latitude": 53.90019,
+      "longitude": 27.56653
+    },
+    {
+      "name": "Misratah",
+      "latitude": 32.37535,
+      "longitude": 15.09254
+    },
+    {
+      "name": "Moab",
+      "latitude": 38.57332,
+      "longitude": -109.54984
+    },
+    {
+      "name": "Mogadishu",
+      "latitude": 2.03711,
+      "longitude": 45.34375
+    },
+    {
+      "name": "Mombasa",
+      "latitude": -4.05466,
+      "longitude": 39.66359
+    },
+    {
+      "name": "Monaco",
+      "latitude": 43.73718,
+      "longitude": 7.42145
+    },
+    {
+      "name": "Monrovia",
+      "latitude": 6.30054,
+      "longitude": -10.7969
+    },
+    {
+      "name": "Mont-Saint-Michel",
+      "latitude": 48.63603,
+      "longitude": -1.51139
+    },
+    {
+      "name": "Montego Bay",
+      "latitude": 18.47116,
+      "longitude": -77.91883
+    },
+    {
+      "name": "Monterrey",
+      "latitude": 25.68435,
+      "longitude": -100.31721
+    },
+    {
+      "name": "Montevideo",
+      "latitude": -34.90328,
+      "longitude": -56.18816
+    },
+    {
+      "name": "Montréal",
+      "latitude": 45.50884,
+      "longitude": -73.58781
+    },
+    {
+      "name": "Montserrat Monastery",
+      "latitude": 41.59321,
+      "longitude": 1.83714
+    },
+    {
+      "name": "Monument Valley",
+      "latitude": 36.94917,
+      "longitude": -109.92401
+    },
+    {
+      "name": "Moscow",
+      "latitude": 55.75204,
+      "longitude": 37.61781
+    },
+    {
+      "name": "Moshi",
+      "latitude": -3.35,
+      "longitude": 37.33333
+    },
+    {
+      "name": "Mostar",
+      "latitude": 43.34333,
+      "longitude": 17.80806
+    },
+    {
+      "name": "Mosul",
+      "latitude": 36.335,
+      "longitude": 43.11889
+    },
+    {
+      "name": "Mount Bromo",
+      "latitude": -7.9431,
+      "longitude": 112.9538
+    },
+    {
+      "name": "Mount Etna",
+      "latitude": 37.75029,
+      "longitude": 14.99466
+    },
+    {
+      "name": "Mount Everest",
+      "latitude": 27.98791,
+      "longitude": 86.92529
+    },
+    {
+      "name": "Mount Fuji",
+      "latitude": 35.3607,
+      "longitude": 138.72773
+    },
+    {
+      "name": "Mount Kilimanjaro",
+      "latitude": -3.07583,
+      "longitude": 37.35333
+    },
+    {
+      "name": "Mount Rushmore",
+      "latitude": 43.88027,
+      "longitude": -103.4588
+    },
+    {
+      "name": "Mount Vesuvius",
+      "latitude": 40.82261,
+      "longitude": 14.4292
+    },
+    {
+      "name": "Mukalla",
+      "latitude": 14.54248,
+      "longitude": 49.12424
+    },
+    {
+      "name": "Multan",
+      "latitude": 30.19679,
+      "longitude": 71.47824
+    },
+    {
+      "name": "Munich",
+      "latitude": 48.13743,
+      "longitude": 11.57549
+    },
+    {
+      "name": "Muscat",
+      "latitude": 23.58413,
+      "longitude": 58.40778
+    },
+    {
+      "name": "Mutare",
+      "latitude": -18.9707,
+      "longitude": 32.67086
+    },
+    {
+      "name": "Muzaffarābād",
+      "latitude": 34.37002,
+      "longitude": 73.47082
+    },
+    {
+      "name": "Mwanza",
+      "latitude": -2.51667,
+      "longitude": 32.9
+    },
+    {
+      "name": "Mykonos",
+      "latitude": 37.44529,
+      "longitude": 25.32872
+    },
+    {
+      "name": "Mzuzu",
+      "latitude": -11.46556,
+      "longitude": 34.02071
+    },
+    {
+      "name": "Málaga",
+      "latitude": 36.72016,
+      "longitude": -4.42034
+    },
+    {
+      "name": "Mérida",
+      "latitude": 20.967,
+      "longitude": -89.62318
+    },
+    {
+      "name": "Mérida, Venezuela",
+      "latitude": 8.57899,
+      "longitude": -71.16922
+    },
+    {
+      "name": "N'Djamena",
+      "latitude": 12.10672,
+      "longitude": 15.0444
+    },
+    {
+      "name": "Nadi",
+      "latitude": -17.80309,
+      "longitude": 177.41617
+    },
+    {
+      "name": "Nagasaki",
+      "latitude": 32.75,
+      "longitude": 129.88333
+    },
+    {
+      "name": "Nagoya",
+      "latitude": 35.18147,
+      "longitude": 136.90641
+    },
+    {
+      "name": "Naha",
+      "latitude": 26.213,
+      "longitude": 127.67851
+    },
+    {
+      "name": "Nairobi",
+      "latitude": -1.28333,
+      "longitude": 36.81667
+    },
+    {
+      "name": "Najaf",
+      "latitude": 32.02594,
+      "longitude": 44.34625
+    },
+    {
+      "name": "Najrān",
+      "latitude": 17.49326,
+      "longitude": 44.12766
+    },
+    {
+      "name": "Nakuru",
+      "latitude": -0.30719,
+      "longitude": 36.07225
+    },
+    {
+      "name": "Namangan",
+      "latitude": 40.9983,
+      "longitude": 71.67257
+    },
+    {
+      "name": "Nampula",
+      "latitude": -15.11646,
+      "longitude": 39.2666
+    },
+    {
+      "name": "Namp’o",
+      "latitude": 38.7375,
+      "longitude": 125.40778
+    },
+    {
+      "name": "Nanchang",
+      "latitude": 28.68396,
+      "longitude": 115.85306
+    },
+    {
+      "name": "Nanchong",
+      "latitude": 30.79508,
+      "longitude": 106.08473
+    },
+    {
+      "name": "Nanjing",
+      "latitude": 32.06167,
+      "longitude": 118.77778
+    },
+    {
+      "name": "Nanning",
+      "latitude": 22.81667,
+      "longitude": 108.31667
+    },
+    {
+      "name": "Nantong",
+      "latitude": 32.03028,
+      "longitude": 120.87472
+    },
+    {
+      "name": "Nanyang",
+      "latitude": 33.00524,
+      "longitude": 112.54659
+    },
+    {
+      "name": "Naples",
+      "latitude": 40.85216,
+      "longitude": 14.26811
+    },
+    {
+      "name": "Nara",
+      "latitude": 34.68505,
+      "longitude": 135.80485
+    },
+    {
+      "name": "Nashville",
+      "latitude": 36.16589,
+      "longitude": -86.78444
+    },
+    {
+      "name": "Nasiriyah",
+      "latitude": 31.05799,
+      "longitude": 46.25726
+    },
+    {
+      "name": "Nassau",
+      "latitude": 25.05823,
+      "longitude": -77.34306
+    },
+    {
+      "name": "Nay Pyi Taw",
+      "latitude": 19.745,
+      "longitude": 96.12972
+    },
+    {
+      "name": "Nazca Lines",
+      "latitude": -14.72442,
+      "longitude": -75.14648
+    },
+    {
+      "name": "Ndola",
+      "latitude": -12.95867,
+      "longitude": 28.63659
+    },
+    {
+      "name": "New Orleans",
+      "latitude": 29.95465,
+      "longitude": -90.07507
+    },
+    {
+      "name": "New York City",
+      "latitude": 40.71427,
+      "longitude": -74.00597
+    },
+    {
+      "name": "Newport, Rhode Island",
+      "latitude": 41.4901,
+      "longitude": -71.31283
+    },
+    {
+      "name": "Ngorongoro Crater",
+      "latitude": -3.16667,
+      "longitude": 35.58333
+    },
+    {
+      "name": "Nha Trang",
+      "latitude": 12.24507,
+      "longitude": 109.19432
+    },
+    {
+      "name": "Niagara Falls",
+      "latitude": 43.08228,
+      "longitude": -79.07283
+    },
+    {
+      "name": "Niamey",
+      "latitude": 13.51366,
+      "longitude": 2.1098
+    },
+    {
+      "name": "Nice",
+      "latitude": 43.70313,
+      "longitude": 7.26608
+    },
+    {
+      "name": "Nicosia",
+      "latitude": 35.17284,
+      "longitude": 33.35397
+    },
+    {
+      "name": "Nikkō",
+      "latitude": 36.75,
+      "longitude": 139.61667
+    },
+    {
+      "name": "Ningbo",
+      "latitude": 29.87819,
+      "longitude": 121.54945
+    },
+    {
+      "name": "Nizhniy Novgorod",
+      "latitude": 56.32867,
+      "longitude": 44.00205
+    },
+    {
+      "name": "Nizwa",
+      "latitude": 22.93333,
+      "longitude": 57.53333
+    },
+    {
+      "name": "Nosy Be",
+      "latitude": -13.39718,
+      "longitude": 48.26663
+    },
+    {
+      "name": "Nouakchott",
+      "latitude": 18.08581,
+      "longitude": -15.9785
+    },
+    {
+      "name": "Nouméa",
+      "latitude": -22.27407,
+      "longitude": 166.44884
+    },
+    {
+      "name": "Novosibirsk",
+      "latitude": 55.02259,
+      "longitude": 82.93175
+    },
+    {
+      "name": "Nukuʻalofa",
+      "latitude": -21.13683,
+      "longitude": -175.20114
+    },
+    {
+      "name": "Nuremberg",
+      "latitude": 49.45421,
+      "longitude": 11.07752
+    },
+    {
+      "name": "Nuwara Eliya",
+      "latitude": 6.97078,
+      "longitude": 80.78286
+    },
+    {
+      "name": "Nyala",
+      "latitude": 12.04888,
+      "longitude": 24.88069
+    },
+    {
+      "name": "Oaxaca City",
+      "latitude": 17.06025,
+      "longitude": -96.72544
+    },
+    {
+      "name": "Ocho Rios",
+      "latitude": 18.4076,
+      "longitude": -77.10312
+    },
+    {
+      "name": "Odense",
+      "latitude": 55.39594,
+      "longitude": 10.38831
+    },
+    {
+      "name": "Odesa",
+      "latitude": 46.48572,
+      "longitude": 30.74383
+    },
+    {
+      "name": "Ohrid",
+      "latitude": 41.11701,
+      "longitude": 20.80175
+    },
+    {
+      "name": "Onitsha",
+      "latitude": 6.14978,
+      "longitude": 6.78569
+    },
+    {
+      "name": "Oran",
+      "latitude": 35.69906,
+      "longitude": -0.63588
+    },
+    {
+      "name": "Oranjestad",
+      "latitude": 12.52398,
+      "longitude": -70.02703
+    },
+    {
+      "name": "Orlando",
+      "latitude": 28.53834,
+      "longitude": -81.37924
+    },
+    {
+      "name": "Osaka",
+      "latitude": 34.69379,
+      "longitude": 135.50107
+    },
+    {
+      "name": "Osh",
+      "latitude": 40.52828,
+      "longitude": 72.7985
+    },
+    {
+      "name": "Oslo",
+      "latitude": 59.91273,
+      "longitude": 10.74609
+    },
+    {
+      "name": "Osogbo",
+      "latitude": 7.77104,
+      "longitude": 4.55698
+    },
+    {
+      "name": "Ottawa",
+      "latitude": 45.41117,
+      "longitude": -75.69812
+    },
+    {
+      "name": "Ouagadougou",
+      "latitude": 12.36566,
+      "longitude": -1.53388
+    },
+    {
+      "name": "Ouidah",
+      "latitude": 6.36307,
+      "longitude": 2.08506
+    },
+    {
+      "name": "Oujda",
+      "latitude": 34.68139,
+      "longitude": -1.90858
+    },
+    {
+      "name": "Ouro Preto",
+      "latitude": -20.39484,
+      "longitude": -43.50517
+    },
+    {
+      "name": "Oxford",
+      "latitude": 51.75222,
+      "longitude": -1.25596
+    },
+    {
+      "name": "Padang",
+      "latitude": -0.94924,
+      "longitude": 100.35427
+    },
+    {
+      "name": "Palace of Versailles",
+      "latitude": 48.80494,
+      "longitude": 2.12131
+    },
+    {
+      "name": "Palembang",
+      "latitude": -2.91673,
+      "longitude": 104.7458
+    },
+    {
+      "name": "Palenque Archaeological Site",
+      "latitude": 17.4837,
+      "longitude": -92.04633
+    },
+    {
+      "name": "Palermo",
+      "latitude": 38.1166,
+      "longitude": 13.3636
+    },
+    {
+      "name": "Palma de Mallorca",
+      "latitude": 39.56939,
+      "longitude": 2.65024
+    },
+    {
+      "name": "Pamukkale",
+      "latitude": 37.91644,
+      "longitude": 29.11729
+    },
+    {
+      "name": "Panama City",
+      "latitude": 8.9936,
+      "longitude": -79.51973
+    },
+    {
+      "name": "Papeete",
+      "latitude": -17.5347,
+      "longitude": -149.56843
+    },
+    {
+      "name": "Paphos",
+      "latitude": 34.77679,
+      "longitude": 32.42451
+    },
+    {
+      "name": "Paramaribo",
+      "latitude": 5.86638,
+      "longitude": -55.16682
+    },
+    {
+      "name": "Paraty",
+      "latitude": -23.21778,
+      "longitude": -44.71306
+    },
+    {
+      "name": "Paris",
+      "latitude": 48.85341,
+      "longitude": 2.3488
+    },
+    {
+      "name": "Park Güell",
+      "latitude": 41.41359,
+      "longitude": 2.15292
+    },
+    {
+      "name": "Paro",
+      "latitude": 27.4305,
+      "longitude": 89.41334
+    },
+    {
+      "name": "Pattaya",
+      "latitude": 12.93333,
+      "longitude": 100.88333
+    },
+    {
+      "name": "Pekanbaru",
+      "latitude": 0.51667,
+      "longitude": 101.44167
+    },
+    {
+      "name": "Perito Moreno Glacier",
+      "latitude": -50.47324,
+      "longitude": -73.0481
+    },
+    {
+      "name": "Perth",
+      "latitude": -31.95224,
+      "longitude": 115.8614
+    },
+    {
+      "name": "Peshawar",
+      "latitude": 34.008,
+      "longitude": 71.57849
+    },
+    {
+      "name": "Petra",
+      "latitude": 30.32982,
+      "longitude": 35.44144
+    },
+    {
+      "name": "Philadelphia",
+      "latitude": 39.95238,
+      "longitude": -75.16362
+    },
+    {
+      "name": "Phnom Penh",
+      "latitude": 11.56245,
+      "longitude": 104.91601
+    },
+    {
+      "name": "Phuket",
+      "latitude": 7.89059,
+      "longitude": 98.3981
+    },
+    {
+      "name": "Pietermaritzburg",
+      "latitude": -29.61679,
+      "longitude": 30.39278
+    },
+    {
+      "name": "Pisa",
+      "latitude": 43.70853,
+      "longitude": 10.4036
+    },
+    {
+      "name": "Piura",
+      "latitude": -5.18192,
+      "longitude": -80.65715
+    },
+    {
+      "name": "Playa del Carmen",
+      "latitude": 20.6274,
+      "longitude": -87.07987
+    },
+    {
+      "name": "Plovdiv",
+      "latitude": 42.15387,
+      "longitude": 24.75001
+    },
+    {
+      "name": "Podgorica",
+      "latitude": 42.44124,
+      "longitude": 19.26309
+    },
+    {
+      "name": "Pointe-Noire",
+      "latitude": -4.77609,
+      "longitude": 11.86352
+    },
+    {
+      "name": "Pokhara",
+      "latitude": 28.26689,
+      "longitude": 83.96851
+    },
+    {
+      "name": "Pompeii",
+      "latitude": 40.75,
+      "longitude": 14.48333
+    },
+    {
+      "name": "Ponta Delgada",
+      "latitude": 37.73952,
+      "longitude": -25.66874
+    },
+    {
+      "name": "Pontianak",
+      "latitude": -0.03194,
+      "longitude": 109.325
+    },
+    {
+      "name": "Port Harcourt",
+      "latitude": 4.77742,
+      "longitude": 7.0134
+    },
+    {
+      "name": "Port Louis",
+      "latitude": -20.16194,
+      "longitude": 57.49889
+    },
+    {
+      "name": "Port Moresby",
+      "latitude": -9.47723,
+      "longitude": 147.15089
+    },
+    {
+      "name": "Port of Spain",
+      "latitude": 10.66668,
+      "longitude": -61.51889
+    },
+    {
+      "name": "Port Said",
+      "latitude": 31.26531,
+      "longitude": 32.3019
+    },
+    {
+      "name": "Port Sudan",
+      "latitude": 19.61745,
+      "longitude": 37.21644
+    },
+    {
+      "name": "Port Vila",
+      "latitude": -17.73648,
+      "longitude": 168.31366
+    },
+    {
+      "name": "Port-au-Prince",
+      "latitude": 18.54349,
+      "longitude": -72.33881
+    },
+    {
+      "name": "Port-de-Paix",
+      "latitude": 19.93984,
+      "longitude": -72.83037
+    },
+    {
+      "name": "Portland, Oregon",
+      "latitude": 45.52345,
+      "longitude": -122.67621
+    },
+    {
+      "name": "Porto",
+      "latitude": 41.1485,
+      "longitude": -8.61097
+    },
+    {
+      "name": "Porto-Novo",
+      "latitude": 6.49646,
+      "longitude": 2.60359
+    },
+    {
+      "name": "Potala Palace",
+      "latitude": 29.65889,
+      "longitude": 91.11683
+    },
+    {
+      "name": "Poznań",
+      "latitude": 52.40692,
+      "longitude": 16.92993
+    },
+    {
+      "name": "Prague",
+      "latitude": 50.08804,
+      "longitude": 14.42076
+    },
+    {
+      "name": "Praia",
+      "latitude": 14.93152,
+      "longitude": -23.51254
+    },
+    {
+      "name": "Prambanan",
+      "latitude": -7.75199,
+      "longitude": 110.49152
+    },
+    {
+      "name": "Pretoria",
+      "latitude": -25.74486,
+      "longitude": 28.18783
+    },
+    {
+      "name": "Pristina",
+      "latitude": 42.67272,
+      "longitude": 21.16688
+    },
+    {
+      "name": "Puebla",
+      "latitude": 19.04778,
+      "longitude": -98.20723
+    },
+    {
+      "name": "Puerto Ayora",
+      "latitude": -0.74018,
+      "longitude": -90.3138
+    },
+    {
+      "name": "Puerto Iguazú",
+      "latitude": -25.59912,
+      "longitude": -54.57355
+    },
+    {
+      "name": "Puerto Natales",
+      "latitude": -51.72987,
+      "longitude": -72.50603
+    },
+    {
+      "name": "Puerto Plata",
+      "latitude": 19.79344,
+      "longitude": -70.6884
+    },
+    {
+      "name": "Puerto Princesa",
+      "latitude": 9.73917,
+      "longitude": 118.73528
+    },
+    {
+      "name": "Puerto Vallarta",
+      "latitude": 20.617,
+      "longitude": -105.23018
+    },
+    {
+      "name": "Puerto Varas",
+      "latitude": -41.31946,
+      "longitude": -72.98538
+    },
+    {
+      "name": "Puno",
+      "latitude": -15.84003,
+      "longitude": -70.02198
+    },
+    {
+      "name": "Punta Arenas",
+      "latitude": -53.16282,
+      "longitude": -70.90922
+    },
+    {
+      "name": "Punta Cana",
+      "latitude": 18.58182,
+      "longitude": -68.40431
+    },
+    {
+      "name": "Punta del Este",
+      "latitude": -34.94747,
+      "longitude": -54.93382
+    },
+    {
+      "name": "Puyang",
+      "latitude": 29.45679,
+      "longitude": 119.88872
+    },
+    {
+      "name": "Pyongyang",
+      "latitude": 39.03385,
+      "longitude": 125.75432
+    },
+    {
+      "name": "Pécs",
+      "latitude": 46.07617,
+      "longitude": 18.22814
+    },
+    {
+      "name": "Qingdao",
+      "latitude": 36.06488,
+      "longitude": 120.38042
+    },
+    {
+      "name": "Qingyang",
+      "latitude": 35.70976,
+      "longitude": 107.64455
+    },
+    {
+      "name": "Qom",
+      "latitude": 34.6401,
+      "longitude": 50.8764
+    },
+    {
+      "name": "Queenstown",
+      "latitude": -45.03023,
+      "longitude": 168.66271
+    },
+    {
+      "name": "Quelimane",
+      "latitude": -17.87861,
+      "longitude": 36.88833
+    },
+    {
+      "name": "Quetta",
+      "latitude": 30.18414,
+      "longitude": 67.00141
+    },
+    {
+      "name": "Quito",
+      "latitude": -0.22985,
+      "longitude": -78.52495
+    },
+    {
+      "name": "Québec City",
+      "latitude": 46.81228,
+      "longitude": -71.21454
+    },
+    {
+      "name": "Rabat",
+      "latitude": 34.01325,
+      "longitude": -6.83255
+    },
+    {
+      "name": "Rajshahi",
+      "latitude": 24.374,
+      "longitude": 88.60114
+    },
+    {
+      "name": "Rangpur",
+      "latitude": 25.74664,
+      "longitude": 89.25166
+    },
+    {
+      "name": "Rapa Nui (Easter Island)",
+      "latitude": -27.11667,
+      "longitude": -109.36667
+    },
+    {
+      "name": "Ras Al Khaimah",
+      "latitude": 25.78953,
+      "longitude": 55.9432
+    },
+    {
+      "name": "Ravenna",
+      "latitude": 44.41344,
+      "longitude": 12.20121
+    },
+    {
+      "name": "Recife",
+      "latitude": -8.05389,
+      "longitude": -34.88111
+    },
+    {
+      "name": "Reykjavík",
+      "latitude": 64.13548,
+      "longitude": -21.89541
+    },
+    {
+      "name": "Rhodes",
+      "latitude": 36.43556,
+      "longitude": 28.22199
+    },
+    {
+      "name": "Riga",
+      "latitude": 56.946,
+      "longitude": 24.10589
+    },
+    {
+      "name": "Rio de Janeiro",
+      "latitude": -22.90642,
+      "longitude": -43.18223
+    },
+    {
+      "name": "Riyadh",
+      "latitude": 24.68773,
+      "longitude": 46.72185
+    },
+    {
+      "name": "Rome",
+      "latitude": 41.89193,
+      "longitude": 12.51133
+    },
+    {
+      "name": "Rosario",
+      "latitude": -32.94682,
+      "longitude": -60.63932
+    },
+    {
+      "name": "Roseau",
+      "latitude": 15.30174,
+      "longitude": -61.38808
+    },
+    {
+      "name": "Rothenburg ob der Tauber",
+      "latitude": 49.37885,
+      "longitude": 10.18711
+    },
+    {
+      "name": "Rotorua",
+      "latitude": -38.13874,
+      "longitude": 176.24516
+    },
+    {
+      "name": "Rotterdam",
+      "latitude": 51.9225,
+      "longitude": 4.47917
+    },
+    {
+      "name": "Rovaniemi",
+      "latitude": 66.49897,
+      "longitude": 25.68867
+    },
+    {
+      "name": "Rovinj",
+      "latitude": 45.08268,
+      "longitude": 13.63457
+    },
+    {
+      "name": "Sagrada Família",
+      "latitude": 41.40408,
+      "longitude": 2.17332
+    },
+    {
+      "name": "Saint Petersburg",
+      "latitude": 59.93863,
+      "longitude": 30.31413
+    },
+    {
+      "name": "Saint-Denis, Réunion",
+      "latitude": -20.88231,
+      "longitude": 55.4504
+    },
+    {
+      "name": "Saint-Louis, Senegal",
+      "latitude": 16.01793,
+      "longitude": -16.48962
+    },
+    {
+      "name": "Saipan",
+      "latitude": 15.21233,
+      "longitude": 145.7545
+    },
+    {
+      "name": "Salalah",
+      "latitude": 17.01505,
+      "longitude": 54.09237
+    },
+    {
+      "name": "Salamanca",
+      "latitude": 40.96882,
+      "longitude": -5.66388
+    },
+    {
+      "name": "Salt Lake City",
+      "latitude": 40.76078,
+      "longitude": -111.89105
+    },
+    {
+      "name": "Salta",
+      "latitude": -24.80645,
+      "longitude": -65.41999
+    },
+    {
+      "name": "Salvador",
+      "latitude": -12.97563,
+      "longitude": -38.49096
+    },
+    {
+      "name": "Salzburg",
+      "latitude": 47.79941,
+      "longitude": 13.04399
+    },
+    {
+      "name": "Samarinda",
+      "latitude": -0.49167,
+      "longitude": 117.14583
+    },
+    {
+      "name": "Samarkand",
+      "latitude": 39.65456,
+      "longitude": 66.96445
+    },
+    {
+      "name": "San Diego",
+      "latitude": 32.71571,
+      "longitude": -117.16472
+    },
+    {
+      "name": "San José, Costa Rica",
+      "latitude": 9.93388,
+      "longitude": -84.08489
+    },
+    {
+      "name": "San Juan, Puerto Rico",
+      "latitude": 18.46633,
+      "longitude": -66.10572
+    },
+    {
+      "name": "San Marino",
+      "latitude": 43.93667,
+      "longitude": 12.44639
+    },
+    {
+      "name": "San Miguel de Allende",
+      "latitude": 20.91528,
+      "longitude": -100.74389
+    },
+    {
+      "name": "San Pedro de Atacama",
+      "latitude": -22.9111,
+      "longitude": -68.20113
+    },
+    {
+      "name": "San Pedro Sula",
+      "latitude": 15.50585,
+      "longitude": -88.02588
+    },
+    {
+      "name": "San Pedro, Belize",
+      "latitude": 17.91598,
+      "longitude": -87.9659
+    },
+    {
+      "name": "San Salvador",
+      "latitude": 13.68935,
+      "longitude": -89.18718
+    },
+    {
+      "name": "San Sebastián",
+      "latitude": 43.31283,
+      "longitude": -1.97499
+    },
+    {
+      "name": "Sanaa",
+      "latitude": 15.35452,
+      "longitude": 44.20646
+    },
+    {
+      "name": "Santa Cruz de la Sierra",
+      "latitude": -17.78629,
+      "longitude": -63.18117
+    },
+    {
+      "name": "Santa Fe",
+      "latitude": 35.68698,
+      "longitude": -105.9378
+    },
+    {
+      "name": "Santa Marta",
+      "latitude": 11.23855,
+      "longitude": -74.19427
+    },
+    {
+      "name": "Santiago de Compostela",
+      "latitude": 42.88052,
+      "longitude": -8.54569
+    },
+    {
+      "name": "Santiago de Cuba",
+      "latitude": 20.02287,
+      "longitude": -75.82171
+    },
+    {
+      "name": "Santiago de los Caballeros",
+      "latitude": 19.45036,
+      "longitude": -70.69085
+    },
+    {
+      "name": "Santiago de Querétaro",
+      "latitude": 20.58806,
+      "longitude": -100.38806
+    },
+    {
+      "name": "Santiago, Chile",
+      "latitude": -33.45694,
+      "longitude": -70.64827
+    },
+    {
+      "name": "Santo Domingo",
+      "latitude": 18.47186,
+      "longitude": -69.89232
+    },
+    {
+      "name": "Santorini",
+      "latitude": 36.40572,
+      "longitude": 25.45682
+    },
+    {
+      "name": "Sapporo",
+      "latitude": 43.06667,
+      "longitude": 141.35
+    },
+    {
+      "name": "Sarajevo",
+      "latitude": 43.84864,
+      "longitude": 18.35644
+    },
+    {
+      "name": "Sargodha",
+      "latitude": 32.08586,
+      "longitude": 72.67418
+    },
+    {
+      "name": "Saurimo",
+      "latitude": -9.66078,
+      "longitude": 20.39155
+    },
+    {
+      "name": "Savannah",
+      "latitude": 32.08354,
+      "longitude": -81.09983
+    },
+    {
+      "name": "Seattle",
+      "latitude": 47.60621,
+      "longitude": -122.33207
+    },
+    {
+      "name": "Sedona",
+      "latitude": 34.86974,
+      "longitude": -111.76099
+    },
+    {
+      "name": "Segovia",
+      "latitude": 40.94808,
+      "longitude": -4.11839
+    },
+    {
+      "name": "Semarang",
+      "latitude": -6.99306,
+      "longitude": 110.42083
+    },
+    {
+      "name": "Sendai",
+      "latitude": 38.26667,
+      "longitude": 140.86667
+    },
+    {
+      "name": "Seoul",
+      "latitude": 37.566,
+      "longitude": 126.9784
+    },
+    {
+      "name": "Serang",
+      "latitude": -6.11528,
+      "longitude": 106.15417
+    },
+    {
+      "name": "Serengeti National Park",
+      "latitude": -2.33333,
+      "longitude": 34.83333
+    },
+    {
+      "name": "Seville",
+      "latitude": 37.38283,
+      "longitude": -5.97317
+    },
+    {
+      "name": "Shanghai",
+      "latitude": 31.22222,
+      "longitude": 121.45806
+    },
+    {
+      "name": "Shangqiu",
+      "latitude": 34.4143,
+      "longitude": 115.65613
+    },
+    {
+      "name": "Shantou",
+      "latitude": 23.35489,
+      "longitude": 116.67876
+    },
+    {
+      "name": "Shaoxing",
+      "latitude": 30.00237,
+      "longitude": 120.57864
+    },
+    {
+      "name": "Sharjah",
+      "latitude": 25.3342,
+      "longitude": 55.41221
+    },
+    {
+      "name": "Sharm el-Sheikh",
+      "latitude": 27.91582,
+      "longitude": 34.32995
+    },
+    {
+      "name": "Shenyang",
+      "latitude": 41.79222,
+      "longitude": 123.43278
+    },
+    {
+      "name": "Shenzhen",
+      "latitude": 22.54554,
+      "longitude": 114.0683
+    },
+    {
+      "name": "Shijiazhuang",
+      "latitude": 38.04139,
+      "longitude": 114.47861
+    },
+    {
+      "name": "Shirakawa-go",
+      "latitude": 36.2569,
+      "longitude": 136.9064
+    },
+    {
+      "name": "Shiraz",
+      "latitude": 29.61031,
+      "longitude": 52.53113
+    },
+    {
+      "name": "Shiyan",
+      "latitude": 32.6475,
+      "longitude": 110.77806
+    },
+    {
+      "name": "Shymkent",
+      "latitude": 42.30988,
+      "longitude": 69.60042
+    },
+    {
+      "name": "Sialkot",
+      "latitude": 32.49268,
+      "longitude": 74.53134
+    },
+    {
+      "name": "Sibiu",
+      "latitude": 45.8,
+      "longitude": 24.15
+    },
+    {
+      "name": "Siem Reap",
+      "latitude": 13.36179,
+      "longitude": 103.86056
+    },
+    {
+      "name": "Siena",
+      "latitude": 43.31822,
+      "longitude": 11.33064
+    },
+    {
+      "name": "Sikasso",
+      "latitude": 11.31755,
+      "longitude": -5.66654
+    },
+    {
+      "name": "Singapore",
+      "latitude": 1.28967,
+      "longitude": 103.85007
+    },
+    {
+      "name": "Sintra",
+      "latitude": 38.4757,
+      "longitude": -9.38833
+    },
+    {
+      "name": "Skardu",
+      "latitude": 35.29787,
+      "longitude": 75.63372
+    },
+    {
+      "name": "Skopje",
+      "latitude": 41.99646,
+      "longitude": 21.43141
+    },
+    {
+      "name": "Skógafoss",
+      "latitude": 63.53211,
+      "longitude": -19.51151
+    },
+    {
+      "name": "Sochi",
+      "latitude": 43.59699,
+      "longitude": 39.72477
+    },
+    {
+      "name": "Sofia",
+      "latitude": 42.69751,
+      "longitude": 23.32415
+    },
+    {
+      "name": "Sokoto",
+      "latitude": 13.06269,
+      "longitude": 5.24322
+    },
+    {
+      "name": "Solwezi",
+      "latitude": -12.1688,
+      "longitude": 26.38938
+    },
+    {
+      "name": "Sorrento",
+      "latitude": 40.62678,
+      "longitude": 14.37771
+    },
+    {
+      "name": "Sousse",
+      "latitude": 35.82539,
+      "longitude": 10.63699
+    },
+    {
+      "name": "Split",
+      "latitude": 43.50891,
+      "longitude": 16.43915
+    },
+    {
+      "name": "St Andrews",
+      "latitude": 56.33871,
+      "longitude": -2.79902
+    },
+    {
+      "name": "St. George's",
+      "latitude": 12.05288,
+      "longitude": -61.75226
+    },
+    {
+      "name": "St. John's",
+      "latitude": 47.56494,
+      "longitude": -52.70931
+    },
+    {
+      "name": "St. John's, Antigua",
+      "latitude": 17.12096,
+      "longitude": -61.84329
+    },
+    {
+      "name": "Statue of Liberty",
+      "latitude": 40.68928,
+      "longitude": -74.04455
+    },
+    {
+      "name": "Stavanger",
+      "latitude": 58.97005,
+      "longitude": 5.73332
+    },
+    {
+      "name": "Stellenbosch",
+      "latitude": -33.93462,
+      "longitude": 18.86676
+    },
+    {
+      "name": "Stockholm",
+      "latitude": 59.32938,
+      "longitude": 18.06871
+    },
+    {
+      "name": "Stonehenge",
+      "latitude": 51.17889,
+      "longitude": -1.82622
+    },
+    {
+      "name": "Strasbourg",
+      "latitude": 48.58392,
+      "longitude": 7.74553
+    },
+    {
+      "name": "Stratford-upon-Avon",
+      "latitude": 52.19166,
+      "longitude": -1.70734
+    },
+    {
+      "name": "Sucre",
+      "latitude": -19.03332,
+      "longitude": -65.26274
+    },
+    {
+      "name": "Suez",
+      "latitude": 29.97371,
+      "longitude": 32.52627
+    },
+    {
+      "name": "Sugarloaf Mountain",
+      "latitude": -22.94932,
+      "longitude": -43.15636
+    },
+    {
+      "name": "Sukhothai",
+      "latitude": 17.00778,
+      "longitude": 99.823
+    },
+    {
+      "name": "Sulaymaniyah",
+      "latitude": 35.56496,
+      "longitude": 45.4329
+    },
+    {
+      "name": "Surabaya",
+      "latitude": -7.24917,
+      "longitude": 112.75083
+    },
+    {
+      "name": "Suva",
+      "latitude": -18.13683,
+      "longitude": 178.42531
+    },
+    {
+      "name": "Suzhou",
+      "latitude": 31.30408,
+      "longitude": 120.59538
+    },
+    {
+      "name": "Swakopmund",
+      "latitude": -22.67842,
+      "longitude": 14.52663
+    },
+    {
+      "name": "Sydney",
+      "latitude": -33.86785,
+      "longitude": 151.20732
+    },
+    {
+      "name": "Sydney Opera House",
+      "latitude": -33.85677,
+      "longitude": 151.21498
+    },
+    {
+      "name": "São Paulo",
+      "latitude": -23.5475,
+      "longitude": -46.63611
+    },
+    {
+      "name": "São Tomé",
+      "latitude": 0.33756,
+      "longitude": 6.7299
+    },
+    {
+      "name": "Table Mountain",
+      "latitude": -33.96216,
+      "longitude": 18.41352
+    },
+    {
+      "name": "Tabriz",
+      "latitude": 38.08,
+      "longitude": 46.2919
+    },
+    {
+      "name": "Tabuk",
+      "latitude": 28.3998,
+      "longitude": 36.57151
+    },
+    {
+      "name": "Taichung",
+      "latitude": 24.1469,
+      "longitude": 120.6839
+    },
+    {
+      "name": "Tainan",
+      "latitude": 22.99259,
+      "longitude": 120.20507
+    },
+    {
+      "name": "Taipei",
+      "latitude": 25.05306,
+      "longitude": 121.52639
+    },
+    {
+      "name": "Taiyuan",
+      "latitude": 37.86944,
+      "longitude": 112.56028
+    },
+    {
+      "name": "Taiz",
+      "latitude": 13.57952,
+      "longitude": 44.02091
+    },
+    {
+      "name": "Takayama",
+      "latitude": 36.13333,
+      "longitude": 137.25
+    },
+    {
+      "name": "Takeo",
+      "latitude": 10.99081,
+      "longitude": 104.78498
+    },
+    {
+      "name": "Tallinn",
+      "latitude": 59.43696,
+      "longitude": 24.75353
+    },
+    {
+      "name": "Tamale",
+      "latitude": 9.40079,
+      "longitude": -0.8393
+    },
+    {
+      "name": "Tamarindo",
+      "latitude": 10.29913,
+      "longitude": -85.84107
+    },
+    {
+      "name": "Tangier",
+      "latitude": 35.76727,
+      "longitude": -5.79975
+    },
+    {
+      "name": "Tangshan",
+      "latitude": 39.64381,
+      "longitude": 118.18319
+    },
+    {
+      "name": "Taormina",
+      "latitude": 37.85358,
+      "longitude": 15.28851
+    },
+    {
+      "name": "Tarawa",
+      "latitude": 1.3278,
+      "longitude": 172.97696
+    },
+    {
+      "name": "Tashkent",
+      "latitude": 41.26465,
+      "longitude": 69.21627
+    },
+    {
+      "name": "Taupō",
+      "latitude": -38.68333,
+      "longitude": 176.08333
+    },
+    {
+      "name": "Ta’if",
+      "latitude": 21.27028,
+      "longitude": 40.41583
+    },
+    {
+      "name": "Tbilisi",
+      "latitude": 41.69143,
+      "longitude": 44.83412
+    },
+    {
+      "name": "Tegucigalpa",
+      "latitude": 14.0818,
+      "longitude": -87.20681
+    },
+    {
+      "name": "Tehran",
+      "latitude": 35.69439,
+      "longitude": 51.42151
+    },
+    {
+      "name": "Tel Aviv",
+      "latitude": 32.08088,
+      "longitude": 34.78057
+    },
+    {
+      "name": "Teotihuacan",
+      "latitude": 19.69315,
+      "longitude": -98.84286
+    },
+    {
+      "name": "Terracotta Army",
+      "latitude": 34.385,
+      "longitude": 109.27306
+    },
+    {
+      "name": "Tete",
+      "latitude": -16.15639,
+      "longitude": 33.58667
+    },
+    {
+      "name": "Thanh Hóa",
+      "latitude": 19.8,
+      "longitude": 105.76667
+    },
+    {
+      "name": "The Hague",
+      "latitude": 52.07667,
+      "longitude": 4.29861
+    },
+    {
+      "name": "Thessaloniki",
+      "latitude": 40.64072,
+      "longitude": 22.93493
+    },
+    {
+      "name": "Thimphu",
+      "latitude": 27.46609,
+      "longitude": 89.64191
+    },
+    {
+      "name": "Tianjin",
+      "latitude": 39.14222,
+      "longitude": 117.17667
+    },
+    {
+      "name": "Tirana",
+      "latitude": 41.32744,
+      "longitude": 19.81866
+    },
+    {
+      "name": "Tokyo",
+      "latitude": 35.6895,
+      "longitude": 139.69171
+    },
+    {
+      "name": "Toledo, Spain",
+      "latitude": 39.8581,
+      "longitude": -4.02263
+    },
+    {
+      "name": "Tongariro National Park",
+      "latitude": -39.25,
+      "longitude": 175.58333
+    },
+    {
+      "name": "Toronto",
+      "latitude": 43.65333,
+      "longitude": -79.38389
+    },
+    {
+      "name": "Torres del Paine National Park",
+      "latitude": -51.0389,
+      "longitude": -73.1244
+    },
+    {
+      "name": "Touba",
+      "latitude": 14.86229,
+      "longitude": -15.87532
+    },
+    {
+      "name": "Toulouse",
+      "latitude": 43.60426,
+      "longitude": 1.44367
+    },
+    {
+      "name": "Tower of London",
+      "latitude": 51.50823,
+      "longitude": -0.0763
+    },
+    {
+      "name": "Trabzon",
+      "latitude": 41.005,
+      "longitude": 39.72694
+    },
+    {
+      "name": "Trinidad, Cuba",
+      "latitude": 21.79956,
+      "longitude": -79.98349
+    },
+    {
+      "name": "Tripoli",
+      "latitude": 32.88743,
+      "longitude": 13.18733
+    },
+    {
+      "name": "Tromsø",
+      "latitude": 69.6489,
+      "longitude": 18.95508
+    },
+    {
+      "name": "Trondheim",
+      "latitude": 63.43049,
+      "longitude": 10.39506
+    },
+    {
+      "name": "Trujillo",
+      "latitude": -8.11599,
+      "longitude": -79.02998
+    },
+    {
+      "name": "Tshikapa",
+      "latitude": -6.41621,
+      "longitude": 20.79995
+    },
+    {
+      "name": "Tulum Ruins",
+      "latitude": 20.21472,
+      "longitude": -87.42889
+    },
+    {
+      "name": "Tunis",
+      "latitude": 36.81897,
+      "longitude": 10.16579
+    },
+    {
+      "name": "Turin",
+      "latitude": 45.07049,
+      "longitude": 7.68682
+    },
+    {
+      "name": "Turku",
+      "latitude": 60.45148,
+      "longitude": 22.26869
+    },
+    {
+      "name": "Twelve Apostles",
+      "latitude": -38.66564,
+      "longitude": 143.10452
+    },
+    {
+      "name": "Ubud",
+      "latitude": -8.5098,
+      "longitude": 115.2654
+    },
+    {
+      "name": "Ulaanbaatar",
+      "latitude": 47.90771,
+      "longitude": 106.88324
+    },
+    {
+      "name": "Uluru",
+      "latitude": -25.34434,
+      "longitude": 131.03282
+    },
+    {
+      "name": "Ushuaia",
+      "latitude": -54.81084,
+      "longitude": -68.31591
+    },
+    {
+      "name": "Utrecht",
+      "latitude": 52.09083,
+      "longitude": 5.12222
+    },
+    {
+      "name": "Uyuni",
+      "latitude": -20.45967,
+      "longitude": -66.82503
+    },
+    {
+      "name": "Valencia",
+      "latitude": 10.16153,
+      "longitude": -68.00044
+    },
+    {
+      "name": "Valencia, Spain",
+      "latitude": 39.47391,
+      "longitude": -0.37966
+    },
+    {
+      "name": "Valletta",
+      "latitude": 35.89968,
+      "longitude": 14.5148
+    },
+    {
+      "name": "Valparaíso",
+      "latitude": -33.036,
+      "longitude": -71.62963
+    },
+    {
+      "name": "Vancouver",
+      "latitude": 49.24966,
+      "longitude": -123.11934
+    },
+    {
+      "name": "Vang Vieng",
+      "latitude": 18.9235,
+      "longitude": 102.44784
+    },
+    {
+      "name": "Varadero",
+      "latitude": 23.15678,
+      "longitude": -81.24441
+    },
+    {
+      "name": "Varna",
+      "latitude": 43.21912,
+      "longitude": 27.91024
+    },
+    {
+      "name": "Vatican City",
+      "latitude": 41.90268,
+      "longitude": 12.45414
+    },
+    {
+      "name": "Venice",
+      "latitude": 45.43713,
+      "longitude": 12.33265
+    },
+    {
+      "name": "Verona",
+      "latitude": 45.43854,
+      "longitude": 10.9938
+    },
+    {
+      "name": "Viciebsk",
+      "latitude": 55.1904,
+      "longitude": 30.2049
+    },
+    {
+      "name": "Victoria Falls",
+      "latitude": -17.91933,
+      "longitude": 25.85051
+    },
+    {
+      "name": "Victoria, BC",
+      "latitude": 48.4359,
+      "longitude": -123.35155
+    },
+    {
+      "name": "Victoria, Seychelles",
+      "latitude": -4.62001,
+      "longitude": 55.45501
+    },
+    {
+      "name": "Vienna",
+      "latitude": 48.20849,
+      "longitude": 16.37208
+    },
+    {
+      "name": "Vientiane",
+      "latitude": 17.96667,
+      "longitude": 102.6
+    },
+    {
+      "name": "Vigan",
+      "latitude": 17.57472,
+      "longitude": 120.38694
+    },
+    {
+      "name": "Vilnius",
+      "latitude": 54.68916,
+      "longitude": 25.2798
+    },
+    {
+      "name": "Vinh",
+      "latitude": 18.67337,
+      "longitude": 105.69232
+    },
+    {
+      "name": "Visby",
+      "latitude": 57.64089,
+      "longitude": 18.29602
+    },
+    {
+      "name": "Vladivostok",
+      "latitude": 43.10562,
+      "longitude": 131.87353
+    },
+    {
+      "name": "Wad Medani",
+      "latitude": 14.40118,
+      "longitude": 33.51989
+    },
+    {
+      "name": "Wadi Rum",
+      "latitude": 29.58458,
+      "longitude": 35.42627
+    },
+    {
+      "name": "Warri",
+      "latitude": 5.51737,
+      "longitude": 5.75006
+    },
+    {
+      "name": "Warsaw",
+      "latitude": 52.22977,
+      "longitude": 21.01178
+    },
+    {
+      "name": "Washington, D.C.",
+      "latitude": 38.89511,
+      "longitude": -77.03637
+    },
+    {
+      "name": "Weifang",
+      "latitude": 36.71,
+      "longitude": 119.10194
+    },
+    {
+      "name": "Wellington",
+      "latitude": -41.28664,
+      "longitude": 174.77557
+    },
+    {
+      "name": "Wenzhou",
+      "latitude": 27.99942,
+      "longitude": 120.66682
+    },
+    {
+      "name": "Whitehorse",
+      "latitude": 60.71611,
+      "longitude": -135.05375
+    },
+    {
+      "name": "Willemstad",
+      "latitude": 12.12246,
+      "longitude": -68.88641
+    },
+    {
+      "name": "Windhoek",
+      "latitude": -22.55941,
+      "longitude": 17.08323
+    },
+    {
+      "name": "Windsor, England",
+      "latitude": 51.48333,
+      "longitude": -0.6
+    },
+    {
+      "name": "Winejok",
+      "latitude": 9.01222,
+      "longitude": 27.57081
+    },
+    {
+      "name": "Winnipeg",
+      "latitude": 49.8844,
+      "longitude": -97.14704
+    },
+    {
+      "name": "Wrocław",
+      "latitude": 51.10286,
+      "longitude": 17.03006
+    },
+    {
+      "name": "Wuhan",
+      "latitude": 30.58333,
+      "longitude": 114.26667
+    },
+    {
+      "name": "Wuxi",
+      "latitude": 31.56887,
+      "longitude": 120.28857
+    },
+    {
+      "name": "Wuzhong",
+      "latitude": 37.9867,
+      "longitude": 106.201
+    },
+    {
+      "name": "Wānaka",
+      "latitude": -44.7,
+      "longitude": 169.15
+    },
+    {
+      "name": "Xi'an",
+      "latitude": 34.25833,
+      "longitude": 108.92861
+    },
+    {
+      "name": "Xiamen",
+      "latitude": 24.47979,
+      "longitude": 118.08187
+    },
+    {
+      "name": "Xining",
+      "latitude": 36.62554,
+      "longitude": 101.75739
+    },
+    {
+      "name": "Yangon",
+      "latitude": 16.80528,
+      "longitude": 96.15611
+    },
+    {
+      "name": "Yangzhou",
+      "latitude": 32.39722,
+      "longitude": 119.43583
+    },
+    {
+      "name": "Yantai",
+      "latitude": 37.47649,
+      "longitude": 121.44081
+    },
+    {
+      "name": "Yaoundé",
+      "latitude": 3.86667,
+      "longitude": 11.51667
+    },
+    {
+      "name": "Yekaterinburg",
+      "latitude": 56.85733,
+      "longitude": 60.61529
+    },
+    {
+      "name": "Yellowknife",
+      "latitude": 62.45411,
+      "longitude": -114.37248
+    },
+    {
+      "name": "Yellowstone National Park",
+      "latitude": 44.42796,
+      "longitude": -110.58846
+    },
+    {
+      "name": "Yerevan",
+      "latitude": 40.17765,
+      "longitude": 44.5126
+    },
+    {
+      "name": "Yinchuan",
+      "latitude": 38.46806,
+      "longitude": 106.27306
+    },
+    {
+      "name": "Yogyakarta",
+      "latitude": -7.80139,
+      "longitude": 110.36472
+    },
+    {
+      "name": "Yokohama",
+      "latitude": 35.43333,
+      "longitude": 139.65
+    },
+    {
+      "name": "York",
+      "latitude": 53.95763,
+      "longitude": -1.08271
+    },
+    {
+      "name": "Yosemite National Park",
+      "latitude": 37.84835,
+      "longitude": -119.55696
+    },
+    {
+      "name": "Yunfu",
+      "latitude": 22.92787,
+      "longitude": 112.03809
+    },
+    {
+      "name": "Zadar",
+      "latitude": 44.11578,
+      "longitude": 15.22514
+    },
+    {
+      "name": "Zagreb",
+      "latitude": 45.81444,
+      "longitude": 15.97798
+    },
+    {
+      "name": "Zakopane",
+      "latitude": 49.29899,
+      "longitude": 19.94885
+    },
+    {
+      "name": "Zanzibar City",
+      "latitude": -6.16394,
+      "longitude": 39.19793
+    },
+    {
+      "name": "Zaozhuang",
+      "latitude": 34.86472,
+      "longitude": 117.55417
+    },
+    {
+      "name": "Zermatt",
+      "latitude": 46.01998,
+      "longitude": 7.74863
+    },
+    {
+      "name": "Zhangjiajie National Forest Park",
+      "latitude": 29.40611,
+      "longitude": 110.52861
+    },
+    {
+      "name": "Zhengzhou",
+      "latitude": 34.75778,
+      "longitude": 113.64861
+    },
+    {
+      "name": "Zhongshan",
+      "latitude": 22.52306,
+      "longitude": 113.37912
+    },
+    {
+      "name": "Zibo",
+      "latitude": 36.79056,
+      "longitude": 118.06333
+    },
+    {
+      "name": "Zinder",
+      "latitude": 13.80716,
+      "longitude": 8.9881
+    },
+    {
+      "name": "Zion National Park",
+      "latitude": 37.29824,
+      "longitude": -113.02644
+    },
+    {
+      "name": "Zunyi",
+      "latitude": 27.68667,
+      "longitude": 106.90722
+    },
+    {
+      "name": "Zurich",
+      "latitude": 47.36667,
+      "longitude": 8.55
+    },
+    {
+      "name": "Ålesund",
+      "latitude": 62.47225,
+      "longitude": 6.15492
+    },
+    {
+      "name": "Évora",
+      "latitude": 38.56587,
+      "longitude": -7.90405
+    },
+    {
+      "name": "Ürümqi",
+      "latitude": 43.80096,
+      "longitude": 87.60046
+    },
+    {
+      "name": "Þingvellir National Park",
+      "latitude": 64.25806,
+      "longitude": -21.125
+    },
+    {
+      "name": "Český Krumlov",
+      "latitude": 48.81091,
+      "longitude": 14.31521
+    },
+    {
+      "name": "Ţarţūs",
+      "latitude": 34.88902,
+      "longitude": 35.88659
+    },
+    {
+      "name": "Ḩamāh",
+      "latitude": 35.13179,
+      "longitude": 36.75783
+    }
+  ]
+}

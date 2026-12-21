@@ -53,8 +53,26 @@ def test_names_unioned_and_unique_ignoring_case(conn):
     f2 = conn.execute("SELECT id FROM files WHERE relative_path = 'b/a.jpg'").fetchone()[0]
     db.set_photo_takeout_metadata(conn, f1, ["Anna", "Bo"], None, False, None)
     db.set_photo_takeout_metadata(conn, f2, ["anna", "Cy"], None, False, None)
-    assert db.people_for_photo(conn, pid) == ["Anna", "Bo", "Cy"]
+    assert [p.name for p in db.people_for_photo(conn, pid)] == ["Anna", "Bo", "Cy"]
     assert conn.execute("SELECT COUNT(*) FROM people").fetchone()[0] == 3
+
+
+def test_people_for_photo_lists_each_person_once_with_origins(conn):
+    s = add_source(conn)
+    pid, f1 = add_photo(conn, s, [("a.jpg", "ok")])
+    db.set_photo_takeout_metadata(conn, f1, ["Anna", "Bo", "Hidden"], None, False, None)
+    for name, origin in (("Anna", "face"), ("Anna", "manual"), ("Cy", "face")):
+        person = db.find_or_create_person(conn, name)
+        conn.execute(
+            "INSERT INTO photo_people (photo_id, person_id, origin) VALUES (?, ?, ?)",
+            (pid, person, origin),
+        )
+    db.set_person_hidden(conn, person_id(conn, "Hidden"), True)
+    assert db.people_for_photo(conn, pid) == [
+        db.PhotoPerson("Anna", ("takeout", "manual", "face")),
+        db.PhotoPerson("Bo", ("takeout",)),
+        db.PhotoPerson("Cy", ("face",)),
+    ]
 
 
 def test_rescan_never_removes_names(conn):
@@ -62,7 +80,7 @@ def test_rescan_never_removes_names(conn):
     pid, f1 = add_photo(conn, s, [("a.jpg", "ok")])
     db.set_photo_takeout_metadata(conn, f1, ["Anna", "Bo"], None, False, None)
     db.set_photo_takeout_metadata(conn, f1, ["Anna"], None, False, None)
-    assert db.people_for_photo(conn, pid) == ["Anna", "Bo"]
+    assert [p.name for p in db.people_for_photo(conn, pid)] == ["Anna", "Bo"]
 
 
 def test_caption_favourite_and_upload_merge_rules(conn):
@@ -92,6 +110,26 @@ def test_list_people_counts_visible_photos_only(conn):
     db.set_photo_takeout_metadata(conn, fc, ["Ghost"], None, False, None)
     people = db.list_people(conn)
     assert [(p.name, p.photo_count) for p in people] == [("Anna", 2), ("Bo", 1)]
+
+
+def test_person_photo_covers_match_the_first_visible_grid_rows(conn):
+    s = add_source(conn)
+    _, old = add_photo(conn, s, [("older.jpg", "ok")], "2024-01-01")
+    cover_id, cover = add_photo(conn, s, [("cover.jpg", "ok")], "2024-02-01")
+    _, missing = add_photo(conn, s, [("missing.jpg", "missing")], "2024-03-01")
+    db.set_photo_takeout_metadata(conn, old, ["Anna", "Bo"], None, False, None)
+    db.set_photo_takeout_metadata(conn, cover, ["Anna"], None, False, None)
+    db.set_photo_takeout_metadata(conn, missing, ["Anna", "Ghost"], None, False, None)
+    db.set_person_hidden(conn, person_id(conn, "Bo"), True)
+    db.add_photos_to_person(conn, person_id(conn, "Anna"), [cover_id])
+    conn.execute("UPDATE photos SET primary_file_id = NULL WHERE id = ?", (cover_id,))
+
+    assert db.person_photo_covers(conn) == {
+        person.id: db.filtered_grid_photos(conn, PhotoFilter(person_ids=frozenset({person.id})), 1)[
+            0
+        ]
+        for person in db.list_people(conn)
+    }
 
 
 def test_deleting_a_photo_removes_links_but_not_people(conn):
@@ -125,22 +163,32 @@ def ids(conn, f):
 
 def test_person_filter(conn, lib):
     anna = person_id(conn, "Anna")
-    assert ids(conn, PhotoFilter(person_id=anna)) == {lib["a"], lib["b"]}
-    assert ids(conn, PhotoFilter(person_id=anna, missing=True)) == {lib["d"]}
+    assert ids(conn, PhotoFilter(person_ids=frozenset({anna}))) == {lib["a"], lib["b"]}
+    assert ids(conn, PhotoFilter(person_ids=frozenset({anna}), missing=True)) == {lib["d"]}
 
 
 def test_person_filter_combines_with_other_filters(conn, lib):
     anna = person_id(conn, "Anna")
-    assert ids(conn, PhotoFilter(person_id=anna, date_from="2020-08-01")) == {lib["b"]}
-    assert ids(conn, PhotoFilter(person_id=anna, text="trips")) == {lib["a"]}
-    assert ids(conn, PhotoFilter(person_id=anna, text="home")) == {lib["b"]}
+    assert ids(conn, PhotoFilter(person_ids=frozenset({anna}), date_from="2020-08-01")) == {
+        lib["b"]
+    }
+    assert ids(conn, PhotoFilter(person_ids=frozenset({anna}), text="trips")) == {lib["a"]}
+    assert ids(conn, PhotoFilter(person_ids=frozenset({anna}), text="home")) == {lib["b"]}
 
 
 def test_count_months_and_grid_agree(conn, lib):
-    f = PhotoFilter(person_id=person_id(conn, "Bo_b"))
+    f = PhotoFilter(person_ids=frozenset({person_id(conn, "Bo_b")}))
     rows = db.filtered_grid_photos(conn, f)
     assert count(conn, f) == len(rows) == 2
     assert db.filtered_month_counts(conn, f) == [("2021-01", 1), ("2020-08", 1)]
+
+
+def test_several_people_means_photos_with_all_of_them(conn, lib):
+    anna, bob = person_id(conn, "Anna"), person_id(conn, "Bo_b")
+    both = ids(conn, PhotoFilter(person_ids=frozenset({anna, bob})))
+    assert both == ids(conn, PhotoFilter(person_ids=frozenset({anna}))) & ids(
+        conn, PhotoFilter(person_ids=frozenset({bob}))
+    )
 
 
 def test_text_matches_person_names_and_captions(conn, lib):

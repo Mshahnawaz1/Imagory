@@ -1,7 +1,7 @@
 // SEO helpers: URL normalising and JSON-LD builders. Pure functions, no Astro imports.
-import { release, repo, type Os } from "./site";
+import { release, releaseUrl, repo, SITE, type Os } from "./site";
 
-export const SITE = "https://imagory.mshahnawaz.me";
+
 
 /** "/docs/faq.html" -> "/docs/faq", "/index.html" -> "/". The build emits .html files, but the live URLs are clean. */
 export function cleanPath(pathname: string): string {
@@ -106,23 +106,23 @@ export const softwareSchema = {
   "@id": `${SITE}/#app`,
   name: "Imagory",
   description:
-    "An offline photo browser for local folders and Google Takeout exports. It makes no network connections and only reads your photos.",
+    "Offline photo organizer for Windows and Linux. Browse local folders and extracted Google Photos exports, review exact duplicates and group faces on your computer with an optional extension.",
   url: `${SITE}/`,
   applicationCategory: "MultimediaApplication",
   operatingSystem: Object.values(osName).join(", "),
   softwareVersion: release.version,
   datePublished: release.date,
-  license: "https://opensource.org/license/mit",
+  license: "https://spdx.org/licenses/GPL-3.0-only.html",
   isAccessibleForFree: true,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-  downloadUrl: `${repo}/releases/latest`,
+  downloadUrl: releaseUrl,
   image: `${SITE}/og.png`,
   codeRepository: repo,
   sameAs: [repo],
   featureList: [
     "Browse local photo folders and Google Takeout exports in one grid",
     "Fully offline: no telemetry, no account, no update checks",
-    "Never modifies, moves or deletes your photos",
+    "Save edited copies and restore files moved to Imagory Trash",
     "Reads dates, places and people from Takeout JSON",
     "Shows exact duplicates once",
     "Makes a tidy, deduplicated copy of a Takeout export",

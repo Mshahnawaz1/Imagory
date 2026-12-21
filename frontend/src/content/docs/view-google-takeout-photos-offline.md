@@ -6,7 +6,7 @@ group: Guides
 order: 1
 ---
 
-A Google Takeout export is a pile of zip files full of photos and small JSON files. Opened in a file manager, it has no useful order: the file dates are the day you unzipped it, and the albums, places and people are hidden in the JSON. Imagory reads the JSON and shows the export the way it looked in Google Photos, without an internet connection.
+To view a Google Photos export offline, extract the ZIP files together, open Imagory and add the folder as a source. You can browse the photos in place with dates and names from matching JSON files, or make a separate organized copy.
 
 ## Steps
 
@@ -21,12 +21,12 @@ A Google Takeout export is a pile of zip files full of photos and small JSON fil
 
 - Photos in the order they were **taken**, using the date from the Takeout JSON.
 - The **place** and **caption** of each photo in the viewer's info panel.
-- The **people** you tagged in Google Photos, in a People section of the sidebar and on a People page with a tile for each person, with search and filters. Imagory copies these names from the export. It does no face recognition yet.
+- The **people** you tagged in Google Photos, on a People page with a tile for each person, with search and filters. Imagory copies these names from the export. Finding faces yourself is an optional extension: see [Face recognition](/docs/face-recognition).
 - Your **albums**, when you use **Clean up first**.
 - Smooth scrolling and zoom, with thumbnails that Imagory makes itself.
 
 ## It stays on your computer
 
-Imagory makes no network connections: no account, no telemetry, no update checks. It only reads your export and never changes it. Everything it stores goes into its own library folder. See [Back up your Imagory library](/docs/backup-imagory-library).
+Imagory makes no network connections: no account, no telemetry, no update checks. Scanning and browsing read your export in place. Everything Imagory stores goes into its own library folder. See [Back up your Imagory library](/docs/backup-imagory-library).
 
 More detail: [Takeout import](/docs/takeout-import) and [Takeout cleanup](/docs/takeout-cleanup).

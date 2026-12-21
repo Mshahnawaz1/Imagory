@@ -2,6 +2,8 @@ __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
+.coverage
+coverage.xml
 .ruff_cache/
 build/
 dist/
@@ -18,3 +20,7 @@ test_data/
 # Local skill installs (npx skills); not part of the project
 skills-lock.json
 
+
+# Faces: dev-only model files and sample images for spikes (never committed)
+.face-models/
+extensions/faces/models/

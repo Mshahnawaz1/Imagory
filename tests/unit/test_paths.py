@@ -1,7 +1,19 @@
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 from imagory import paths
+
+
+def test_windows_file_stamp_matches_path_and_handle(monkeypatch):
+    monkeypatch.setattr(paths, "os", SimpleNamespace(name="nt"))
+    shared = dict(st_dev=1, st_ino=2, st_size=64, st_mtime_ns=15, st_birthtime_ns=10)
+    by_path = SimpleNamespace(**shared, st_ctime_ns=10)
+    by_handle = SimpleNamespace(**shared, st_ctime_ns=20)
+
+    assert paths.file_stamp(by_path) == paths.file_stamp(by_handle) == (1, 2, 64, 15, 10)
+    by_handle.st_mtime_ns += 1
+    assert paths.file_stamp(by_path) != paths.file_stamp(by_handle)
 
 
 def test_env_override(library):

@@ -10,14 +10,19 @@ from typing import TYPE_CHECKING
 import shiboken6
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton
 
 from imagory import db, paths, sources
 from imagory.cleanup import checks as cleanup_checks
 from imagory.cleanup.types import DoneResult
 from imagory.ui.cleanup_thread import CleanupThread
-from imagory.ui.cleanup_wizard import CleanupWizard, added_message
-from imagory.ui.info_panel import show_in_explorer
+from imagory.ui.cleanup_wizard import (
+    PAGE_DONE,
+    CleanupWizard,
+    added_message,
+    confirm_cancel_cleanup,
+)
+from imagory.ui.dialogs import confirm_destructive, open_result_dialog
 from imagory.ui.main_window.source_actions import emptied_albums_note
 
 if TYPE_CHECKING:
@@ -58,13 +63,47 @@ class CleanupController:
         self._from_add_source: tuple[Path, str] | None = None
         self._auto_add: CleanupWizard | None = None  # added once its job's thread has ended
 
+        self.compact_bar = QFrame(window)
+        self.compact_bar.setProperty("card", True)
+        self.compact_status = QLabel(self.compact_bar)
+        self.compact_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.compact_progress = QProgressBar(self.compact_bar)
+        self.compact_progress.setAccessibleName("Takeout cleanup progress")
+        self.compact_progress.setFixedWidth(112)
+        self.compact_restore = QPushButton("Restore", self.compact_bar)
+        self.compact_restore.setAccessibleName("Restore Takeout cleanup window")
+        self.compact_restore.clicked.connect(self.open_wizard)
+        row = QHBoxLayout(self.compact_bar)
+        row.setContentsMargins(12, 4, 12, 4)
+        row.addWidget(self.compact_status, 1)
+        row.addWidget(self.compact_progress)
+        row.addWidget(self.compact_restore)
+        self.compact_bar.hide()
+
+    def _refresh_compact_bar(self) -> None:
+        wizard = self.wizard
+        if self.window.closing or wizard is None or not wizard.isMinimized():
+            self.compact_bar.hide()
+            return
+        status, progress = wizard.compact_status()
+        self.compact_status.setText(status)
+        self.compact_progress.setVisible(progress is not None)
+        if progress is not None:
+            self.compact_progress.setRange(0, progress.maximum())
+            self.compact_progress.setValue(max(0, progress.value()))
+        self.compact_bar.show()
+
     def stop(self) -> None:
-        """Cancel a running cleanup job and wait for it (the window is closing)."""
+        """Cancel a running job and dismiss the wizard during app shutdown."""
         self._queued = None
+        self.compact_bar.hide()
         if self.thread is not None:
-            self.window.status_label.setText("Stopping cleanup…")
+            self.window.activity.update("cleanup", detail="Stopping cleanup…")
             self.thread.cancel()
             self.thread.wait()
+        if self.wizard is not None:
+            self.wizard.hide()
+            self.wizard.deleteLater()
 
     def after_scan(self, scanned: list[db.Source]) -> None:
         """After every scan: finish a pending Add to library, then import the albums of
@@ -79,11 +118,15 @@ class CleanupController:
     def open_wizard(self) -> None:
         """Open the cleanup wizard, or raise the one that is already open."""
         if self.wizard is not None:
+            if self.wizard.isMinimized():
+                self.wizard.setWindowState(
+                    self.wizard.windowState() & ~Qt.WindowState.WindowMinimized
+                )
             self.wizard.show()
             self.wizard.raise_()
             self.wizard.activateWindow()
             return
-        if self.window.scanning:
+        if self.window.scanning or self.window.faces.running or self.window.trashing:
             return
         wizard = CleanupWizard(
             cleanup_checks.check_input,
@@ -91,18 +134,19 @@ class CleanupController:
             lambda inp, out: cleanup_checks.check_folders_for(
                 self.window.sources, self.window.library_root, inp, out
             ),
-            self.window,
             suggest_output=lambda _inp: cleanup_checks.default_output(self.window.library_root),
         )
         wizard.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         wizard.destroyed.connect(self._on_wizard_destroyed)
+        wizard.destroyed.connect(self.compact_bar.hide)
+        wizard.compact_changed.connect(self._refresh_compact_bar)
         wizard.analyse_requested.connect(self._start_analysis)
         wizard.copy_requested.connect(self._start_copy)
         wizard.cancel_requested.connect(self.cancel)
         wizard.add_to_library_requested.connect(self._add_to_library)
         wizard.swap_requested.connect(self._swap_requested)
-        wizard.open_folder_requested.connect(self._open_folder)
-        wizard.open_report_requested.connect(show_in_explorer)
+        wizard.open_folder_requested.connect(self._open_path)
+        wizard.open_report_requested.connect(self._open_path)
         self.wizard = wizard
         wizard.show()
 
@@ -110,6 +154,13 @@ class CleanupController:
         """Add source's "Clean up first" for a Takeout folder: open the wizard with ``folder``
         as input, on the output page. When the run is done, the output is added to the
         library as a ``cleaned`` source called ``label``, so its albums come in."""
+        if self.window.faces.running:
+            QMessageBox.information(
+                self.window,
+                "Clean up Takeout",
+                "Pause finding faces (Settings > Face recognition), then add this folder again.",
+            )
+            return
         if self.wizard is not None and (self.window.cleaning or self.wizard.working):
             QMessageBox.information(
                 self.window,
@@ -119,7 +170,7 @@ class CleanupController:
             self.open_wizard()
             return
         self.open_wizard()
-        if self.wizard is None:  # a scan is running
+        if self.wizard is None:  # a scan or a face run is going
             return
         self._from_add_source = (folder, label)
         self.wizard.start_with_input(folder)
@@ -132,7 +183,7 @@ class CleanupController:
         return pending
 
     @staticmethod
-    def _open_folder(path: Path) -> None:
+    def _open_path(path: Path) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _on_wizard_destroyed(self, *_args) -> None:
@@ -147,9 +198,17 @@ class CleanupController:
         ):  # the previous job is just ending (its result is out, the thread isn't)
             self._queued = (job, input_root, output_root, wizard)
             return
-        if self.window.scanning:
+        if self.window.trashing:
             if wizard is not None and shiboken6.isValid(wizard):
-                wizard.show_error("Wait for the scan to finish, then try again.")
+                wizard.show_error("Wait for the files to move to trash, then try again.")
+            return
+        if self.window.scanning or self.window.faces.running:
+            if wizard is not None and shiboken6.isValid(wizard):
+                wizard.show_error(
+                    "Wait for the scan to finish, then try again."
+                    if self.window.scanning
+                    else "Pause finding faces (Settings > Face recognition), then try again."
+                )
             return
         if wizard is None or not shiboken6.isValid(wizard):
             return  # its wizard was closed; nobody is waiting for this job
@@ -166,6 +225,11 @@ class CleanupController:
         )
         # Results go only to the wizard that started this job, and only while it exists.
         thread.progressed.connect(lambda *a: self._to_wizard(wizard, "set_progress", *a))
+        thread.progressed.connect(
+            lambda stage, done, total: self.window.activity.update(
+                "cleanup", done, total, name=stage, detail=f"{input_root.name}\n{stage}"
+            )
+        )
         thread.preview_ready.connect(lambda c: self._to_wizard(wizard, "show_preview", c))
         thread.cancelled.connect(lambda: self._to_wizard(wizard, "show_cancelled"))
         thread.failed.connect(lambda m: self._to_wizard(wizard, "show_error", m))
@@ -174,6 +238,15 @@ class CleanupController:
         )
         thread.finished.connect(self._on_thread_finished)
         self.thread = thread
+        self.window.activity.start(
+            "cleanup",
+            "Copying Takeout" if job == "copy" else "Analysing Takeout",
+            detail=str(input_root),
+            cancel=self._cancel_from_activity,
+            cancel_tip="Cancel cleanup",
+            summary=self.open_wizard,
+            context=input_root.name,
+        )
         self.window.update_actions()
         self.window.scan_state_changed.emit()
         thread.start()
@@ -193,6 +266,11 @@ class CleanupController:
         if self._input is not None and self._output is not None:
             self._start_thread("copy", self._input, self._output, self.wizard)
 
+    def _cancel_from_activity(self) -> None:
+        """✕ in the activity item asks first, as closing the wizard does."""
+        if confirm_cancel_cleanup(self.window):
+            self.cancel()
+
     def cancel(self) -> None:
         self._queued = None
         if self.thread is not None:
@@ -211,6 +289,17 @@ class CleanupController:
         self._input, self._output = input_root, output_root
         self._run_id = run_id
         wizard.show_done(result)
+        wizard.add_button.setEnabled(self.thread is None)
+        self.window.activity.show_result(
+            "View cleanup results",
+            "Cleanup verified" if result.safe_to_delete else "Cleanup verification incomplete",
+            lambda: (
+                self.open_wizard()
+                if self.wizard is wizard and wizard.page == PAGE_DONE
+                else self._open_path(result.report_path)
+            ),
+            job="cleanup",
+        )
         if self._added_from_source(input_root) is not None:
             self._auto_add = wizard  # the user already asked for it in Add source
 
@@ -218,6 +307,7 @@ class CleanupController:
         if self.thread is not None:
             self.thread.deleteLater()
         self.thread = None
+        self.window.activity.end("cleanup")
         queued, self._queued = self._queued, None
         if queued is not None and not self.window.closing:
             job, input_root, output_root, wizard = queued
@@ -225,6 +315,9 @@ class CleanupController:
                 self._start_thread(job, input_root, output_root, wizard)
         self.window.update_actions()
         self.window.scan_state_changed.emit()
+        wizard = self.wizard
+        if wizard is not None and wizard.page == PAGE_DONE and self.thread is None:
+            wizard.add_button.setEnabled(True)
         auto_add, self._auto_add = self._auto_add, None
         if (
             auto_add is not None
@@ -304,11 +397,16 @@ class CleanupController:
 
     def _report_add(self, add: CleanedAdd, message: str, *, failed: bool = False) -> None:
         """Tell the user how an Add to library from the wizard (it has a run) ended: on the
-        wizard's done page, or in a message box if the wizard was closed meanwhile."""
+        wizard's done page, or in a result dialog if the wizard was closed meanwhile."""
         if add.run_id is None:
             return  # a plain Add source: the scan summary already said it
         if self.wizard is None:
-            QMessageBox.information(self.window, "Add to library", message)
+            open_result_dialog(
+                self.window,
+                "Takeout import incomplete" if failed else "Takeout added to library",
+                message,
+                tone="warning" if failed else "success",
+            )
         elif failed:
             self.wizard.show_add_failed(message)
         else:
@@ -329,7 +427,6 @@ class CleanupController:
             log.warning("Album import for %s failed: %s", add.output, exc)
             QMessageBox.warning(self.window, "Albums", f"The albums could not be created:\n{exc}")
         self.window.refresh_sidebar()
-        self.window.fill_albums_menu()
         self.window.reload_grid()
         stats = db.source_stats(self.window.conn).get(add.source_id)
         self._report_add(add, added_message(stats.photos if stats else 0, len(albums)))
@@ -361,7 +458,6 @@ class CleanupController:
             imported = imported or bool(done)
         if imported:
             self.window.refresh_sidebar()
-            self.window.fill_albums_menu()
 
     def _swap_requested(self) -> None:
         if self.window.busy:
@@ -403,21 +499,20 @@ class CleanupController:
                 "files) and will no longer be listed."
             )
         note += emptied_albums_note(self.window.conn, old.id)
-        answer = QMessageBox.question(
+        if confirm_destructive(
             self.window,
-            "Replace old source",
+            "Replace old source?",
             f"Remove “{old.label}” from Imagory and keep the cleaned copy instead?{note}\n\n"
             "Photos keep their albums and people. Only the library entry is removed; no files "
             "on disk are touched.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if answer == QMessageBox.StandardButton.Yes:
+            "Replace source",
+        ):
             self._swap(old.id, add, output_db)
 
     def _swap(self, old_id: int, add: CleanedAdd, output_db: Path) -> None:
         assert not self.window.busy and add.run_id is not None
-        self.window.release_grid()
+        if not self.window.release_grid():
+            return
         try:
             sources.swap_source(
                 self.window.conn,
@@ -436,7 +531,6 @@ class CleanupController:
         self.window.sources_updated()
         self.window.reload_grid()
         self.window.refresh_sidebar()
-        self.window.fill_albums_menu()
         if swapped and self.wizard is not None:
             self.wizard.swap_button.hide()
             self.wizard.swap_label.hide()

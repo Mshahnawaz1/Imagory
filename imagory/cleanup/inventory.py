@@ -12,9 +12,10 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from imagory import takeout
+from imagory import paths, takeout
 from imagory.cleanup.checks import norm_path
-from imagory.scanner import SUPPORTED_EXTENSIONS, WalkedFile, extension_of, is_skipped_dir
+from imagory.media import CLEANUP_IMAGE_EXTENSIONS
+from imagory.scanner import WalkedFile, extension_of, is_skipped_dir
 
 log = logging.getLogger(__name__)
 
@@ -101,6 +102,9 @@ def walk_inventory(
                 if not entry.is_file(follow_symlinks=False):
                     skipped.append(rel)
                     continue
+                if entry.name.casefold().startswith(paths.TRASH_PREFIX):
+                    skipped.append(rel)
+                    continue
                 st = entry.stat(follow_symlinks=False)
             except OSError as exc:
                 log.warning("Cannot stat %s: %s", entry.path, exc)
@@ -159,7 +163,7 @@ def build_inventory(
         prefix = f"{rel_dir}/" if rel_dir else ""
         folder = root.joinpath(*rel_dir.split("/")) if rel_dir else root
         jsons = [n for n in names if n.casefold().endswith(takeout.SIDECAR_SUFFIX)]
-        images = [n for n in names if extension_of(n) in SUPPORTED_EXTENSIONS]
+        images = [n for n in names if extension_of(n) in CLEANUP_IMAGE_EXTENSIONS]
         json_set, image_set = set(jsons), set(images)
         others = [n for n in names if n not in json_set and n not in image_set]
         inv.jsons += [prefix + n for n in jsons]

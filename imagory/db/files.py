@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Iterable
-from dataclasses import astuple, dataclass, fields
+from dataclasses import astuple, dataclass, field, fields
 from typing import NamedTuple
 
 from imagory.db.connection import transaction, utc_now
@@ -38,6 +38,59 @@ def load_file_states(conn: sqlite3.Connection, source_id: int) -> list[FileState
             (source_id,),
         )
     ]
+
+
+@dataclass(frozen=True)
+class TrashFile:
+    id: int
+    root_path: str
+    relative_path: str
+    size: int
+    modified_time: int
+    status: str
+    source_id: int
+    source_added_at: str
+    content_hash: str | None
+
+
+def files_for_trash(conn: sqlite3.Connection, photo_id: int) -> list[TrashFile]:
+    """Every indexed copy of a photo, across sources and regardless of filters."""
+    return [
+        TrashFile(*row)
+        for row in conn.execute(
+            "SELECT f.id, s.root_path, f.relative_path, f.size, f.modified_time, f.status, "
+            "s.id, s.added_at, f.content_hash "
+            "FROM files f JOIN sources s ON s.id = f.source_id "
+            "WHERE f.photo_id = ? ORDER BY f.id",
+            (photo_id,),
+        )
+    ]
+
+
+def file_and_photo_ids_at_path(
+    conn: sqlite3.Connection,
+    source_id: int,
+    relative_path: str,
+    *,
+    stamp: tuple[int, int] | None = None,
+) -> tuple[int, int] | None:
+    """Find the ids at a source path, optionally matching its current size and mtime."""
+    query = (
+        "SELECT id, photo_id FROM files WHERE source_id = ? AND relative_path = ? "
+        "AND photo_id IS NOT NULL"
+    )
+    args = (source_id, relative_path)
+    if stamp is not None:
+        query += " AND status = 'ok' AND size = ? AND modified_time = ?"
+        args += stamp
+    row = conn.execute(query, args).fetchone()
+    return (row[0], row[1]) if row is not None else None
+
+
+def forget_trashed_files(conn: sqlite3.Connection, photo_id: int, file_ids: list[int]) -> None:
+    """Forget copies already moved or absent, within the caller's write transaction."""
+    conn.executemany("DELETE FROM files WHERE id = ?", ((fid,) for fid in file_ids))
+    refresh_photos(conn, [photo_id])
 
 
 def mark_missing(conn: sqlite3.Connection, file_ids: Iterable[int]) -> None:
@@ -83,8 +136,8 @@ class FileRecord:
     width: int
     height: int
     format: str
-    taken_at_local: str
-    date_source: str
+    taken_at_local: str | None
+    date_source: str | None
     content_hash: str | None = None
     taken_at_utc: str | None = None
     exif_taken_at: str | None = None  # EXIF date inputs, kept so dates can be recomputed
@@ -201,6 +254,12 @@ def update_file(conn: sqlite3.Connection, file_id: int, rec: FileRecord, now: st
             "INSERT OR IGNORE INTO album_photos (album_id, photo_id, added_at) "
             "SELECT album_id, ?, added_at FROM album_photos WHERE photo_id = ?",
             (photo_id, old_photo),
+        )
+        conn.execute(
+            "UPDATE photos SET favorite_override = "
+            "(SELECT favorite_override FROM photos WHERE id = ?) "
+            "WHERE id = ? AND favorite_override IS NULL",
+            (old_photo, photo_id),
         )
     refresh_photos(conn, [pid for pid in dict.fromkeys((photo_id, old_photo)) if pid is not None])
 
@@ -351,6 +410,7 @@ class ScanCounts:
     errors: int = 0
     skipped_by_ext: dict[str, int] | None = None
     moved: int = 0  # new paths re-pointed to a missing row with the same hash (PRD §8.2)
+    found_by_ext: dict[str, int] = field(default_factory=dict)
 
 
 def start_scan_run(conn: sqlite3.Connection, source_id: int, started_at: str) -> int:

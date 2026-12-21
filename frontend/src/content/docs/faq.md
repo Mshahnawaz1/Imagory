@@ -12,7 +12,7 @@ No. The app makes no network connections: no telemetry, no accounts and no updat
 
 ## Does it change my photos?
 
-No. Imagory only reads your photos. It never changes, moves, renames or deletes them, and never writes anything into your photo folders. The one feature that writes files is **Clean up Takeout**, and it writes copies only into an output folder you pick.
+Scans and browsing read your photos. **Clean up Takeout** writes copies to an output folder you pick. If you confirm **Move to trash**, Imagory moves every indexed copy of the selected items into `trash` in your Imagory data folder. Open **Trash › Restore to source** to return files with a saved location. If you edit a still photo, the editor saves a new copy.
 
 ## Where does Imagory keep its data?
 
@@ -20,7 +20,7 @@ In the data folder you choose the first time you start it, `Documents\Imagory` o
 
 ## Is it free?
 
-Yes. Imagory is free and open source under the MIT licence.
+Yes. Imagory is free and open source under GPLv3 only from v1.0.0. Earlier releases remain under MIT.
 
 ## Which systems does it run on?
 
@@ -28,7 +28,7 @@ Windows 10 and 11 (64-bit) is the main target. A Linux x86_64 build for Ubuntu 2
 
 ## Which photo formats does it read?
 
-JPEG, PNG, GIF (first frame) and HEIC/HEIF. Videos and RAW files are skipped when browsing.
+JPEG, PNG, GIF (first frame), HEIC/HEIF and WebP. Supported videos appear alongside photos. Open the preview and choose **Play**. Playback depends on the codec and system media backend.
 
 ## Can I use my Google Takeout zip files directly?
 
@@ -36,11 +36,11 @@ Not yet. Extract them first, then add the folder. See [Takeout import](/docs/tak
 
 ## Does it recognise faces?
 
-Not yet. If you tagged people in Google Photos, Imagory copies those names from the Takeout metadata and lets you search by them. It does no face recognition today. Face recognition is planned for a future version.
+Yes, from version 1.0.0, with an optional extension of about 90 MB. You download it from the GitHub releases page and install it from a file in **Settings › Face recognition**. It finds the faces on your computer, groups the ones that look alike and lets you name them. Nothing is uploaded: your photos, faces and names stay on your computer. Without the extension, Imagory still copies the names you tagged in Google Photos from the Takeout metadata. See [Face recognition](/docs/face-recognition).
 
 ## What happens to duplicates?
 
-Identical files show once in the grid. The extra copies are hidden, never deleted.
+Identical files show once in the grid. Open **Duplicates** to review the individual copies. You can explicitly select extras and move them to Trash.
 
 ## Why does Windows warn me about the download?
 

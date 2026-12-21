@@ -256,7 +256,7 @@ def test_finalise_moves_kept_rows_and_keeps_every_origin(out):
         (ids["kept"],),
     ).fetchone()
     assert tuple(row) == (cleaned, "2019/07/a.jpg", *copied[copy_a], None, "takeout_json", photo_a)
-    assert db.people_for_photo(conn, photo_a) == ["Ana"]
+    assert [p.name for p in db.people_for_photo(conn, photo_a)] == ["Ana"]
     photo = conn.execute(
         "SELECT primary_file_id, favorite FROM photos WHERE id = ?", (photo_a,)
     ).fetchone()

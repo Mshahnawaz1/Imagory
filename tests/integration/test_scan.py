@@ -31,7 +31,7 @@ def source_dir(tmp_path):
     make_image(src / "2020" / "deep" / "d.gif", (50, 50))
     make_image(src / "e.heic", (64, 64))
     (src / "notes.txt").write_text("not a photo")
-    (src / "clip.mp4").write_bytes(b"\x00" * 10)
+    (src / "raw.dng").write_bytes(b"\x00" * 10)
     make_image(src / ".hidden" / "skip.jpg")
     return src
 
@@ -58,6 +58,25 @@ def scan(conn, source, root, **kwargs):
     return scanner, scanner.run()
 
 
+def test_unicode_paths_survive_scan_and_rescan(tmp_path, lib):
+    root, conn = lib
+    folder = tmp_path / "旅行写真"
+    relative = "São Paulo/चाय ☕.jpg"
+    make_image(folder / relative)
+    before = snapshot(folder)
+    source = db.create_source(conn, str(folder), folder.name)
+
+    _, first = scan(conn, source, root)
+    assert first.counts.added == 1
+    assert thumb_of(conn, root, source, relative).is_file()
+    assert snapshot(folder) == before
+
+    _, second = scan(conn, source, root)
+    assert second.counts.unchanged == 1
+    assert [photo.relative_path for photo in db.grid_photos(conn)] == [relative]
+    assert snapshot(folder) == before
+
+
 def test_full_scan_rescan_modify_delete(source_dir, lib):
     root, conn = lib
     before = snapshot(source_dir)
@@ -67,7 +86,7 @@ def test_full_scan_rescan_modify_delete(source_dir, lib):
     c = summary.counts
     assert summary.status == "completed"
     assert (c.found, c.added, c.updated, c.unchanged, c.missing, c.errors) == (5, 5, 0, 0, 0, 0)
-    assert c.skipped_by_ext == {".mp4": 1, ".txt": 1}
+    assert c.skipped_by_ext == {".dng": 1, ".txt": 1}
 
     rows = {r["relative_path"]: r for r in conn.execute("SELECT * FROM files")}
     assert set(rows) == {"2019/a.jpg", "2019/b.JPG", "2020/c.png", "2020/deep/d.gif", "e.heic"}

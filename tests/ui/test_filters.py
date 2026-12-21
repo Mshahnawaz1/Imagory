@@ -20,6 +20,40 @@ def conn(tmp_path):
     c.close()
 
 
+def test_a_folder_filters_without_checking_the_only_source(qtbot):
+    from imagory.ui.filter_bar import FilterBar
+
+    bar = FilterBar(sources=lambda: [(7, "A")], folders=lambda _source: ["Trips"])
+    qtbot.addWidget(bar)
+
+    bar._folder.setCurrentIndex(1)
+
+    assert bar.filter().folder == (7, "Trips")
+    bar.set_filter(PhotoFilter(folder=(7, "Trips")))
+    assert bar._source_button.text() == "A"
+    bar.clear()
+    assert bar._source_button.text() == "All sources"
+
+
+def test_narrow_filter_row_keeps_clear_and_exposes_overflow_removal(qtbot):
+    from imagory.ui.filter_bar import FilterBar
+
+    names = [(i, f"Person with long name {i}", 1, False) for i in range(1, 6)]
+    bar = FilterBar(people=lambda: names)
+    qtbot.addWidget(bar)
+    bar.resize(420, 100)
+    bar.set_filter(PhotoFilter(person_ids=frozenset(range(1, 6))))
+    bar.show()
+    assert bar._more.isVisible() and bar._clear.isVisible()
+    bar._fill_more_menu()
+    action = bar._more.menu().actions()[-1]
+    assert action.text() == "Remove Person with long name 5"
+    action.trigger()
+    assert bar.filter().person_ids == frozenset(range(1, 5))
+    bar._clear.click()
+    assert bar.filter().is_empty
+
+
 def add_source(conn, label="S") -> int:
     return conn.execute(
         "INSERT INTO sources (label, root_path, added_at) VALUES (?, ?, '2020-01-01T00:00:00Z')",
@@ -167,7 +201,13 @@ def test_folder_filter_prefix_subfolders_nocase(conn, lib):
 
 def test_has_duplicates(conn, lib):
     f = PhotoFilter(has_duplicates=True)
-    assert pids(conn, f) == {lib["dup"], lib["partly_missing"]}
+    rows = db.filtered_grid_photos(conn, f)
+    assert [row.photo_id for row in rows] == [lib["dup"], lib["dup"]]
+    assert [row.relative_path for row in rows] == ["Trips/Beach/IMG_2.jpg", "Takeout/IMG_2.jpg"]
+    assert len({row.grid_key for row in rows}) == 2
+    assert paths(conn, PhotoFilter(has_duplicates=True, source_ids=frozenset({lib["s2"]}))) == [
+        "Takeout/IMG_2.jpg"
+    ]
     assert pids(conn, PhotoFilter(has_duplicates=True, missing=True)) == {lib["all_missing_dup"]}
 
 
@@ -226,7 +266,7 @@ def test_bad_dates_raise(conn):
 def test_no_sort_step_without_text(conn, lib):
     """Without text the walk is in taken_at_local order, so a LIMIT can stop early."""
     for f in (PhotoFilter(), PhotoFilter(date_from="2000-01-01"), PhotoFilter(has_duplicates=True)):
-        sql, params = db.grid._filter_sql(f, ordered=True)
+        sql, params = db.grid._filter_sql(conn, f, ordered=True)
         order = "ORDER BY p.taken_at_local DESC, f.relative_path, f.source_id LIMIT 200"
         query = f"EXPLAIN QUERY PLAN SELECT p.id {sql} {order}"
         plan = " ".join(r[3] for r in conn.execute(query, params))
@@ -277,6 +317,18 @@ def test_bar_toggles_emit_at_once_and_flush_text(bar):
     bar.missing_action.setChecked(True)
     assert seen[-1] == PhotoFilter(text="abc", has_duplicates=True, missing=True)
     assert len(seen) == 2
+
+
+def test_filter_popover_actions_follow_programmatic_changes(bar):
+    seen = collect(bar)
+    bar.set_filter(PhotoFilter(has_duplicates=True, missing=True))
+    assert bar.duplicates_action.isChecked() and bar.missing_action.isChecked()
+    assert seen == [PhotoFilter(has_duplicates=True, missing=True)]
+
+    bar.clear()
+    assert not bar.duplicates_action.isChecked() and not bar.missing_action.isChecked()
+    bar.duplicates_action.trigger()
+    assert seen[-2:] == [PhotoFilter(), PhotoFilter(has_duplicates=True)]
 
 
 def test_bar_dates(bar):
@@ -379,7 +431,7 @@ def test_real_scan_with_duplicates_and_missing(tmp_path):
     assert len(db.grid_photos(c)) == 2
     assert db.filtered_month_counts(c, PhotoFilter()) == [("2021-01", 1), ("2020-05", 1)]
     dup = db.filtered_grid_photos(c, PhotoFilter(has_duplicates=True))
-    assert [r.relative_path for r in dup] == ["Trip/x.jpg"]
+    assert [r.relative_path for r in dup] == ["Trip/x.jpg", "Copy/x.jpg"]
     gone = db.filtered_grid_photos(c, PhotoFilter(missing=True))
     assert [r.relative_path for r in gone] == ["gone.jpg"]
     assert count(c, PhotoFilter(folder=(sb.id, "copy"))) == 1
@@ -399,14 +451,18 @@ def test_calendar_of_unset_date_opens_on_start_day(bar, qtbot):
     assert bar.filter().date_from is None
 
 
-def test_chips_show_and_remove_active_filters(bar, qtbot):
+@pytest.mark.parametrize(
+    ("action_name", "label"), [("missing_action", "Missing"), ("duplicates_action", "Duplicates")]
+)
+def test_chips_show_and_remove_active_filters(bar, action_name, label):
     from PySide6.QtWidgets import QPushButton
 
     bar.set_shown(True)
     assert bar.isHidden()  # no filter, no chip row
-    bar.missing_action.setChecked(True)
+    action = getattr(bar, action_name)
+    action.setChecked(True)
     assert not bar.isHidden()
     chips = [b for b in bar.findChildren(QPushButton) if b.objectName() == "chip"]
-    assert [c.text() for c in chips] == ["Missing  ✕"]
+    assert [c.text() for c in chips] == [f"{label}  ✕"]
     chips[0].click()
-    assert not bar.missing_action.isChecked() and bar.isHidden()
+    assert not action.isChecked() and bar.isHidden()

@@ -133,22 +133,24 @@ def test_close_when_idle_does_not_ask(wiz, qtbot, state):
 
 def test_cancel_button_and_error(wiz, qtbot):
     to_analyse(wiz)
+    width = wiz.analyse_cancel.sizeHint().width()
     with qtbot.waitSignal(wiz.cancel_requested):
         wiz.analyse_cancel.click()
     wiz.show_error("disk <b>full</b>")
     assert "disk <b>full</b>" in wiz.analyse_status.text()
     assert not wiz.working
+    assert wiz.analyse_cancel.sizeHint().width() == width
     wiz.analyse_cancel.click()
     assert wiz.page == cw.PAGE_OUTPUT
 
 
 def test_preview_shows_all_fields(wiz):
     wiz.show_preview(counts())
-    text = wiz.preview_text.text()
+    text = " ".join((wiz.preview_text.text(), wiz.preview_skipped.text(), wiz.preview_space.text()))
     for expected in ("10", "2", "3", "4", "3.0 MB", "5", "6", "2.0 GB", "10.0 GB"):
         assert expected in text
     assert wiz.preview_start.isEnabled()
-    assert wiz.preview_reason.text() == ""
+    assert "verifies the copies" in wiz.preview_reason.text()
 
 
 def test_preview_disables_copy_on_low_space(wiz):
@@ -161,13 +163,33 @@ def test_preview_disables_copy_on_low_space(wiz):
 
 def test_preview_of_a_takeout_already_cleaned_offers_only_close(wiz):
     wiz.show_preview(counts(photos=0, other_files=0, json_files=0, already_cleaned=True))
-    assert "Duplicates skipped: 4" in wiz.preview_text.text()
+    assert "Duplicates skipped: 4" in wiz.preview_skipped.text()
+    assert wiz.preview_space.isHidden()
     assert wiz.preview_reason.text() == cw.ALREADY_CLEANED_MESSAGE
     assert wiz.preview_start.isHidden() and not wiz.preview_close.isHidden()
     assert not wiz.working
     wiz.show_preview(counts())  # a later, normal preview
     assert not wiz.preview_start.isHidden() and wiz.preview_close.isHidden()
-    assert wiz.preview_reason.text() == ""
+    assert "verifies the copies" in wiz.preview_reason.text()
+
+
+def test_preview_and_resume_keep_folders_and_verification_visible(wiz, state):
+    to_analyse(wiz)
+    wiz.show_preview(counts())
+    for path in (IN, OUT):
+        assert str(path) in wiz.preview_paths.text()
+    wiz.preview_start.click()
+    wiz.show_error("The disk is full.")
+    assert "Keep the original Takeout" in wiz.copy_status.text()
+    assert str(OUT) in wiz.copy_paths.text()
+    state["mode"] = "resume"
+    wiz.show_cancelled()
+    assert "resume" in wiz.output_notice.text()
+    assert wiz.output_next.text() == "Analyse to resume"
+    wiz.output_next.click()
+    wiz.show_preview(counts())
+    assert wiz.preview_start.text() == "Resume copying"
+    assert "verifies the copies" in wiz.preview_reason.text()
 
 
 def test_add_to_library_shows_progress_then_the_result_in_its_bar(wiz):
@@ -204,6 +226,8 @@ def test_done_safe_wording(wiz):
         "want; Imagory never does."
     )
     assert wiz.done_summary.textFormat() == cw.Qt.TextFormat.PlainText
+    assert wiz.done_result.heading.text() == "Copies verified"
+    assert wiz.add_button.objectName() == "primary"
 
 
 def test_done_failures_listed_plain(wiz):
@@ -212,6 +236,8 @@ def test_done_failures_listed_plain(wiz):
     details = wiz.done_details.text()
     assert "a/<b>x</b>.jpg" in details and "c.mov" in details
     assert wiz.done_details.textFormat() == cw.Qt.TextFormat.PlainText
+    assert wiz.done_result.heading.text() == "Verification incomplete"
+    assert wiz.open_report_button.objectName() == "primary"
 
 
 def test_done_buttons_emit_paths(wiz, qtbot):
@@ -235,3 +261,44 @@ def test_swap_offer_only_for_source_inputs(wiz, qtbot):
     assert wiz.swap_button.isVisible()
     with qtbot.waitSignal(wiz.swap_requested):
         wiz.swap_button.click()
+
+
+def step_states(wiz) -> list[str]:
+    return [label.property("step") for label in wiz.steps.labels]
+
+
+def test_step_indicator_follows_the_pages(wiz):
+    assert [label.text() for label in wiz.steps.labels[:2]] == ["1 Input", "2 Output"]
+    assert step_states(wiz) == ["current"] + ["todo"] * 5
+    to_analyse(wiz)
+    assert step_states(wiz) == ["done", "done", "current"] + ["todo"] * 3
+    assert wiz.steps.labels[0].text() == "✓ Input"
+    wiz.show_done(done())
+    assert step_states(wiz) == ["done"] * 5 + ["current"]
+    assert wiz.steps.accessibleName() == "Step 6 of 6: Done"
+    wiz.show_cancelled()  # going back unmarks the later steps
+    assert step_states(wiz) == ["done", "current"] + ["todo"] * 4
+
+
+def test_problems_are_toned_and_cleared(wiz, state):
+    state["input"] = (False, "does not look like Takeout")
+    wiz.set_input(IN)
+    assert wiz.input_message.property("tone") == "warning"
+    state["mode"] = "refused"
+    wiz.set_output(OUT)
+    assert wiz.output_message.property("tone") == "error"
+    state["mode"] = "new"
+    wiz.set_output(OUT)
+    assert wiz.output_message.property("tone") == ""
+    wiz.output_next.click()
+    wiz.show_error("disk full")
+    assert wiz.analyse_status.property("tone") == "error"
+    wiz.analyse_cancel.click()
+    wiz.output_next.click()
+    assert wiz.analyse_status.property("tone") == ""
+    wiz.show_preview(counts(bytes_to_copy=2048, free_bytes=1024))
+    assert wiz.preview_reason.property("tone") == "error"
+    wiz.show_preview(counts())
+    assert wiz.preview_reason.property("tone") == ""
+    wiz.show_done(done(safe_to_delete=False))
+    assert wiz.done_result.heading.property("tone") == "warning"

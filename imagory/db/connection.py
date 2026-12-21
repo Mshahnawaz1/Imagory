@@ -24,7 +24,10 @@ def connect(path: Path | str) -> sqlite3.Connection:
 
 @contextmanager
 def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
-    conn.execute("BEGIN")
+    """A write transaction. It takes the write lock at once, so a transaction that reads
+    first waits for another connection's commit (up to the busy timeout) instead of failing
+    with "database is locked" when that commit lands between its read and its first write."""
+    conn.execute("BEGIN IMMEDIATE")
     try:
         yield conn
     except BaseException:
@@ -32,6 +35,16 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
         raise
     else:
         conn.execute("COMMIT")
+
+
+@contextmanager
+def read_snapshot(conn: sqlite3.Connection) -> Iterator[None]:
+    """Keep related reads consistent without taking SQLite's write lock."""
+    conn.execute("BEGIN")
+    try:
+        yield
+    finally:
+        conn.execute("ROLLBACK")
 
 
 def utc_now() -> str:
