@@ -16,11 +16,13 @@ const description = "Imagory is a free, open source offline photo browser made b
     breadcrumbSchema([{ name: "Home", path: "/" }, { name: "About", path: "/about" }]),
   ]}
 >
-  <section class="section container">
-    <div class="prose">
-      <h1>About Imagory</h1>
+  <section class="section container reading-page">
+    <header class="page-intro centered">
+      <h1 class="display-heading page-title">About <em>Imagory</em></h1>
       <p class="lead">Imagory is a free, open source photo browser that keeps your photos and everything it learns about them on your own computer.</p>
+    </header>
 
+    <article class="prose">
       <h2>What it is for</h2>
       <p>A Google Photos export can contain repeated files across albums and separate JSON metadata. Imagory reads the available dates, places and names, then lets you browse the export directly or make an organized copy. It also browses ordinary photo folders. It runs offline, with no account. Scans and browsing leave your originals as they are.</p>
 
@@ -28,7 +30,7 @@ const description = "Imagory is a free, open source offline photo browser made b
       <p>Imagory is made and maintained by <strong>Mohammad Shahnawaz</strong> (<a href={GITHUB_PROFILE} rel="me noopener">@Mshahnawaz1 on GitHub</a>, <a href={X_PROFILE} rel="me noopener">@Mshahnawaz0 on X</a>).</p>
 
       <h2>Open source</h2>
-      <p>From v1.0.0, the whole project is open source under the <a href={links.licence} rel="noopener">GNU GPL version 3 only</a>, including the app and this website. Earlier releases remain under MIT. You can read the code, build it yourself, and check for yourself that the app makes no network connections.</p>
+      <p>Starting with v1.0.0, Imagory releases use the <a href={links.licence} rel="noopener">GNU General Public License version 3 only</a>. Earlier releases retain their MIT licence. You can read the code, build it yourself, and check that the app makes no network connections.</p>
       <ul>
         <li><a href={repo} rel="noopener">Source code on GitHub</a></li>
         <li><a href={links.newIssue} rel="noopener">Report a bug or ask for a feature</a></li>
@@ -40,7 +42,7 @@ const description = "Imagory is a free, open source offline photo browser made b
 
       <h2>Your data</h2>
       <p>The library folder holds your index, names and albums. Back up your source photos and exported copies separately. See <a href="/docs/backup-imagory-library">Back up your Imagory library</a> and the <a href="/privacy">privacy page</a>.</p>
-    </div>
+    </article>
   </section>
   <script is:inline>
     // Builds the mailto link in the browser, so the address is not in the page source.

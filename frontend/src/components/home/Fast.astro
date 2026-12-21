@@ -1,60 +1,73 @@
 ---
 import HomeIcon from "./HomeIcon.astro";
-// Targets are from PRD §10; the "measured" figures are the bench.py results recorded there.
-const rows = [
-  { what: "Photos in one scrolling grid", target: "100,000", measured: "100,000" },
-  { what: "Open a scanned library to the first thumbnails", target: "under 1 s", measured: "0.22 s" },
-  { what: "Rescan 100,000 unchanged photos", target: "under 1 min", measured: "6.3 s (95,000 photos)" },
-];
-const points = [
-  "Scans run in the background with progress, and photos appear as they are processed.",
-  "Cancel any time. The next rescan carries on where it stopped.",
-  "The window stays responsive: the heavy work runs in separate worker processes.",
-  "A file you moved inside a source keeps its place instead of showing up as missing and new.",
-];
+import { repo } from "../../site";
+
+const testedRelease = "v1.0.0";
+const benchmarkUrl = `${repo}/blob/${testedRelease}/scripts/bench.py`;
+const testedReleaseUrl = `${repo}/releases/tag/${testedRelease}`;
 ---
-<section class="section band fast" aria-labelledby="fast-title">
-  <div class="container grid">
-    <div class="copy">
-      <h2 id="fast-title">Fast with 100,000 photos</h2>
-      <p class="lead">
-        The first scan of a large library takes a while, so it runs in the background. After
-        that, opening the library and rescanning it are quick.
-      </p>
-      <ul class="points">
-        {points.map((p) => <li><HomeIcon name="check" /><span>{p}</span></li>)}
-      </ul>
+<section class="section fast" aria-labelledby="fast-title">
+  <div class="container">
+    <h2 id="fast-title" class="display-heading section-title">Fast, lightweight, and <em>modular</em></h2>
+    <div class="qualities">
+      <article class="quality">
+        <h3><HomeIcon name="bolt" /> Fast browsing</h3>
+        <p class="figure">0.33 <span>s</span></p>
+        <p class="metric-label">To show the first thumbnails in an indexed library</p>
+        <p>In the same 10,000-photo test, the first scan took <strong>22 s</strong> and an unchanged rescan took <strong>0.24 s</strong>. You can browse as photos appear during a scan.</p>
+      </article>
+
+      <article class="quality">
+        <h3><HomeIcon name="folder" /> Simple and lightweight</h3>
+        <p class="figure">68.8 <span>MB</span></p>
+        <p class="metric-label"><a href={testedReleaseUrl} title="72,205,747 bytes">Windows .exe download</a></p>
+        <p>Double-click the Windows app, add a folder, and browse by date. There’s no installer, account, or server to set up.</p>
+        <p class="metric-label">Native Windows benchmarks pending.</p>
+      </article>
+
+      <article class="quality">
+        <h3><HomeIcon name="people" /> Optional face detection</h3>
+        <p>Download the face recognition extension separately and install it from Settings. It detects and groups faces offline when you choose Find faces. The base app already shows people named in your Takeout export.</p>
+        <a href="/docs/face-recognition">Set up face recognition</a>
+      </article>
     </div>
-    <figure class="stats">
-      <table>
-        <thead><tr><th scope="col">Task</th><th scope="col">Target</th><th scope="col">Measured</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr><th scope="row">{r.what}</th><td>{r.target}</td><td>{r.measured}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      <figcaption>
-        Measured on Linux with the project's benchmark script and a generated library. Windows
-        figures will follow.
-      </figcaption>
-    </figure>
+    <p class="benchmark-note">
+      Measured with Imagory {testedRelease} on WSL2 (Linux) on an AMD Ryzen 3 5300U using 10,000
+      generated JPEG and PNG photos. First-thumbnail time is the median of three runs from window
+      creation with thumbnails already on disk. The base app process peaked at 229 MiB during the
+      grid test. <a href={benchmarkUrl}>Benchmark script</a>
+    </p>
   </div>
 </section>
 
 <style>
-  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 80px); align-items: start; }
-  .points { list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 14px; }
-  .points li { display: flex; gap: 12px; align-items: flex-start; }
-  .points :global(svg) { flex: none; margin-top: 3px; color: var(--selection); }
-  .stats { margin: 0; border: 1px solid var(--line); background: var(--surface); }
-  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 14px 18px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  thead th { font-weight: 500; color: var(--muted); font-size: .8125rem; background: var(--surface-alt); }
-  tbody th { font-weight: 400; }
-  td { white-space: nowrap; }
-  td:last-child { font-weight: 600; }
-  figcaption { padding: 12px 18px; font-size: .8125rem; color: var(--muted); }
-  @media (max-width: 520px) { table { font-size: .8125rem; } th, td { padding: 10px 10px; } td:last-child { white-space: normal; } }
-  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .qualities {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--outline);
+    border-radius: 18px;
+    background: var(--line);
+  }
+  .quality { padding: clamp(18px, 2.5vw, 30px); background: var(--surface-alt); }
+  .quality h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font-size: 1.125rem; }
+  .quality h3 :global(svg) { flex: none; color: var(--selection); }
+  .quality p { margin: 0 0 12px; color: var(--muted); }
+  .quality strong { color: var(--text); }
+  .quality > :last-child { margin-bottom: 0; }
+  .quality .figure {
+    margin-bottom: 4px;
+    color: var(--text);
+    font-size: clamp(2rem, 4.5vw, 3rem);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .figure span { font-size: .54em; }
+  .metric-label { font-size: .875rem; }
+  .benchmark-note { max-width: 85ch; margin: 14px 0 0; color: var(--muted); font-size: .875rem; }
+  @media (max-width: 760px) {
+    .qualities { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

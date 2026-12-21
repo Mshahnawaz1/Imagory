@@ -1,21 +1,27 @@
 ---
-// A short, self-contained answer to "What is Imagory?". Plain text that search and AI answers can quote.
+import { release } from "../../site";
 ---
 <section class="section about" aria-labelledby="about-title">
   <div class="container">
-    <h2 id="about-title">Open your Google Photos export</h2>
-    <p class="lead">Extract all your Takeout ZIP files into one folder and add it to Imagory.
-      It reads matching JSON files alongside your photos to show dates, places and people
-      when those details are available. Choose <strong>Add as is</strong> to browse in place
-      or <strong>Clean up first</strong> to make an organized copy.</p>
-    <a href="/docs/takeout-import">Which details can Imagory read from Google Photos?</a>
+    <h2 id="about-title" class="display-heading section-title">Why <em>Imagory?</em></h2>
+    <p class="lead">
+      Keep your local folders and Google Takeout exports in one photo library. Browse them
+      offline with a free, open-source app for Windows and Linux.
+    </p>
+    <ul class="facts">
+      <li><strong>Offline.</strong> Your library stays on your computer, with no account or uploads.</li>
+      <li><strong>Read-only by default.</strong> Edits save a copy. Moving items to Imagory Trash requires confirmation.</li>
+      <li><strong>Takeout-aware.</strong> It reads dates, places and people from Google Takeout JSON, and can make a tidy, deduplicated copy of an export.</li>
+      <li><strong>Many exports, one library.</strong> Browse Takeout exports from several Google accounts together and review exact duplicates.</li>
+      <li><strong>Easy to back up.</strong> Imagory keeps its library data in one local folder. Copy it to back up the photo index, albums, and people.</li>
+      <li><strong>Free.</strong> {release.licence} licence, for Windows 10 and 11 (64-bit) and Linux x86_64.</li>
+    </ul>
   </div>
 </section>
 
 <style>
   .about { padding-block: clamp(32px, 5vw, 64px) 0; }
-  h2 { margin-bottom: 12px; }
-  .lead { max-width: 62ch; }
+  .lead { max-width: 62ch; margin-inline: auto; text-align: center; }
   .facts { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 12px 32px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
   .facts li { color: var(--muted); }
   .facts strong { color: var(--text); }

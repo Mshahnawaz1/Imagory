@@ -112,7 +112,7 @@ export const softwareSchema = {
   operatingSystem: Object.values(osName).join(", "),
   softwareVersion: release.version,
   datePublished: release.date,
-  license: "https://spdx.org/licenses/GPL-3.0-only.html",
+  license: `https://spdx.org/licenses/${release.licence}.html`,
   isAccessibleForFree: true,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   downloadUrl: releaseUrl,

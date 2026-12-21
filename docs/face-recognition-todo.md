@@ -234,7 +234,7 @@ Plan spike 5. Owns `docs/archive/face-spike-licences.md` only. Web research; cit
 claim.
 - [x] YuNet and SFace: licence of the weights and code in the OpenCV model zoo, the training data
   each was trained on, and that data's terms (for example WIDER FACE, CASIA-WebFace, MS-Celeb-1M).
-  Say plainly whether training-data terms limit redistribution in a GPLv3 app
+  Say plainly whether training-data terms limit redistribution alongside Imagory
 - [x] ONNX Runtime, NumPy (and its bundled OpenBLAS and gfortran runtime), opencv-python-headless
   (and what its wheel bundles, such as FFmpeg), Pillow, pi-heif (libheif, libde265), and the
   PyInstaller bootloader: licence, bundled third-party binaries, notice files the archive must
