@@ -1,0 +1,93 @@
+---
+import Icon from "./Icon.astro";
+import HomeIcon from "./home/HomeIcon.astro";
+
+type Cell = string | { label: string; href: string };
+
+interface Props {
+  label: string;
+  columns: string[];
+  rows: { what: string; cells: Cell[] }[];
+}
+
+const { label, columns, rows } = Astro.props;
+---
+<div class="comparison">
+  <p class:list={["scroll-hint", { wide: columns.length === 5 }]}>Scroll to compare all tools <Icon name="arrow-right" /></p>
+  <div class="comparison-table" role="region" aria-label={label} tabindex="0">
+    <table style={`--product-count: ${columns.length}`}>
+      <thead>
+        <tr>
+          <th scope="col"><span class="sr-only">Feature</span></th>
+          {columns.map((name, i) => (
+            <th scope="col" class:list={{ imagory: i === 0 }}>
+              <span class="product">
+                {i === 0 && <img src="/favicon.svg" alt="" width="27" height="27" />}
+                {name}
+              </span>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ what, cells }) => (
+          <tr>
+            <th scope="row">{what}</th>
+            {cells.map((cell, i) => (
+              <td class:list={{ imagory: i === 0 }}>
+                <span class="value">
+                  {i === 0 && typeof cell === "string" && <HomeIcon name="check" />}
+                  {typeof cell === "string" ? <span>{cell}</span> : <a href={cell.href}>{cell.label}</a>}
+                </span>
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  .comparison { container-type: inline-size; }
+  .comparison-table {
+    --highlight: color-mix(in srgb, var(--accent) 18%, var(--surface));
+    overflow-x: auto;
+    border: 1px solid var(--outline);
+    border-radius: 18px;
+    background: var(--surface);
+  }
+  .scroll-hint { display: none; align-items: center; justify-content: flex-end; gap: 6px; margin: 0 0 8px; color: var(--muted); font-size: .8125rem; }
+  .scroll-hint :global(svg) { width: 14px; height: 14px; }
+  /* Include the scroll container's two border pixels in each threshold. */
+  @container (width < 998px) {
+    .scroll-hint.wide { display: flex; }
+  }
+  @container (width < 666px) {
+    .scroll-hint { display: flex; }
+  }
+  table { width: 100%; min-width: calc((var(--product-count) + 1) * 166px); table-layout: fixed; border-spacing: 0; }
+  th, td { padding: clamp(13px, 2vw, 23px); text-align: left; vertical-align: top; }
+  thead th { font-size: clamp(.95rem, 1.4vw, 1.12rem); }
+  thead th:first-child { width: 16%; }
+  thead .imagory { width: calc(100% / (var(--product-count) + 1) + 4%); }
+  tr > th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface); }
+  tbody tr > * { border-top: 1px solid var(--line); }
+  tbody th { font-weight: 600; }
+  td { color: var(--muted); font-size: .9375rem; }
+  .imagory { background: var(--highlight); color: var(--text); }
+  .product, .value { display: flex; align-items: flex-start; gap: 9px; }
+  .product { align-items: center; }
+  .product img, .value :global(svg) { flex: none; }
+  .value :global(svg) { width: 16px; height: 16px; margin-top: 4px; color: var(--selection); }
+  :global(:root[data-theme-resolved="dark"]) .comparison-table { --highlight: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+  @media (max-width: 600px) {
+    table { min-width: calc(100px + var(--product-count) * clamp(125px, 33vw, 160px)); }
+    th, td { padding: 12px 10px; }
+    thead th:first-child { width: 100px; }
+    thead .imagory { width: auto; }
+    .product, .value { gap: 6px; }
+    .product img { width: 20px; height: 20px; }
+    .value :global(svg) { width: 13px; height: 13px; }
+  }
+</style>

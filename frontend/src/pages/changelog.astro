@@ -17,7 +17,7 @@ const fmt = (d: Date) => d.toLocaleDateString("en-GB", { year: "numeric", month:
     </header>
     <div class="entries">
       {rendered.map(({ e, Content }) => (
-        <article id={`v${e.data.version}`} class="page-panel entry">
+        <article id={`v${e.data.version}`} class="entry">
           <header>
             <h2><a href={`#v${e.data.version}`}>Version {e.data.version}</a></h2>
             <time datetime={e.data.date.toISOString().slice(0, 10)}>{fmt(e.data.date)}</time>
@@ -31,7 +31,7 @@ const fmt = (d: Date) => d.toLocaleDateString("en-GB", { year: "numeric", month:
   </div>
 </Base>
 <style>
-  .entries { display: grid; gap: 16px; }
+  .entry + .entry { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 28px; }
   .entry header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; margin-bottom: 10px; }
   h2 { margin: 0; font-size: clamp(1.45rem, 2.8vw, 1.8rem); }
   h2 a { color: var(--text); text-decoration: none; }

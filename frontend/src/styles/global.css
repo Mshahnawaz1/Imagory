@@ -41,6 +41,7 @@ main, .site-footer { --max: 1080px; --gutter: clamp(20px, 6vw, 72px); }
 .page-intro > :last-child { margin-bottom: 0; }
 .page-title { font-size: clamp(2.2rem, 4.5vw, 3.5rem); margin-bottom: 12px; }
 .reading-page { --max: 860px; }
+.reading-page > .prose { margin-inline: auto; }
 .page-panel {
   min-width: 0;
   padding: clamp(16px, 3vw, 32px);
@@ -95,7 +96,7 @@ main, .site-footer { --max: 1080px; --gutter: clamp(20px, 6vw, 72px); }
 /* Prose (docs, changelog, privacy) */
 .prose { max-width: 72ch; }
 .prose h2 { font-size: 1.3rem; margin-top: 2em; }
-.page-panel.prose > h2:first-child { margin-top: 0; }
+.prose > h2:first-child { margin-top: 0; }
 .prose h3 { font-size: 1.05rem; margin-top: 1.6em; }
 .prose ul, .prose ol { padding-left: 1.25em; }
 .prose li { margin-block: .3em; }

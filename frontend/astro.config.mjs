@@ -17,8 +17,11 @@ export default defineConfig({
   },
   integrations: [
     sitemap({
-      // The download page and its legacy paths are excluded from the sitemap.
-      filter: (page) => !/\/download(?:\/|$)/.test(new URL(page).pathname) && !page.endsWith("/404"),
+      // Exclude the noindex download page, redirects, and the 404 page.
+      filter(page) {
+        const path = new URL(page).pathname;
+        return path !== "/docs" && path !== "/404" && !/^\/download(?:\/|$)/.test(path);
+      },
       serialize(item) {
         if (releaseDated.has(item.url)) item.lastmod = new Date(release.date).toISOString();
         return item;

@@ -1,27 +1,49 @@
 ---
 import { groupedDocs } from "./docs";
+import HomeIcon from "../home/HomeIcon.astro";
 interface Props { current?: string }
 const { current } = Astro.props;
 const groups = await groupedDocs();
 ---
 <nav class="docs-nav" aria-label="Documentation">
-  {groups.map((g) => (
-    <div class="group">
-      <p class="group-title">{g.name}</p>
+  {groups.map((group) => (
+    <details class="folder" open>
+      <summary><HomeIcon name="folder" /><span>{group.name}</span></summary>
       <ul>
-        {g.items.map((d) => (
-          <li><a href={`/docs/${d.id}`} aria-current={d.id === current ? "page" : undefined}>{d.data.title}</a></li>
+        {group.items.map((doc) => (
+          <li>
+            <a href={`/docs/${doc.id}`} aria-current={doc.id === current ? "page" : undefined}>
+              <HomeIcon name="file" /><span>{doc.data.title}</span>
+            </a>
+          </li>
         ))}
-        {g.name === "Help" && <li><a href="/privacy">Privacy</a></li>}
+        {group.name === "Help" && <li><a href="/privacy"><HomeIcon name="file" /><span>Privacy</span></a></li>}
       </ul>
-    </div>
+    </details>
   ))}
 </nav>
 <style>
-  .group + .group { margin-top: 24px; }
-  .group-title { font-size: .8125rem; font-weight: 600; color: var(--text); margin: 0 0 8px; }
-  ul { list-style: none; margin: 0; padding: 0; }
-  a { display: block; padding: 6px 12px; color: var(--text); text-decoration: none; border-left: 2px solid var(--line); font-size: .9rem; }
-  a:hover { background: var(--surface-alt); }
-  a[aria-current="page"] { border-left-color: var(--selection); background: var(--selected); font-weight: 600; color: var(--selection); }
+  .folder + .folder { border-top: 1px solid var(--line); }
+  summary, a { display: flex; align-items: flex-start; gap: 8px; padding: 8px 6px; border-radius: 6px; }
+  summary { align-items: center; font-size: .9rem; font-weight: 600; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    margin-inline-start: auto;
+    margin-inline-end: 3px;
+    border: solid var(--muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(-45deg);
+  }
+  .folder[open] summary::after { transform: rotate(45deg); }
+  summary :global(svg), a :global(svg) { flex: none; width: 16px; height: 16px; color: var(--selection); }
+  a :global(svg) { margin-top: 2px; }
+  ul { list-style: none; margin: 0 0 7px 13px; padding: 0; border-inline-start: 1px solid var(--line); }
+  li { position: relative; padding-inline-start: 8px; }
+  li::before { content: ""; position: absolute; inset-inline-start: 0; top: 16px; width: 8px; border-top: 1px solid var(--line); }
+  a { color: var(--text); text-decoration: none; font-size: .875rem; }
+  summary:hover, a:hover { background: var(--surface-alt); }
+  a[aria-current="page"] { background: var(--selected); font-weight: 600; color: var(--selection); }
 </style>
