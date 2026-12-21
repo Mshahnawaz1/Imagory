@@ -1,5 +1,5 @@
 ---
-import { Image } from "astro:assets";
+import { Image, Picture } from "astro:assets";
 import waterfront from "../assets/footer-waterfront.webp";
 import logo from "../assets/logo.svg";
 import logoDark from "../assets/logo-dark.svg";
@@ -9,16 +9,18 @@ const year = new Date().getFullYear();
 ---
 <footer class="site-footer">
   <div class="art" aria-hidden="true">
-    <Image
+    <Picture
       src={waterfront}
       class="landscape"
       alt=""
       widths={[480, 800, 1200, 1600, 1942]}
       sizes="(max-width: 560px) 1200px, (max-width: 950px) 1600px, 100vw"
-      format="webp"
-      quality={82}
+      formats={["avif"]}
+      fallbackFormat="webp"
+      quality={60}
       loading="lazy"
       decoding="async"
+      fetchpriority="low"
     />
   </div>
   <div class="container grid">
