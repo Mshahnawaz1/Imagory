@@ -7,7 +7,7 @@ export const repo = "https://github.com/Mshahnawaz1/imagory";
 export const release = {
   version: "1.0.0",
   tag: "v1.0.0", // must match the GitHub release tag
-  date: "2026-12-20",
+  date: "2026-12-21",
 };
 
 export type Os = "windows" | "linux";
