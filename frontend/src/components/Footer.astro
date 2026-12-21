@@ -61,12 +61,13 @@ const year = new Date().getFullYear();
     --footer-ink: #33443b;
     --footer-heading: #203b2c;
     --footer-rule: #cec5ae;
+    --footer-blend: clamp(64px, 8vw, 112px);
     --art-reveal: clamp(132px, 17vw, 230px);
     position: relative;
     isolation: isolate;
-    background: var(--footer-paper);
+    background: linear-gradient(var(--bg), var(--footer-paper) var(--footer-blend));
     color: var(--footer-ink);
-    padding-top: clamp(29px, 3.5vw, 50px);
+    padding-top: calc(var(--footer-blend) + clamp(29px, 3.5vw, 50px));
   }
   .grid {
     display: grid;
@@ -104,7 +105,7 @@ const year = new Date().getFullYear();
     color: #fff9ee;
     font: .8125rem/1.6 var(--font-mono);
   }
-  .art { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .art { position: absolute; inset: var(--footer-blend) 0 0; z-index: -1; overflow: hidden; pointer-events: none; }
   .landscape {
     position: absolute;
     bottom: 0;
@@ -121,10 +122,9 @@ const year = new Date().getFullYear();
     background:
       linear-gradient(to top, rgb(12 26 35 / .82), transparent 92px),
       linear-gradient(to bottom,
-        var(--bg) 0 8px,
-        color-mix(in srgb, var(--footer-paper) 74%, transparent) clamp(80px, 9vw, 138px) calc(100% - var(--art-reveal) - 32px),
-        color-mix(in srgb, var(--footer-paper) 62%, transparent) calc(100% - var(--art-reveal)),
-        transparent calc(100% - var(--art-reveal) + clamp(56px, 6vw, 92px)));
+        var(--footer-paper) 0,
+        color-mix(in srgb, var(--footer-paper) 68%, transparent) 48px calc(100% - var(--art-reveal) - 56px),
+        transparent calc(100% - var(--art-reveal) + 32px));
   }
   :global(:root[data-theme-resolved="dark"]) .site-footer {
     --footer-paper: #1a201b;
