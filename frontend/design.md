@@ -55,7 +55,7 @@ framework (no Starlight).
 | `/about` | The maintainer (Mohammad Shahnawaz, GitHub Mshahnawaz1), open source, links |
 | `/changelog` | Releases, newest first, from the `changelog` collection |
 | `/privacy` | Two parts: the **app** is fully offline; the **website** uses cookieless analytics |
-| `/download/windows`, `/download/linux` | "Thanks for downloading" page that starts the download (section 6) |
+| `/download` | Windows and Linux downloads with platform requirements and setup steps |
 | `/404` | Not found |
 
 Docs layout: a left sidebar with the groups below, the content in the middle, and an "On this
@@ -203,22 +203,17 @@ export const release = {
 export const repo = "https://github.com/Mshahnawaz1/imagory";
 ```
 
-- Download URL: `${repo}/releases/latest` (`latestRelease` in `site.ts`), so the site never
-  points at an old file. The download page tells visitors to pick the file under Assets.
+- The download page links each platform button to its versioned GitHub release asset.
+  Release tag, filenames and platform requirements come from `site.ts`.
 - "All releases" link: `${repo}/releases`.
-- Each download button goes to `/download/windows` or `/download/linux`. That page counts the
-  download, sends the visitor to the latest release after about 1 second (a meta refresh
-  plus a script, and an "Open the latest release" link), and shows the next steps (the
-  SmartScreen note on Windows; unpack and `./Imagory` on Linux). This copies Themia's
-  thank-you panel, and it lets the free analytics tier count downloads as page views.
+- The homepage buttons jump to `#windows` or `#linux` on `/download`. Both platforms have
+  a direct download and setup steps on that page.
 - To release: edit `site.ts`, add a changelog entry, and push. Vercel rebuilds the site.
 - **Vercel Web Analytics** with the `<Analytics />` component in the base layout. It's
   cookieless and stores no personal data, so the site needs no cookie banner. It counts page
   views, referrers, countries and devices.
-- **Downloads** are counted two ways:
-  1. page views of `/download/windows` and `/download/linux` (works on the free Hobby plan);
-  2. GitHub's own `download_count` for each release asset (the exact number of files
-     downloaded, visible through the GitHub API).
+- Page views of `/download` measure interest. GitHub reports a `download_count` for each
+  release asset, which gives the platform breakdown.
 - Custom click events (`track("download", …)`) need Vercel Pro. Not used for now.
 - Optional: Vercel Speed Insights for Core Web Vitals.
 - **The privacy promise stays accurate.** The *app* is fully offline (PRD §11). The
@@ -249,7 +244,7 @@ frontend/
     content/changelog/*.md  one file per release, copied from docs/changelog/v<version>.md
     assets/screenshots/
     pages/index.astro, docs/index.astro, docs/[...slug].astro, changelog.astro,
-          about.astro, compare.astro, privacy.astro, download/[os].astro, 404.astro
+          about.astro, compare.astro, privacy.astro, download.astro, 404.astro
 ```
 
 ## 9. Deployment (Vercel)

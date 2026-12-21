@@ -2,7 +2,7 @@
 import { Image } from "astro:assets";
 import logo from "../assets/logo.svg";
 import logoDark from "../assets/logo-dark.svg";
-import { nav, repo } from "../site";
+import { downloadPage, nav, repo } from "../site";
 import Icon from "./Icon.astro";
 import ThemeToggle from "./ThemeToggle.astro";
 const path = Astro.url.pathname;
@@ -25,7 +25,7 @@ const isActive = (href: string) => href.startsWith("/") && !href.includes("#") &
       <a class="github" href={repo} aria-label="Imagory on GitHub" title="Imagory on GitHub" rel="noopener">
         <Icon name="github" />
       </a>
-      <a class="btn btn-primary dl" href="/#download">
+      <a class="btn btn-primary dl" href={downloadPage()} aria-label="Download Imagory">
         <Icon name="download" /> <span>Download</span>
       </a>
       <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav" data-menu>

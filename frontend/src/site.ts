@@ -31,7 +31,7 @@ export const downloads: Record<
 
 export const releaseUrl = `${repo}/releases/tag/${release.tag}`;
 
-export const downloadPage = (os: Os) => `/download/${os}`;
+export const downloadPage = (os?: Os) => os ? `/download#${os}` : "/download";
 
 export const links = {
   releases: `${repo}/releases`,
@@ -54,7 +54,7 @@ export const footer = [
   {
     title: "Product",
     links: [
-      { label: "Download", href: "/#download" },
+      { label: "Download", href: downloadPage() },
       { label: "Features", href: "/#features" },
       { label: "Changelog", href: "/changelog" },
       { label: "Compare with other tools", href: "/compare" },

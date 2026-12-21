@@ -35,6 +35,19 @@ main, .site-footer { --max: 1080px; --gutter: clamp(20px, 6vw, 72px); }
 .container.docs { --max: 1200px; --gutter: clamp(16px, 4vw, 32px); }
 .container { width: 100%; max-width: var(--max); margin-inline: auto; padding-inline: var(--gutter); }
 .section { padding-block: var(--section); }
+.page-intro { margin-bottom: clamp(24px, 4vw, 42px); }
+.page-intro.centered { text-align: center; }
+.page-intro.centered .lead { margin-inline: auto; }
+.page-intro > :last-child { margin-bottom: 0; }
+.page-title { font-size: clamp(2.2rem, 4.5vw, 3.5rem); margin-bottom: 12px; }
+.reading-page { --max: 860px; }
+.page-panel {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid var(--outline);
+  border-radius: 18px;
+  background: var(--surface);
+}
 .eyebrow { font-size: 0.875rem; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
 .lead { font-size: clamp(1rem, 1.3vw, 1.075rem); color: var(--muted); max-width: 58ch; text-wrap: pretty; }
 .hl { color: var(--selection); } /* highlighted headline words */
@@ -82,6 +95,7 @@ main, .site-footer { --max: 1080px; --gutter: clamp(20px, 6vw, 72px); }
 /* Prose (docs, changelog, privacy) */
 .prose { max-width: 72ch; }
 .prose h2 { font-size: 1.3rem; margin-top: 2em; }
+.page-panel.prose > h2:first-child { margin-top: 0; }
 .prose h3 { font-size: 1.05rem; margin-top: 1.6em; }
 .prose ul, .prose ol { padding-left: 1.25em; }
 .prose li { margin-block: .3em; }

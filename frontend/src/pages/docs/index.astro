@@ -4,18 +4,20 @@ import { groupedDocs } from "../../components/docs/docs";
 const groups = await groupedDocs();
 ---
 <Base title="Documentation" description="Guides for installing Imagory, adding photo folders and Google Takeout exports, and fixing common problems.">
-  <div class="container wrap">
-    <h1>Documentation</h1>
-    <p class="lead">Install Imagory, open an extracted Google Photos export, or learn how to organize and back up a local photo library.</p>
+  <div class="section container">
+    <header class="page-intro centered">
+      <h1 class="display-heading page-title">Documentation</h1>
+      <p class="lead">Install Imagory, open an extracted Google Photos export, or learn how to organize and back up a local photo library.</p>
+    </header>
     {groups.map((g) => (
       <section>
         <h2>{g.name}</h2>
         <ul class="cards">
           {g.items.map((d) => (
-            <li><a class="card" href={`/docs/${d.id}`}><strong>{d.data.title}</strong><span>{d.data.description}</span></a></li>
+            <li><a class="page-panel guide" href={`/docs/${d.id}`}><strong>{d.data.title}</strong><span>{d.data.description}</span></a></li>
           ))}
           {g.name === "Help" && (
-            <li><a class="card" href="/privacy"><strong>Privacy</strong><span>What the app does, and what this website measures.</span></a></li>
+            <li><a class="page-panel guide" href="/privacy"><strong>Privacy</strong><span>What the app does, and what this website measures.</span></a></li>
           )}
         </ul>
       </section>
@@ -23,12 +25,10 @@ const groups = await groupedDocs();
   </div>
 </Base>
 <style>
-  .wrap { padding-block: 48px 96px; }
-  h1 { font-size: clamp(2.2rem, 5vw, 3.25rem); margin-bottom: 12px; }
-  section { margin-top: 40px; }
-  h2 { font-size: 1.3rem; margin-bottom: 16px; }
-  .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-  .card { display: flex; flex-direction: column; gap: 6px; height: 100%; text-decoration: none; color: var(--text); }
-  .card:hover { border-color: var(--selection); }
-  .card span { color: var(--muted); font-size: .95rem; }
+  section + section { margin-top: clamp(28px, 4vw, 44px); }
+  h2 { font-size: clamp(1.3rem, 2.6vw, 1.65rem); margin-bottom: 14px; }
+  .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr)); }
+  .guide { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 18px; text-decoration: none; color: var(--text); }
+  .guide:hover { border-color: var(--selection); background: var(--surface-alt); }
+  .guide span { color: var(--muted); font-size: .95rem; }
 </style>

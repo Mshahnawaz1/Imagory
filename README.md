@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://www.imagory.app">Website</a> ·
-  <a href="https://www.imagory.app/#download">Download</a> ·
+  <a href="https://www.imagory.app/download">Download</a> ·
   <a href="https://www.imagory.app/changelog">Changelog</a> ·
   <a href="https://github.com/Mshahnawaz1/Imagory/issues/new/choose">Report a bug</a>
 </p>
@@ -17,7 +17,7 @@ Imagory is a free, open-source **offline photo organizer for Windows and Linux**
 Browse local folders and extracted Google Photos exports in a single timeline. Find
 family photos by date, album, place or person without an account or uploads.
 
-[Download Imagory](https://www.imagory.app/#download) · [Open a Google Takeout export offline](https://www.imagory.app/docs/view-google-takeout-photos-offline) · [Install the optional face recognition extension](https://www.imagory.app/docs/face-recognition)
+[Download Imagory](https://www.imagory.app/download) · [Open a Google Takeout export offline](https://www.imagory.app/docs/view-google-takeout-photos-offline) · [Install the optional face recognition extension](https://www.imagory.app/docs/face-recognition)
 
 <p align="center">
   <picture>

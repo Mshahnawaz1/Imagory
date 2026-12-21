@@ -24,7 +24,7 @@ node scripts/make-og.mjs   # regenerate public/og.png (1200x630)
 
 ```
 src/site.ts              release version, licence, download file names, nav and footer links
-src/pages/               routes (index, docs, changelog, privacy, download/[os], 404)
+src/pages/               routes (index, docs, changelog, privacy, download, 404)
 src/layouts/             Base (head, header, footer, analytics) and Docs
 src/components/          shared components
 src/content/docs/        docs pages (Markdown)
@@ -42,7 +42,7 @@ design.md, todo.md       plan and work tracker
 1. Build the app and optional face packages for both systems from the release commit. Verify the assets and checksums.
 2. Set the matching version, tag and publication date in `src/site.ts`, and verify its licence matches the tagged `LICENSE`. The footer and SoftwareApplication metadata use this value. Add release notes in `src/content/changelog/`.
 3. Publish the GitHub release with the versioned Windows executable and Linux x86_64 archive. Test both download links anonymously.
-4. Deploy the checked production build. Check the homepage, changelog, a guide and both download pages.
+4. Deploy the checked production build. Check the homepage, changelog, a guide and both platform sections on `/download`.
 
 ## Screenshots
 

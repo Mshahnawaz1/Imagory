@@ -24,4 +24,5 @@ Add a local folder or an extracted Google Photos Takeout export. Imagory reads a
 - [About and maintainer](https://www.imagory.app/about): made by Mohammad Shahnawaz (GitHub: Mshahnawaz1, X: Mshahnawaz0)
 - [Privacy](https://www.imagory.app/privacy): the app is offline; the website uses cookieless analytics
 - [Changelog](https://www.imagory.app/changelog): what changed in each release
-- [Source code and downloads](https://github.com/Mshahnawaz1/imagory): GitHub repository and releases
+- [Download Imagory for Windows and Linux](https://www.imagory.app/download): official release files and setup instructions
+- [Source code](https://github.com/Mshahnawaz1/imagory): GitHub repository and releases

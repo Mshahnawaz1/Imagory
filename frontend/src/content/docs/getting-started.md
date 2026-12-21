@@ -10,7 +10,7 @@ Imagory is a free photo browser that runs on your own computer. It is fully offl
 
 ## Download
 
-Pick your system on the [download section of the home page](/#download).
+Pick your system on the [download page](/download).
 
 - **Windows 10 and 11 (64-bit):** download `Imagory-<version>.exe`.
 - **Linux (x86_64):** download `Imagory-<version>-linux-x86_64.tar.gz`.

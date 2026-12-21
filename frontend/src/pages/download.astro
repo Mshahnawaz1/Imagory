@@ -1,0 +1,87 @@
+---
+import Base from "../layouts/Base.astro";
+import Icon from "../components/Icon.astro";
+import { downloads, links, release, releaseUrl, repo, type Os } from "../site";
+
+const platforms = Object.keys(downloads) as Os[];
+const linuxFolder = `Imagory-${release.version}-linux-x86_64`;
+---
+<Base
+  title="Download Imagory for Windows and Linux"
+  description="Download the free, offline Imagory photo organizer for Windows or Linux. Check system requirements and see how to open your first photo folder."
+  noindex
+>
+  <section class="section container">
+    <header class="page-intro centered">
+      <h1 class="display-heading page-title">Download <em>Imagory</em></h1>
+      <p class="lead">Version {release.version} for Windows and Linux. Choose your platform to get the app and add your first photo folder.</p>
+    </header>
+
+    <div class="platforms">
+      {platforms.map((os) => {
+        const platform = downloads[os];
+        const url = `${repo}/releases/download/${release.tag}/${platform.file}`;
+
+        return (
+          <article class="page-panel platform" id={os} aria-labelledby={`${os}-title`}>
+            <header class="platform-header">
+              <div class="icon-box"><Icon name={os} /></div>
+              <div>
+                <h2 id={`${os}-title`}>{platform.label}</h2>
+                <p class="muted">{platform.requirements}</p>
+              </div>
+            </header>
+            <div class="platform-download">
+              <a class="btn btn-primary" href={url} rel="noopener"><Icon name="download" /> Download for {platform.label}</a>
+              <p class="filename">{platform.file}</p>
+            </div>
+
+            <div class="prose steps">
+              <h3>Get started on {platform.label}</h3>
+              {os === "windows" ? (
+                <ol>
+                  <li>Double-click the downloaded <code>.exe</code> to open Imagory. There is no installer.</li>
+                  <li>If SmartScreen shows a warning, <a href="/docs/windows-warnings">check the download before running it</a>.</li>
+                  <li>Add a folder and let Imagory scan your photos.</li>
+                </ol>
+              ) : (
+                <>
+                  <p>Extract the archive and run the app.</p>
+                  <pre><code>{`tar -xzf ${platform.file}\n./${linuxFolder}/Imagory-${release.version}`}</code></pre>
+                  <p>If it does not start, install Qt’s system libraries on Ubuntu or Debian.</p>
+                  <pre><code>sudo apt install libxcb-cursor0 libxkbcommon-x11-0 libegl1</code></pre>
+                </>
+              )}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+
+    <nav class="download-links" aria-label="Download resources">
+      <a href="/docs/getting-started">Getting started guide</a>
+      <a href={releaseUrl} rel="noopener">Release notes and checksums</a>
+      <a href={links.releases} rel="noopener">All releases</a>
+    </nav>
+  </section>
+</Base>
+
+<style>
+  .platforms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .platform:target { border-color: var(--selection); }
+  .platform-header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  .platform-header h2 { margin-bottom: 4px; }
+  .platform-header p { margin: 0; font-size: .9rem; }
+  .icon-box { flex: none; border-radius: 10px; color: var(--selection); }
+  .platform-download { padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+  .filename { margin: 8px 0 0; color: var(--muted); font: .8125rem/1.5 var(--font-mono); overflow-wrap: anywhere; }
+  .steps { padding-top: 18px; }
+  .steps h3 { margin: 0 0 8px; }
+  .steps ol { margin: 0; }
+  .steps pre { margin: 8px 0 14px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .steps > :last-child { margin-bottom: 0; }
+  .download-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 24px; margin-top: 22px; }
+  @media (max-width: 760px) {
+    .platforms { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
