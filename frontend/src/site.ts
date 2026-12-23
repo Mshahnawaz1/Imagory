@@ -5,9 +5,9 @@ export const SITE = "https://www.imagory.app";
 export const repo = "https://github.com/Mshahnawaz1/imagory";
 
 export const release = {
-  version: "1.0.0",
-  tag: "v1.0.0", // must match the GitHub release tag
-  date: "2026-12-21",
+  version: "1.0.1",
+  tag: "v1.0.1", // must match the GitHub release tag
+  date: "2026-12-23",
   licence: "GPL-3.0-only",
 };
 
