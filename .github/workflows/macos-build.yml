@@ -1,0 +1,48 @@
+name: macOS build
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      IMAGORY_LIBRARY: ${{ runner.temp }}/imagory-library
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Run desktop unit, integration and Qt UI tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: uv run --no-sync pytest -q -ra tests
+      - name: Build Imagory.app
+        run: uv run --no-sync pyinstaller --noconfirm --clean imagory.spec
+      - name: Launch the packaged app with Cocoa
+        run: |
+          executable=dist/Imagory.app/Contents/MacOS/Imagory
+          lipo -verify_arch "${{ matrix.arch }}" "$executable"
+          "$executable" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          sleep 8
+          if ! kill -0 "$pid" 2>/dev/null; then
+            wait "$pid" || true
+            echo 'Imagory exited before the startup check finished.'
+            exit 1
+          fi
+          test -s "$IMAGORY_LIBRARY/imagory.db"

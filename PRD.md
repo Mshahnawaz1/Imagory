@@ -52,7 +52,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 | Tests | pytest |
 | Release licence | GPL-3.0-only from v1.0.0. Earlier releases retain MIT. |
 | Distribution | GitHub releases, no payment, no code signing |
-| Other platforms | macOS and Linux ARM are not in scope; avoid platform-only code where it costs nothing |
+| Other platforms | Experimental desktop source builds on macOS. Linux ARM is outside release scope. |
 
 ## 5. Roadmap
 
@@ -440,6 +440,7 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 - To keep both builds working without code changes: locate bundled resources through a single helper that handles PyInstaller's temporary folder (`sys._MEIPASS`) and normal runs, and never write data next to the executable.
 - Known single-file trade-offs: startup of a few seconds while it unpacks, and more antivirus false positives.
 - **Linux build (from 0.2, best effort):** the same spec builds a single-file `Imagory` binary on Linux, shipped as `Imagory-<version>-linux-x86_64.tar.gz` (with `LICENSE` and `THIRD_PARTY_LICENSES.txt`) so it keeps its executable bit. It is built on the oldest supported Ubuntu runner (22.04, glibc 2.35), because a PyInstaller binary runs only on systems with the same or a newer glibc. It needs a desktop with X11 or XWayland and the usual Qt system libraries (some distros need `libxcb-cursor0`). The library folder is `$XDG_DATA_HOME/imagory`; "Show in folder" opens the containing folder without selecting the file. No desktop entry, AppImage or Flatpak yet. Built and smoke-tested in CI (`.github/workflows/linux-build.yml`); tested by hand on Ubuntu and WSL only.
+- **macOS source build (experimental):** the same spec builds `dist/Imagory.app` in PyInstaller's folder mode for personal use on macOS 14 or newer. The macOS workflow runs the desktop tests and launches the bundled app on Apple Silicon and Intel macOS 15 runners. See [building Imagory](docs/building.md#macos).
 - **Website:** a static Astro site in `frontend/` at `https://www.imagory.app` (Vercel) shows what the app does, hosts user docs and a changelog, and links to the files on GitHub releases (Windows and Linux). Design and plan: `frontend/design.md`.
 - Published on GitHub releases. Free, unsigned at first. The README warns that Windows SmartScreen or antivirus may show warnings, and explains how to proceed.
 - **Size expectation:** roughly 30 to 60 MB, reducible to roughly 25 to 40 MB with a clean virtual environment, excluded modules, and unneeded Qt plugins removed. Measured on Windows 11 (V1, 2026-10-31): 49.4 MB.
@@ -471,6 +472,7 @@ Use digiKam as a workflow reference and implement Imagory features independently
 
 | Topic | Decision |
 | --- | --- |
+| macOS source build (2026-12-23) | Use the shared PyInstaller spec to build a native desktop app locally. GitHub Actions checks startup on Apple Silicon and Intel. |
 | Audience | Non-technical users, open source; personal use for now |
 | File handling | Read-only by default. Move to trash moves selected files to the data folder. Restore to source uses saved per-file origins and leaves occupied destinations alone. The editor exports to a new file at a user-selected path. Imagory keeps app data outside source photo folders. |
 | Lightweight photo editing | Start with geometry edits for still photos in the viewer. Undo history lives in the editing session. The Save menu exports via the bundled Pillow codecs. Originals and Takeout sidecars remain intact. See §8.12. |

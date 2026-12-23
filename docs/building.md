@@ -1,7 +1,7 @@
 # Building Imagory
 
 Install [uv](https://docs.astral.sh/uv/) and Git. Use a checkout of the desired
-release tag. Run the commands from the repository root on the target OS.
+revision. Run the build commands from the repository root on the target OS.
 Use Windows PowerShell for a Windows executable. WSL builds a Linux binary.
 
 ## Desktop build
@@ -15,6 +15,35 @@ Windows writes `dist/Imagory-<version>.exe`. Linux writes `dist/Imagory-<version
 For Linux distribution, build on the Ubuntu version in the
 [Linux workflow](../.github/workflows/linux-build.yml). Its Qt runtime step lists
 the packages to install if the app reports missing shared libraries.
+
+## macOS
+
+You can build the desktop app for personal use on macOS 14 Sonoma or newer.
+The build targets the architecture of your Python installation. On Apple
+Silicon, use a Terminal running natively so uv installs arm64 Python.
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and the
+Xcode Command Line Tools. If you need the tools, run `xcode-select --install`
+and wait for installation to finish. Then run these commands in Terminal.
+
+```sh
+git clone https://github.com/Mshahnawaz1/Imagory.git
+cd Imagory
+uv sync --locked
+uv run --no-sync pyinstaller --noconfirm --clean imagory.spec
+open dist/Imagory.app
+```
+
+uv installs Python 3.12 if needed. After building, you can also open
+`dist/Imagory.app` from Finder or move it into Applications. The first launch
+asks where to store your library. To update, run `git pull` and repeat the
+sync and build commands.
+
+This is an experimental source build for personal use. The optional face
+recognition extension currently has builds for Windows and Linux. The
+[macOS workflow](../.github/workflows/macos-build.yml) runs the desktop test
+suite, builds the app and checks that it starts on Apple Silicon and Intel
+macOS 15 runners.
 
 ## Test a build
 
