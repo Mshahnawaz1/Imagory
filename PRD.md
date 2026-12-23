@@ -50,7 +50,7 @@ Imagory is a free, open source, fully offline Windows application that helps non
 | Hashing | BLAKE2b from Python hashlib (built in, fast), read in 1 MB chunks |
 | Packaging | PyInstaller. Single-file .exe first, zipped folder build added later; a single-file Linux binary in a `.tar.gz` from the same spec (section 13) |
 | Tests | pytest |
-| License | GPL-3.0-only |
+| Release licence | GPL-3.0-only from v1.0.0. Earlier releases retain MIT. |
 | Distribution | GitHub releases, no payment, no code signing |
 | Other platforms | macOS and Linux ARM are not in scope; avoid platform-only code where it costs nothing |
 
@@ -440,12 +440,12 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 - To keep both builds working without code changes: locate bundled resources through a single helper that handles PyInstaller's temporary folder (`sys._MEIPASS`) and normal runs, and never write data next to the executable.
 - Known single-file trade-offs: startup of a few seconds while it unpacks, and more antivirus false positives.
 - **Linux build (from 0.2, best effort):** the same spec builds a single-file `Imagory` binary on Linux, shipped as `Imagory-<version>-linux-x86_64.tar.gz` (with `LICENSE` and `THIRD_PARTY_LICENSES.txt`) so it keeps its executable bit. It is built on the oldest supported Ubuntu runner (22.04, glibc 2.35), because a PyInstaller binary runs only on systems with the same or a newer glibc. It needs a desktop with X11 or XWayland and the usual Qt system libraries (some distros need `libxcb-cursor0`). The library folder is `$XDG_DATA_HOME/imagory`; "Show in folder" opens the containing folder without selecting the file. No desktop entry, AppImage or Flatpak yet. Built and smoke-tested in CI (`.github/workflows/linux-build.yml`); tested by hand on Ubuntu and WSL only.
-- **Website:** a static Astro site in `frontend/` at `https://imagory.mshahnawaz.me` (Vercel) shows what the app does, hosts user docs and a changelog, and links to the files on GitHub releases (Windows and Linux). Design and plan: `frontend/design.md`.
+- **Website:** a static Astro site in `frontend/` at `https://www.imagory.app` (Vercel) shows what the app does, hosts user docs and a changelog, and links to the files on GitHub releases (Windows and Linux). Design and plan: `frontend/design.md`.
 - Published on GitHub releases. Free, unsigned at first. The README warns that Windows SmartScreen or antivirus may show warnings, and explains how to proceed.
 - **Size expectation:** roughly 30 to 60 MB, reducible to roughly 25 to 40 MB with a clean virtual environment, excluded modules, and unneeded Qt plugins removed. Measured on Windows 11 (V1, 2026-10-31): 49.4 MB.
 - **Face recognition extension (V2):** a separate archive per platform (`Imagory-Faces-<version>-windows-x64.zip`, `-linux-x86_64.tar.gz`) holding a PyInstaller `--onedir` helper, the YuNet and SFace ONNX files, `LICENSES/` and an `extension.json` with a SHA-256 per file. ONNX Runtime + NumPy, no OpenCV. About 99 MB with models on Linux (PyInstaller's library links are stored as copies, because the app refuses archives with links; Windows to measure). Built and released separately from the app under its own tags (`faces-v<version>`, the protocol range keeps app and extension compatible), by `.github/workflows/faces-build.yml` on Windows and Ubuntu 22.04, which smoke-tests the installed helper and publishes `SHA256SUMS` (`docs/face-recognition.md`).
-- **Licensing:** from v1.0.0 Imagory uses **GPL-3.0-only** (a `LICENSE` file in the repository root, and the licence shown in the app's About dialog).
-- **Third-party components** bundled in the .exe keep their own licences. The release includes a `THIRD_PARTY_LICENSES.txt` with their licence texts. Main ones: PySide6/Qt (LGPL), Pillow (MIT-CMU), and pi-heif (BSD-3) with libheif and libde265 (LGPLv3; the Windows wheels add the MinGW runtime under the GCC Runtime Library Exception). Because Imagory's source and build instructions are public, users can rebuild with a different Qt or libheif, which is the usual way to meet the LGPL for a single-file build. HEIC is decoded with pi-heif, the decode-only build of pillow-heif; pillow-heif itself bundles the GPLv2 x265 encoder, so it is a dev-only dependency (it writes HEIC test fixtures) and the spec excludes it from the build. Only dependencies with permissive or LGPL licences ship, so the app can stay MIT.
+- **Licensing:** Imagory releases use **GPL-3.0-only** starting with v1.0.0. Earlier releases retain MIT. See the `LICENSE` file in the release tag or the revision you are building.
+- **Third-party components** bundled in the .exe keep their own licences. The release includes a `THIRD_PARTY_LICENSES.txt` with their licence texts. Main ones: PySide6/Qt (LGPL), Pillow (MIT-CMU), and pi-heif (BSD-3) with libheif and libde265 (LGPLv3; the Windows wheels add the MinGW runtime under the GCC Runtime Library Exception). Because Imagory's source and build instructions are public, users can rebuild with a different Qt or libheif, which is the usual way to meet the LGPL for a single-file build. HEIC is decoded with pi-heif, the decode-only build of pillow-heif; pillow-heif itself bundles the GPLv2 x265 encoder, so it is a dev-only dependency (it writes HEIC test fixtures) and the spec excludes it from the build.
 
 ## 14. Proposed future work
 
@@ -465,7 +465,7 @@ cleanup_copies id, run_id, file_id NULL, extra_file_id NULL, source_relative_pat
 
 **Gap Imagory targets:** a simple Windows app with Takeout-aware import and no server setup. Test digiKam and Immich on a real Takeout sample to confirm the gap before investing heavily in V1.
 
-Do not copy digiKam code.
+Use digiKam as a workflow reference and implement Imagory features independently.
 
 ## 16. Decisions log
 
@@ -504,7 +504,7 @@ Do not copy digiKam code.
 | Privacy | Fully offline in V0 and V1 |
 | Platform | Windows 10 and 11, Python 3.12, PySide6 |
 | Output | Single .exe first, zipped folder build later |
-| License | GPL-3.0-only for all Imagory code; bundled dependencies keep their own licences, listed in THIRD_PARTY_LICENSES.txt |
+| Release licence | GPL-3.0-only from v1.0.0. Bundled dependencies keep their own licences, listed in `THIRD_PARTY_LICENSES.txt`. |
 | Name | Imagory |
 | Qt package | `pyside6-essentials` (LGPL) instead of the full `pyside6` meta-package, to keep the build small |
 | V0 unreadable files | Not stored in the database; counted as errors and retried on every scan, so a repaired file is picked up |
@@ -576,7 +576,7 @@ Do not copy digiKam code.
 | Editable people | Not in V1: people from Takeout are read-only. Planned for V1.x and flagged as needing planning (section 14). Considered and rejected: storing people as albums, because a rescan would undo manual edits (scans touch people but never albums) |
 | Grid query thread | The grid's background query runs on a one-thread `QThreadPool` (`GridQuery`), not a new `QThread` per reload: deleting finished `QThread`s intermittently crashed the UI tests ("pure virtual method called"). Root cause in C++ still unknown; details in `docs/archive/issues.md` |
 | `db` package (2026-11-09) | `db.py` (2,700 lines) split into `imagory/db/`, one module per area, for readability. `imagory.db` re-exports every public name, so call sites are unchanged and "all SQL in one place" now means the package. Helpers shared between modules keep their leading underscore and are imported explicitly |
-| HEIC decoder (2026-11-13) | Decode HEIC with `pi-heif` (decode-only, LGPL wheels) instead of `pillow-heif`, whose wheels bundle the GPLv2 x265 encoder. Imagory only reads photos, so it needs no encoder, and the app stays MIT. `pillow-heif` stays a dev dependency for test fixtures and is excluded from the build. Rejected: relicensing to GPL, a custom libheif build, dropping HEIC. The 0.2.0 binaries still contain x265 |
+| HEIC decoder (2026-11-13) | Decode HEIC with `pi-heif` (decode-only, LGPL wheels) instead of `pillow-heif`, whose wheels bundle the GPLv2 x265 encoder. Imagory only reads photos, so it needs no encoder. The 0.2.1 release kept its MIT licence. `pillow-heif` stays a dev dependency for test fixtures and is excluded from the build. Rejected at the time: relicensing to GPL, a custom libheif build, dropping HEIC. The 0.2.0 binaries still contain x265. |
 | Toolbar filters (2026-11-27, superseded by the UI revamp) | The filter row is gone to keep the window clean: search and the source, folder, person and date controls moved into the toolbar row (wrapping to a row above the grid in narrow windows), Add to album and Add to person left the toolbar (still in the Albums and People menus and the right-click menu), and "Has duplicates" and "Missing" became View menu toggles, replacing the sidebar's Duplicates item. The source control reads "All sources" so it doesn't clash with the Sources button |
 | Website (2026-11-12) | Static Astro site in `frontend/` on Vercel (`imagory.mshahnawaz.me`), no Starlight; layout modelled on themia.app with Imagory's colours. Version typed by hand in `src/site.ts`; downloads link to GitHub release files. The **website** uses cookieless Vercel Web Analytics (page views, downloads through `/download/<os>` pages); this does not change section 11, which covers the **app**. The site must not claim "no tracking" |
 | UI revamp (2026-12-03) | The menu bar and status bar are removed, with no ☰ menu: each action has a home on a page or in the sidebar and every shortcut stays. Pages in a collapsible sidebar, filters in a popover, justified rows with day groups and a year scrubber, a neutral palette with an olive accent, Lucide icons. Native window frame. No schema change (`docs/ui-revamp.md`) |

@@ -1,54 +1,84 @@
 ---
 import Base from "../layouts/Base.astro";
+import ComparisonTable from "../components/ComparisonTable.astro";
 import { breadcrumbSchema, webPageSchema } from "../seo";
+import { downloadPage } from "../site";
 
 const title = "Imagory vs Immich, PhotoPrism and digiKam";
 const description = "How Imagory compares with Google Photos, Immich, PhotoPrism and digiKam: setup, privacy, Google Takeout support and face recognition.";
+const columns = ["Imagory", "Google Photos", "Immich", "PhotoPrism", "digiKam"];
+const rows = [
+  {
+    what: "Where you use it",
+    cells: ["Windows or Linux desktop", "Google account, web and mobile", "Your own server", "Your own server", "Desktop"],
+  },
+  {
+    what: "Typical workflow",
+    cells: [
+      "Open local folders and extracted Takeout exports, then browse or create a deduplicated copy.",
+      "Back up and share photos across devices.",
+      "Set up a server and connect a mobile client for automatic backup.",
+      "Index an existing collection, including Google Photos exports.",
+      "Catalog, tag, edit and process photo collections, including RAW images.",
+    ],
+  },
+  {
+    what: "Learn more",
+    cells: [
+      { href: "/docs/takeout-cleanup", label: "Cleanup guide" },
+      { href: "https://photos.google.com/", label: "Google Photos" },
+      { href: "https://docs.immich.app/overview/quick-start/", label: "Immich quick start" },
+      { href: "https://docs.photoprism.app/user-guide/use-cases/google/", label: "PhotoPrism Takeout guide" },
+      { href: "https://www.digikam.org/about/features/", label: "digiKam features" },
+    ],
+  },
+];
 ---
 <Base
   title={title}
   description={description}
   jsonld={[webPageSchema({ title, description, path: "/compare" }), breadcrumbSchema([{ name: "Home", path: "/" }, { name: "Compare", path: "/compare" }])]}
 >
-  <section class="section container">
-    <div class="prose">
-      <h1>Imagory compared with other photo tools</h1>
+  <section class="section container comparison-page">
+    <header class="page-intro centered">
+      <h1 class="display-heading page-title">Imagory compared with <em>other photo tools</em></h1>
       <p class="lead">Imagory is a simple, offline desktop app for browsing photos and Google Takeout exports. The tools below do more in some areas, such as phone access and smart search. Here is where each one fits.</p>
       <p class="muted">Desktop and server workflows reviewed in December 2026. Follow the product documentation for current installation requirements.</p>
+    </header>
 
-      <table>
-        <thead><tr><th scope="col">Tool</th><th scope="col">Where you use it</th><th scope="col">Typical workflow</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Imagory</th><td>Windows or Linux desktop</td><td>Open local folders and extracted Takeout exports, then browse or create a deduplicated copy. <a href="/docs/takeout-cleanup">Cleanup guide</a></td></tr>
-          <tr><th scope="row">Google Photos</th><td>Google account, web and mobile</td><td>Back up and share photos across devices. <a href="https://photos.google.com/">Google Photos</a></td></tr>
-          <tr><th scope="row">Immich</th><td>Your own server</td><td>Set up a server and connect a mobile client for automatic backup. <a href="https://docs.immich.app/overview/quick-start/">Immich quick start</a></td></tr>
-          <tr><th scope="row">PhotoPrism</th><td>Your own server</td><td>Index an existing collection, including Google Photos exports. <a href="https://docs.photoprism.app/user-guide/use-cases/google/">PhotoPrism Takeout guide</a></td></tr>
-          <tr><th scope="row">digiKam</th><td>Desktop</td><td>Catalog, tag, edit and process photo collections, including RAW images. <a href="https://www.digikam.org/about/features/">digiKam features</a></td></tr>
-        </tbody>
-      </table>
+    <ComparisonTable label="Photo tool comparison" columns={columns} rows={rows} />
 
-      <h2>Choose Imagory when</h2>
-      <ul>
-        <li>You want to leave Google Photos and keep your dates, albums and people names.</li>
-        <li>You want something you download and run, without Docker, a server or an account.</li>
-        <li>You want your photos and data to stay on your own computer, with a local library you can back up.</li>
-        <li>You want a duplicate-free copy of a Takeout export to save disk space.</li>
-        <li>You have Takeout exports from several Google accounts and want them combined into one organised library.</li>
-      </ul>
-
-      <h2>Choose something else when</h2>
-      <ul>
-        <li>You need smart search, or access from your phone away from home. Immich, PhotoPrism and Google Photos do this.</li>
-        <li>You want a full photo management and editing workbench for a large archive. digiKam is built for that.</li>
-        <li>You want automatic phone backup. Imagory only browses what is already on your computer.</li>
-      </ul>
-
-      <p><a href="/#download">Download Imagory</a> · <a href="/docs/view-google-takeout-photos-offline">View a Takeout export offline</a></p>
+    <div class="notes">
+      <section class="prose">
+        <h2>Choose Imagory when</h2>
+        <ul>
+          <li>You want to leave Google Photos and keep your dates, albums and people names.</li>
+          <li>You want something you download and run, without Docker, a server or an account.</li>
+          <li>You want your photos and data to stay on your own computer, with a local library you can back up.</li>
+          <li>You want a duplicate-free copy of a Takeout export to save disk space.</li>
+          <li>You have Takeout exports from several Google accounts and want them combined into one organised library.</li>
+        </ul>
+      </section>
+      <section class="prose">
+        <h2>Choose something else when</h2>
+        <ul>
+          <li>You need smart search, or access from your phone away from home. Immich, PhotoPrism and Google Photos do this.</li>
+          <li>You want a full photo management and editing workbench for a large archive. digiKam is built for that.</li>
+          <li>You want automatic phone backup. Imagory only browses what is already on your computer.</li>
+        </ul>
+      </section>
+    </div>
+    <div class="actions">
+      <a class="btn btn-primary" href={downloadPage()}>Download Imagory</a>
+      <a class="btn btn-secondary" href="/docs/view-google-takeout-photos-offline">View a Takeout export offline</a>
     </div>
   </section>
 </Base>
 <style>
-  .prose { max-width: 1000px; }
-  td, th { font-size: .92rem; min-width: 140px; }
-  tbody th { min-width: 110px; }
+  .comparison-page { --max: 1320px; --gutter: clamp(20px, 4vw, 60px); }
+  .notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 48px; max-width: 920px; margin: 32px auto 0; }
+  .notes h2 { margin-top: 0; }
+  .notes ul { margin-bottom: 0; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+  @media (max-width: 760px) { .notes { grid-template-columns: minmax(0, 1fr); } }
 </style>

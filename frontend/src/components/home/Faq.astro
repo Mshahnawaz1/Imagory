@@ -3,10 +3,10 @@ import HomeIcon from "./HomeIcon.astro";
 import { homeFaqs } from "../../faqs";
 const faqs = homeFaqs;
 ---
-<section class="section band faq" aria-labelledby="faq-title">
-  <div class="container grid">
+<section class="section faq" aria-labelledby="faq-title">
+  <div class="container">
     <div class="head">
-      <h2 id="faq-title">Questions</h2>
+      <h2 id="faq-title" class="display-heading section-title">Questions <em>about Imagory</em></h2>
       <p class="muted">Something else? <a href="/docs/faq">More in the FAQ</a>.</p>
     </div>
     <div class="list">
@@ -21,18 +21,17 @@ const faqs = homeFaqs;
 </section>
 
 <style>
-  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: clamp(32px, 6vw, 80px); align-items: start; }
-  .list { border-top: 1px solid var(--line); }
-  details { border-bottom: 1px solid var(--line); }
+  .head { text-align: center; }
+  .list { max-width: 720px; margin-inline: auto; border: 1px solid var(--outline); border-radius: 12px; }
+  details + details { border-top: 1px solid var(--line); }
   summary {
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 12px 4px; cursor: pointer; list-style: none; font-weight: 500; font-size: .975rem;
+    padding: 12px 14px; cursor: pointer; list-style: none; font-weight: 500; font-size: .975rem;
   }
   summary::-webkit-details-marker { display: none; }
   summary:hover { color: var(--selection); }
   summary :global(.pm) { flex: none; transition: transform .2s; color: var(--muted); }
   details[open] summary :global(.pm) { transform: rotate(45deg); }
-  details p { margin: 0; padding: 0 40px 20px 4px; color: var(--muted); }
-  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  details p { margin: 0; padding: 0 40px 20px 14px; color: var(--muted); }
   @media (prefers-reduced-motion: reduce) { summary :global(.pm) { transition: none; } }
 </style>

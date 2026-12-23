@@ -11,7 +11,7 @@ const cards: { os: Os; note: string }[] = [
 <section id="download" class="section download" aria-labelledby="download-title">
   <div class="container">
     <div class="head">
-      <h2 id="download-title">Download Imagory for Windows or Linux</h2>
+      <h2 id="download-title" class="display-heading section-title">Download Imagory <em>for Windows or Linux</em></h2>
       <p class="lead">Version {release.version}. No account, no sign-up, nothing to pay.</p>
     </div>
     <div class="cards">
@@ -51,7 +51,7 @@ const cards: { os: Os; note: string }[] = [
   .head .lead { margin-inline: auto; }
   .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 920px; margin-inline: auto; }
   .dcard { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; }
-  .dcard.main { border-color: var(--selection); box-shadow: inset 0 0 0 1px var(--selection); }
+  .dcard.main { border-color: var(--selection); }
   .top { display: flex; gap: 16px; align-items: center; }
   .top .icon-box { width: 40px; height: 40px; }
   .main .icon-box { border-color: var(--selection); background: color-mix(in srgb, var(--accent) 35%, var(--surface)); color: var(--forest); }

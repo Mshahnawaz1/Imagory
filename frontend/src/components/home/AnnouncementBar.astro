@@ -28,7 +28,8 @@ const key = `announce-${release.version}`;
   })();
 </script>
 <style>
-  .announce { background: #10291f; color: #f7f5ef; font-size: .85rem; border-bottom: 1px solid var(--line); }
+  .announce { background: #20251f; color: #f7f5ef; font-size: .85rem; border-bottom: 1px solid var(--line); }
+  .announce :focus-visible { outline-color: var(--accent); }
   .announce a { color: inherit; }
   .announce[hidden] { display: none; }
   .inner { display: flex; align-items: center; gap: 12px; min-height: 40px; padding-block: 6px; }

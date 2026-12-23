@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://www.imagory.app">Website</a> ·
-  <a href="https://www.imagory.app/#download">Download</a> ·
+  <a href="https://www.imagory.app/download">Download</a> ·
   <a href="https://www.imagory.app/changelog">Changelog</a> ·
   <a href="https://github.com/Mshahnawaz1/Imagory/issues/new/choose">Report a bug</a>
 </p>
@@ -11,13 +11,13 @@
 
 [![Desktop app and face recognition tests](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml/badge.svg)](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml)
 [![Latest release](https://img.shields.io/github/v/release/Mshahnawaz1/Imagory)](https://github.com/Mshahnawaz1/Imagory/releases/latest)
-[![GPLv3 license](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
+[![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](https://github.com/Mshahnawaz1/Imagory/blob/v1.0.0/LICENSE)
 
 Imagory is a free, open-source **offline photo organizer for Windows and Linux**.
 Browse local folders and extracted Google Photos exports in a single timeline. Find
 family photos by date, album, place or person without an account or uploads.
 
-[Download Imagory](https://www.imagory.app/#download) · [Open a Google Takeout export offline](https://www.imagory.app/docs/view-google-takeout-photos-offline) · [Install the optional face recognition extension](https://www.imagory.app/docs/face-recognition)
+[Download Imagory](https://www.imagory.app/download) · [Open a Google Takeout export offline](https://www.imagory.app/docs/view-google-takeout-photos-offline) · [Install the optional face recognition extension](https://www.imagory.app/docs/face-recognition)
 
 <p align="center">
   <picture>
@@ -400,8 +400,9 @@ Release builds are described in [docs/building.md](docs/building.md).
 
 Copyright (c) 2026 Mshahnawaz1
 
-Starting with v1.0.0, Imagory is licensed under the [GNU General Public License version 3 only](LICENSE)
-(`GPL-3.0-only`). Earlier releases remain under the [MIT licence](LICENSE-MIT.txt).
+Starting with v1.0.0, Imagory is licensed under the [GNU General Public License version 3 only](https://github.com/Mshahnawaz1/Imagory/blob/v1.0.0/LICENSE)
+(`GPL-3.0-only`). Earlier releases remain under the [MIT licence](https://github.com/Mshahnawaz1/Imagory/blob/v1.0.0/LICENSE-MIT.txt).
+For development checkouts, see the [LICENSE in the checked-out revision](LICENSE).
 
 - Bundled third-party components keep their own licences, listed in
   [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

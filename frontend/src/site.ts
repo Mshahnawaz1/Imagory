@@ -8,6 +8,7 @@ export const release = {
   version: "1.0.0",
   tag: "v1.0.0", // must match the GitHub release tag
   date: "2026-12-21",
+  licence: "GPL-3.0-only",
 };
 
 export type Os = "windows" | "linux";
@@ -30,7 +31,7 @@ export const downloads: Record<
 
 export const releaseUrl = `${repo}/releases/tag/${release.tag}`;
 
-export const downloadPage = (os: Os) => `/download/${os}`;
+export const downloadPage = (os?: Os) => os ? `/download#${os}` : "/download";
 
 export const links = {
   releases: `${repo}/releases`,
@@ -53,14 +54,14 @@ export const footer = [
   {
     title: "Product",
     links: [
-      { label: "Download", href: "/#download" },
+      { label: "Download", href: downloadPage() },
       { label: "Features", href: "/#features" },
       { label: "Changelog", href: "/changelog" },
       { label: "Compare with other tools", href: "/compare" },
     ],
   },
   {
-    title: "Docs",
+    title: "Guides",
     links: [
       { label: "Getting started", href: "/docs/getting-started" },
       { label: "Takeout cleanup", href: "/docs/takeout-cleanup" },
@@ -71,11 +72,15 @@ export const footer = [
   {
     title: "Project",
     links: [
-      { label: "GitHub", href: repo },
-      { label: "Report a bug", href: links.newIssue },
-      { label: "Licence (GPL-3.0-only)", href: links.licence },
       { label: "About", href: "/about" },
+      { label: "Report a bug", href: links.newIssue },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
       { label: "Privacy", href: "/privacy" },
+      { label: `Licence (${release.licence})`, href: links.licence },
     ],
   },
 ];
