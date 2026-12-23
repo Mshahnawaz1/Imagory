@@ -1,23 +1,31 @@
 <p align="center"><img src="assets/readme-banner.svg" alt="imagory" width="640"></p>
 
-<p align="center">
-  <a href="https://www.imagory.app">Website</a> ·
-  <a href="https://www.imagory.app/download">Download</a> ·
-  <a href="https://www.imagory.app/changelog">Changelog</a> ·
-  <a href="https://github.com/Mshahnawaz1/Imagory/issues/new/choose">Report a bug</a>
-</p>
+<div align="center">
+
+[![Imagory][imagory-badge]](https://www.imagory.app)
+[![Report a bug][report-bug-badge]](https://github.com/Mshahnawaz1/Imagory/issues/new/choose)
+[![Full test suites](https://img.shields.io/github/actions/workflow/status/Mshahnawaz1/Imagory/tests.yml?label=Full%20test%20suites&logo=githubactions&logoColor=white)](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml)
+[![Latest release](https://img.shields.io/github/v/release/Mshahnawaz1/Imagory)](https://github.com/Mshahnawaz1/Imagory/releases/latest)
+[![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](https://github.com/Mshahnawaz1/Imagory/blob/v1.0.0/LICENSE)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![PySide6](https://img.shields.io/badge/PySide6-217346?logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
+[![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime-5948A4?logo=onnx&logoColor=white)](https://onnxruntime.ai/)
+
+</div>
+
+[imagory-badge]: https://img.shields.io/badge/Imagory-2F622B?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgd2lkdGg9IjEyOCIgaGVpZ2h0PSIxMjgiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iaW1hZ29yeSI%2BCiAgPHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjI2IiBoZWlnaHQ9IjI2IiBmaWxsPSIjMTAyOTFGIi8%2BCiAgPHJlY3QgeD0iMTEiIHk9IjkuNSIgd2lkdGg9IjYiIGhlaWdodD0iNSIgZmlsbD0iI0JGRTI0QiIvPgogIDxwYXRoIGQ9Ik0xMSAxN2g2djhoLTZ6IiBmaWxsPSIjRjdGNUVGIi8%2BCjwvc3ZnPgo%3D
+[download-badge]: https://img.shields.io/badge/Download_Imagory-2F622B?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41IiBkPSJNOCAydjhtLTMtMyAzIDMgMy0zTTMgMTF2MmgxMHYtMiIvPjwvc3ZnPg%3D%3D
+[report-bug-badge]: https://img.shields.io/badge/Report_a_bug-943D42?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48cmVjdCB4PSI1IiB5PSI1IiB3aWR0aD0iNiIgaGVpZ2h0PSI5IiByeD0iMyIvPjxwYXRoIGQ9Ik02IDUgNSAzbTUgMiAxLTJNMi41IDUuNWwyLjUgMm02IDAgMi41LTJtLTExIDRINW02IDBoMi41bS0xMSA0LjVMNSAxMm02IDAgMi41IDJNOCA4djUuNSIvPjwvc3ZnPg%3D%3D
 
 # Imagory
 
-[![Desktop app and face recognition tests](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml/badge.svg)](https://github.com/Mshahnawaz1/Imagory/actions/workflows/tests.yml)
-[![Latest release](https://img.shields.io/github/v/release/Mshahnawaz1/Imagory)](https://github.com/Mshahnawaz1/Imagory/releases/latest)
-[![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](https://github.com/Mshahnawaz1/Imagory/blob/v1.0.0/LICENSE)
 
-Imagory is a free, open-source **offline photo organizer for Windows and Linux**.
-Browse local folders and extracted Google Photos exports in a single timeline. Find
-family photos by date, album, place or person without an account or uploads.
 
-[Download Imagory](https://www.imagory.app/download) · [Open a Google Takeout export offline](https://www.imagory.app/docs/view-google-takeout-photos-offline) · [Install the optional face recognition extension](https://www.imagory.app/docs/face-recognition)
+Imagory is a fast, lightweight Google Photos alternative for Windows and Linux.
+This free, open-source desktop app lets you browse local folders and extracted Google Photos exports in one offline timeline, with optional face grouping that runs on your computer.
+
+[Quick start](#quick-start) · [Features](#features) · [Install](#install) · [User guide](https://www.imagory.app/docs)
 
 <p align="center">
   <picture>
@@ -26,195 +34,85 @@ family photos by date, album, place or person without an account or uploads.
   </picture>
 </p>
 
-> **Your photos stay yours.** Imagory is fully offline.
->
-> - **No network connections:** no telemetry, no accounts, no update checks.
-> - **Read-only by default:** scans and browsing read your originals. **Move to trash** moves
->   selected items only after you confirm. The editor saves to a new file.
-> - **Local data only:** the database, thumbnails, and logs stay on your computer, in the one
->   folder you choose the first time you start Imagory.
-> - **Face recognition is optional and local:** the extension runs on your computer, and no
->   photo, face or name is ever uploaded.
-> - **Clean up Takeout:** writes one copy of each exact file into a separate organized folder. The original export stays in place.
-
-Website and user guide: [www.imagory.app](https://www.imagory.app)
-
 ## Quick start
 
-1. **Download Imagory** for your operating system. On Windows, open the executable. On Linux, extract the archive and run the executable inside.
-2. Click **Add source** and pick a photo folder or an **extracted** Google Takeout folder.
-   Imagory detects which kind it is. Photos and videos appear while the scan runs.
-3. Browse. Double-click a thumbnail to open it in a separate window. Use **Left** and **Right**
-   to move between items and **Esc** to close the preview.
+[![Download Imagory][download-badge]](https://www.imagory.app/download)
 
-## What is Imagory for?
+1. **Run Imagory.** Open the executable on Windows. On Linux, extract the archive and run the executable inside.
+2. **Add a source.** Choose a local photo folder or an extracted Google Takeout folder. Imagory detects the type and starts showing photos and videos while it scans.
+3. **Browse your library.** Double-click a thumbnail to preview it. Use the arrow keys to move between items and **Esc** to close the preview.
 
-### 1. Browsing and organising your local photos
+## Features
 
-Years of phone backups, camera dumps, and old drives end up scattered across folders.
-Add each folder to Imagory as a **source** and see everything in one grid, sorted by the date
-each photo was actually taken.
+- **Browse and search offline.** See photos and videos from multiple folders in one timeline. Find them by date, album, place, or person.
+- **[Import your Google Photos library](#import-from-google-photos).** Read dates, locations, captions, favourites, and named people from your Takeout export. Rebuild albums with **Clean up first**.
+- **Clean up an export.** Keep one verified copy of each exact file in a separate folder, organized by date taken.
+- **[Group faces on your computer](#offline-face-grouping).** Install the optional face recognition extension to find similar faces and give each group a name.
+- **Review duplicates and edit photos.** Inspect exact copies, and crop, adjust, or mark up a photo before saving a new file.
 
-- **Real dates:** from the photo's EXIF data, then the file name (such as
-  `IMG_20190131_235959`), then the file's modified time.
-- **Locations** from the photo's GPS data, shown in the photo's info panel, along with the
-  camera, lens and exposure settings when the photo has them.
-- **Duplicates shown once by default:** use the **Duplicates** filter to review individual copies.
-- **Video playback:** open a video thumbnail and click **Play** to watch it in a separate window.
-  Open **Videos** in the sidebar to find clips, or use **Filter › Show only › Videos** to combine
-  it with other filters.
-- **Search and filter:** by file name, folder, person, caption, or nearby place name shown in
-  **Info**. Search suggests people, places with photos, albums, and folders as you type.
-  Filter by date, source, folder, or several people at once.
-  Choose a place suggestion to filter the current grid. Add several places to see photos from any of them.
-- **Moved a folder or plugged the drive into a new letter?** Point the source at its new place
-  without a full rescan. Photos that go missing are hidden, not forgotten.
+## Privacy and originals
 
-### 2. Moving away from Google Photos
+- Imagory runs entirely offline, without telemetry, accounts, or update checks.
+- Scanning and browsing read your originals. Editing saves a new file. **Move to trash** moves selected files after you confirm.
+- Your database, thumbnails, logs, and face data stay in the library folder you choose. The face recognition extension also runs offline.
+- Takeout cleanup writes to a separate folder and leaves the original export in place.
 
-A Google Photos export can include JSON files beside the photos. Imagory reads the
-available metadata when you add the extracted folder. Choose **Clean up first** to
-rebuild albums from the exported album folders.
+## Import from Google Photos
 
-- **Dates taken**, even when the file's own date is just the time you unzipped the export.
-- **Locations** (the GPS position saved in Google Photos), shown in the photo's info panel.
-- **Albums**, rebuilt on the Albums page from the album folders in the export.
-- **People's faces from Google Photos:** the face groups you named in Google Photos come
-  across as people you can browse and filter by. Imagory uses Google's people data as it is
-  in the export. (Finding faces yourself is an optional extension, see below.) You can rename, merge, hide and
-  delete people, add or remove their photos, and reset them to what Takeout said. A People
-  page shows everyone as a tile.
-- **Captions and favourites.**
+1. Download your photos from [Google Takeout](https://takeout.google.com) and extract the ZIP files.
+2. In Imagory, choose **Add source** and select the extracted folder.
+3. Choose **Clean up first** to make an organized copy and rebuild albums, or add the export as it is.
 
-### 3. Cleaning up a Google Takeout export
+Imagory reads the metadata available in the export, including dates taken, GPS locations, captions, favourites, and named people. Dates taken are preserved even when the files show the day you unzipped them. Built-in Takeout import works without the face recognition extension.
 
-A raw Takeout export is messy: a JSON file next to every photo, the same photo copied into
-several album folders, truncated file names, and meaningless file dates. **Clean up Takeout**
-turns it into a tidy folder you'd be happy to keep:
+In **People**, you can rename, merge, hide, or delete imported people, change which photos belong to them, or reset them to the names and assignments from Takeout.
 
-- **One copy of each photo or video**, sorted into `YYYY/MM` folders by the date taken.
-- **The original file names** from Google Photos, not the truncated ones.
-- **No JSON clutter.** All the metadata (dates, places, people, captions, favourites, albums)
-  is kept in Imagory's database inside the output folder, plus a plain-text `metadata.json`
-  you can read without Imagory.
-- **Every copy is verified** against the original before it counts as done, and Imagory tells
-  you when the original export is safe to delete. (Deleting it is up to you; Imagory never
-  does it.)
+[Open a Google Takeout export offline](https://www.imagory.app/docs/view-google-takeout-photos-offline)
 
-### 4. Finding the people in your photos (optional)
+### Cleaning up a Google Takeout export
 
-Imagory 1.0.0 can find the faces in your photos and group the ones that look alike, so you
-can name them. It is an **optional extension**: Imagory works fully without it.
+1. Open **Clean up Takeout** and choose the extracted export and an empty output folder.
+2. Review what will be copied and how much space it needs, then click **Start copying**.
+3. When cleanup finishes, choose **Add to library** to browse the clean copy and its albums.
 
-- **A separate download of about 90 MB.** Get it from the
-  [releases page](https://github.com/Mshahnawaz1/Imagory/releases), then choose
-  **Settings › Face recognition** and **Install extension from file…**. Imagory never downloads
-  it for you.
-- **It runs on your computer only.** No photo, face or name is uploaded, and the extension
-  makes no network connections either. Your photos are only read.
-- **Your data stays in your library folder.** Face data lives in `imagory.db`, so a backup of
-  that folder includes it. **Delete all face data…** on the same page removes it.
-- **You decide the names.** The **Source** picker shows what has been scanned. Click **Find
-  faces**, then use **View face results** in the sidebar to open People and name any new groups.
-  From People you can also **Pause**, **Resume**, or **Review groups** as the work progresses.
-  Imagory can suggest names from your Takeout export. Open a person you’ve named to
-  **Review suggestions** and confirm a whole group of similar faces at once. You can pause
-  detection and resume where it stopped.
-- **Antivirus may complain.** Like Imagory itself, the extension is not code-signed, so
-  Windows SmartScreen or an antivirus tool may flag it. See the
-  [Windows warnings](https://www.imagory.app/docs/windows-warnings) page.
+You can cancel and resume later. If you minimize the wizard, use the progress bar at the bottom of the app to reopen it.
 
-Step-by-step guide: [Face recognition](https://www.imagory.app/docs/face-recognition)
-on the website.
+The cleaned folder contains:
 
-## Get started in three steps
+- One copy of each exact photo or video, sorted into `YYYY/MM` folders by date taken.
+- Original filenames recovered from Google Photos metadata where available.
+- An Imagory database and a readable `metadata.json` with dates, places, people, captions, favourites, and albums.
 
-See the [quick start](#quick-start) for installation and your first scan.
+Imagory verifies each copy against the original and reports when verification is complete. It leaves the original export in place.
 
-Use **Select all** in the selection bar or the Photos **More** menu to select the current
-view. The header keeps the active library, album, or person scope in view as you select.
-To select a day or month, hover over its heading and click the check circle. Once you
-have multiple photos selected, click any thumbnail to toggle it. Use **Clear selection** or
-Esc to start over.
+[Takeout cleanup guide](https://www.imagory.app/docs/takeout-cleanup)
 
-To remove items from the library, select them and choose **Move to trash…** from the grid's
-right-click menu or the selection bar's **More** menu. This moves every indexed copy out of its
-source and into `trash` in your Imagory data folder. For example, `IMG_1234.jpg` becomes
-`.trash-IMG_1234.jpg`. The files disappear from the library, including Albums and People views.
-Choose **Trash** in the sidebar to see thumbnails for photos and supported videos. Recently
-trashed files appear first, followed by files without a recorded trash date. Video tiles show
-the same play badge as in **Photos**. Use **Select all** (Ctrl+A) or **Clear selection** (Esc)
-to manage the selection. Select files to see how many can be restored, then click
-**Restore to source** to return them to their original folders. Imagory rescans registered
-sources after restoring files. If some files could not be restored, choose **View restore
-results** in Trash to see each error. If a destination is occupied, move that file aside to
-free up the original path, then retry the restore. For files without a saved source location,
-use **Open trash folder** to move them manually. Those files stay in Trash if selected alongside
-files with saved locations.
+## Offline face grouping
 
-To remove extra copies, open **Duplicates** under Utilities and choose **Select all duplicates**
-from the Photos **More** menu.
-Imagory keeps one visible copy of each photo, preferring the primary copy when it is visible.
-**Move to trash** then moves the selected files and keeps the photo in your library.
+The optional face recognition extension finds similar faces and groups them for you to review and name. It works on local photos as well as photos from a Google Takeout export.
 
-Leaving Google Photos? Download your export from
-[takeout.google.com](https://takeout.google.com), **extract the zip files** (Imagory doesn't
-read zips yet), then add the folder. Imagory offers to clean it up first (the default), which
-makes a tidy copy with your Google Photos albums and adds that to your library, or to add it
-as is. See [Cleaning up a Google Takeout export](#cleaning-up-a-google-takeout-export).
+1. Download the extension (about 90 MB) from [GitHub Releases](https://github.com/Mshahnawaz1/Imagory/releases).
+2. Open **Settings › Face recognition** and choose **Install extension from file…**.
+3. Pick a source and click **Find faces**. The source picker shows what has already been scanned.
+4. Open **View face results** or **People** to review groups and name them. Use **Pause** and **Resume** to manage the scan.
 
-Imagory displays JPEG, PNG, GIF (first frame), HEIC/HEIF, and WebP. Animated WebP plays in
-the preview. Video files such as MP4, MOV, and HEVC appear beside photos with a play badge.
-Video playback and seeking depend on the file's codec and the media backend. To pick up
-videos and WebP in a folder you've already added, **Rescan** the source.
+If you imported Takeout names, Imagory can suggest matches. Open a person and choose **Review suggestions** to confirm a group of similar faces at once.
 
-### Edit a photo
+Face data is stored in `imagory.db` and included in your library backup. **Settings › Face recognition › Delete all face data…** removes data created by the extension and keeps imported and manually added people.
 
-Open a still photo and choose **Edit** or press **E**. Use the editing tools to pick a crop ratio, rotate
-90° left or right, or flip horizontally or vertically. Use **Undo**, **Redo**, or **Reset all**
-in the top toolbar to revisit your edits, and **Show original** to compare with the source photo.
-While cropping a zoomed photo, use the middle mouse button to pan.
-
-Use **Adjust** to straighten the photo or change brightness, contrast, saturation, or grayscale.
-Use **Markup** to select an area and add an arrow, text, a solid block, or pixelation. Apply each
-set of changes to add it to the undo history. If you try to leave with unfinished changes,
-choose **Cancel** in the confirmation to keep editing.
-
-Choose JPEG, PNG, or WebP, then open the **Save** menu. **Save** asks for a destination the first
-time and puts subsequent edits in numbered copies in the same folder. **Save as copy** lets you
-choose a different name or folder. **Copy image** puts the edited pixels on the clipboard with
-transparency preserved. PNG and WebP exports preserve transparent areas. JPEG fills them with
-white. Imagory keeps your original and any Takeout sidecar intact. Use **Output** to resize the
-copy in pixels, lock its aspect ratio, or set JPEG quality. After saving, choose **Show in folder**
-beside the filename to find the new copy. For a copy in a registered folder, choose
-**Rescan source**, then **Show in Photos**. For a copy outside your library, add its folder
-as a source to see it in Photos.
+[Face recognition guide](https://www.imagory.app/docs/face-recognition) · [Windows warnings for unsigned downloads](https://www.imagory.app/docs/windows-warnings)
 
 ## Install
 
-There are two ways to get Imagory on Windows. Pick one.
-
-| | Option A: download the `.exe` | Option B: build it yourself |
-|---|---|---|
-| Time | 1 minute | About 10 minutes |
-| Needs | Nothing | Git and uv |
-| SmartScreen warning | Yes, on first run | No |
-
-### Option A: download the `.exe` (Windows)
+### Windows download
 
 1. Download `Imagory-<version>.exe` from the [releases page](https://github.com/Mshahnawaz1/Imagory/releases).
 2. Double-click it. There is no installer.
 3. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**.
 
-The warning appears because releases are not code-signed. Some antivirus tools also flag
-unsigned single-file programs built with PyInstaller. If you'd rather not trust the download,
-use Option B.
+Windows releases are unsigned, so SmartScreen or antivirus software may flag them. You can also build Imagory from source.
 
-### Option B: build it yourself (Windows)
-
-SmartScreen only checks files downloaded from the internet. An `.exe` you build on your own
-PC is not marked as downloaded, so the warning does not appear. An antivirus tool may still
-ask about any unsigned program.
+### Build from source on Windows
 
 You need [Git for Windows](https://git-scm.com/download/win). Run these in PowerShell:
 
@@ -237,7 +135,7 @@ The result is `dist\Imagory-<version>.exe`. Move it anywhere and double-click it
 - Build on real Windows, in a Windows folder. A WSL build makes a Linux program, not an `.exe`.
 - To update later: `git pull`, then repeat step 3.
 
-More detail and troubleshooting: [docs/building.md](docs/building.md).
+For more detail and troubleshooting, see the [build guide](docs/building.md).
 
 ### Linux
 
@@ -256,44 +154,59 @@ tar -xzf Imagory-1.0.0-linux-x86_64.tar.gz
 - For video playback on Ubuntu, install `libpulse0`, `libva2`, and `libva-drm2` if they are missing.
 - Windows is the main platform. The Linux build has had less testing, and **Show in folder**
   opens the folder without selecting the photo.
-- To build it yourself, see [docs/building.md](docs/building.md).
+- To build it yourself, see the [build guide](docs/building.md).
 
 ## Using Imagory
 
 ### Adding and browsing photos
 
-1. **Add a folder:** click **Add source** (on the first start, or on the **Sources** page) and give the source a label, such as "Phone
-   backup". Imagory detects whether it is a Takeout export; you can change the type.
-2. **Browse:** photos and videos appear in the grid, newest first, grouped by month and day, while the
-   scan runs in the background. You can cancel at any time. The years down the right edge jump
-   through your library, and Ctrl+scroll changes the thumbnail size.
-3. **Find photos:** use the search box and the **Filter** button above the grid (source,
-   folder, people, dates, show only videos, duplicates, or missing files). **Photos**, **Favourites**
-   and **Albums** are at the top of the sidebar. Collections contains **People**, **Places**, and **Recently Added**,
-   which shows items first indexed in the last 30 days, newest additions first. Media Types contains **Videos**.
-   Utilities contains **Trash**, **Duplicates**, **Sources**, and **Clean up Takeout**.
-   Sidebar badges show library-wide totals, including the exact copies in **Duplicates**.
-   **Places** groups photos by nearby name from the bundled offline location list. Its sidebar
-   badge counts places with matching photos in the library. Each place has a cover and photo
-   count. Open a place to browse or search its photos.
-   Select photos to add them to an album or a person. Use an album's **⋯** menu to pin it to the sidebar.
-4. **View:** double-click a thumbnail or press Enter to open the preview in a separate
-   window. **Left** and **Right** move between items. In a video preview, choose **Play** or press
-   **Space** to open playback in a separate window. **Esc** closes playback or the preview.
-   **Info** shows date, dimensions and location, and lets you add or remove a favourite.
-   Your choice is saved in the library and takes precedence over imported favourites on rescans.
-   Use **More details** for paths and metadata. For a GPS match within 50 km of the nearest listed
-   place, the location shows **Near** the place name, the distance and the original coordinates.
-   Other GPS locations show the coordinates alone. The offline catalog contains 2,000 places,
-   with [1,000 in India](assets/india-places.json) and [1,000 elsewhere](assets/world-places.json).
-   It includes cities, towns, landmarks and national parks.
-   Coordinates come from [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/),
-   [GeoNames](https://www.geonames.org/export/), and UNESCO's maps of
-   [Bhimbetka](https://whc.unesco.org/en/list/925/maps/) and [Dholavira](https://whc.unesco.org/en/list/1645/maps/).
-   Additional landmark coordinates come from [Wikidata](https://www.wikidata.org/wiki/Q47672)
-   and the [Giza Plateau Mapping Project survey](https://www.giza-pyramids.com/documents/pdf/GPP_K-TheGPSLocationOfTheGreatPyramid.pdf).
-5. **Rescan all** (the Sources page, or F5): finds new, changed, and missing files in every source, and carries on
-   where a cancelled scan stopped.
+- **Add folders.** Choose **Add source** on first launch or from **Sources**. Give the folder a label, such as “Phone backup”. You can change the detected source type.
+- **Browse the timeline.** Photos and videos appear newest first, grouped by month and day. Jump to a year on the right edge, or use **Ctrl+scroll** to change thumbnail size. You can cancel the background scan.
+- **Check dates.** For local photos, Imagory checks the EXIF date first, then the filename, then the file's modified time.
+- **Search and filter.** Search by filename, folder, person, caption, or nearby place. Suggestions also include albums. Use **Filter** for date, source, folder, people, videos, exact duplicates, or missing files. When you select multiple places, the grid shows photos from any of them.
+- **Use the sidebar.** Open **Photos**, **Favourites**, **Albums**, **People**, **Places**, or **Videos** directly. **Recently Added** shows items first indexed in the past 30 days. Sidebar counts cover the whole library.
+- **Organize selections.** Add selected photos to an album or person. Use an album's **⋯** menu to pin it to the sidebar.
+- **Refresh all sources.** Press **F5** or choose **Rescan all** in **Sources** to find new, changed, and missing files and continue interrupted scans.
+
+### Preview photos and videos
+
+- Double-click a thumbnail or press **Enter** to open a separate preview. Use **Left** and **Right** to move through items.
+- For videos, click **Play** or press **Space**. **Esc** closes playback or the preview.
+- Open **Info** for the date, dimensions, location, and camera details when available. Use **More details** for file paths and additional metadata.
+- A favourite you set in **Info** takes precedence over imported favourites after a rescan.
+
+Imagory supports JPEG, PNG, GIF (first frame), HEIC/HEIF, and WebP, including animated WebP in the preview. Video playback and seeking for files such as MP4, MOV, and HEVC depend on your system's codecs and media backend. Rescan an existing source to pick up videos and WebP files.
+
+### Browse by place
+
+**Places** groups photos by nearby names from the bundled offline catalog. Open a place to browse or search its photos. Each place shows a cover and photo count.
+
+When GPS coordinates are within 50 km of a listed place, **Info** shows the nearest place name, distance, and coordinates. Otherwise, it shows the coordinates alone.
+
+The bundled catalog includes [1,000 places in India](assets/india-places.json) and [1,000 places elsewhere](assets/world-places.json).
+
+Location data comes from [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/), [GeoNames](https://www.geonames.org/export/), UNESCO's maps of [Bhimbetka](https://whc.unesco.org/en/list/925/maps/) and [Dholavira](https://whc.unesco.org/en/list/1645/maps/), [Wikidata](https://www.wikidata.org/wiki/Q47672), and the [Giza Plateau Mapping Project survey](https://www.giza-pyramids.com/documents/pdf/GPP_K-TheGPSLocationOfTheGreatPyramid.pdf).
+
+### Select, remove, and restore photos
+
+- **Select photos.** Use **Select all** in the selection bar or the Photos **More** menu to select the current view. To select a day or month, hover over its heading and click the check circle. Click a thumbnail to toggle it during selection, or use **Clear selection** or **Esc** to start over.
+- **Move to trash.** Choose **Move to trash…** from the grid's right-click menu or the selection bar. Imagory moves every indexed copy of the selected item into `trash` in your data folder and hides it across the library, including Albums and People.
+- **Review or restore.** Open **Trash** to browse photos and supported videos, with the latest trashed items first. Select items to see how many can be restored. **Restore to source** puts them back in their original folders and rescans registered sources.
+- **Resolve restore errors.** Open **View restore results** for details. If a destination is occupied, move that file aside and retry. For files without a saved source location, use **Open trash folder** to move them manually.
+
+To remove only extra copies, open **Duplicates**, choose **Select all duplicates** from the Photos **More** menu, and move the selection to trash. Imagory keeps one visible copy, preferring the primary copy when it's visible.
+
+### Edit a photo
+
+Open a still photo and choose **Edit** or press **E**.
+
+- **Crop and rotate.** Choose a crop ratio, rotate by 90°, or flip horizontally or vertically. Pan a zoomed crop with the middle mouse button.
+- **Adjust and mark up.** Straighten the photo, change brightness, contrast, saturation, or grayscale, and add arrows, text, solid blocks, or pixelation. Apply each set of changes to add it to the undo history.
+- **Review changes.** Use **Undo**, **Redo**, or **Reset all**. Choose **Show original** to compare. If prompted when leaving, choose **Cancel** to keep editing.
+- **Save a copy.** Pick JPEG, PNG, or WebP. **Save** asks for a destination the first time, then creates numbered copies there. **Save as copy** lets you choose a different name or folder. The original and any Takeout sidecar stay in place.
+- **Set output.** Resize in pixels, lock the aspect ratio, or set JPEG quality. PNG and WebP preserve transparency. JPEG fills transparent areas with white. **Copy image** keeps transparency on the clipboard.
+
+Use **Show in folder** to find the new file. For a registered folder, choose **Rescan source**, then **Show in Photos**. For a folder outside your library, add it as a source first.
 
 ### Managing sources
 
@@ -313,21 +226,6 @@ These actions leave photos on disk in place. If a source is unavailable, reconne
 and rescan, or choose **Relocate…** if the folder moved. Use the sidebar activity item to check
 running jobs and open their results.
 
-### Cleaning up a Google Takeout export
-
-Open **Clean up Takeout** in the sidebar, pick the extracted export and an empty
-output folder, and follow the wizard. It shows what it will copy and the space needed, and
-copies nothing until you click **Start copying**. You can cancel at any time and carry on
-later. The preview shows the original and destination folders before you start copying. When
-it finishes, **Add to library** adds the clean copy as a source, with its albums.
-If you minimize the wizard, a bar at the bottom of Imagory shows its progress and lets you
-restore the wizard.
-
-Your original export is never changed, moved, or deleted.
-
-Step-by-step guide: [Takeout cleanup](https://www.imagory.app/docs/takeout-cleanup) on
-the website.
-
 ### Settings
 
 **Settings** in the sidebar (Ctrl+,) has the theme, font and interface size, face recognition,
@@ -336,28 +234,19 @@ Ctrl+B collapses the sidebar.
 
 ### Where Imagory keeps its data
 
-The first time you start Imagory it asks you to choose one folder (it suggests
-`Documents\Imagory`). Back up that folder to keep your library. Back up your source photos and any
-external cleanup destinations separately:
+On first launch, choose a library folder. On Windows, Imagory suggests `Documents\Imagory`. If your chosen folder already contains files, Imagory creates an `Imagory` folder inside it.
 
-- `imagory.db`: the database
-- `thumbs\`: a thumbnail cache you can delete or leave out of a backup at any time
-- `logs\`: open it with **Settings › About › Open log folder**. Logs are never sent anywhere.
-- `extensions\`: the face recognition extension, if you installed it. Only the program, so it
-  can be left out of a backup and installed again from its file
-- `takeout-cleanup\`: where Takeout cleanup puts its clean copies by default. Every export
-  is merged into this one folder, with each photo kept once (you can pick another folder, for
-  example on a bigger drive)
+| What to back up | What it contains |
+|---|---|
+| `imagory.db` | Your library database, including face data |
+| `takeout-cleanup/` | The default destination for cleaned Takeout exports. Exports are merged here with one copy of each exact file. You can choose another destination. |
+| Your source folders and any external cleanup destinations | The actual photos and videos |
 
-If you choose a folder that already has other files in it, Imagory makes an `Imagory` folder inside it.
-Imagory remembers your choice in a small `config.json` in `%LOCALAPPDATA%\Imagory\`
-(`~/.local/share/imagory/` on Linux), next to `ui.json`, which holds your interface settings. Nothing else is kept there. If the folder can't
-be found at start (for example an unplugged drive), Imagory asks you to retry or choose it again;
-it never starts an empty library on its own. To move the folder, copy it, then choose the copy
-when Imagory can't find the old one.
+You can skip `thumbs/` (the thumbnail cache), `extensions/` (the reinstallable face recognition extension), and `logs/` when backing up your library. To see the logs, open **Settings › About › Open log folder**. Logs stay on your computer.
 
-Libraries created by development builds older than 0.3 are not carried over. Imagory starts empty
-and you add your folders again. Your photos are not affected.
+Imagory stores the library path in `config.json` and interface settings in `ui.json`. On Windows these files are in `%LOCALAPPDATA%\Imagory\`. On Linux they are in `~/.local/share/imagory/`.
+
+If the library is unavailable at startup, Imagory asks you to retry or choose a folder. To move it, copy the folder to the new location and select the copy when Imagory asks. If you're coming from a development build older than 0.3, add your source folders again to build a new library index.
 
 ## Want to contribute?
 
@@ -382,7 +271,7 @@ uv run ruff check . && uv run ruff format --check .     # lint and format check
 ```
 
 Always set `IMAGORY_LIBRARY` to a scratch folder so your real library is never touched.
-Release builds are described in [docs/building.md](docs/building.md).
+The [build guide](docs/building.md) covers release builds.
 
 ## Documentation
 
@@ -391,7 +280,7 @@ Release builds are described in [docs/building.md](docs/building.md).
 - [docs/architecture.md](docs/architecture.md): a diagram of the components
 - [docs/takeout-cleanup.md](docs/takeout-cleanup.md): the Takeout cleanup design
 - [docs/face-recognition.md](docs/face-recognition.md): the face recognition design
-- [docs/building.md](docs/building.md): building on Windows and Linux
+- [Build guide](docs/building.md) for Windows and Linux
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report bugs and contribute changes
 - [Security policy](SECURITY.md) and [community code of conduct](CODE_OF_CONDUCT.md)
 
