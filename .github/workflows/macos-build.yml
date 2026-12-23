@@ -18,10 +18,10 @@ jobs:
             arch: x86_64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
-    env:
-      IMAGORY_LIBRARY: ${{ runner.temp }}/imagory-library
     steps:
       - uses: actions/checkout@v7
+      - name: Use a scratch library
+        run: echo "IMAGORY_LIBRARY=$RUNNER_TEMP/imagory-library" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
