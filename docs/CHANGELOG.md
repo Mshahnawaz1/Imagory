@@ -15,6 +15,13 @@ How to keep it up to date:
 - At release, date the version, and copy the version file without hashes to the site
   entry `frontend/src/content/changelog/<version>.md`.
 
+## 1.0.1 (2026-12-23)
+
+- Refreshed the Imagory website, with a single download page and updated guides and screenshots.
+- Rebuilt the Windows and Linux app packages from the current release source.
+
+[Details](changelog/v1.0.1.md)
+
 ## 1.0.0 (2026-12-21)
 
 - A redesigned window: sidebar pages, a Settings page, a justified photo grid with day groups, new colours, icons and fonts.
