@@ -156,6 +156,10 @@ tar -xzf Imagory-1.0.0-linux-x86_64.tar.gz
   opens the folder without selecting the photo.
 - To build it yourself, see the [build guide](docs/building.md).
 
+### macOS source build
+
+You can build an experimental `Imagory.app` on macOS 14 Sonoma or newer, on Apple Silicon or Intel. Follow the [macOS build guide](docs/building.md#macos) to build and open the app locally.
+
 ## Using Imagory
 
 ### Adding and browsing photos

@@ -1,15 +1,13 @@
 # PyInstaller spec for Imagory.  Build with:  uv run pyinstaller imagory.spec
-# Produces a single-file build named after the version (dist/Imagory-1.0.0.exe on Windows,
-# dist/Imagory-1.0.0 on Linux). The same spec will later produce the zipped folder build
-# (PRD §13) by switching ONEFILE to False.
+# Produces a versioned single-file build on Windows and Linux, and dist/Imagory.app on macOS.
 
 import sys
 
 sys.path.insert(0, SPECPATH)
 from imagory import __version__
 
-ONEFILE = True
-NAME = f"Imagory-{__version__}"
+MACOS = sys.platform == "darwin"
+NAME = "Imagory" if MACOS else f"Imagory-{__version__}"
 
 # Qt modules Imagory never uses. QtMultimedia needs the QtNetwork binding even for local files.
 QT_EXCLUDES = [
@@ -69,7 +67,7 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 
-if ONEFILE:
+if not MACOS:
     exe = EXE(
         pyz,
         a.scripts,
@@ -90,6 +88,15 @@ else:
         exclude_binaries=True,
         name=NAME,
         console=False,
-        icon="assets/imagory.ico",
+        upx=False,
+        strip=False,
     )
     coll = COLLECT(exe, a.binaries, a.datas, name=NAME, upx=False, strip=False)
+    app = BUNDLE(
+        coll,
+        name=f"{NAME}.app",
+        icon="assets/imagory-256.png",
+        bundle_identifier="app.imagory.desktop",
+        version=__version__,
+        info_plist={"LSMinimumSystemVersion": "14.0"},
+    )
