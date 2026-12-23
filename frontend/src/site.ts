@@ -30,6 +30,7 @@ export const downloads: Record<
 };
 
 export const releaseUrl = `${repo}/releases/tag/${release.tag}`;
+export const docsStart = "/docs/getting-started";
 
 export const downloadPage = (os?: Os) => os ? `/download#${os}` : "/download";
 
@@ -43,7 +44,7 @@ export const links = {
 
 export const nav = [
   { label: "Features", href: "/#features" },
-  { label: "Docs", href: "/docs" },
+  { label: "Docs", href: docsStart },
   { label: "Changelog", href: "/changelog" },
   { label: "Compare", href: "/compare" },
   { label: "About", href: "/about" },
@@ -63,7 +64,7 @@ export const footer = [
   {
     title: "Guides",
     links: [
-      { label: "Getting started", href: "/docs/getting-started" },
+      { label: "Getting started", href: docsStart },
       { label: "Takeout cleanup", href: "/docs/takeout-cleanup" },
       { label: "Troubleshooting", href: "/docs/troubleshooting" },
       { label: "FAQ", href: "/docs/faq" },

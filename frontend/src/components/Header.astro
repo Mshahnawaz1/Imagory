@@ -2,11 +2,13 @@
 import { Image } from "astro:assets";
 import logo from "../assets/logo.svg";
 import logoDark from "../assets/logo-dark.svg";
-import { downloadPage, nav, repo } from "../site";
+import { docsStart, downloadPage, nav, repo } from "../site";
 import Icon from "./Icon.astro";
 import ThemeToggle from "./ThemeToggle.astro";
 const path = Astro.url.pathname;
-const isActive = (href: string) => href.startsWith("/") && !href.includes("#") && path.startsWith(href);
+const isActive = (href: string) => href === docsStart
+  ? path.startsWith("/docs/")
+  : href.startsWith("/") && !href.includes("#") && path.startsWith(href);
 ---
 <header class="site-header">
   <div class="container bar">

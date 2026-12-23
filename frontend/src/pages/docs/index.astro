@@ -1,6 +1,5 @@
 ---
-import { sortedDocs } from "../../components/docs/docs";
+import { docsStart } from "../../site";
 
-const [firstGuide] = await sortedDocs();
-return Astro.redirect(firstGuide ? `/docs/${firstGuide.id}` : "/404", 302);
+return Astro.redirect(docsStart, 301);
 ---
