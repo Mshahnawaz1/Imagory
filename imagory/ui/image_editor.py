@@ -16,7 +16,6 @@ from PySide6.QtCore import (
     QObject,
     QPointF,
     QRectF,
-    QRunnable,
     QSignalBlocker,
     QSize,
     QSizeF,
@@ -639,7 +638,8 @@ class ImageEditor(QWidget):
             else:
                 result.finished.emit(output, None)
 
-        self.pool.start(QRunnable.create(work))
+        # Let Qt own the callable task without exposing an auto-deleted runnable to PySide.
+        self.pool.start(work)
 
     @Slot(object, object)
     def _preview_ready(self, preview: EditPreview | None, error: Exception | None) -> None:
