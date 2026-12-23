@@ -98,6 +98,7 @@ def window(qtbot, photos, boxes, before):
     win = mw.MainWindow(root, conn)
     qtbot.addWidget(win)
     win.show()
+    win.resize(1280, 800)
     win.source_actions.add_source(photos)
     wait_scan(win, qtbot)
     win.activity.clear_result("scan")  # these tests exercise face results separately

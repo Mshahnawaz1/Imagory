@@ -9,11 +9,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QKeySequence  # noqa: E402
-from PySide6.QtWidgets import QApplication, QMessageBox, QToolButton, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QToolButton, QWidget  # noqa: E402
 
 from imagory import db, paths, preferences  # noqa: E402
 from imagory.ui import main_window as mw  # noqa: E402
-from imagory.ui import settings_page  # noqa: E402
 from imagory.ui import sidebar as sidebar_module  # noqa: E402
 from imagory.ui.activity import Activity  # noqa: E402
 from tests.imaging import make_image  # noqa: E402
@@ -46,8 +45,8 @@ def window(qtbot, tmp_path, calls):
     conn = db.open_database(paths.db_path(root))
     win = mw.MainWindow(root, conn)
     qtbot.addWidget(win)
-    win.resize(1280, 800)
     win.show()
+    win.resize(1280, 800)
     win.source_actions.add_source(src)
     qtbot.waitUntil(lambda: not win.scanning, timeout=60_000)
     qtbot.waitUntil(lambda: win.grid_source.complete, timeout=10_000)
@@ -57,10 +56,8 @@ def window(qtbot, tmp_path, calls):
 
 
 def test_every_window_shortcut_is_listed_in_settings(window):
-    listed = {keys for _group, rows in settings_page.SHORTCUTS for keys, _what in rows}
-    wanted = {
-        a.shortcut().toString(QKeySequence.SequenceFormat.PortableText) for a in window.actions()
-    } - {""}
+    listed = {label.text() for label in window.settings_page.findChildren(QLabel)}
+    wanted = {a.shortcut().toString() for a in window.actions() if not a.shortcut().isEmpty()}
     assert wanted and wanted <= listed
 
 
@@ -98,8 +95,9 @@ def test_every_old_action_has_a_new_home(window, calls, qtbot):
     sidebar.rows["cleanup"].click()
     assert calls[-1] == "open_wizard"
 
-    # File › Rescan all: F5.
-    assert window.rescan_action in window.actions() and shortcut(window.rescan_action) == "F5"
+    # File › Rescan all uses the platform's Refresh binding.
+    assert window.rescan_action in window.actions()
+    assert window.rescan_action.shortcut() == QKeySequence(QKeySequence.StandardKey.Refresh)
     window.rescan_action.trigger()
     assert calls[-1] == "rescan"
 

@@ -170,7 +170,7 @@ You can build an experimental `Imagory.app` on macOS 14 Sonoma or newer, on Appl
 - **Search and filter.** Search by filename, folder, person, caption, or nearby place. Suggestions also include albums. Use **Filter** for date, source, folder, people, videos, exact duplicates, or missing files. When you select multiple places, the grid shows photos from any of them.
 - **Use the sidebar.** Open **Photos**, **Favourites**, **Albums**, **People**, **Places**, or **Videos** directly. **Recently Added** shows items first indexed in the past 30 days. Sidebar counts cover the whole library.
 - **Organize selections.** Add selected photos to an album or person. Use an album's **⋯** menu to pin it to the sidebar.
-- **Refresh all sources.** Press **F5** or choose **Rescan all** in **Sources** to find new, changed, and missing files and continue interrupted scans.
+- **Refresh all sources.** Press **F5** (or **Command+R** on macOS) or choose **Rescan all** in **Sources** to find new, changed, and missing files and continue interrupted scans.
 
 ### Preview photos and videos
 

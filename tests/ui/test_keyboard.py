@@ -36,6 +36,16 @@ Key, Mod = Qt.Key, Qt.KeyboardModifier
 CTRL = Mod.ControlModifier
 
 
+@pytest.fixture(scope="module", autouse=True)
+def full_keyboard_navigation(qapp):
+    # Cocoa follows the system's Keyboard navigation setting. Exercise the full app focus order.
+    hints = qapp.styleHints()
+    previous = hints.tabFocusBehavior()
+    hints.setTabFocusBehavior(Qt.TabFocusBehavior.TabFocusAllControls)
+    yield
+    hints.setTabFocusBehavior(previous)
+
+
 @pytest.fixture
 def active(window, qtbot):
     """The shell window, active, so that shortcuts and the focus work as on screen."""
@@ -86,7 +96,8 @@ def test_the_window_shortcuts_still_fire(active, calls, qtbot):
     window = active
     press(qtbot, Key.Key_O, CTRL)  # File › Add source…
     assert calls[-2:] == ["show_sources", "add_source_interactive"]
-    press(qtbot, Key.Key_F5)  # File › Rescan all
+    refresh = window.rescan_action.shortcut()[0]
+    press(qtbot, refresh.key(), refresh.keyboardModifiers())
     assert calls[-1] == "rescan"
     collapsed = window.sidebar.collapsed
     press(qtbot, Key.Key_B, CTRL)  # View › Show sidebar
@@ -327,8 +338,10 @@ def test_icon_only_buttons_have_a_name_and_a_tooltip(active):
 
 
 def test_the_window_shortcuts_are_in_the_tooltips(window):
-    assert "Ctrl+O" in window.sources_page.add_button.toolTip()
-    assert "F5" in window.sources_page.rescan_all_button.toolTip()
+    assert window.add_action.shortcut().toString() in window.sources_page.add_button.toolTip()
+    assert window.rescan_action.shortcut().toString() in (
+        window.sources_page.rescan_all_button.toolTip()
+    )
     assert "Ctrl+," in window.sidebar.rows["settings"].toolTip()
     assert "Ctrl+B" in window.sidebar.collapse_row.toolTip()
 

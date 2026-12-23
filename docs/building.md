@@ -39,6 +39,9 @@ uv installs Python 3.12 if needed. After building, you can also open
 asks where to store your library. To update, run `git pull` and repeat the
 sync and build commands.
 
+To move focus between buttons with Tab, turn on **Keyboard navigation** in
+macOS **System Settings › Keyboard**. Use **Command+R** to rescan all sources.
+
 This is an experimental source build for personal use. The optional face
 recognition extension currently has builds for Windows and Linux. The
 [macOS workflow](../.github/workflows/macos-build.yml) runs the desktop test

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QSize, Qt
-from PySide6.QtGui import QAction, QFont, QResizeEvent, QShowEvent
+from PySide6.QtGui import QAction, QFont, QKeySequence, QResizeEvent, QShowEvent
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -437,12 +437,14 @@ class SourcesPage(QWidget):
         self.header_buttons.hide()
         self.rescan_all_button = QPushButton("Rescan all", self.header_buttons)
         self.rescan_all_button.setProperty("variant", "secondary")
-        self.rescan_all_button.setToolTip("Rescan all (F5)")
+        refresh_key = QKeySequence(QKeySequence.StandardKey.Refresh).toString()
+        self.rescan_all_button.setToolTip(f"Rescan all ({refresh_key})")
         self.rescan_all_button.clicked.connect(lambda: window.scan.rescan())
         self.add_button = QPushButton("Add source", self.header_buttons)
         self.add_button.setProperty("variant", "primary")
+        open_key = QKeySequence(QKeySequence.StandardKey.Open).toString()
         self.add_button.setToolTip(
-            "Add a photo folder or an extracted Google Takeout export (Ctrl+O)"
+            f"Add a photo folder or an extracted Google Takeout export ({open_key})"
         )
         self.add_button.clicked.connect(lambda: window.source_actions.add_source_interactive())
         buttons = QHBoxLayout(self.header_buttons)

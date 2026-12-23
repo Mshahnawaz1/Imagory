@@ -31,7 +31,7 @@ Imagory shows what it thinks the folder is, and you can change it.
 
 The **Sources** page shows each source with its photo and missing counts, a **Rescan** button and a **⋯** menu.
 
-- **Rescan:** looks for new, changed and missing photos. Unchanged photos are skipped, so it is quick. **Rescan all** at the top of the page (or **F5**) does this for every source.
+- **Rescan:** looks for new, changed and missing photos. Unchanged photos are skipped. Use **Rescan all** at the top of the page to scan every source, or press **F5** (**Command+R** on macOS).
 - **Rename…:** changes the name Imagory shows.
 - **Change type…:** switches between plain folder and Takeout. Imagory works out the dates again.
 - **Relocate…:** use this when a drive letter changes or you moved the folder. Point the source at its new place and Imagory carries on without scanning from scratch.

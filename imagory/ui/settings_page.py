@@ -11,7 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -39,18 +39,14 @@ PRIVACY_PROMISE = (
     "Scanning and browsing leave your originals in place. Moving files to trash requires "
     "your confirmation. Imagory makes no network connections."
 )
-# (group, ((keys, what they do), ...)); a test checks the window's own shortcuts are here.
+WINDOW_SHORTCUTS = (
+    (QKeySequence.StandardKey.Open, "Add source"),
+    (QKeySequence.StandardKey.Refresh, "Rescan all"),
+    ("Ctrl+B", "Collapse or expand the sidebar"),
+    ("Ctrl+,", "Settings"),
+    ("Ctrl+Q", "Quit"),
+)
 SHORTCUTS = (
-    (
-        "Anywhere",
-        (
-            ("Ctrl+O", "Add source"),
-            ("F5", "Rescan all"),
-            ("Ctrl+B", "Collapse or expand the sidebar"),
-            ("Ctrl+,", "Settings"),
-            ("Ctrl+Q", "Quit"),
-        ),
-    ),
     (
         "Photo grid",
         (
@@ -242,7 +238,10 @@ class SettingsPage(QWidget):
 
     def _shortcuts_card(self) -> QFrame:
         card, body = self._card("Keyboard shortcuts")
-        for title, rows in SHORTCUTS:
+        window_shortcuts = tuple(
+            (QKeySequence(keys).toString(), what) for keys, what in WINDOW_SHORTCUTS
+        )
+        for title, rows in (("Anywhere", window_shortcuts), *SHORTCUTS):
             heading = QLabel(title)
             heading.setObjectName("card-subheading")
             body.addWidget(heading)
