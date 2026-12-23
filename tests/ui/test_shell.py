@@ -57,7 +57,8 @@ def window(qtbot, tmp_path, calls):
 
 def test_every_window_shortcut_is_listed_in_settings(window):
     listed = {label.text() for label in window.settings_page.findChildren(QLabel)}
-    wanted = {a.shortcut().toString() for a in window.actions() if not a.shortcut().isEmpty()}
+    native = QKeySequence.SequenceFormat.NativeText
+    wanted = {a.shortcut().toString(native) for a in window.actions() if not a.shortcut().isEmpty()}
     assert wanted and wanted <= listed
 
 

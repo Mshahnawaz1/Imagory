@@ -9,6 +9,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtGui import QKeySequence  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QAbstractButton,
     QApplication,
@@ -338,8 +339,9 @@ def test_icon_only_buttons_have_a_name_and_a_tooltip(active):
 
 
 def test_the_window_shortcuts_are_in_the_tooltips(window):
-    assert window.add_action.shortcut().toString() in window.sources_page.add_button.toolTip()
-    assert window.rescan_action.shortcut().toString() in (
+    native = QKeySequence.SequenceFormat.NativeText
+    assert window.add_action.shortcut().toString(native) in window.sources_page.add_button.toolTip()
+    assert window.rescan_action.shortcut().toString(native) in (
         window.sources_page.rescan_all_button.toolTip()
     )
     assert "Ctrl+," in window.sidebar.rows["settings"].toolTip()

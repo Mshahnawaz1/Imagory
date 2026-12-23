@@ -437,12 +437,13 @@ class SourcesPage(QWidget):
         self.header_buttons.hide()
         self.rescan_all_button = QPushButton("Rescan all", self.header_buttons)
         self.rescan_all_button.setProperty("variant", "secondary")
-        refresh_key = QKeySequence(QKeySequence.StandardKey.Refresh).toString()
+        native = QKeySequence.SequenceFormat.NativeText
+        refresh_key = QKeySequence(QKeySequence.StandardKey.Refresh).toString(native)
         self.rescan_all_button.setToolTip(f"Rescan all ({refresh_key})")
         self.rescan_all_button.clicked.connect(lambda: window.scan.rescan())
         self.add_button = QPushButton("Add source", self.header_buttons)
         self.add_button.setProperty("variant", "primary")
-        open_key = QKeySequence(QKeySequence.StandardKey.Open).toString()
+        open_key = QKeySequence(QKeySequence.StandardKey.Open).toString(native)
         self.add_button.setToolTip(
             f"Add a photo folder or an extracted Google Takeout export ({open_key})"
         )

@@ -239,7 +239,8 @@ class SettingsPage(QWidget):
     def _shortcuts_card(self) -> QFrame:
         card, body = self._card("Keyboard shortcuts")
         window_shortcuts = tuple(
-            (QKeySequence(keys).toString(), what) for keys, what in WINDOW_SHORTCUTS
+            (QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText), what)
+            for keys, what in WINDOW_SHORTCUTS
         )
         for title, rows in (("Anywhere", window_shortcuts), *SHORTCUTS):
             heading = QLabel(title)
