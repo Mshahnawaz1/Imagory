@@ -25,11 +25,9 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --locked
-      - name: Run desktop unit, integration and Qt UI tests
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: uv run --no-sync pytest -q -ra tests
+      - name: Install locked dependencies
+        id: sync
+        run: uv sync --locked
       - name: Build Imagory.app
         run: uv run --no-sync pyinstaller --noconfirm --clean imagory.spec
       - name: Launch the packaged app with Cocoa
@@ -46,3 +44,8 @@ jobs:
             exit 1
           fi
           test -s "$IMAGORY_LIBRARY/imagory.db"
+      - name: Run desktop unit, integration and Qt UI tests with Cocoa
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        env:
+          QT_QPA_PLATFORM: cocoa
+        run: uv run --no-sync pytest -q -ra tests
