@@ -357,11 +357,20 @@ def _migration_10_sidebar_collections(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_11_pending_face_grouping(conn: sqlite3.Connection) -> None:
+    # Reconsider eligible faces once after upgrading, including any missed after a clock change.
+    conn.execute(
+        "ALTER TABLE faces ADD COLUMN pending_grouping INTEGER NOT NULL DEFAULT 1 "
+        "CHECK (pending_grouping IN (0, 1))"
+    )
+
+
 # MIGRATIONS[i] moves the schema from BASELINE_VERSION + i to BASELINE_VERSION + i + 1.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_8_faces,
     _migration_9_face_group_index,
     _migration_10_sidebar_collections,
+    _migration_11_pending_face_grouping,
 ]
 SCHEMA_VERSION = BASELINE_VERSION + len(MIGRATIONS)
 

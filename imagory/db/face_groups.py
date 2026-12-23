@@ -81,20 +81,18 @@ def grouping_faces(conn: sqlite3.Connection, model_id: str, regroup: bool) -> li
     """The faces a group step sends: every person's references, then the faces it may place.
 
     With ``regroup`` those are every unhidden face that isn't confirmed. Otherwise they are
-    the grouped faces with no person (for new faces to join) and the new faces: no person,
-    no group, and created since the last group step started (all of them if there was none).
+    the grouped faces with no person (for new faces to join) and the unassigned faces
+    that still need their first grouping pass.
     """
     if regroup:
         where = "assignment IS NOT 'confirmed'"
-        params: tuple = (model_id,)
     else:
-        where = "person_id IS NULL AND (group_id IS NOT NULL OR created_at >= ?)"
-        params = (model_id, _last_group_step_start(conn, model_id))
+        where = "person_id IS NULL AND (group_id IS NOT NULL OR pending_grouping = 1)"
     rejected = _rejections(conn, model_id)
     rows = conn.execute(
         f"SELECT id, embedding, group_id FROM faces WHERE model_id = ? AND hidden = 0 "
         f"AND {where} ORDER BY id",
-        params,
+        (model_id,),
     )
     others = [FaceVector(r[0], r[1], None, r[2], rejected.get(r[0], ())) for r in rows]
     return _references(conn, model_id) + others
@@ -121,7 +119,7 @@ def last_regroup_faces(conn: sqlite3.Connection, model_id: str) -> int | None:
 def apply_grouping(conn: sqlite3.Connection, model_id: str, plan: GroupingPlan) -> None:
     """Write a group step's placements, create the groups they need, delete the model's
     groups left with no face, and sync the face links of the photos whose faces changed
-    person. The caller commits.
+    person. Mark processed faces even if no match was found. The caller commits.
 
     The user may have edited people while the helper worked, so a face now confirmed,
     hidden or gone is left alone, a face never joins a person who is gone or rejected for
@@ -144,7 +142,8 @@ def apply_grouping(conn: sqlite3.Connection, model_id: str, plan: GroupingPlan) 
         if person is None and placement.group is not None:
             group = group_for(placement.group)
         conn.execute(
-            "UPDATE faces SET person_id = ?, assignment = ?, group_id = ? WHERE id = ?",
+            "UPDATE faces SET person_id = ?, assignment = ?, group_id = ?, "
+            "pending_grouping = 0 WHERE id = ?",
             (person, None if person is None else "auto", group, placement.face_id),
         )
         if person != row[1]:
@@ -189,15 +188,6 @@ def _can_join(conn: sqlite3.Connection, face_id: int, person_id: int) -> bool:
             (person_id, face_id),
         ).fetchone()[0]
     )
-
-
-def _last_group_step_start(conn: sqlite3.Connection, model_id: str) -> str:
-    row = conn.execute(
-        "SELECT started_at FROM face_runs WHERE model_id = ? AND kind = 'group' "
-        "AND status IN ('done', 'joined') ORDER BY id DESC LIMIT 1",
-        (model_id,),
-    ).fetchone()
-    return "" if row is None else row[0]
 
 
 def _references(

@@ -472,6 +472,7 @@ Use digiKam as a workflow reference and implement Imagory features independently
 
 | Topic | Decision |
 | --- | --- |
+| Incremental face grouping (2026-12-23) | Migration 11 records which faces still need grouping so system clock changes cannot cause new faces to be skipped. |
 | macOS source build (2026-12-23) | Use the shared PyInstaller spec to build a native desktop app locally. GitHub Actions checks startup on Apple Silicon and Intel. |
 | Audience | Non-technical users, open source; personal use for now |
 | File handling | Read-only by default. Move to trash moves selected files to the data folder. Restore to source uses saved per-file origins and leaves occupied destinations alone. The editor exports to a new file at a user-selected path. Imagory keeps app data outside source photo folders. |

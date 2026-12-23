@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from imagory import db
+from imagory.db import faces as faces_db
 from imagory.faces.assign import FacePlacement, GroupingPlan
 from imagory.faces.suggest import GroupPhoto
 from tests.db_helpers import (
@@ -95,10 +96,11 @@ def test_references_are_the_50_best_confirmed_faces_per_person(conn):
     assert [f.face_id for f in refs if f.person_id == bo] == [bo_face]
 
 
-def test_incremental_sends_grouped_faces_and_new_ones_only(conn):
+def test_incremental_sends_grouped_faces_and_new_ones_only(conn, monkeypatch):
     old_free, old_grouped = face_photos(conn, 2)
     group_step(conn, regroup=True, groups=((old_grouped, 0), (old_free, 0)))
     conn.execute("UPDATE faces SET group_id = NULL WHERE id = ?", (old_free,))
+    monkeypatch.setattr(faces_db, "utc_now", lambda: "2000-01-01T00:00:00.000000Z")
     new = face_photos(conn, 1)[0]
 
     sent = db.grouping_faces(conn, FACE_MODEL, regroup=False)
@@ -112,6 +114,30 @@ def test_incremental_sends_grouped_faces_and_new_ones_only(conn):
 def test_incremental_with_no_step_yet_sends_every_free_face(conn):
     a, b = face_photos(conn, 2)
     assert [f.face_id for f in db.grouping_faces(conn, FACE_MODEL, regroup=False)] == [a, b]
+
+
+def test_upgrading_reconsiders_unnamed_faces_and_keeps_confirmed_people(tmp_path, monkeypatch):
+    path = tmp_path / "imagory.db"
+    with monkeypatch.context() as before_migration:
+        before_migration.setattr(db.schema, "SCHEMA_VERSION", 10)
+        conn = db.open_database(path)
+        unnamed, confirmed = face_photos(conn, 2)
+        ana = person(conn, "Ana")
+        db.confirm_faces(conn, ana, [confirmed])
+        run = db.start_face_run(conn, FACE_MODEL, "group")
+        db.finish_face_run(conn, run, "done", 0, 1, 0)
+        conn.close()
+
+    conn = db.open_database(path)
+    try:
+        sent = db.grouping_faces(conn, FACE_MODEL, regroup=False)
+        assert [(f.face_id, f.person_id) for f in sent] == [(confirmed, ana), (unnamed, None)]
+        group_step(conn, regroup=False)
+        remaining = db.grouping_faces(conn, FACE_MODEL, regroup=False)
+        assert [f.face_id for f in remaining] == [confirmed]
+        assert face_state(conn, confirmed) == (ana, "confirmed", None)
+    finally:
+        conn.close()
 
 
 def test_unassigned_faces_and_the_last_regroup(conn):
