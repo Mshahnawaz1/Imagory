@@ -13,8 +13,8 @@ const isActive = (href: string) => href === docsStart
 <header class="site-header">
   <div class="container bar">
     <a class="brand" href="/" aria-label="Imagory home">
-      <Image src={logo} alt="" class="logo logo-light" height={24} width={92} loading="eager" />
-      <Image src={logoDark} alt="" class="logo logo-dark" height={24} width={92} loading="eager" />
+      <Image src={logo} alt="Imagory" aria-hidden="true" class="logo logo-light" height={24} width={92} loading="eager" />
+      <Image src={logoDark} alt="Imagory" aria-hidden="true" class="logo logo-dark" height={24} width={92} loading="eager" />
     </a>
     <nav class="nav" aria-label="Main" id="site-nav">
       {nav.filter((item) => item.href !== repo).map((item) => (

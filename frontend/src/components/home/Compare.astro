@@ -3,10 +3,8 @@ import ComparisonTable from "../ComparisonTable.astro";
 // A short comparison for the home page. The full one, with sources and caveats, is /compare.
 const cols = ["Imagory", "Immich and PhotoPrism", "Google Photos"];
 const rows: { what: string; cells: string[] }[] = [
-  { what: "Setup", cells: ["Download one file and run it", "Run a server, usually with Docker", "An account"] },
-  { what: "Where your photos live", cells: ["Your own folders, fully offline", "Your server", "Google's servers"] },
-  { what: "Google Takeout", cells: ["Built in, and several exports can be merged", "Immich uses a separate import tool. PhotoPrism reads the JSON but not albums", "The source of the export"] },
-  { what: "Face recognition", cells: ["Optional extension from 1.0.0, runs offline", "Yes", "Yes"] },
+  { what: "Setup", cells: ["Windows or Linux desktop app", "A server", "A Google account"] },
+  { what: "Typical workflow", cells: ["Browse local folders and extracted Takeout exports offline", "Browse a photo library served over a network", "Back up photos to your account and access them across devices"] },
 ];
 ---
 <section class="section compare" aria-labelledby="compare-title">
@@ -14,12 +12,12 @@ const rows: { what: string; cells: string[] }[] = [
     <div class="head">
       <h2 id="compare-title" class="display-heading section-title">How Imagory <em>compares</em></h2>
       <p class="lead">
-        A simple desktop app for people who want their photos on their own computer, without
-        running a server. Other tools do more, such as phone access and smart search.
+        If you keep your library on your computer, see how Imagory works as a
+        <a href="/google-photos-alternative">Google Photos alternative</a>.
       </p>
     </div>
     <ComparisonTable label="Photo tool overview" columns={cols} rows={rows} />
-    <p class="more"><a href="/compare">Full comparison with digiKam and sources</a></p>
+    <p class="more"><a href="/compare">Compare photo tools and see their documentation</a></p>
   </div>
 </section>
 

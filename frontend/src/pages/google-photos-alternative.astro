@@ -1,0 +1,46 @@
+---
+import Base from "../layouts/Base.astro";
+import { breadcrumbSchema, softwareSchema, webPageSchema } from "../seo";
+import { downloadPage, links } from "../site";
+
+const path = "/google-photos-alternative";
+const title = "Open Source Google Photos Alternative";
+const description = "Imagory is a free, open source Google Photos alternative for Windows and Linux. Browse local photos and Takeout exports offline with no phone backup.";
+---
+<Base
+  title={title}
+  description={description}
+  jsonld={[
+    softwareSchema,
+    webPageSchema({ title, description, path }),
+    breadcrumbSchema([{ name: "Home", path: "/" }, { name: title, path }]),
+  ]}
+>
+  <article class="section container reading-page">
+    <header class="page-intro">
+      <h1 class="display-heading page-title">An open source Google Photos alternative</h1>
+      <p class="lead">Imagory is a free, open source Google Photos alternative for Windows 10 and 11 and Linux x86_64. It runs entirely offline on your computer and has no phone backup.</p>
+      <p>Choose a different tool if you need automatic phone backup, cloud storage, access across devices, or search by what's in a photo. <a href="https://support.google.com/photos/answer/6193313?hl=en">Google Photos explains how its backup and access across devices work</a>.</p>
+    </header>
+
+    <div class="prose">
+      <h2>Browse your photos locally</h2>
+      <p>Add local photo folders to see them together in a timeline. Browse albums or use dates, places, and people to find photos. Imagory requires no account and uploads nothing. It's free to use under <a href={links.licence}>GPL-3.0-only</a>.</p>
+      <p>The optional <a href="/docs/face-recognition">face recognition extension</a> groups similar faces on your computer. You can review and name the groups yourself. Imagory can also read names already present in an export without the extension.</p>
+
+      <h2>Bring over your Google Photos library</h2>
+      <ol>
+        <li><a href="https://support.google.com/accounts/answer/3024190?hl=en">Request a Google Takeout export</a>, then download and extract the archives.</li>
+        <li>Add the extracted folder in Imagory. When the export includes matching metadata, Imagory can read capture dates, locations, and people names. Follow the guide to <a href="/docs/view-google-takeout-photos-offline">view Google Takeout photos offline</a>.</li>
+        <li>Use <a href="/docs/takeout-cleanup">Takeout cleanup</a> if you want a separate copy. It keeps one copy of each exact duplicate, sorts dated files into year and month folders, and leaves the original export in place.</li>
+      </ol>
+
+      <h2>Choose the right tool for your library</h2>
+      <p>Imagory fits if you want to browse folders and exported photos on one computer and handle your own backups. The <a href="/compare">photo organizer comparison</a> covers other desktop apps and options for phone backup. If you'd rather start with folders you can manage yourself, see <a href="/docs/organize-photos-on-computer">how to organize photos on your computer</a>.</p>
+    </div>
+    <a class="btn btn-primary" href={downloadPage()}>Download Imagory</a>
+  </article>
+</Base>
+<style>
+  .btn { margin-top: 24px; }
+</style>

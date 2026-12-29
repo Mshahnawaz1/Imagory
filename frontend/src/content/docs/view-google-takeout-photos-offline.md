@@ -29,4 +29,4 @@ To view a Google Photos export offline, extract the ZIP files together, open Ima
 
 Imagory makes no network connections: no account, no telemetry, no update checks. Scanning and browsing read your export in place. Everything Imagory stores goes into its own library folder. See [Back up your Imagory library](/docs/backup-imagory-library).
 
-More detail: [Takeout import](/docs/takeout-import) and [Takeout cleanup](/docs/takeout-cleanup).
+More detail: [Takeout import](/docs/takeout-import) and [Takeout cleanup](/docs/takeout-cleanup). If you're deciding where to keep your library, see [Imagory as a local Google Photos alternative](/google-photos-alternative).
