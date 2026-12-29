@@ -6,7 +6,7 @@ group: Using Imagory
 order: 3
 ---
 
-To organize a Google Photos export by date, extract all its ZIP files together. Album folders can contain extra copies of photos that also appear in year folders. **Clean up Takeout** (in the sidebar) makes a tidy copy in a new folder you choose.
+To organize Google Takeout photos by date, extract all the ZIP files for the export. Album folders can contain extra copies of photos that also appear in year folders. **Clean up Takeout** (in the sidebar) makes a tidy copy in a new folder you choose.
 
 > **Your original export is never changed, moved or deleted.** Imagory only reads it. The cleanup writes copies only into the output folder you pick.
 

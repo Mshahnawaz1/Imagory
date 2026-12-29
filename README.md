@@ -20,12 +20,9 @@
 
 # Imagory
 
+Imagory is a free, open source photo organizer for Windows 10 and 11 and Linux x86_64, licensed under GPL-3.0-only. Browse local folders and extracted Google Takeout exports in one timeline. The desktop app works offline with no account or uploads.
 
-
-Imagory is a fast, lightweight Google Photos alternative for Windows and Linux.
-This free, open-source desktop app lets you browse local folders and extracted Google Photos exports in one offline timeline, with optional face grouping that runs on your computer.
-
-[Quick start](#quick-start) · [Features](#features) · [Install](#install) · [User guide](https://www.imagory.app/docs)
+[Download for Windows](https://www.imagory.app/download#windows) · [Download for Linux](https://www.imagory.app/download#linux) · [GitHub Releases](https://github.com/Mshahnawaz1/Imagory/releases/latest)
 
 <p align="center">
   <picture>
@@ -33,6 +30,12 @@ This free, open-source desktop app lets you browse local folders and extracted G
     <img src="frontend/src/assets/screenshots/main-light.png" alt="The Imagory grid: photos grouped by month, with the page sidebar" width="800">
   </picture>
 </p>
+
+## Guides
+
+- [Organize photos on your computer](https://www.imagory.app/docs/organize-photos-on-computer)
+- [Imagory as an open source Google Photos alternative](https://www.imagory.app/google-photos-alternative)
+- [Getting started with Imagory](https://www.imagory.app/docs/getting-started)
 
 ## Quick start
 
@@ -49,6 +52,10 @@ This free, open-source desktop app lets you browse local folders and extracted G
 - **Clean up an export.** Keep one verified copy of each exact file in a separate folder, organized by date taken.
 - **[Group faces on your computer](#offline-face-grouping).** Install the optional face recognition extension to find similar faces and give each group a name.
 - **Review duplicates and edit photos.** Inspect exact copies, and crop, adjust, or mark up a photo before saving a new file.
+
+## Limitations
+
+Imagory is available as a desktop app for Windows and Linux only. There is no automatic phone backup, device sync, cloud storage, or server component. Search uses filenames and library metadata, such as captions and people names. It has no smart search by what a photo shows.
 
 ## Privacy and originals
 

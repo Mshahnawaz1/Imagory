@@ -58,6 +58,7 @@ export const footer = [
       { label: "Download", href: downloadPage() },
       { label: "Features", href: "/#features" },
       { label: "Changelog", href: "/changelog" },
+      { label: "Google Photos alternative", href: "/google-photos-alternative" },
       { label: "Compare with other tools", href: "/compare" },
     ],
   },
@@ -65,6 +66,7 @@ export const footer = [
     title: "Guides",
     links: [
       { label: "Getting started", href: docsStart },
+      { label: "Organize photos on your computer", href: "/docs/organize-photos-on-computer" },
       { label: "Takeout cleanup", href: "/docs/takeout-cleanup" },
       { label: "Troubleshooting", href: "/docs/troubleshooting" },
       { label: "FAQ", href: "/docs/faq" },

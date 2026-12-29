@@ -4,32 +4,68 @@ import ComparisonTable from "../components/ComparisonTable.astro";
 import { breadcrumbSchema, webPageSchema } from "../seo";
 import { downloadPage } from "../site";
 
-const title = "Imagory vs Immich, PhotoPrism and digiKam";
-const description = "How Imagory compares with Google Photos, Immich, PhotoPrism and digiKam: setup, privacy, Google Takeout support and face recognition.";
-const columns = ["Imagory", "Google Photos", "Immich", "PhotoPrism", "digiKam"];
+const title = "Compare Imagory with Other Photo Organizers";
+const description = "Compare Imagory, Google Photos, Immich, PhotoPrism, digiKam, XnView MP, and Shotwell by setup, import, browsing, and everyday workflow.";
+const columns = ["Imagory", "Google Photos", "Immich", "PhotoPrism", "digiKam", "XnView MP", "Shotwell"];
 const rows = [
   {
-    what: "Where you use it",
-    cells: ["Windows or Linux desktop", "Google account, web and mobile", "Your own server", "Your own server", "Desktop"],
+    what: "Setup",
+    cells: [
+      "Windows 10/11 or Linux x86_64 desktop app. Works offline without an account.",
+      "Sign in to your Google Account to use backup and browse backed-up photos across devices.",
+      "Set up an Immich server. The quick start uses Docker Compose, with web and mobile clients.",
+      "Run PhotoPrism on a server, then open the library in your browser. Docker Compose is a documented option.",
+      "Install a desktop app and set up a photo collection.",
+      "Install the desktop image browser. Windows and Linux builds are available.",
+      "Install the Linux desktop app through your package manager or Flathub.",
+    ],
   },
   {
-    what: "Typical workflow",
+    what: "How photos get in",
     cells: [
-      "Open local folders and extracted Takeout exports, then browse or create a deduplicated copy.",
-      "Back up and share photos across devices.",
-      "Set up a server and connect a mobile client for automatic backup.",
-      "Index an existing collection, including Google Photos exports.",
-      "Catalog, tag, edit and process photo collections, including RAW images.",
+      "Add local folders or an extracted Google Takeout export. Cleanup can write a separate, deduplicated copy.",
+      { href: "https://support.google.com/photos/answer/6193313?hl=en", label: "Turn on automatic backup to your Google Account." },
+      { href: "https://docs.immich.app/features/mobile-backup/", label: "Select phone albums to back up to your server automatically." },
+      { href: "https://docs.photoprism.app/user-guide/use-cases/google/", label: "Index originals or import extracted Takeout files and read supported JSON metadata." },
+      "Add existing folders as collections or import files from a camera.",
+      "Browse existing folders in thumbnail or full-screen views.",
+      "Import photos from a camera or disk into the library.",
+    ],
+  },
+  {
+    what: "Find photos",
+    cells: [
+      "Browse by date, place, person, or album. Search filenames and metadata. Optional offline face grouping.",
+      { href: "https://support.google.com/photos/answer/15235862?hl=en-gb", label: "Search by people, things, or places. Face labels depend on Face Groups." },
+      { href: "https://docs.immich.app/features/searching/", label: "Search by photo content, recognized faces, filename, location, or album." },
+      { href: "https://docs.photoprism.app/user-guide/search/", label: "Combine filters for details such as dates and labels, or browse by person." },
+      "Use hierarchical tags, ratings, dates, locations, or face recognition.",
+      "Browse file thumbnails and inspect EXIF, IPTC, or XMP metadata.",
+      "Browse time-based events, tags, folders, and ratings.",
+    ],
+  },
+  {
+    what: "Best fit if you want…",
+    cells: [
+      "A local timeline for folders and Takeout exports. You handle your own backups and transfers.",
+      "Automatic backup and access to your backed-up library on signed-in devices.",
+      "Phone backup and a photo library you run on your own server.",
+      "A browser-based catalog for existing originals on a server.",
+      "A desktop catalog with RAW support, photo editing, and batch processing.",
+      "A desktop browser for many image formats, with batch conversion and renaming.",
+      "A Linux desktop library organized by events, with edits you can undo.",
     ],
   },
   {
     what: "Learn more",
     cells: [
       { href: "/docs/takeout-cleanup", label: "Cleanup guide" },
-      { href: "https://photos.google.com/", label: "Google Photos" },
+      { href: "https://support.google.com/photos/answer/6193313?hl=en", label: "Google Photos backup" },
       { href: "https://docs.immich.app/overview/quick-start/", label: "Immich quick start" },
       { href: "https://docs.photoprism.app/user-guide/use-cases/google/", label: "PhotoPrism Takeout guide" },
       { href: "https://www.digikam.org/about/features/", label: "digiKam features" },
+      { href: "https://www.xnview.com/en/xnview/", label: "XnView MP features" },
+      { href: "https://gnome.pages.gitlab.gnome.org/shotwell/", label: "Shotwell documentation" },
     ],
   },
 ];
@@ -42,8 +78,8 @@ const rows = [
   <section class="section container comparison-page">
     <header class="page-intro centered">
       <h1 class="display-heading page-title">Imagory compared with <em>other photo tools</em></h1>
-      <p class="lead">Imagory is a simple, offline desktop app for browsing photos and Google Takeout exports. The tools below do more in some areas, such as phone access and smart search. Here is where each one fits.</p>
-      <p class="muted">Desktop and server workflows reviewed in December 2026. Follow the product documentation for current installation requirements.</p>
+      <p class="lead">Compare desktop browsing, phone backup, and server setup to see which photo tool fits your collection.</p>
+      <p>Looking for a local library? See what Imagory offers as an <a href="/google-photos-alternative">open source Google Photos alternative</a>.</p>
     </header>
 
     <ComparisonTable label="Photo tool comparison" columns={columns} rows={rows} />
@@ -62,9 +98,8 @@ const rows = [
       <section class="prose">
         <h2>Choose something else when</h2>
         <ul>
-          <li>You need smart search, or access from your phone away from home. Immich, PhotoPrism and Google Photos do this.</li>
-          <li>You want a full photo management and editing workbench for a large archive. digiKam is built for that.</li>
-          <li>You want automatic phone backup. Imagory only browses what is already on your computer.</li>
+          <li>You need automatic phone backup or access from several devices. Check the backup workflow in the linked product documentation.</li>
+          <li>You want RAW processing or batch editing. See the digiKam features linked above.</li>
         </ul>
       </section>
     </div>
@@ -75,7 +110,7 @@ const rows = [
   </section>
 </Base>
 <style>
-  .comparison-page { --max: 1320px; --gutter: clamp(20px, 4vw, 60px); }
+  .comparison-page { --max: 1560px; --gutter: clamp(20px, 4vw, 60px); }
   .notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 48px; max-width: 920px; margin: 32px auto 0; }
   .notes h2 { margin-top: 0; }
   .notes ul { margin-bottom: 0; }

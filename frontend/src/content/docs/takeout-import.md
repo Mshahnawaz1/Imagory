@@ -6,7 +6,7 @@ group: Using Imagory
 order: 2
 ---
 
-Imagory reads Google Photos JSON sidecars from an extracted Takeout folder. A matched sidecar can supply the capture date, caption, location and people names shown in the library.
+Imagory reads Google Takeout JSON metadata from sidecar files in an extracted export. A matched sidecar can supply the capture date, caption, location and people names shown in the library.
 
 ## Get your export
 
