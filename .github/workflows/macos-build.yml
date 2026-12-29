@@ -14,10 +14,14 @@ jobs:
         include:
           - runner: macos-15
             arch: arm64
+            platform: Apple-Silicon
           - runner: macos-15-intel
             arch: x86_64
+            platform: Intel
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
+    env:
+      PACKAGE_NAME: Imagory-macos-${{ matrix.platform }}-${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v7
       - name: Use a scratch library
@@ -32,12 +36,11 @@ jobs:
         run: uv run --no-sync pyinstaller --noconfirm --clean imagory.spec
       - name: Archive the app bundle
         working-directory: dist
-        env:
-          ARCHIVE: Imagory-macos-${{ matrix.arch }}.zip
         run: |
-          ditto -c -k --sequesterRsrc --keepParent Imagory.app "$ARCHIVE"
-          shasum -a 256 "$ARCHIVE" > SHA256SUMS
-          ditto -x -k "$ARCHIVE" "$RUNNER_TEMP/imagory-package"
+          archive="${PACKAGE_NAME}.zip"
+          ditto -c -k --sequesterRsrc --keepParent Imagory.app "$archive"
+          shasum -a 256 "$archive" > SHA256SUMS
+          ditto -x -k "$archive" "$RUNNER_TEMP/imagory-package"
       - name: Launch the archived app with Cocoa
         run: |
           executable="$RUNNER_TEMP/imagory-package/Imagory.app/Contents/MacOS/Imagory"
@@ -55,9 +58,9 @@ jobs:
       - name: Upload the macOS test build
         uses: actions/upload-artifact@v7
         with:
-          name: Imagory-macos-${{ matrix.arch }}-build
+          name: ${{ env.PACKAGE_NAME }}-build
           path: |
-            dist/Imagory-macos-${{ matrix.arch }}.zip
+            dist/${{ env.PACKAGE_NAME }}.zip
             dist/SHA256SUMS
           if-no-files-found: error
           compression-level: 0
