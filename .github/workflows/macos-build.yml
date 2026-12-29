@@ -30,9 +30,17 @@ jobs:
         run: uv sync --locked
       - name: Build Imagory.app
         run: uv run --no-sync pyinstaller --noconfirm --clean imagory.spec
-      - name: Launch the packaged app with Cocoa
+      - name: Archive the app bundle
+        working-directory: dist
+        env:
+          ARCHIVE: Imagory-macos-${{ matrix.arch }}.zip
         run: |
-          executable=dist/Imagory.app/Contents/MacOS/Imagory
+          ditto -c -k --sequesterRsrc --keepParent Imagory.app "$ARCHIVE"
+          shasum -a 256 "$ARCHIVE" > SHA256SUMS
+          ditto -x -k "$ARCHIVE" "$RUNNER_TEMP/imagory-package"
+      - name: Launch the archived app with Cocoa
+        run: |
+          executable="$RUNNER_TEMP/imagory-package/Imagory.app/Contents/MacOS/Imagory"
           lipo "$executable" -verify_arch "${{ matrix.arch }}"
           "$executable" &
           pid=$!
@@ -44,6 +52,16 @@ jobs:
             exit 1
           fi
           test -s "$IMAGORY_LIBRARY/imagory.db"
+      - name: Upload the macOS test build
+        uses: actions/upload-artifact@v7
+        with:
+          name: Imagory-macos-${{ matrix.arch }}-build
+          path: |
+            dist/Imagory-macos-${{ matrix.arch }}.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
       - name: Run desktop unit, integration and Qt UI tests with Cocoa
         if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
         env:
